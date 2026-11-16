@@ -48,7 +48,7 @@ Model bytes, geometry, rules and solvers stay local by default. External model c
 
 ## Repository policy
 
-Axiom is the development codebase. A reviewed public portfolio repository is a release mirror; the current public development repository becomes private after the mirror exists and has been checked. Preserve attribution and MIT license. Do not assume visibility changes retract previous public copies. Third-party projects enter as pinned libraries or adapters after license, compatibility and fixture checks.
+Axiom remains one codebase with two GitHub repositories: the existing public Axion-Bim portfolio and a new private development copy of the current branch. The private repo owns new work and this roadmap. Reviewed releases can be promoted to the existing public repo. Preserve Git history, attribution and MIT license; remember that prior public history remains public. Third-party projects enter as pinned libraries or adapters after license, compatibility and fixture checks. Codex and Claude use separate worktrees and integrate one branch at a time.
 
 ## Acceptance evidence
 

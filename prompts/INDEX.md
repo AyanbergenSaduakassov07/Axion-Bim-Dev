@@ -1,10 +1,10 @@
 # Axiom evolution execution queue
 
-Read [roadmap](../docs/AXION_ROADMAP.md) and [architecture](../docs/AXIOM_TARGET_ARCHITECTURE.md) first. Each prompt is a bounded stage with an evidence gate. Work in isolated branches; update status only after the gate is met.
+Read [roadmap](../docs/AXION_ROADMAP.md), [architecture](../docs/AXIOM_TARGET_ARCHITECTURE.md), and [two-agent workflow](../docs/CODEX_CLAUDE_WORKFLOW.md) first. Each prompt is a bounded stage with an evidence gate. Work in separate worktrees; update status only after the gate is met.
 
 | ID | Work | Depends | Status |
 |---|---|---|---|
-| P14 | [Baseline and public/private split](P14-baseline-publication.md) | current product | todo |
+| P14 | [Create private development copy](P14-baseline-publication.md) | current product | todo |
 | P15 | [Evidence-grade audit](P15-evidence-audit.md) | P14 | todo |
 | P16 | [Governed requirements](P16-governed-requirements.md) | P15 | todo |
 | P17 | [Controlled IFC edits](P17-controlled-edits.md) | P16 | todo |

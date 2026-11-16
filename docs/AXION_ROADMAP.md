@@ -10,7 +10,7 @@ Every result identifies its model revision, rule or calculation version, inputs,
 
 | Stage | User outcome | Delivery work | Exit gate |
 |---|---|---|---|
-| R0 — baseline and publication | Existing product stays usable; a safe portfolio release exists | Inventory branches, public history, licenses, secrets and deployment; define private development and public release flow | Reviewed snapshot contains no private data or credentials; branch roles documented |
+| R0 — private development copy | Existing public portfolio stays available; current code and plans move to a new private working repository | Inventory branches and tracked content; create private repo from current reviewed branch; document remotes and release flow | Private repo contains commit history, roadmap and prompts; original public repo remains public and unchanged |
 | R1 — trusted audit | Every finding explains what was checked and why | Rule source/version/applicability; IFC conformance, IDS, project and geometry categories; outside pilot; BCF import check | Known-answer fixtures; no false pass for missing inputs; target BIM tool imports BCF |
 | R2 — governed requirements | Projects select approved requirements | Validated, versioned YAML vocabulary and rule packs; typed read queries; local evidence | Invalid or unverified mappings refuse; pack versions reproduce results |
 | R3 — controlled editing | Users correct model data manually or by prompt | Typed operations; properties and classifications first; preview, approval, new IFC revision, diff and undo | Original hash retained; unrelated elements unchanged; IFC round-trip and checks pass |
@@ -37,7 +37,7 @@ Stages express dependencies, not dates. R1–R3 form the first product release p
 
 ## Repository and release policy
 
-The existing Axion-Bim GitHub repository is public. The local development branch is ahead of public main. Prepare a reviewed portfolio snapshot as a separate public repository, then change the original development repository to private. Visibility changes cannot retract earlier clones or caches. The portfolio must use synthetic or licensed public fixtures, retain attribution and an honest scope statement, and contain no credentials or confidential model data. Selectively promote safe releases from private development. The semantic dashboard's co-author license is unresolved; reuse its design pattern, not its code.
+The existing Axion-Bim GitHub repository stays public as the portfolio version. Create a separate **private** repository from the current reviewed development branch, including this roadmap and prompts. Use the private repository as the source of new development. Publish selected safe releases to the existing public repository only after review. The public repository already has history and cannot be made secret retroactively. The private copy needs no public model data beyond what is already in the source branch; never add customer IFCs, credentials or private evaluations to either Git history. The semantic dashboard's co-author license is unresolved; reuse its design pattern, not its code. See [Codex and Claude workflow](CODEX_CLAUDE_WORKFLOW.md).
 
 ## Execution prompts
 
