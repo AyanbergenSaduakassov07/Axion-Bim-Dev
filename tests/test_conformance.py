@@ -84,3 +84,8 @@ def test_inside_a_daemonic_job_worker_it_uses_a_bounded_subprocess(ifc_path, mon
     r = validate_file(tmp_path / "missing.ifc", timeout_s=TIMEOUT)
     assert r.status == "error" and r.layers_checked == ()
     assert "worker crashed" in r.error
+
+
+def test_error_text_carries_no_machine_path_into_the_hashed_manifest(tmp_path):
+    r = validate_file(tmp_path / "missing.ifc", timeout_s=TIMEOUT)
+    assert "missing.ifc" in r.error and str(tmp_path) not in r.error

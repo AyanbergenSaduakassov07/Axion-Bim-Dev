@@ -103,3 +103,13 @@ def test_a_conformance_failure_rejects_the_delivery_under_the_default_policy(tmp
     run = audits.run_audit(engine, rev, files_dir=files)
     g = gate.audit_gate(engine, run.audit_run_id)
     assert g["decision"] == "rejected" and g["reasons"][0]["code"] == "blocking_findings"
+
+
+def test_truncated_assertions_finding_states_expected_and_actual():
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from axiom.schema_check import _results  # noqa: PLC0415
+
+    r = SimpleNamespace(status="completed", assertions=(), assertions_total=3, error=None)
+    rows = [cr for _, cr in _results(r) if cr.issue_key == "schema:assertions_truncated"]
+    assert [(cr.expected, cr.actual) for cr in rows] == [("all 3 assertions retained", "0 retained")]

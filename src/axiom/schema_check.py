@@ -93,6 +93,8 @@ def _results(r: ConformanceResult) -> Iterable[tuple[None, CheckResult]]:
                 CheckStatus.INSUFFICIENT_DATA,
                 "schema:assertions_truncated",
                 message="Validator evidence was truncated; unreported violations cannot be compared.",
+                expected=f"all {r.assertions_total} assertions retained",
+                actual=f"{len(r.assertions)} retained",
                 evidence={
                     "missing_inputs": ["complete validator assertions"],
                     "assertions_total": r.assertions_total,

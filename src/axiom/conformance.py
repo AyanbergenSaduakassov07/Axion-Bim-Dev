@@ -137,7 +137,7 @@ def _worker(payload: dict, _settings: Settings) -> dict:
 
     path = payload["path"]
     if not Path(path).is_file():
-        raise ValueError(f"file not found: {path}")
+        raise ValueError(f"file not found: {Path(path).name}")  # no machine path in the hashed manifest
     started = time.perf_counter()
     schema = _header_schema(path)
     logger = ifcopenshell.validate.json_logger()
