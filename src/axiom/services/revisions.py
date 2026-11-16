@@ -42,12 +42,24 @@ def ingest(engine: Engine, model_id: int, path: str | Path, *, files_dir: Path) 
         existing = repo.find_by_hash(conn, model_id, sha)
     if existing is not None:
         log.info("revision %s already ingested (sha %s)", existing.id, sha[:12])
+        _backfill_identifiers(engine, existing.id, store_file(path, files_dir, sha))
         return IngestResult(existing.id, existing.seq, sha, created=False)
     stored = store_file(path, files_dir, sha)
     snap = extract(stored)  # extract outside the transaction: it can take seconds on large models
     with engine.begin() as conn:
         rev = repo.insert_snapshot(conn, model_id, snap)
     return IngestResult(rev.id, rev.seq, sha, created=True)
+
+
+def _backfill_identifiers(engine: Engine, revision_id: int, stored: Path) -> None:
+    """Pre-0014 revisions have unknown representation identifiers; re-ingest fills them."""
+    with engine.connect() as conn:
+        if not repo.lacks_representation_identifiers(conn, revision_id):
+            return
+    snap = extract(stored)
+    with engine.begin() as conn:
+        repo.backfill_representation_identifiers(conn, revision_id, snap.elements)
+    log.info("revision %s: representation identifiers backfilled", revision_id)
 
 
 def load_snapshot(engine: Engine, revision_id: int) -> Snapshot:

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { kk } from "./i18n-kk";
 import { ru } from "./i18n-ru";
+import { STATUS_LABELS } from "./status";
 
 /** UI strings are keyed by their English text; a missing Kazakh entry falls back to Russian, a missing Russian one to English. */
 export type Lang = "en" | "ru" | "kk";
@@ -25,8 +26,7 @@ let active: Lang = "en";
 /** Number and date formatting outside React (fmt helpers) follows the language picked in the UI. */
 export const locale = () => ({ en: "en-US", ru: "ru-RU", kk: "kk-KZ" })[active];
 
-// shortcut: backend texts (rule messages, reports) exist in en/ru only; Kazakh UI asks for Russian ones. Add kk to axiom.i18n when a client needs it.
-export const backendLang = (lang: Lang) => (lang === "kk" ? "ru" : lang);
+export const backendLang = (lang: Lang) => lang;
 
 export const translate = (lang: Lang, text: string, vars?: Vars) =>
   (lang === "kk" ? (kk[text] ?? ru[text] ?? text) : lang === "ru" ? (ru[text] ?? text) : text).replace(/\{(\w+)\}/g, (m: string, k: string) => (vars && k in vars ? String(vars[k]) : m));
@@ -54,4 +54,4 @@ export function LangProvider({ children }: { children: ReactNode }) {
 export const useT = () => useContext(Ctx);
 
 /** Machine tokens from the backend (statuses, events, dimensions, notes): `not_evaluated` -> "not evaluated", then translated. */
-export const tokenLabel = (t: T, token: string) => t(token.replace(/_/g, " "));
+export const tokenLabel = (t: T, token: string) => t(STATUS_LABELS[token] ?? token.replace(/_/g, " "));

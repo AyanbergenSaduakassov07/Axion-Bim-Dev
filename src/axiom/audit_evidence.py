@@ -46,7 +46,13 @@ def runtime_identity() -> dict:
 
 
 def build_manifest(
-    meta: RevisionMeta, output: AuditOutput, config: ScoringConfig, runtime: dict, *, ids_hash: str | None
+    meta: RevisionMeta,
+    output: AuditOutput,
+    config: ScoringConfig,
+    runtime: dict,
+    *,
+    ids_hash: str | None,
+    conformance: dict | None = None,
 ) -> dict:
     rules = sorted((asdict(rule) for rule in output.rules), key=lambda rule: rule["id"])
     # Scoring patterns are first-match-wins; unlike ordinary JSON objects their order is semantic.
@@ -57,6 +63,8 @@ def build_manifest(
         "ifc_schema": meta.schema_name,
         "engine_version": __version__,
         "ids_hash": ids_hash,
+        # timing/memory vary per run, so they stay out of the content hash
+        "conformance": {k: v for k, v in conformance.items() if k != "resources"} if conformance else None,
         "rules": rules,
         "effective_rules_sha256": content_hash({"rules": rules, "source": runtime["source_sha256"]}),
         "scoring_config": scoring,

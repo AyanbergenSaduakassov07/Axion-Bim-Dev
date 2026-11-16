@@ -205,6 +205,71 @@
       "unstable_classes": []
     }
   },
+  "completeness": {
+    "complete": true,
+    "counts": {
+      "CLS-001": {
+        "pass": 16
+      },
+      "GEO-001": {
+        "pass": 16
+      },
+      "GEO-002": {
+        "pass": 16
+      },
+      "GEO-003": {
+        "pass": 16
+      },
+      "IDS:STR-BEAM": {
+        "pass": 10
+      },
+      "IDS:STR-COL": {
+        "pass": 8
+      },
+      "IDS:STR-WALL": {
+        "pass": 5
+      },
+      "IFC-SCHEMA": {
+        "pass": 1
+      },
+      "MAT-001": {
+        "pass": 11
+      },
+      "MET-001": {
+        "pass": 16
+      },
+      "QTO-001": {
+        "pass": 16
+      },
+      "QTO-003": {
+        "pass": 16
+      },
+      "SPA-001": {
+        "pass": 16
+      },
+      "SPA-002": {
+        "pass": 2
+      }
+    },
+    "reasons": [],
+    "required_rule_ids": [
+      "CLS-001",
+      "GEO-001",
+      "GEO-002",
+      "GEO-003",
+      "IDS:STR-BEAM",
+      "IDS:STR-COL",
+      "IDS:STR-WALL",
+      "IFC-SCHEMA",
+      "MAT-001",
+      "MET-001",
+      "QTO-001",
+      "QTO-003",
+      "SPA-001",
+      "SPA-002"
+    ],
+    "unresolved_rule_ids": []
+  },
   "counts": {
     "CLS-001": {
       "pass": 16
@@ -239,6 +304,9 @@
     "QTO-001": {
       "pass": 16
     },
+    "QTO-003": {
+      "pass": 16
+    },
     "SPA-001": {
       "pass": 16
     },
@@ -246,6 +314,7 @@
       "pass": 2
     }
   },
+  "evidence_manifest_sha256": "<volatile>",
   "findings": [],
   "format": "axiom-report/1",
   "gate": {
@@ -269,6 +338,7 @@
         "effective_weight": 0.05,
         "errors": 0,
         "failed": 0,
+        "insufficient_data": 0,
         "not_evaluated": 0,
         "passed": 16,
         "score": 100.0,
@@ -280,6 +350,7 @@
         "effective_weight": 0.15,
         "errors": 0,
         "failed": 0,
+        "insufficient_data": 0,
         "not_evaluated": 0,
         "passed": 32,
         "score": 100.0,
@@ -291,6 +362,7 @@
         "effective_weight": 0.2,
         "errors": 0,
         "failed": 0,
+        "insufficient_data": 0,
         "not_evaluated": 0,
         "passed": 23,
         "score": 100.0,
@@ -302,6 +374,7 @@
         "effective_weight": 0.15,
         "errors": 0,
         "failed": 0,
+        "insufficient_data": 0,
         "not_evaluated": 0,
         "passed": 11,
         "score": 100.0,
@@ -313,6 +386,7 @@
         "effective_weight": 0.1,
         "errors": 0,
         "failed": 0,
+        "insufficient_data": 0,
         "not_evaluated": 0,
         "passed": 17,
         "score": 100.0,
@@ -324,8 +398,9 @@
         "effective_weight": 0.2,
         "errors": 0,
         "failed": 0,
+        "insufficient_data": 0,
         "not_evaluated": 0,
-        "passed": 32,
+        "passed": 48,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.2
@@ -335,6 +410,7 @@
         "effective_weight": 0.15,
         "errors": 0,
         "failed": 0,
+        "insufficient_data": 0,
         "not_evaluated": 0,
         "passed": 18,
         "score": 100.0,
@@ -351,7 +427,7 @@
     "file_sha256": "<volatile>",
     "geometry": false,
     "ids_hash": "57148fa81f05d01a105f9151b7e70329a5b2ac49bbb9ac63ba3c3cbd7b52463b",
-    "ruleset_version": "345c8260916d947f",
+    "ruleset_version": "4ac54f9372cc721a",
     "scoring_config": "2026.11-3"
   },
   "rules": [
@@ -388,7 +464,7 @@
         "IfcFooting"
       ],
       "category": "geometry",
-      "description": "IfcProduct.Representation present and not only curves or points (RepresentationType); an aggregate (IfcRelAggregates) passes if a part has one.",
+      "description": "IfcProduct.Representation with a 'Body' RepresentationIdentifier (unnamed: not only curves or points by RepresentationType); an aggregate (IfcRelAggregates) passes if a part has one.",
       "dimension": "geometry",
       "id": "GEO-001",
       "name": "Element has a body representation",
@@ -404,7 +480,7 @@
         "reference": "Axiom representation presence policy",
         "uri": null
       },
-      "version": "2"
+      "version": "3"
     },
     {
       "applies_to": [],
@@ -425,7 +501,7 @@
         "reference": "IfcRoot.GlobalId uniqueness; extracted elements and spatial nodes",
         "uri": null
       },
-      "version": "2"
+      "version": "3"
     },
     {
       "applies_to": [],
@@ -446,7 +522,7 @@
         "reference": "Axiom placement-outlier thresholds",
         "uri": null
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [
@@ -528,6 +604,35 @@
     },
     {
       "applies_to": [
+        "IfcWall",
+        "IfcColumn",
+        "IfcBeam",
+        "IfcSlab",
+        "IfcMember",
+        "IfcFooting"
+      ],
+      "category": "quantity",
+      "description": "Heuristic: an element with a body whose provided length, area and volume base quantities are all non-positive merits review; individual zero values may be legitimate.",
+      "dimension": "quantity",
+      "id": "QTO-003",
+      "name": "Dimensional base quantities are plausible",
+      "required_inputs": [
+        "quantities",
+        "IfcShapeRepresentation.RepresentationIdentifier"
+      ],
+      "scope": "element",
+      "severity": "medium",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "reference": "Axiom dimensional base quantity plausibility heuristic",
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [
         "IfcElement"
       ],
       "category": "spatial",
@@ -548,7 +653,7 @@
         "reference": "Axiom spatial containment policy",
         "uri": null
       },
-      "version": "2"
+      "version": "3"
     },
     {
       "applies_to": [],
@@ -569,7 +674,7 @@
         "reference": "Axiom storey name/elevation uniqueness",
         "uri": null
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -643,21 +748,23 @@
     {
       "applies_to": [],
       "category": "identity",
-      "description": "ifcopenshell.validate without EXPRESS function rules: attribute types, cardinalities, inverses and uniqueness rules such as IfcRoot.UR1 (GlobalId unique across every IfcRoot).",
+      "description": "ifcopenshell.validate with EXPRESS rules, in a time-limited worker: attribute types, cardinalities, inverses, uniqueness (IfcRoot.UR1), where rules and global rules. Not checked: strict STEP syntax, buildingSMART normative rules, industry practice.",
       "dimension": "identity",
       "id": "IFC-SCHEMA",
       "name": "File conforms to the IFC schema",
-      "required_inputs": [],
+      "required_inputs": [
+        "IFC file"
+      ],
       "scope": "model",
-      "severity": "medium",
+      "severity": "critical",
       "source": {
         "clause": null,
-        "edition": null,
-        "kind": "unknown",
-        "reference": null,
+        "edition": "file schema",
+        "kind": "ifc_spec",
+        "reference": "IFC EXPRESS schema",
         "uri": null
       },
-      "version": "0.9.0.post1"
+      "version": "0.9.0.post1+express_rules"
     }
   ]
 }

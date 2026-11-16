@@ -9,6 +9,7 @@ import { ReportExport } from "./ComparisonView";
 import { useFocus, Viewport, type FocusResult, type Viewer } from "../viewer/Viewport";
 import { FindingsTable } from "./FindingsTable";
 import { GateDecision } from "./Gate";
+import { ruleSource } from "./rule-source";
 import { BulkIssueBar, IssueEditor } from "./IssueControls";
 
 export function Quality() {
@@ -28,18 +29,26 @@ export function Quality() {
 
   if (rev.data && auditId == null) return <Empty>{t("This revision has not been audited yet.")}</Empty>;
   return (
-    <div className="flex h-[calc(100dvh-4.5rem)] flex-col gap-3">
+    <div className="flex h-[calc(100dvh-4.5rem)] flex-col gap-3 overflow-y-auto">
       <RevisionNav revisionId={revisionId} title={t("Quality Center")} actions={auditId != null && <ReportExport auditId={auditId} />} />
       <Q q={summary} rows={4}>
         {(s: AuditSummary) => (
           <>
             {auditId != null && <GateDecision auditId={auditId} revisionId={revisionId} />}
+            <div role="status" className="rounded border border-line bg-panel px-3 py-2 text-sm" data-testid="check-completeness">
+              {s.completeness == null
+                ? t("Legacy audit — rerun required")
+                : s.completeness.complete
+                  ? t("Required checks complete")
+                  : t("Unresolved rules: {rules}", { rules: s.completeness.unresolved_rule_ids.join(", ") })}
+              {s.evidence_manifest_sha256 && <div className="mt-1 break-all font-mono text-xs text-muted">{t("Evidence manifest SHA-256")}: {s.evidence_manifest_sha256}</div>}
+            </div>
             <HealthHeader mhi={s.mhi} />
             <IdsUsed projectId={rev.data?.project_id} hash={s.reproducibility.ids_hash as string | null} />
           </>
         )}
       </Q>
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_400px]">
+      <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[1fr_400px]">
         <section className="flex min-h-0 min-w-0 flex-col rounded border border-line bg-panel">
           <Q q={findings} rows={8}>
             {(fs: Finding[]) => (
@@ -155,7 +164,7 @@ function HealthHeader({ mhi }: { mhi: Mhi }) {
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted">
             <tr>
-              {[t("Dimension"), t("Weight"), t("Score"), "", t("Pass"), t("Fail"), t("Warn"), t("Not eval."), t("Error"), t("Contribution")].map((h, i) => (
+              {[t("Dimension"), t("Weight"), t("Score"), "", t("Pass"), t("Fail"), t("Warn"), t("Not checked"), t("Unavailable input"), t("Execution error"), t("Contribution")].map((h, i) => (
                 <th key={i} className={`py-0.5 font-medium ${i > 3 ? "text-right" : ""}`}>
                   {h}
                 </th>
@@ -188,6 +197,7 @@ function DimensionRow({ name, d }: { name: string; d: Dimension }) {
       <Num n={d.failed} cls={d.failed ? "text-sev-critical" : ""} />
       <Num n={d.warnings} />
       <Num n={d.not_evaluated} cls="text-ne" />
+      <td className="py-1 text-right text-sev-info">{d.insufficient_data ?? "—"}</td>
       <Num n={d.errors} />
       <td className="py-1 text-right">{ne ? "—" : fmt(d.contribution)}</td>
     </tr>
@@ -232,9 +242,21 @@ function FindingDetail({ f, rule, onClose, children }: { f: Finding; rule?: Rule
           </div>
         )}
         {children}
+        {f.status === "insufficient_data" && (
+          <div className="rounded border border-line p-2" role="note">
+            <div className="font-medium">{t("Missing inputs")}</div>
+            <ul className="list-disc pl-5">{(f.evidence.missing_inputs as string[] ?? []).map((name) => <li key={name}>{name}</li>)}</ul>
+          </div>
+        )}
         <dl className="grid grid-cols-[96px_1fr] gap-x-2 gap-y-1">
           <dt className="text-muted">{t("Status")}</dt>
           <dd><Status value={f.status} /></dd>
+          <dt className="text-muted">{t("Rule source")}</dt>
+          <dd>{ruleSource(t, rule)}</dd>
+          {rule?.required_inputs && <>
+            <dt className="text-muted">{t("Required inputs")}</dt>
+            <dd>{rule.required_inputs.join(", ") || "—"}</dd>
+          </>}
           <dt className="text-muted">{t("Severity")}</dt>
           <dd><Severity value={f.severity} /></dd>
           <dt className="text-muted">{t("Element")}</dt>

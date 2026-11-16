@@ -40,7 +40,13 @@ def load_audit_summary(conn: Connection, audit_run_id: int) -> dict:
             audit_runs.c.id == audit_run_id
         )
     ).one()
-    return {"evidence_manifest": None, **row.summary_json, "scoring_config": row.scoring_config_json}
+    return {
+        "evidence_manifest": None,
+        "conformance": None,
+        "completeness": None,
+        **row.summary_json,
+        "scoring_config": row.scoring_config_json,
+    }
 
 
 def finding_keys(conn: Connection, audit_run_id: int) -> list[tuple[str, str]]:

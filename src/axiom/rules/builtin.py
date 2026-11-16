@@ -27,24 +27,35 @@ def _has_geometry(el: Element, ctx: ModelContext) -> bool:
     return el.has_representation or any(_has_geometry(c, ctx) for c in ctx.children.get(el.global_id, ()))
 
 
-def _has_body(el: Element, ctx: ModelContext) -> bool:
-    """A representation not declared curves/points only; an undeclared type gets the benefit of the doubt."""
-    own = el.has_representation and not (
-        el.representation_types and set(el.representation_types) <= NON_BODY_TYPES
-    )
-    return own or any(_has_body(c, ctx) for c in ctx.children.get(el.global_id, ()))
+def _own_body(el: Element) -> bool | None:
+    """RepresentationIdentifier 'Body' decides; unnamed representations fall back to the type check
+    (the attribute is optional). None: a snapshot from before identifiers were recorded."""
+    if not el.has_representation:
+        return False
+    if el.representation_identifiers is None:
+        return None
+    if el.representation_identifiers:
+        return "Body" in el.representation_identifiers
+    return not (el.representation_types and set(el.representation_types) <= NON_BODY_TYPES)
+
+
+def _has_body(el: Element, ctx: ModelContext) -> bool | None:
+    """True if the element or any aggregate part has a body; None if that cannot be told."""
+    found = [_own_body(el), *(_has_body(c, ctx) for c in ctx.children.get(el.global_id, ()))]
+    return True if True in found else None if None in found else False
 
 
 @rule(
     id="GEO-001",
-    version="2",
+    version="3",
     name="Element has a body representation",
     category="geometry",
     severity="high",
     dimension="geometry",
     applies_to=GEOMETRIC,
     description=(
-        "IfcProduct.Representation present and not only curves or points (RepresentationType); "
+        "IfcProduct.Representation with a 'Body' RepresentationIdentifier (unnamed: not only curves or "
+        "points by RepresentationType); "
         "an aggregate (IfcRelAggregates) passes if a part has one."
     ),
 )
@@ -58,20 +69,28 @@ def geo_001(el: Element, ctx: ModelContext) -> CheckResult:
             actual="none",
             message=f"{el.ifc_class} has no geometric representation",
         )
-    if not _has_body(el, ctx):
+    body = _has_body(el, ctx)
+    if body is None:
+        return _insufficient(
+            "geometry:identifiers_unknown",
+            "IfcShapeRepresentation.RepresentationIdentifier",
+            "snapshot predates representation identifiers; re-ingest the file to check for a body",
+        )
+    if not body:
+        shown = el.representation_identifiers or el.representation_types
         return CheckResult(
             CheckStatus.FAIL,
             "geometry:no_body",
             expected="body representation (solid, surface or mesh)",
-            actual=",".join(el.representation_types),
-            message=f"{el.ifc_class} has only {', '.join(el.representation_types)} geometry, no body",
+            actual=",".join(shown),
+            message=f"{el.ifc_class} has only {', '.join(shown)} geometry, no body",
         )
     return PASS
 
 
 @rule(
     id="GEO-002",
-    version="2",
+    version="3",
     name="GlobalId is unique",
     category="identity",
     severity="critical",
@@ -84,6 +103,9 @@ def geo_001(el: Element, ctx: ModelContext) -> CheckResult:
 )
 def geo_002(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
     """IFC: IfcRoot.GlobalId uniqueness. One finding per duplicated id, not per element."""
+    if not ctx.snapshot.elements and not ctx.snapshot.spatial:
+        yield None, NOT_APPLICABLE
+        return
     spatial = defaultdict(list)
     for n in ctx.snapshot.spatial:
         spatial[n.global_id].append(n)
@@ -121,7 +143,7 @@ MIN_PLACED = 3  # a centre needs a few placements to mean anything
 
 @rule(
     id="GEO-003",
-    version="1",
+    version="2",
     name="Element is placed near the rest of the model",
     category="geometry",
     severity="medium",
@@ -134,20 +156,21 @@ MIN_PLACED = 3  # a centre needs a few placements to mean anything
 )
 def geo_003(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
     """World placement origin from extraction, no geometry pass. Warning, not fail: it may be intended."""
+    if not ctx.snapshot.elements:
+        yield None, NOT_APPLICABLE
+        return
     placed = [e for e in ctx.snapshot.elements if e.origin_m is not None]
     if len(placed) < MIN_PLACED:
         for e in ctx.snapshot.elements:
-            yield (
-                e,
-                CheckResult(CheckStatus.NOT_EVALUATED, message="too few placed elements to find a centre"),
-            )
+            yield e, _insufficient("placement:too_few_placed", f"ObjectPlacement on {MIN_PLACED}+ elements",
+                                   "too few placed elements to find a centre")  # fmt: skip
         return
     centre = tuple(statistics.median(e.origin_m[i] for e in placed) for i in range(3))
     dist = {e.step_id: math.dist(e.origin_m, centre) for e in placed}
     limit = max(FAR_MIN_M, FAR_SPREAD_FACTOR * statistics.median(dist.values()))
     for e in ctx.snapshot.elements:
         if e.origin_m is None:
-            yield e, CheckResult(CheckStatus.NOT_EVALUATED, message="element has no placement")
+            yield e, _insufficient("placement:none", "ObjectPlacement", "element has no placement")
         elif dist[e.step_id] <= limit:
             yield e, PASS
         else:
@@ -170,7 +193,7 @@ def geo_003(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
 
 @rule(
     id="SPA-001",
-    version="2",
+    version="3",
     name="Element is contained in the spatial structure",
     category="spatial",
     severity="medium",
@@ -191,11 +214,18 @@ def spa_001(el: Element, ctx: ModelContext) -> CheckResult:
         if el.container_global_id:
             return PASS
         return _uncontained(el, "a spatial element", "facility or spatial element")
-    return CheckResult(
-        CheckStatus.NOT_EVALUATED,
+    return _insufficient(
         "storey:none_in_model",
-        message="model has no IfcBuildingStorey or IfcFacility; containment cannot be assessed",
+        "IfcBuildingStorey or IfcFacility",
+        "model has no IfcBuildingStorey or IfcFacility; containment cannot be assessed",
     )
+
+
+def _insufficient(issue_key: str, missing: str, message: str, **evidence: object) -> CheckResult:
+    """A prerequisite to evaluate the check is absent: not a pass, not a fail."""
+    return CheckResult(CheckStatus.INSUFFICIENT_DATA, issue_key, message=message,
+                       expected=f"{missing} present", actual="absent",
+                       evidence={**evidence, "missing_inputs": [missing]})  # fmt: skip
 
 
 def _uncontained(el: Element, expected: str, where: str) -> CheckResult:
@@ -210,7 +240,7 @@ def _uncontained(el: Element, expected: str, where: str) -> CheckResult:
 
 @rule(
     id="SPA-002",
-    version="1",
+    version="2",
     name="Storeys have unique names and elevations",
     category="spatial",
     severity="high",
@@ -219,8 +249,11 @@ def _uncontained(el: Element, expected: str, where: str) -> CheckResult:
     description="IfcBuildingStorey.Name unique and IfcBuildingStorey.Elevation distinct.",
 )
 def spa_002(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
-    """IFC: IfcBuildingStorey.Name / .Elevation. Elevation missing -> not_evaluated for that storey."""
+    """IFC: IfcBuildingStorey.Name / .Elevation. Elevation missing -> insufficient_data for that storey."""
     storeys = [n for n in ctx.snapshot.spatial if n.ifc_class == "IfcBuildingStorey"]
+    if not storeys:
+        yield None, NOT_APPLICABLE
+        return
     names, elevations = defaultdict(list), defaultdict(list)
     for s in storeys:
         names[s.name].append(s)
@@ -241,7 +274,8 @@ def spa_002(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
                 ),
             )
         elif s.elevation_m is None:
-            yield None, CheckResult(CheckStatus.NOT_EVALUATED, "storey:no_elevation", evidence=ev)
+            msg = f"storey '{s.name}' has no elevation"
+            yield None, _insufficient("storey:no_elevation", "IfcBuildingStorey.Elevation", msg, **ev)
         elif len(elevations[round(s.elevation_m, 3)]) > 1:
             yield (
                 None,
@@ -373,4 +407,53 @@ def qto_001(el: Element, ctx: ModelContext) -> CheckResult:
         expected="Qto_*BaseQuantities",
         actual="none",
         message=f"{el.ifc_class} has no base quantity set",
+    )
+
+
+@rule(
+    id="QTO-003",
+    version="1",
+    name="Dimensional base quantities are plausible",
+    category="quantity",
+    severity="medium",
+    dimension="quantity",
+    applies_to=GEOMETRIC,
+    description=(
+        "Heuristic: an element with a body whose provided length, area and volume base quantities "
+        "are all non-positive merits review; individual zero values may be legitimate."
+    ),
+)
+def qto_003(el: Element, ctx: ModelContext) -> CheckResult:
+    from axiom.quantities.aggregate import si_unit  # noqa: PLC0415 - quantities imports built-in rules
+
+    base = [
+        q
+        for q in el.quantities
+        if _is_base_qto(q.qto) and q.method == "qto" and si_unit(q.unit) in {"m", "m2", "m3"}
+    ]
+    if not base:
+        return NOT_APPLICABLE
+    body = _has_body(el, ctx)
+    if body is None:
+        return _insufficient(
+            "quantity:body_unknown",
+            "IfcShapeRepresentation.RepresentationIdentifier",
+            "body presence is unknown; re-ingest the file to evaluate the quantity heuristic",
+        )
+    if not body:
+        return NOT_APPLICABLE
+    if any(q.si_value > 0 for q in base):
+        return PASS
+    shown = "; ".join(f"{q.qto}.{q.name} = {q.value} {q.unit}" for q in base)
+    return CheckResult(
+        CheckStatus.WARNING,
+        "quantity:all_zero",
+        expected=f"at least one positive dimensional value among: {shown}",
+        actual=shown,
+        message=(
+            "All provided dimensional base quantities are non-positive despite a body; review plausibility."
+        ),
+        evidence={
+            "quantities": [{"qto": q.qto, "name": q.name, "value": q.value, "unit": q.unit} for q in base]
+        },
     )

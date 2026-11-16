@@ -57,3 +57,23 @@ def test_orphaned_running_jobs_fail_on_start(env):
     Runner(engine, settings, TEST_KINDS).recover()
     job = jobs.get_job(engine, job_id)
     assert job["status"] == "error" and "restarted" in job["error_message"]
+
+
+def test_a_file_that_cannot_be_ingested_keeps_its_conformance_evidence_on_the_job(env):
+    """P15 Task 4: parse-failure evidence lives on the job, linked to the source SHA, with no revision."""
+    from axiom.extract import file_sha256  # noqa: PLC0415
+    from axiom.services import projects  # noqa: PLC0415
+
+    engine, settings = env
+    settings.files_dir.mkdir(parents=True, exist_ok=True)
+    bad = settings.files_dir / "upload.ifc"
+    bad.write_text("ISO-10303-21;\nthis is not STEP\n")
+    sha = file_sha256(bad)
+    bad.rename(settings.files_dir / f"{sha}.ifc")
+    model_id = projects.ensure_model(engine, "Demo", "Structure")
+    job_id = jobs.enqueue(engine, "pipeline", {"model_id": model_id, "file_sha256": sha})
+    Runner(engine, settings).run_once()
+    job = jobs.get_job(engine, job_id)
+    assert job["status"] == "error" and job["error_message"]
+    c = job["result"]["conformance"]
+    assert c["source_sha256"] == sha and c["status"] == "error" and c["layers_checked"] == []

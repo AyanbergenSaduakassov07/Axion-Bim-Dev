@@ -93,14 +93,22 @@ class ModelContext:
 
 @dataclass(frozen=True)
 class AuditOutput:
-    findings: tuple[Finding, ...]  # non-pass results only: fail | warning | error
+    findings: tuple[Finding, ...]  # REPORTED results only: fail | warning | error | insufficient_data
     counts: dict[str, dict[str, int]]  # rule id -> status -> n (all statuses, incl. pass)
     ruleset_version: str
     rules: tuple[RuleMeta, ...]
 
 
 REGISTRY: dict[str, Rule] = {}
-REPORTED = frozenset({CheckStatus.FAIL, CheckStatus.WARNING, CheckStatus.ERROR})
+REPORTED = frozenset(
+    {
+        CheckStatus.FAIL,
+        CheckStatus.WARNING,
+        CheckStatus.ERROR,
+        CheckStatus.INSUFFICIENT_DATA,
+        CheckStatus.NOT_EVALUATED,
+    }
+)
 
 
 def rule(**meta: Any) -> Callable[[Callable], Callable]:
@@ -173,14 +181,18 @@ def _evaluate(r: Rule, ctx: ModelContext) -> Iterable[tuple[Element | None, Chec
             yield None, _error(e)
         return
     schema = ctx.snapshot.meta.schema_name
+    population = 0
     for el in ctx.snapshot.elements:
         if not any(is_subclass(schema, el.ifc_class, c) for c in r.meta.applies_to):
             continue
+        population += 1
         try:
             yield el, r.fn(el, ctx)
         except Exception as e:  # noqa: BLE001 - a broken rule must not abort the audit
             log.warning("rule %s failed on %s: %s", r.meta.id, el.global_id, e)
             yield el, _error(e)
+    if not population:  # explicit applicability: an empty loop is not proof the rule ran
+        yield None, CheckResult(CheckStatus.NOT_APPLICABLE, "population:empty")
 
 
 def _error(e: Exception) -> CheckResult:

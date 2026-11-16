@@ -20,6 +20,7 @@ from axiom.rules import run_rules
 from axiom.rules.engine import AuditOutput
 from axiom.schema_check import not_evaluated, run_schema_check
 from axiom.score import MhiResult, ScoringConfig, compute_mhi, load_config
+from axiom.score.completeness import rule_completeness
 from axiom.services.quantities import volumes_for
 from axiom.services.revisions import load_snapshot, store_file
 
@@ -34,6 +35,7 @@ class AuditResult:
     counts: dict[str, dict[str, int]]
     reproducibility: dict
     mhi: MhiResult
+    completeness: dict
 
 
 def run_audit(
@@ -53,11 +55,13 @@ def run_audit(
         model_id = repo.model_id_for_revision(conn, revision_id)
     out, ids_hash = _with_ids(run_rules(snap, model_id), snap.meta.file_sha256, model_id, ids_path, files_dir)
     ifc = files_dir / f"{snap.meta.file_sha256}.ifc" if files_dir else None
-    out = _merge(out, run_schema_check(snap, ifc, model_id) if ifc else not_evaluated())
+    schema_out, conformance = run_schema_check(snap, ifc, model_id) if ifc else (not_evaluated(), None)
+    out = _merge(out, schema_out)
     if geometry:
         out = _merge(out, run_qto_002(snap, volumes_for(snap.meta.file_sha256, files_dir), model_id))
     cfg = scoring_config or load_config()
     mhi = compute_mhi(out.counts, out.findings, cfg)
+    completeness = rule_completeness(out.counts, [m.id for m in out.rules])
     repro = {
         "file_sha256": snap.meta.file_sha256,
         "ruleset_version": out.ruleset_version,
@@ -70,9 +74,13 @@ def run_audit(
     summary = {
         "counts": out.counts,
         "rules": [asdict(m) for m in out.rules],
-        "evidence_manifest": build_manifest(snap.meta, out, cfg, runtime_identity(), ids_hash=ids_hash),
+        "evidence_manifest": build_manifest(
+            snap.meta, out, cfg, runtime_identity(), ids_hash=ids_hash, conformance=conformance
+        ),
         "reproducibility": repro,
         "mhi": asdict(mhi),
+        "completeness": completeness,
+        "conformance": conformance,
     }
     row = {
         "ruleset_version": out.ruleset_version,
@@ -85,7 +93,7 @@ def run_audit(
     with engine.begin() as conn:
         run = repo.insert_audit_run(conn, revision_id, row, out.findings)
     log.info("audit %s: %d findings on revision %s", run.id, len(out.findings), revision_id)
-    return AuditResult(run.id, revision_id, out.findings, out.counts, repro, mhi)
+    return AuditResult(run.id, revision_id, out.findings, out.counts, repro, mhi, completeness)
 
 
 def _with_ids(
@@ -117,6 +125,7 @@ def load_findings(engine: Engine, audit_run_id: int) -> tuple[Finding, ...]:
 
 
 def load_audit_summary(engine: Engine, audit_run_id: int) -> dict:
-    """summary_json (counts, rules, reproducibility, mhi) plus the scoring config the run used."""
+    """summary_json (counts, rules, reproducibility, mhi, completeness: None before P15) plus the
+    scoring config the run used."""
     with engine.connect() as conn:
         return repo.load_audit_summary(conn, audit_run_id)

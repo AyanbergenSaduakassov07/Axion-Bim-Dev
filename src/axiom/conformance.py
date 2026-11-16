@@ -6,9 +6,13 @@ found in the layers that ran", never "valid IFC". See docs/validation-adapter-de
 
 from __future__ import annotations
 
+import json
+import multiprocessing
 import re
 import resource
+import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -19,7 +23,7 @@ import ifcopenshell
 
 from axiom.config import Settings
 from axiom.extract import file_sha256
-from axiom.jobs.runner import _execute
+from axiom.jobs.runner import _execute, _limit_memory
 
 ADAPTER = "ifcopenshell.validate"
 SCHEMA_LAYER = "schema"  # header, types, cardinalities, inverses, IfcRoot.UR1, GlobalId encoding
@@ -66,7 +70,10 @@ def validate_file(
     sha = file_sha256(path) if path.is_file() else None
     settings = Settings(data_dir=path.parent, db_url="", job_timeout_s=timeout_s, job_mem_mb=mem_mb)
     payload = {"path": str(path), "express_rules": express_rules}
-    value, err = _execute("axiom.conformance:_worker", payload, settings)
+    if multiprocessing.current_process().daemon:  # multiprocessing forbids nested daemon children
+        value, err = _subprocess(payload, settings)
+    else:
+        value, err = _execute("axiom.conformance:_worker", payload, settings)
     if err is not None or value is None:
         return _failed(sha, None, "error", err or "no result", (*layers, *skipped))
     if value["unsupported"]:
@@ -86,6 +93,36 @@ def validate_file(
     )
 
 
+def _subprocess(payload: dict, settings: Settings) -> tuple[dict | None, str | None]:
+    """Use a dedicated result file so native validator stdout cannot corrupt the protocol."""
+    with tempfile.TemporaryDirectory(prefix="axiom-conformance-") as scratch:
+        result = Path(scratch) / "result.json"
+        command = [
+            sys.executable,
+            "-m",
+            "axiom.conformance",
+            payload["path"],
+            str(int(payload["express_rules"])),
+            str(settings.job_mem_mb),
+            str(result),
+        ]
+        try:
+            proc = subprocess.run(
+                command,
+                timeout=settings.job_timeout_s,
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            if proc.returncode != 0:
+                return None, "the processing worker crashed (the file may be malformed or too large)"
+            return json.loads(result.read_text()), None
+        except subprocess.TimeoutExpired:
+            return None, f"exceeded the time limit of {settings.job_timeout_s:g} s"
+        except (OSError, json.JSONDecodeError) as e:
+            return None, f"validator result unavailable: {e}"
+
+
 def _failed(
     sha: str | None, schema: str | None, status: Status, error: str, not_checked: tuple[str, ...]
 ) -> ConformanceResult:
@@ -100,7 +137,7 @@ def _worker(payload: dict, _settings: Settings) -> dict:
 
     path = payload["path"]
     if not Path(path).is_file():
-        raise ValueError(f"file not found: {path}")
+        raise ValueError(f"file not found: {Path(path).name}")  # no machine path in the hashed manifest
     started = time.perf_counter()
     schema = _header_schema(path)
     logger = ifcopenshell.validate.json_logger()
@@ -142,3 +179,11 @@ def _assertion(s: Mapping) -> dict:
 def _peak_mb() -> float:
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return round(rss / (1e6 if sys.platform == "darwin" else 1e3), 1)  # bytes on macOS, KB on Linux
+
+
+if __name__ == "__main__":
+    source, express, memory, target = sys.argv[1:]
+    child_settings = Settings(data_dir=Path(source).parent, db_url="", job_mem_mb=int(memory))
+    _limit_memory(child_settings.job_mem_mb)
+    child_payload = {"path": source, "express_rules": bool(int(express))}
+    Path(target).write_text(json.dumps(_worker(child_payload, child_settings)))

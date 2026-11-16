@@ -28,3 +28,24 @@ def ifc_path(fixture_dir):
 
 def load_expected(name: str) -> dict:
     return yaml.safe_load((EXPECTED_DIR / f"{name}.yaml").read_text())
+
+
+_CONFORMANCE: dict = {}
+
+
+@pytest.fixture(autouse=True)
+def _memo_conformance(monkeypatch):
+    """Speed only: audits in tests reuse one validator run per file content. tests/test_conformance.py
+    calls the adapter directly, and tests that patch schema_check.validate_file override this."""
+    from axiom import schema_check  # noqa: PLC0415
+    from axiom.extract import file_sha256  # noqa: PLC0415
+
+    real = schema_check.validate_file
+
+    def memo(path, **kw):
+        key = (file_sha256(path), tuple(sorted(kw.items())))
+        if key not in _CONFORMANCE:
+            _CONFORMANCE[key] = real(path, **kw)
+        return _CONFORMANCE[key]
+
+    monkeypatch.setattr(schema_check, "validate_file", memo)

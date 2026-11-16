@@ -6,6 +6,7 @@ from axiom.extract import extract
 from axiom.findings import CheckStatus, identity_key
 from axiom.rules import CheckResult, RuleMeta, Scope, builtin_rules, run_rules
 from axiom.rules.engine import is_subclass
+from axiom.score import load_config
 from tests.conftest import load_expected
 from tests.test_fixtures import FIXTURES
 
@@ -16,6 +17,8 @@ DEFECT_RULE = {"missing_material": "MAT-001", "no_geometry": "GEO-001", "unconta
 def findings_by_rule(output) -> dict[str, list]:
     got: dict[str, list] = defaultdict(list)
     for f in output.findings:
+        if f.status == "insufficient_data":  # explanations, not defects
+            continue
         got[f.rule_id].append(f.evidence["names"] if f.rule_id == "GEO-002" else f.element_name)
     return {k: sorted(v) for k, v in got.items()}
 
@@ -58,12 +61,12 @@ def test_rule_exception_becomes_error_not_crash(ifc_path):
     assert all(f.status == CheckStatus.ERROR and "bad rule" in f.message for f in out.findings)
 
 
-def test_containment_not_evaluated_when_model_has_no_storeys(ifc_path):
+def test_containment_is_insufficient_data_when_model_has_no_storeys(ifc_path):
     snap = extract(ifc_path("clean"))
     no_storeys = snap.model_copy(
         update={"spatial": tuple(n for n in snap.spatial if n.ifc_class != "IfcBuildingStorey")}
     )
-    assert run_rules(no_storeys, model_id=1).counts["SPA-001"] == {"not_evaluated": 16}
+    assert run_rules(no_storeys, model_id=1).counts["SPA-001"] == {"insufficient_data": 16}
 
 
 def test_aggregate_parent_with_geometric_children_passes_geometry(ifc_path):
@@ -162,12 +165,12 @@ def test_an_element_far_from_the_rest_of_the_model_is_flagged(ifc_path):
     assert "fail" not in out.counts["GEO-003"]
 
 
-def test_far_element_rule_is_not_evaluated_without_enough_placements(ifc_path):
+def test_far_element_rule_is_insufficient_data_without_enough_placements(ifc_path):
     snap = extract(ifc_path("clean"))
     snap = snap.model_copy(
         update={"elements": tuple(e.model_copy(update={"origin_m": None}) for e in snap.elements)}
     )
-    assert set(run_rules(snap, model_id=1).counts["GEO-003"]) == {"not_evaluated"}
+    assert set(run_rules(snap, model_id=1).counts["GEO-003"]) == {"insufficient_data"}
 
 
 def _edit(snap, name: str, **update):
@@ -179,10 +182,15 @@ def _edit(snap, name: str, **update):
 
 
 def test_an_axis_only_element_fails_the_body_representation_check(ifc_path):
-    snap = _edit(extract(ifc_path("clean")), "W1", representation_types=("Curve2D",))
+    snap = _edit(
+        extract(ifc_path("clean")),
+        "W1",
+        representation_types=("Curve2D",),
+        representation_identifiers=("Axis",),
+    )
     [f] = [f for f in run_rules(snap, model_id=1).findings if f.rule_id == "GEO-001"]
     assert (f.element_name, f.status, f.issue_key) == ("W1", CheckStatus.FAIL, "geometry:no_body")
-    assert f.actual == "Curve2D"
+    assert f.actual == "Axis"
 
 
 def test_an_element_whose_base_quantities_are_all_zero_fails(ifc_path):
@@ -207,3 +215,120 @@ def test_an_element_sharing_a_globalid_with_a_storey_is_a_duplicate(ifc_path):
     ]
     assert (f.status, f.issue_key, f.global_id) == (CheckStatus.FAIL, "guid:duplicate", storey.global_id)
     assert f.evidence["ifc_classes"] == ["IfcBuildingStorey", "IfcWall"]
+
+
+def test_all_zero_base_quantities_also_warn_as_a_separate_heuristic(ifc_path):
+    snap = extract(ifc_path("clean"))
+    c1 = next(e for e in snap.elements if e.name == "C1")
+    zeros = tuple(q.model_copy(update={"value": 0.0, "si_value": 0.0}) for q in c1.quantities)
+    out = run_rules(_edit(snap, "C1", quantities=zeros), model_id=1)
+    [old] = [f for f in out.findings if f.rule_id == "QTO-001"]
+    [warning] = [f for f in out.findings if f.rule_id == "QTO-003"]
+    assert (old.status, old.issue_key, old.rule_version) == (CheckStatus.FAIL, "qto:base_zero", "2")
+    assert (warning.status, warning.issue_key, warning.severity) == (
+        CheckStatus.WARNING,
+        "quantity:all_zero",
+        "medium",
+    )
+    assert warning.evidence["quantities"] == [
+        {"qto": q.qto, "name": q.name, "value": q.value, "unit": q.unit} for q in zeros
+    ]
+    for q in zeros:
+        assert f"{q.value} {q.unit}" in warning.actual
+        assert f"{q.value} {q.unit}" in warning.expected
+    [meta] = [r for r in out.rules if r.id == "QTO-003"]
+    assert (meta.version, meta.category, meta.dimension, meta.source.kind) == (
+        "1",
+        "quantity",
+        "quantity",
+        "heuristic",
+    )
+    assert meta.applies_to == next(r for r in out.rules if r.id == "QTO-001").applies_to
+    assert load_config().dimension_of(meta.id) == "property_completeness"
+
+
+@pytest.mark.parametrize(
+    ("values", "status"),
+    [
+        ([(0.0, "METRE"), (-1.23456789012345, "SQUARE_METRE")], "warning"),
+        ([(0.0, "METRE"), (0.0, "CUBIC_METRE")], "warning"),
+        ([(1e-12, "MILLIMETRE"), (0.0, "CUBIC_METRE")], "pass"),
+        ([(-1.0, "METRE"), (2.0, "SQUARE_METRE")], "pass"),
+        ([(0.0, "METRE"), (1.0, None), (1.0, "KILOGRAM")], "warning"),
+        ([], "not_applicable"),
+    ],
+)
+def test_quantity_heuristic_uses_only_dimensional_values(ifc_path, values, status):
+    snap = extract(ifc_path("clean"))
+    el = snap.elements[0]
+    quantities = tuple(
+        el.quantities[0].model_copy(update={"value": v, "si_value": v, "unit": unit}) for v, unit in values
+    )
+    snap = snap.model_copy(update={"elements": (el.model_copy(update={"quantities": quantities}),)})
+    out = run_rules(snap, model_id=1)
+    assert out.counts["QTO-003"] == {status: 1}
+    if status == "warning":
+        [finding] = [f for f in out.findings if f.rule_id == "QTO-003"]
+        dimensional = [q for q in quantities if q.unit not in (None, "KILOGRAM")]
+        assert finding.evidence["quantities"] == [
+            {"qto": q.qto, "name": q.name, "value": q.value, "unit": q.unit} for q in dimensional
+        ]
+        for q in dimensional:
+            assert f"{q.value} {q.unit}" in finding.actual
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"name": "Count", "unit": None},
+        {"name": "GrossWeight", "unit": "KILOGRAM"},
+        {"name": "Time", "unit": "SECOND"},
+        {"unit": None},
+        {"qto": "OtherQuantities"},
+        {"method": "geometry"},
+    ],
+)
+def test_quantity_heuristic_excludes_other_quantity_kinds_and_sources(ifc_path, update):
+    snap = extract(ifc_path("clean"))
+    el = snap.elements[0]
+    q = el.quantities[0].model_copy(update={"value": 0.0, "si_value": 0.0, **update})
+    snap = snap.model_copy(update={"elements": (el.model_copy(update={"quantities": (q,)}),)})
+    assert run_rules(snap, model_id=1).counts["QTO-003"] == {"not_applicable": 1}
+
+
+@pytest.mark.parametrize(
+    ("update", "status"),
+    [
+        ({"has_representation": False}, "not_applicable"),
+        ({"representation_identifiers": ("Axis",)}, "not_applicable"),
+        ({"representation_identifiers": None}, "insufficient_data"),
+        ({"ifc_class": "IfcBuildingElementProxy"}, "not_applicable"),
+    ],
+)
+def test_quantity_heuristic_needs_an_eligible_element_with_a_body(ifc_path, update, status):
+    snap = extract(ifc_path("clean"))
+    el = snap.elements[0]
+    zeros = tuple(q.model_copy(update={"value": 0.0, "si_value": 0.0}) for q in el.quantities)
+    el = el.model_copy(update={"quantities": zeros, **update})
+    out = run_rules(snap.model_copy(update={"elements": (el,)}), model_id=1)
+    assert out.counts["QTO-003"] == {status: 1}
+    if status == "insufficient_data":
+        [f] = [f for f in out.findings if f.rule_id == "QTO-003"]
+        assert f.evidence["missing_inputs"] == ["IfcShapeRepresentation.RepresentationIdentifier"]
+
+
+@pytest.mark.parametrize(
+    ("field", "issue_key"),
+    [("name", "storey:duplicate_name"), ("elevation_m", "storey:duplicate_elevation")],
+)
+def test_duplicate_storey_names_and_elevations_fail(ifc_path, field, issue_key):
+    snap = extract(ifc_path("clean"))
+    first, second = [s for s in snap.spatial if s.ifc_class == "IfcBuildingStorey"]
+    duplicate = second.model_copy(update={field: getattr(first, field)})
+    snap = snap.model_copy(update={"spatial": tuple(duplicate if s is second else s for s in snap.spatial)})
+    out = run_rules(snap, model_id=1)
+    findings = [f for f in out.findings if f.rule_id == "SPA-002"]
+    assert out.counts["SPA-002"] == {"fail": 2}
+    assert {f.issue_key for f in findings} == {issue_key}
+    assert {f.status for f in findings} == {CheckStatus.FAIL}
+    assert {f.evidence["global_id"] for f in findings} == {first.global_id, second.global_id}

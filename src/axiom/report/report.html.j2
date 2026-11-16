@@ -37,10 +37,24 @@
     {% elif x.code == "score_not_evaluated" %}{{ _("The MHI was not computed, so the delivery cannot be accepted.") }}
     {% elif x.code == "coverage_below_minimum" %}{{ _("Only {coverage}% of checks reached a verdict (minimum {minimum}%), so the delivery cannot be accepted.", coverage="%.0f" | format(x.coverage), minimum="%.0f" | format(x.minimum)) }}
     {% elif x.code == "open_findings" %}{{ _("{n} findings remain open.", n=x.n) }}
-    {% elif x.code == "waived" %}{{ _("{n} findings were accepted as they are by the reviewer.", n=x.n) }}{% endif %}</li>
+    {% elif x.code == "waived" %}{{ _("{n} findings were accepted as they are by the reviewer.", n=x.n) }}
+    {% elif x.code == "required_checks_incomplete" %}{{ _("{n} required checks are unresolved: {rules}.", n=x.n, rules=x.rule_ids | join(", ")) }}
+    {% elif x.code == "rerun_required" %}{{ _("Legacy audit — rerun required") }}{% endif %}</li>
   {% endfor %}
   </ul>
   <p class="muted">{{ _("Gate policy: minimum MHI {minimum}; blocking severity {severity}; requirements file required: {ids}.", minimum="%.0f" | format(gate.policy.min_score), severity=tok(gate.policy.block_severity), ids=_("yes") if gate.policy.require_ids else _("no")) }} {{ _("The decision concerns the information in the model file. It is not a structural or safety assessment.") }}</p>
+</section>
+
+<section>
+  <h2>{{ _("Check completeness") }}</h2>
+  {% if r.get("completeness") is none %}
+  <div class="banner">{{ _("Legacy audit — rerun required") }}</div>
+  {% elif r.completeness.complete %}
+  <p>{{ _("Required checks complete") }}</p>
+  {% else %}
+  <div class="banner">{{ _("Unresolved rules: {rules}", rules=r.completeness.unresolved_rule_ids | join(", ")) }}</div>
+  {% endif %}
+  {% if r.get("evidence_manifest_sha256") %}<p class="mono">{{ _("Evidence manifest SHA-256") }}: {{ r.evidence_manifest_sha256 }}</p>{% endif %}
 </section>
 
 <section>
@@ -48,18 +62,38 @@
   {% if mhi.blocked %}<div class="banner">{{ _("Score withheld: blocking findings ({ids}) must be fixed first.", ids=mhi.blocking | join(", ")) }}</div>{% endif %}
   <div class="kpis">
     <div class="kpi"><b>{{ "—" if mhi.score is none else "%.1f" | format(mhi.score) }}</b>MHI (0–100)</div>
-    <div class="kpi"><b>{{ "%.0f" | format(mhi.coverage) }}%</b>{{ _("checks evaluated") }}</div>
+    <div class="kpi"><b>{{ "—" if mhi.coverage is none else "%.0f%%" | format(mhi.coverage) }}</b>{{ _("checks evaluated") }}</div>
     <div class="kpi"><b>{{ r.findings | length }}</b>{{ _("findings") }}</div>
   </div>
   <table>
-    <thead><tr><th>{{ _("Dimension") }}</th><th class="num">{{ _("Score") }}</th><th class="num">{{ _("Weight") }}</th><th class="num">{{ _("Passed") }}</th><th class="num">{{ _("Failed") }}</th><th class="num">{{ _("Not evaluated") }}</th></tr></thead>
+    <thead><tr><th>{{ _("Dimension") }}</th><th class="num">{{ _("Score") }}</th><th class="num">{{ _("Weight") }}</th><th class="num">{{ _("Passed") }}</th><th class="num">{{ _("Failed") }}</th><th class="num">{{ _("Not checked") }}</th><th class="num">{{ _("Unavailable input") }}</th><th class="num">{{ _("Execution error") }}</th></tr></thead>
     <tbody>
     {% for name, d in mhi.dimensions.items() %}
-      <tr><td>{{ tok(name) }}</td><td class="num">{{ "—" if d.score is none else "%.1f" | format(d.score) }}</td><td class="num">{{ d.effective_weight }}</td><td class="num">{{ d.passed }}</td><td class="num">{{ d.failed }}</td><td class="num">{{ d.not_evaluated }}</td></tr>
+      <tr><td>{{ tok(name) }}</td><td class="num">{{ "—" if d.score is none else "%.1f" | format(d.score) }}</td><td class="num">{{ d.effective_weight }}</td><td class="num">{{ d.passed }}</td><td class="num">{{ d.failed }}</td><td class="num">{{ d.not_evaluated }}</td><td class="num">{{ d.insufficient_data | default("—") }}</td><td class="num">{{ d.errors }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
   <p class="muted">{{ _("The MHI measures information completeness and consistency of the model file. It is not a structural or safety assessment.") }}</p>
+</section>
+
+<section>
+  <h2>{{ _("Rule provenance") }}</h2>
+  <table>
+    <thead><tr><th>{{ _("Rule") }}</th><th>{{ _("Rule source") }}</th><th>{{ _("Required inputs") }}</th></tr></thead>
+    <tbody>
+    {% set kinds = {"ifc_spec": _("IFC specification"), "ids": _("IDS requirement"), "project_rule": _("Project rule"), "heuristic": _("Heuristic")} %}
+    {% for rule in r.rules %}{% set source = rule.get("source") %}
+      <tr><td>{{ rule.id }} <span class="muted">v{{ rule.version }}</span></td>
+        <td>{% if source and source.kind != "unknown" %}
+          {{ kinds.get(source.kind, source.kind) }} · {{ source.reference or _("Source reference unavailable") }}
+          {% if source.edition %} · {{ _("Edition") }}: {{ source.edition }}{% endif %}
+          {% if source.clause %} · {{ _("Clause") }}: {{ source.clause }}{% endif %}
+          {% if source.uri %} · {{ source.uri }}{% endif %}
+        {% else %}{{ _("Source not recorded for this audit") }}{% endif %}</td>
+        <td>{{ rule.required_inputs | join(", ") if "required_inputs" in rule else _("Not recorded") }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
 </section>
 
 <section>
@@ -71,7 +105,8 @@
     {% for f in r.findings %}
       <tr><td class="sev-{{ f.severity }}">{{ tok(f.severity) }}</td><td>{{ tok(f.status) }}</td><td>{{ f.rule_id }} <span class="muted">v{{ f.rule_version }}</span></td>
           <td>{{ f.element_name or "—" }} <span class="muted">{{ f.ifc_class or _("model") }}</span><br><span class="mono">{{ f.global_id or "" }}</span></td>
-          <td>{{ f.expected or "—" }}</td><td>{{ f.actual or "—" }}</td></tr>
+          <td>{{ f.expected or "—" }}</td><td>{{ f.actual or "—" }}
+          {% if f.status == "insufficient_data" %}<div>{{ _("Missing inputs") }}: {{ f.evidence.get("missing_inputs", []) | join(", ") }}</div>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

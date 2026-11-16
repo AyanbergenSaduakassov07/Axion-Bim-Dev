@@ -11,8 +11,8 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-Lang = Literal["en", "ru"]
-LANGS: tuple[str, ...] = ("en", "ru")
+Lang = Literal["en", "ru", "kk"]
+LANGS: tuple[str, ...] = ("en", "ru", "kk")
 
 _C = r"(Ifc\w+)"
 # (pattern, Russian template using \1, \2 ...); patterns are matched against the whole text
@@ -55,6 +55,33 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 )
 
 RU: dict[str, str] = {
+    "Rule provenance": "Происхождение правил",
+    "Rule source": "Источник правила",
+    "Required inputs": "Необходимые входные данные",
+    "IFC specification": "Спецификация IFC",
+    "IDS requirement": "Требование IDS",
+    "Project rule": "Правило проекта",
+    "Heuristic": "Эвристика",
+    "Edition": "Редакция",
+    "Clause": "Пункт",
+    "Source reference unavailable": "Ссылка на источник отсутствует",
+    "Source not recorded for this audit": "Источник не сохранён для этой проверки",
+    "Not recorded": "Не сохранено",
+    "Check completeness": "Полнота проверки",
+    "Required checks complete": "Обязательные проверки завершены",
+    "Unresolved rules: {rules}": "Правила без результата: {rules}",
+    "Legacy audit — rerun required": "Старая проверка — требуется повторный запуск",
+    "{n} required checks are unresolved: {rules}.": "Обязательных проверок без результата: {n}; правила: {rules}.",
+    "Missing inputs": "Недостающие входные данные",
+    "Evidence manifest SHA-256": "SHA-256 манифеста свидетельств",
+    "Not checked": "Не проверено",
+    "Unavailable input": "Недоступны входные данные",
+    "Execution error": "Ошибка выполнения",
+    "not checked": "не проверено",
+    "unavailable input": "недоступны входные данные",
+    "execution error": "ошибка выполнения",
+    "rule unresolved in head": "правило без результата в новой ревизии",
+    "rule unresolved in base": "правило без результата в базовой ревизии",
     # rule texts
     "none": "нет",
     "container none": "контейнер отсутствует",
@@ -157,11 +184,47 @@ RU: dict[str, str] = {
 }  # fmt: skip
 
 
+# Remaining backend texts use the existing Russian translations.
+KK: dict[str, str] = {
+    "Rule provenance": "Ережелердің шығу тегі",
+    "Rule source": "Ереже көзі",
+    "Required inputs": "Қажетті бастапқы деректер",
+    "IFC specification": "IFC спецификациясы",
+    "IDS requirement": "IDS талабы",
+    "Project rule": "Жоба ережесі",
+    "Heuristic": "Эвристика",
+    "Edition": "Басылым",
+    "Clause": "Тармақ",
+    "Source reference unavailable": "Дереккөз сілтемесі жоқ",
+    "Source not recorded for this audit": "Бұл тексеру үшін дереккөз сақталмаған",
+    "Not recorded": "Сақталмаған",
+    "Check completeness": "Тексерудің толықтығы",
+    "Required checks complete": "Міндетті тексерулер аяқталды",
+    "Unresolved rules: {rules}": "Нәтижесі анықталмаған ережелер: {rules}",
+    "Legacy audit — rerun required": "Бұрынғы тексеру — қайта іске қосу қажет",
+    "{n} required checks are unresolved: {rules}.": "Нәтижесі анықталмаған міндетті тексерулер: {n}; ережелер: {rules}.",
+    "Missing inputs": "Жетіспейтін кіріс деректер",
+    "Evidence manifest SHA-256": "Дәлелдер манифесінің SHA-256 мәні",
+    "Not checked": "Тексерілмеді",
+    "Unavailable input": "Кіріс деректер қолжетімсіз",
+    "Execution error": "Орындау қатесі",
+    "not checked": "тексерілмеді",
+    "unavailable input": "кіріс деректер қолжетімсіз",
+    "execution error": "орындау қатесі",
+    "rule unresolved in head": "жаңа ревизияда ереже нәтижесі анықталмаған",
+    "rule unresolved in base": "базалық ревизияда ереже нәтижесі анықталмаған",
+    "pass": "өтті",
+    "fail": "өтпеді",
+    "warning": "ескерту",
+    "not applicable": "қолданылмайды",
+}
+
+
 def tr(lang: str, text: str | None, **vars: object) -> str | None:
     """Translate `text` for display; `{name}` placeholders are filled from `vars` in either language."""
     if text is None:
         return None
-    out = _ru(text) if lang == "ru" else text
+    out = KK.get(text, _ru(text)) if lang == "kk" else _ru(text) if lang == "ru" else text
     return out.format(**vars) if vars else out
 
 
@@ -177,10 +240,15 @@ def _ru(text: str) -> str:
 
 def token(lang: str, value: str | None) -> str | None:
     """A machine token for display: `not_evaluated` -> "не проверено"."""
-    return None if value is None else tr(lang, value.replace("_", " "))
+    labels = {
+        "not_evaluated": "not checked",
+        "insufficient_data": "unavailable input",
+        "error": "execution error",
+    }
+    return None if value is None else tr(lang, labels.get(value, value.replace("_", " ")))
 
 
 def localize_finding(finding: dict, lang: str) -> dict:
-    if lang != "ru":
+    if lang not in ("ru", "kk"):
         return finding
     return {**finding, **{k: tr(lang, finding.get(k)) for k in ("message", "expected", "actual")}}

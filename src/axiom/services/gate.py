@@ -43,6 +43,7 @@ def for_audit(conn: Connection, audit) -> dict:
         ids_checked=ids_checked,
         coverage=mhi["coverage"],
         policy=policy,
+        completeness=summary["completeness"],
     )
     return {**result, "policy": asdict(policy), "stage": rev.stage}
 

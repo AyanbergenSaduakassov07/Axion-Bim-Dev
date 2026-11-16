@@ -51,6 +51,7 @@ class Element(Frozen):
     parent_global_id: str | None  # aggregate parent
     has_representation: bool
     representation_types: tuple[str, ...]
+    representation_identifiers: tuple[str, ...] | None = None  # None: legacy unknown; (): recorded, none
     properties: tuple[PropertyValue, ...]
     quantities: tuple[Quantity, ...]
     materials: tuple[MaterialRef, ...]

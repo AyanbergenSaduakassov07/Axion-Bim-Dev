@@ -112,6 +112,7 @@ elements = Table(
     Column("parent_global_id", String(22)),
     Column("has_geometry", Boolean, nullable=False),
     Column("representation_types", String, nullable=False),  # comma-joined, e.g. "SweptSolid,Axis"
+    Column("representation_identifiers", String),  # comma-joined; NULL: legacy unknown; "": none
     Column("origin_x", Float),  # world placement origin, metres (NULL: no placement / pre-0005)
     Column("origin_y", Float),
     Column("origin_z", Float),
@@ -186,7 +187,7 @@ findings = Table(
     Column("identity_key", String(40), nullable=False, index=True),
     Column("rule_id", String, nullable=False),
     Column("rule_version", String, nullable=False),
-    Column("status", String(16), nullable=False),
+    Column("status", String(24), nullable=False),
     Column("severity", String(8), nullable=False),
     Column("category", String, nullable=False),
     Column("dimension", String, nullable=False),

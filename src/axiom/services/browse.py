@@ -125,13 +125,19 @@ def _audit_row(r: Row) -> dict:
         "score": mhi["score"],
         "coverage": mhi["coverage"],
         "blocked": mhi["blocked"],
+        "completeness": r.summary_json.get("completeness"),
+        "evidence_manifest_sha256": (r.summary_json.get("evidence_manifest") or {}).get("sha256"),
     }
 
 
 def audit_summary(engine: Engine, audit_run_id: int) -> dict:
     with engine.connect() as conn:
         _found(repo.get_audit(conn, audit_run_id), "audit", audit_run_id)
-        return audit_repo.load_audit_summary(conn, audit_run_id)
+        summary = audit_repo.load_audit_summary(conn, audit_run_id)
+        return {
+            **summary,
+            "evidence_manifest_sha256": (summary["evidence_manifest"] or {}).get("sha256"),
+        }
 
 
 TEXTS = {"message", "expected", "actual"}
