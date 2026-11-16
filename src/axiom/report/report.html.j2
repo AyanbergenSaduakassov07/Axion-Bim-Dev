@@ -62,7 +62,7 @@
   {% if mhi.blocked %}<div class="banner">{{ _("Score withheld: blocking findings ({ids}) must be fixed first.", ids=mhi.blocking | join(", ")) }}</div>{% endif %}
   <div class="kpis">
     <div class="kpi"><b>{{ "—" if mhi.score is none else "%.1f" | format(mhi.score) }}</b>MHI (0–100)</div>
-    <div class="kpi"><b>{{ "%.0f" | format(mhi.coverage) }}%</b>{{ _("checks evaluated") }}</div>
+    <div class="kpi"><b>{{ "—" if mhi.coverage is none else "%.0f%%" | format(mhi.coverage) }}</b>{{ _("checks evaluated") }}</div>
     <div class="kpi"><b>{{ r.findings | length }}</b>{{ _("findings") }}</div>
   </div>
   <table>
@@ -74,6 +74,26 @@
     </tbody>
   </table>
   <p class="muted">{{ _("The MHI measures information completeness and consistency of the model file. It is not a structural or safety assessment.") }}</p>
+</section>
+
+<section>
+  <h2>{{ _("Rule provenance") }}</h2>
+  <table>
+    <thead><tr><th>{{ _("Rule") }}</th><th>{{ _("Rule source") }}</th><th>{{ _("Required inputs") }}</th></tr></thead>
+    <tbody>
+    {% set kinds = {"ifc_spec": _("IFC specification"), "ids": _("IDS requirement"), "project_rule": _("Project rule"), "heuristic": _("Heuristic")} %}
+    {% for rule in r.rules %}{% set source = rule.get("source") %}
+      <tr><td>{{ rule.id }} <span class="muted">v{{ rule.version }}</span></td>
+        <td>{% if source and source.kind != "unknown" %}
+          {{ kinds.get(source.kind, source.kind) }} · {{ source.reference or _("Source reference unavailable") }}
+          {% if source.edition %} · {{ _("Edition") }}: {{ source.edition }}{% endif %}
+          {% if source.clause %} · {{ _("Clause") }}: {{ source.clause }}{% endif %}
+          {% if source.uri %} · {{ source.uri }}{% endif %}
+        {% else %}{{ _("Source not recorded for this audit") }}{% endif %}</td>
+        <td>{{ rule.required_inputs | join(", ") if "required_inputs" in rule else _("Not recorded") }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
 </section>
 
 <section>
