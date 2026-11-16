@@ -647,8 +647,16 @@
       "dimension": "identity",
       "id": "IFC-SCHEMA",
       "name": "File conforms to the IFC schema",
+      "required_inputs": [],
       "scope": "model",
       "severity": "medium",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "unknown",
+        "reference": null,
+        "uri": null
+      },
       "version": "0.9.0.post1"
     }
   ]
