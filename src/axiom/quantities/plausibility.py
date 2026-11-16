@@ -18,7 +18,7 @@ VOLUME_NAMES = ("NetVolume", "GrossVolume")  # geometry has openings cut: compar
 
 META = RuleMeta(
     id="QTO-002",
-    version="2",
+    version="3",
     name="Declared volume matches geometry",
     category="quantity",
     severity="medium",
@@ -46,7 +46,12 @@ def _check(el: Element, geo: float | None) -> CheckResult:
     if q is None:
         return CheckResult(CheckStatus.NOT_APPLICABLE)
     if geo is None or geo < MIN_GEOMETRY_M3:
-        return CheckResult(CheckStatus.NOT_EVALUATED, "volume:no_geometry")
+        return CheckResult(
+            CheckStatus.INSUFFICIENT_DATA,
+            "volume:no_geometry",
+            message="A measurable geometry volume is required to compare declared volume.",
+            evidence={"missing_inputs": ["geometry volume"], "geometry_m3": geo},
+        )
     ratio = q.si_value / geo
     if 1 / RATIO_LIMIT <= ratio <= RATIO_LIMIT:
         return CheckResult(CheckStatus.PASS)

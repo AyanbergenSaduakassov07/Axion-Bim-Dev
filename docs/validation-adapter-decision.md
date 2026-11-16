@@ -6,7 +6,9 @@ Date: 2026-11-16 · Status: adapter chosen and built (`src/axiom/conformance.py`
 
 Use the already-pinned `ifcopenshell.validate` (ifcopenshell==0.9.0.post1, LGPL-3.0-or-later, an existing dependency) in a spawned, time-limited worker. Run the schema layer and EXPRESS rules by default. Do not use `simple_spf` as a layer. Do not run buildingSMART Gherkin rules in P15.
 
-`validate_file(path, *, timeout_s, express_rules=True) -> ConformanceResult`. The worker reuses `jobs.runner._execute` (spawn, pipe, kill on timeout, crash → error, RLIMIT_AS where the OS supports it).
+`validate_file(path, *, timeout_s, express_rules=True) -> ConformanceResult`. Direct calls reuse `jobs.runner._execute`. Inside a daemonic job, a supervised subprocess enforces the same validator timeout and memory limit, using a temporary JSON result file to isolate native stdout. Timeout kills and waits for the validator; a crash produces an error. RLIMIT_AS applies where the OS supports it.
+
+The adapter retains at most 500 assertion examples. A truncated result adds a model-level `insufficient_data` finding alongside the known failures: completeness remains false and omitted defects cannot be reported as resolved.
 
 ## What a result claims
 
