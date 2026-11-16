@@ -433,3 +433,9 @@ Goal: issues found in Axiom reach the designer inside Revit, and the fixed model
 
 Verified on `Ifc4_Revit_ARC.ifc`: both exports are valid against the buildingSMART XSDs (all 404 topic
 files), and every viewpoint carries the ElementId. Not yet opened in Revit itself. Workflow: `docs/revit.md`.
+
+## D-51 · Structra → Axiom bridge check; slab export fix (2026-11-16)
+Decision: treat "Structra output audits without high/medium findings" as a cross-product acceptance check. Structra's IFC exporter now writes `Qto_SlabBaseQuantities` (Depth, GrossArea, GrossVolume from the model outline) and an unconfirmed-named material layer set per slab thickness.
+Reason: auditing a Structra IFC with `axiom audit` raised MAT-001 ×3 (high) and QTO-001 ×3 (medium) on slabs; after the fix both pass 100% (3/3, 27/27).
+Rejected: relaxing MAT-001/QTO-001 for slabs (hides a real deficiency); inventing a concrete grade (fabrication).
+
