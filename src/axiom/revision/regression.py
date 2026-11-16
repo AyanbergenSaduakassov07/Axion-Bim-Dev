@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from axiom.findings import Finding
 from axiom.revision.diff import DiffResult
 
+UNRESOLVED = frozenset({"error", "not_evaluated", "insufficient_data"})  # no verdict: not an issue (P15)
+
 
 @dataclass(frozen=True)
 class FindingEvent:
@@ -34,8 +36,12 @@ def classify(
     events may come from the rule, not the model, so they are uncertain."""
     changed_rules = set(version_changed)
     base_rules, head_rules = evaluated or (None, None)
-    prev = {f.identity_key: f for f in history[-1]} if history else {}
-    earlier = {f.identity_key for h in history[:-1] for f in h}
+    current = list(current)
+    last = list(history[-1]) if history else []
+    prev = {f.identity_key: f for f in last if f.status not in UNRESOLVED}
+    earlier = {f.identity_key for h in history[:-1] for f in h if f.status not in UNRESOLVED}
+    head_unresolved = _unresolved(current)
+    base_unresolved = _unresolved(last)
     removed = {c.global_id for c in d.changes if c.kind == "removed"} if d else set()
 
     def uncertain(f: Finding) -> bool:
@@ -43,12 +49,15 @@ def classify(
 
     events: list[FindingEvent] = []
     seen: set[str] = set()
-    for f in current:
+    for f in (f for f in current if f.status not in UNRESOLVED):
         seen.add(f.identity_key)
         if uncertain(f):
             kind = "uncertain"
         elif base_rules is not None and f.rule_id not in base_rules:
             events.append(_event("uncertain", f, "rule_not_evaluated_in_base"))
+            continue
+        elif f.identity_key not in prev and _blocked(f, base_unresolved):
+            events.append(_event("uncertain", f, "rule_unresolved_in_base"))
             continue
         elif (p := prev.get(f.identity_key)) is not None:
             same = (p.status, p.severity, p.actual, p.evidence) == (
@@ -67,6 +76,8 @@ def classify(
     for key, p in prev.items():
         if key not in seen and head_rules is not None and p.rule_id not in head_rules:
             events.append(_event("uncertain", p, "rule_not_evaluated_in_head"))
+        elif key not in seen and _blocked(p, head_unresolved):
+            events.append(_event("uncertain", p, "rule_unresolved_in_head"))
         elif (
             key not in seen and p.rule_id in changed_rules and p.global_id not in removed and not uncertain(p)
         ):
@@ -75,6 +86,15 @@ def classify(
             note = "element_removed" if p.global_id in removed else None
             events.append(_event("uncertain" if uncertain(p) else "resolved", p, note))
     return tuple(events)
+
+
+def _unresolved(findings: Iterable[Finding]) -> set[tuple[str, str | None]]:
+    return {(f.rule_id, f.global_id) for f in findings if f.status in UNRESOLVED}
+
+
+def _blocked(f: Finding, unresolved: set[tuple[str, str | None]]) -> bool:
+    """Same rule had no verdict on this element, or on the whole model (global_id None)."""
+    return (f.rule_id, None) in unresolved or (f.rule_id, f.global_id) in unresolved
 
 
 def _event(kind: str, f: Finding, note: str | None = None) -> FindingEvent:

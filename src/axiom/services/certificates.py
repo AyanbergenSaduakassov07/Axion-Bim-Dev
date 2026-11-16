@@ -37,6 +37,8 @@ def _payload(conn: Connection, audit, issued_by: str) -> dict:
         "ids_hash": repro["ids_hash"],
         "engine_version": repro["engine_version"],
         "scoring_config": repro["scoring_config"],
+        "completeness": summary["completeness"],
+        "evidence_manifest_sha256": (summary.get("evidence_manifest") or {}).get("sha256"),
         "audited_at": repro["created_at"],
         "issued_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "issued_by": issued_by,

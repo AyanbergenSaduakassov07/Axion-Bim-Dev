@@ -36,8 +36,11 @@ def decide(
     ids_checked: bool,
     coverage: float | None,
     policy: GatePolicy,
+    completeness: dict | None,
 ) -> dict:
-    """`findings` are (severity, status, identity_key); `waived` are keys the reviewer took as they are."""
+    """`findings` are (severity, status, identity_key); `waived` are keys the reviewer took as they are.
+    `completeness` is the audit's frozen rule completeness (P15); None = legacy audit, rerun required.
+    A waiver covers a raised finding only, never a check that did not reach a verdict."""
     raised = [f for f in findings if f[1] in OPEN_STATUSES]
     open_ = [f for f in raised if f[2] not in waived]
     limit = _RANK[policy.block_severity]
@@ -45,6 +48,7 @@ def decide(
     below = score is not None and score < policy.min_score
     unchecked = policy.require_ids and not ids_checked
     thin = coverage is None or coverage < MIN_COVERAGE
+    unresolved = None if completeness is None else completeness["unresolved_rule_ids"]
 
     reasons: list[dict] = []
     if blocking:
@@ -57,6 +61,10 @@ def decide(
         reasons.append({"code": "score_not_evaluated"})
     elif thin:
         reasons.append({"code": "coverage_below_minimum", "coverage": coverage, "minimum": MIN_COVERAGE})
+    if unresolved is None:
+        reasons.append({"code": "rerun_required"})
+    elif unresolved:
+        reasons.append({"code": "required_checks_incomplete", "n": len(unresolved), "rule_ids": unresolved})
     if open_:
         reasons.append({"code": "open_findings", "n": len(open_)})
     if len(raised) > len(open_):
@@ -64,7 +72,7 @@ def decide(
 
     if blocking or below:
         decision = "rejected"
-    elif unchecked or score is None or thin:
+    elif unchecked or score is None or thin or unresolved is None or unresolved:
         decision = "undecided"
     else:
         decision = "accepted_with_comments" if raised else "accepted"  # a waiver is still a comment

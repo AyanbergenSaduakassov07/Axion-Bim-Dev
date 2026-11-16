@@ -3,6 +3,7 @@
 from axiom.score.gate import MIN_COVERAGE, GatePolicy, decide, ids_evaluated
 from tests.test_api import IDS, V1, _model, _upload, client  # noqa: F401 - client is a fixture
 
+COMPLETE = {"complete": True, "unresolved_rule_ids": []}
 POLICY = GatePolicy(min_score=80.0, block_severity="high", require_ids=True)
 F = [("high", "fail", "k1"), ("low", "fail", "k2"), ("medium", "warning", "k3"), ("high", "pass", "k4")]
 
@@ -12,40 +13,46 @@ def _codes(g: dict) -> list[str]:
 
 
 def test_blocking_finding_rejects_and_a_waiver_lifts_it():
-    g = decide(90.0, F, waived=set(), ids_checked=True, coverage=100.0, policy=POLICY)
+    g = decide(90.0, F, waived=set(), ids_checked=True, coverage=100.0, policy=POLICY, completeness=COMPLETE)
     assert g["decision"] == "rejected" and g["reasons"][0] == {"code": "blocking_findings", "n": 1}
-    g = decide(90.0, F, waived={"k1"}, ids_checked=True, coverage=100.0, policy=POLICY)
+    g = decide(90.0, F, waived={"k1"}, ids_checked=True, coverage=100.0, policy=POLICY, completeness=COMPLETE)
     assert g["decision"] == "accepted_with_comments"
     assert {"code": "open_findings", "n": 2} in g["reasons"] and {"code": "waived", "n": 1} in g["reasons"]
 
 
 def test_score_below_minimum_rejects():
-    g = decide(79.9, [], waived=set(), ids_checked=True, coverage=100.0, policy=POLICY)
+    g = decide(79.9, [], waived=set(), ids_checked=True, coverage=100.0, policy=POLICY, completeness=COMPLETE)
     assert g["decision"] == "rejected"
     assert g["reasons"] == [{"code": "score_below_minimum", "score": 79.9, "minimum": 80.0}]
 
 
 def test_never_accepted_when_the_requirements_or_the_score_were_not_evaluated():
     assert (
-        decide(95.0, [], waived=set(), ids_checked=False, coverage=100.0, policy=POLICY)["decision"]
+        decide(
+            95.0, [], waived=set(), ids_checked=False, coverage=100.0, policy=POLICY, completeness=COMPLETE
+        )["decision"]
         == "undecided"
     )
-    assert _codes(decide(None, [], waived=set(), ids_checked=True, coverage=100.0, policy=POLICY)) == [
-        "score_not_evaluated"
-    ]
+    assert _codes(
+        decide(None, [], waived=set(), ids_checked=True, coverage=100.0, policy=POLICY, completeness=COMPLETE)
+    ) == ["score_not_evaluated"]
     relaxed = GatePolicy(min_score=80.0, block_severity="high", require_ids=False)
     assert (
-        decide(95.0, [], waived=set(), ids_checked=False, coverage=100.0, policy=relaxed)["decision"]
+        decide(
+            95.0, [], waived=set(), ids_checked=False, coverage=100.0, policy=relaxed, completeness=COMPLETE
+        )["decision"]
         == "accepted"
     )
 
 
 def test_never_accepted_when_too_little_was_evaluated():
-    g = decide(100.0, [], waived=set(), ids_checked=True, coverage=5.0, policy=POLICY)
+    g = decide(100.0, [], waived=set(), ids_checked=True, coverage=5.0, policy=POLICY, completeness=COMPLETE)
     assert g["decision"] == "undecided"
     assert g["reasons"] == [{"code": "coverage_below_minimum", "coverage": 5.0, "minimum": MIN_COVERAGE}]
     assert (
-        decide(100.0, [], waived=set(), ids_checked=True, coverage=None, policy=POLICY)["decision"]
+        decide(
+            100.0, [], waived=set(), ids_checked=True, coverage=None, policy=POLICY, completeness=COMPLETE
+        )["decision"]
         == "undecided"
     )
 
