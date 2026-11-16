@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from sqlalchemy import Connection, Row, func, insert, select
+from sqlalchemy import Connection, Row, func, insert, select, update
 
 from axiom.extract.snapshot import (
     ClassificationRef,
@@ -34,6 +34,23 @@ CHILD_TABLES = (property_values, quantities, material_assocs, classifications)
 def find_by_hash(conn: Connection, model_id: int, sha256: str) -> Row | None:
     q = select(revisions).where(revisions.c.model_id == model_id, revisions.c.file_sha256 == sha256)
     return conn.execute(q).first()
+
+
+def lacks_representation_identifiers(conn: Connection, revision_id: int) -> bool:
+    """Ingested before migration 0014: identifiers unknown (NULL), not absent ("")."""
+    q = select(elements.c.id).where(
+        elements.c.revision_id == revision_id, elements.c.representation_identifiers.is_(None)
+    )
+    return conn.execute(q.limit(1)).first() is not None
+
+
+def backfill_representation_identifiers(conn: Connection, revision_id: int, els: tuple[Element, ...]) -> None:
+    for e in els:
+        conn.execute(
+            update(elements)
+            .where(elements.c.revision_id == revision_id, elements.c.global_id == e.global_id)
+            .values(representation_identifiers=_element_row(revision_id, e)["representation_identifiers"])
+        )
 
 
 def insert_snapshot(conn: Connection, model_id: int, snap: Snapshot, status: str = "extracted") -> Row:

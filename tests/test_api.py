@@ -46,6 +46,13 @@ def _upload(c: TestClient, model_id: int, path: Path, ids_hash: str | None = Non
     return _wait(c, r.json()["job_id"])
 
 
+def _assert_conformance_reaches_api(c, audit_id: int) -> None:
+    """P15 Task 4: the validator record reaches the audit API and the evidence manifest."""
+    audit = c.get(f"{V1}/audits/{audit_id}").json()
+    assert audit["conformance"]["status"] == "completed"
+    assert audit["evidence_manifest"]["conformance"]["layers_checked"] == ["schema", "express_rules"]
+
+
 def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_path):
     c = client
     model_id = _model(c)
@@ -71,9 +78,7 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     assert all(f["rule_id"] == "IDS:STR-WALL" for f in walls)
     mhi = c.get(f"{V1}/audits/{audit_id}/health-index").json()
     assert 0 <= mhi["score"] <= 100
-    audit = c.get(f"{V1}/audits/{audit_id}").json()
-    assert audit["conformance"]["status"] == "completed"  # P15 Task 4 record reaches the API
-    assert audit["evidence_manifest"]["conformance"]["layers_checked"] == ["schema", "express_rules"]
+    _assert_conformance_reaches_api(c, audit_id)
 
     comparison_id = j2["result"]["comparison_id"]
     expected = load_expected("revisions")["rev1_rev2"]

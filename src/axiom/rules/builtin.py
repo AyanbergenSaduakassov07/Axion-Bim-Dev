@@ -224,6 +224,7 @@ def spa_001(el: Element, ctx: ModelContext) -> CheckResult:
 def _insufficient(issue_key: str, missing: str, message: str, **evidence: object) -> CheckResult:
     """A prerequisite to evaluate the check is absent: not a pass, not a fail."""
     return CheckResult(CheckStatus.INSUFFICIENT_DATA, issue_key, message=message,
+                       expected=f"{missing} present", actual="absent",
                        evidence={**evidence, "missing_inputs": [missing]})  # fmt: skip
 
 

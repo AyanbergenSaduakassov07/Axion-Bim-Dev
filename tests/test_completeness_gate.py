@@ -143,3 +143,20 @@ def test_proven_pass_still_resolves():
 
 def test_unresolved_rows_produce_no_events_of_their_own():
     assert classify([_f("k2", "insufficient_data")], [[_f("k2", "insufficient_data")]]) == ()
+
+
+def test_fail_whose_element_became_not_evaluated_is_uncertain_not_resolved():
+    # not_evaluated rows are counted but never stored, so only the head counts reveal them
+    (e,) = classify([], [[_f("k1")]], evaluated=({"R"}, {"R"}), partial=(set(), {"R"}))
+    assert (e.event, e.note) == ("uncertain", "rule_partially_unresolved_in_head")
+
+
+def test_new_fail_under_a_rule_partly_not_evaluated_in_base_is_uncertain():
+    (e,) = classify([_f("k1")], [[]], evaluated=({"R"}, {"R"}), partial=({"R"}, set()))
+    assert (e.event, e.note) == ("uncertain", "rule_partially_unresolved_in_base")
+
+
+def test_service_passes_not_evaluated_counts_as_partial():
+    from axiom.services.comparisons import _partial  # noqa: PLC0415
+
+    assert _partial({"R": {"pass": 3, "not_evaluated": 1}, "S": {"pass": 2}}) == {"R"}

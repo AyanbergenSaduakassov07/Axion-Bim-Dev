@@ -234,3 +234,24 @@ def test_legacy_snapshot_without_identifiers_is_insufficient_data(ifc_path):
     (f,) = _column(ifc_path, representation_identifiers=None)
     assert (f.status, f.issue_key) == ("insufficient_data", "geometry:identifiers_unknown")
     assert f.evidence["missing_inputs"] == ["IfcShapeRepresentation.RepresentationIdentifier"]
+
+
+def test_insufficient_data_findings_state_expected_and_actual(ifc_path):
+    (f, *_) = _run(_no_storeys(extract(ifc_path("clean"))), "SPA-001").findings
+    assert (f.expected, f.actual) == ("IfcBuildingStorey or IfcFacility present", "absent")
+
+
+def test_reingesting_a_legacy_revision_backfills_representation_identifiers(audit_env, ifc_path):
+    from axiom.repo.tables import elements  # noqa: PLC0415
+
+    engine, rev, files = audit_env
+    with engine.begin() as conn:
+        conn.execute(
+            update(elements).where(elements.c.revision_id == rev).values(representation_identifiers=None)
+        )
+    model_id = projects.ensure_model(engine, "Demo", "Structure")
+    again = revisions.ingest(engine, model_id, ifc_path("clean"), files_dir=files)
+    assert (again.revision_id, again.created) == (rev, False)
+    snap = revisions.load_snapshot(engine, rev)
+    assert all(e.representation_identifiers is not None for e in snap.elements)
+    assert "Body" in next(e for e in snap.elements if e.name == "C1").representation_identifiers

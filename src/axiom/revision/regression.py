@@ -28,13 +28,18 @@ def classify(
     d: DiffResult | None = None,
     evaluated: tuple[set[str], set[str]] | None = None,
     version_changed: Iterable[str] = (),
+    *,
+    partial: tuple[set[str], set[str]] = (set(), set()),
 ) -> tuple[FindingEvent, ...]:
     """history: reported findings of earlier revisions, oldest first; history[-1] is the compared one.
     evaluated: (rule ids run on base, rule ids run on head). A rule run on one side only cannot
     resolve or introduce a finding, so its events are uncertain.
     version_changed: rule ids whose version differs between the audits; their new/resolved/changed
-    events may come from the rule, not the model, so they are uncertain."""
+    events may come from the rule, not the model, so they are uncertain.
+    partial: (base, head) rule ids with not_evaluated rows; those rows are counted but not stored,
+    so a finding of such a rule that appears or disappears may be that gap, not the model."""
     changed_rules = set(version_changed)
+    base_partial, head_partial = partial
     base_rules, head_rules = evaluated or (None, None)
     current = list(current)
     last = list(history[-1]) if history else []
@@ -56,8 +61,13 @@ def classify(
         elif base_rules is not None and f.rule_id not in base_rules:
             events.append(_event("uncertain", f, "rule_not_evaluated_in_base"))
             continue
-        elif f.identity_key not in prev and _blocked(f, base_unresolved):
-            events.append(_event("uncertain", f, "rule_unresolved_in_base"))
+        elif f.identity_key not in prev and (_blocked(f, base_unresolved) or f.rule_id in base_partial):
+            note = (
+                "rule_unresolved_in_base"
+                if _blocked(f, base_unresolved)
+                else "rule_partially_unresolved_in_base"
+            )
+            events.append(_event("uncertain", f, note))
             continue
         elif (p := prev.get(f.identity_key)) is not None:
             same = (p.status, p.severity, p.actual, p.evidence) == (
@@ -76,8 +86,15 @@ def classify(
     for key, p in prev.items():
         if key not in seen and head_rules is not None and p.rule_id not in head_rules:
             events.append(_event("uncertain", p, "rule_not_evaluated_in_head"))
-        elif key not in seen and _blocked(p, head_unresolved):
-            events.append(_event("uncertain", p, "rule_unresolved_in_head"))
+        elif key not in seen and (
+            _blocked(p, head_unresolved) or (p.rule_id in head_partial and p.global_id not in removed)
+        ):
+            note = (
+                "rule_unresolved_in_head"
+                if _blocked(p, head_unresolved)
+                else "rule_partially_unresolved_in_head"
+            )
+            events.append(_event("uncertain", p, note))
         elif (
             key not in seen and p.rule_id in changed_rules and p.global_id not in removed and not uncertain(p)
         ):

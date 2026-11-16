@@ -41,7 +41,8 @@ def compare(engine: Engine, base_revision_id: int, head_revision_id: int) -> Com
         current = audit_repo.load_findings(conn, head_run.id)
     d = diff(load_snapshot(engine, base_revision_id), load_snapshot(engine, head_revision_id))
     evaluated = (_evaluated(base_run.summary_json["counts"]), _evaluated(head_run.summary_json["counts"]))
-    events = classify(current, history, d, evaluated, _version_changed(base_run, head_run))
+    partial = (_partial(base_run.summary_json["counts"]), _partial(head_run.summary_json["counts"]))
+    events = classify(current, history, d, evaluated, _version_changed(base_run, head_run), partial=partial)
     summary = _summary(d, events, base_run, head_run)
     row = {
         "base_revision_id": base_revision_id,
@@ -70,6 +71,11 @@ def compare_with_previous(engine: Engine, revision_id: int) -> ComparisonResult 
 def load_events(engine: Engine, comparison_id: int) -> tuple[FindingEvent, ...]:
     with engine.connect() as conn:
         return repo.load_events(conn, comparison_id)
+
+
+def _partial(counts: dict) -> set[str]:
+    """Rules with not_evaluated rows, which are counted but never stored as findings."""
+    return {rid for rid, c in counts.items() if c.get("not_evaluated")}
 
 
 def _evaluated(counts: dict) -> set[str]:
