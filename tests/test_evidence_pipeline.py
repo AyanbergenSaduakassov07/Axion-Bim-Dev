@@ -1,294 +1,162 @@
-"""End-to-end P15 evidence pipeline integration tests.
+"""Known-answer service integration: stored evidence controls gate and comparison conclusions."""
 
-Covers: audit -> reproducibility/completeness -> gate -> certificates -> comparison -> report
-across clean, defective, prerequisite-absent, identity-stable, and manifests scenarios.
-"""
+from collections.abc import Callable
+from pathlib import Path
+
+import ifcopenshell
 import pytest
+from sqlalchemy import Engine, update
 
+from axiom.certificate import verify
 from axiom.extract import extract
-from axiom.findings import CheckStatus
 from axiom.repo.db import get_engine, migrate
-from axiom.services import (
-    audits,
-    certificates,
-    comparisons,
-    gate,
-    projects,
-    reports,
-    revisions,
-)
-from tests.conftest import load_expected
-from tests.test_fixtures import FIXTURES
+from axiom.repo.tables import audit_runs
+from axiom.score import load_config
+from axiom.score.gate import GatePolicy
+from axiom.services import audits, browse, certificates, comparisons, gate, projects, reports, revisions
+
+Env = tuple[Engine, int, Path]
+IfcPath = Callable[[str], Path]
 
 
 @pytest.fixture
-def db_and_repo(tmp_path):
-    db_path = tmp_path / "axiom.db"
-    engine = get_engine(f"sqlite:///{db_path}")
+def env(tmp_path: Path) -> Env:
+    engine = get_engine(f"sqlite:///{tmp_path / 'pipeline.db'}")
     migrate(engine)
-    model_id = projects.ensure_model(engine, "P15 Integration", "Test Structure")
-    return engine, model_id
+    return engine, projects.ensure_model(engine, "P15", "Structure"), tmp_path / "files"
 
 
-class TestCleanModel:
-    def test_clean_accepted_when_require_ids_false(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-        result = audits.run_audit(engine, rev_id, files_dir=tmp_path / "files")
-
-        assert result.mhi.score == 100
-        assert result.completeness["complete"]
-        assert result.reproducibility["file_sha256"]
-        assert len(result.findings) == 0
-
-    def test_clean_undecided_without_geometry_on_strict_policy(
-        self, db_and_repo, ifc_path, tmp_path
-    ):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-        result = audits.run_audit(engine, rev_id, files_dir=tmp_path / "files")
-        gate_result = gate.audit_gate(engine, result.audit_run_id)
-
-        assert gate_result["decision"] in ("accepted", "undecided")
-        assert result.completeness["complete"]
-
-    def test_report_builds_from_clean_audit(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-        result = audits.run_audit(engine, rev_id, files_dir=tmp_path / "files")
-        report = reports.build(engine, result.audit_run_id)
-
-        assert report["format"]
-        assert report["mhi"]["score"] == 100
-        assert len(report["findings"]) == 0
+def _ingest(env: Env, source: Path) -> int:
+    engine, model, files = env
+    return revisions.ingest(engine, model, source, files_dir=files).revision_id
 
 
-class TestMissingRequiredMaterial:
-    def test_mat001_fail_on_missing_material(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("missing_material"), files_dir=tmp_path / "files"
-        ).revision_id
-        result = audits.run_audit(engine, rev_id)
-
-        mat001_fails = [
-            f
-            for f in result.findings
-            if f.rule_id == "MAT-001" and f.status == CheckStatus.FAIL
-        ]
-        assert len(mat001_fails) == 2
-        assert {f.element_name for f in mat001_fails} == {"C2", "C3"}
-
-    def test_missing_material_gate_rejected(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("missing_material"), files_dir=tmp_path / "files"
-        ).revision_id
-        result = audits.run_audit(engine, rev_id)
-        gate_result = gate.audit_gate(engine, result.audit_run_id)
-
-        assert gate_result["decision"] in ("rejected", "undecided")
+def test_clean_gate_requires_ids_unless_project_policy_disables_them(env: Env, ifc_path: IfcPath) -> None:
+    engine, _, files = env
+    run = audits.run_audit(engine, _ingest(env, ifc_path("clean")), files_dir=files)
+    decision = gate.audit_gate(engine, run.audit_run_id)
+    assert decision["decision"] == "undecided"
+    assert {"code": "ids_not_evaluated"} in decision["reasons"]
+    project = browse.list_projects(engine)[0]
+    gate.set_policy(engine, project["id"], GatePolicy(require_ids=False))
+    assert gate.audit_gate(engine, run.audit_run_id)["decision"] == "accepted"
+    report = reports.build(engine, run.audit_run_id)
+    assert report["mhi"]["score"] == 100 and report["completeness"]["complete"]
+    assert report["gate"]["decision"] == "accepted"
 
 
-class TestAbsentPrerequisite:
-    def test_no_storeys_insufficient_data_on_containment(self, ifc_path):
-        from axiom.rules import run_rules  # noqa: PLC0415
+def test_missing_material_is_an_element_failure_and_can_block_delivery(env: Env, ifc_path: IfcPath) -> None:
+    engine, _, files = env
+    source = ifc_path("missing_material")
+    expected_ids = {e.global_id for e in extract(source).elements if e.name in {"C2", "C3"}}
+    run = audits.run_audit(engine, _ingest(env, source), files_dir=files)
+    failures = [f for f in audits.load_findings(engine, run.audit_run_id) if f.rule_id == "MAT-001"]
+    assert {f.global_id for f in failures} == expected_ids and len(failures) == 2
+    assert all((f.status, f.expected, f.actual) == ("fail", "material association", "none") for f in failures)
+    gate.set_policy(
+        engine,
+        browse.list_projects(engine)[0]["id"],
+        GatePolicy(min_score=0, block_severity="high", require_ids=False),
+    )
+    assert gate.audit_gate(engine, run.audit_run_id)["decision"] == "rejected"
 
-        snap = extract(ifc_path("clean"))
-        no_storeys = snap.model_copy(
-            update={
-                "spatial": tuple(
-                    n
-                    for n in snap.spatial
-                    if n.ifc_class != "IfcBuildingStorey"
-                )
-            }
+
+def test_stored_manifest_is_stable_but_detects_changed_config_with_reused_version(
+    env: Env, ifc_path: IfcPath
+) -> None:
+    engine, _, files = env
+    revision = _ingest(env, ifc_path("clean"))
+    cfg = load_config()
+    changed = cfg.model_copy(update={"rules": {**cfg.rules, "TST-*": next(iter(cfg.weights))}})
+    runs = [
+        audits.run_audit(engine, revision, files_dir=files, scoring_config=c) for c in (cfg, cfg, changed)
+    ]
+    manifests = [audits.load_audit_summary(engine, r.audit_run_id)["evidence_manifest"] for r in runs]
+    assert len({r.audit_run_id for r in runs}) == 3
+    assert manifests[0]["sha256"] == manifests[1]["sha256"] != manifests[2]["sha256"]
+    assert manifests[0]["scoring_config"]["version"] == manifests[2]["scoring_config"]["version"]
+    rule = next(r for r in manifests[0]["rules"] if r["id"] == "GEO-003")
+    assert rule["source"]["kind"] == "heuristic" and rule["source"]["clause"] is None
+    assert rule["required_inputs"]
+
+
+def test_certificate_freezes_stored_evidence_and_detects_payload_mutation(
+    env: Env, ifc_path: IfcPath
+) -> None:
+    engine, _, files = env
+    run = audits.run_audit(engine, _ingest(env, ifc_path("clean")), files_dir=files)
+    summary = audits.load_audit_summary(engine, run.audit_run_id)
+    cert = certificates.issue(engine, run.audit_run_id, issued_by="reviewer")
+    assert cert["payload"]["completeness"] == summary["completeness"]
+    assert cert["payload"]["evidence_manifest_sha256"] == summary["evidence_manifest"]["sha256"]
+    assert cert["valid"] and verify(cert["payload"], cert["sha256"])
+    assert not verify({**cert["payload"], "completeness": None}, cert["sha256"])
+    assert certificates.list_for_audit(engine, run.audit_run_id)[0]["payload"] == cert["payload"]
+
+
+def test_service_comparison_cannot_resolve_a_schema_defect_when_evaluation_is_lost(
+    env: Env,
+    ifc_path: IfcPath,
+    tmp_path: Path,
+) -> None:
+    engine, _, files = env
+    model = ifcopenshell.open(str(ifc_path("clean")))
+    wall = model.by_type("IfcWall")[0]
+    wall.GlobalId = model.by_type("IfcBuildingStorey")[0].GlobalId
+    source = tmp_path / "schema-defect.ifc"
+    model.write(str(source))
+    base = _ingest(env, source)
+    first = audits.run_audit(engine, base, files_dir=files)
+    assert any(f.rule_id == "IFC-SCHEMA" and f.status == "fail" for f in first.findings)
+    wall.Name = "Changed name; same schema defect"
+    model.write(str(source))
+    head = _ingest(env, source)
+    assert head != base
+    second = audits.run_audit(engine, head)
+    assert second.counts["IFC-SCHEMA"] == {"not_evaluated": 1}
+    events = [e for e in comparisons.compare(engine, base, head).events if e.rule_id == "IFC-SCHEMA"]
+    assert events and all(e.event == "uncertain" for e in events)
+    assert all(e.note == "rule_not_evaluated_in_head" for e in events)
+
+
+def test_legacy_summary_requires_rerun_without_rewriting_its_certificate(env: Env, ifc_path: IfcPath) -> None:
+    engine, _, files = env
+    run = audits.run_audit(engine, _ingest(env, ifc_path("clean")), files_dir=files)
+    cert = certificates.issue(engine, run.audit_run_id, issued_by="reviewer")
+    summary = audits.load_audit_summary(engine, run.audit_run_id)
+    legacy = {k: v for k, v in summary.items() if k not in {"completeness", "scoring_config"}}
+    with engine.begin() as conn:
+        conn.execute(
+            update(audit_runs).where(audit_runs.c.id == run.audit_run_id).values(summary_json=legacy)
         )
-        output = run_rules(no_storeys, model_id=1)
-
-        spa001_insufficient = output.counts.get("SPA-001", {}).get(
-            "insufficient_data", 0
-        )
-        assert spa001_insufficient > 0
-
-
-class TestDuplicateGlobalId:
-    def test_geo002_fail_on_duplicate_guid(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("duplicate_guid"), files_dir=tmp_path / "files"
-        ).revision_id
-        result = audits.run_audit(engine, rev_id)
-
-        geo002_fails = [
-            f
-            for f in result.findings
-            if f.rule_id == "GEO-002" and f.status == CheckStatus.FAIL
-        ]
-        assert len(geo002_fails) > 0
+    assert audits.load_audit_summary(engine, run.audit_run_id)["completeness"] is None
+    decision = gate.audit_gate(engine, run.audit_run_id)
+    assert decision["decision"] == "undecided" and {"code": "rerun_required"} in decision["reasons"]
+    reread = certificates.list_for_audit(engine, run.audit_run_id)[0]
+    assert reread["valid"] and (reread["payload"], reread["sha256"]) == (cert["payload"], cert["sha256"])
 
 
-class TestIdentityStableAcrossRevisions:
-    def test_identity_key_stable_rev1_to_rev3(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev1_id = revisions.ingest(
-            engine, model_id, ifc_path("rev1"), files_dir=tmp_path / "files"
-        ).revision_id
-        rev3_id = revisions.ingest(
-            engine, model_id, ifc_path("rev3"), files_dir=tmp_path / "files"
-        ).revision_id
-
-        audit1 = audits.run_audit(engine, rev1_id)
-        audit3 = audits.run_audit(engine, rev3_id)
-
-        c2_rev1_keys = {f.identity_key for f in audit1.findings if f.element_name == "C2"}
-        c2_rev3_keys = {f.identity_key for f in audit3.findings if f.element_name == "C2"}
-
-        assert c2_rev1_keys == c2_rev3_keys
-
-
-class TestManifestStability:
-    def test_manifest_hashes_stable_on_rerun(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-
-        a1 = audits.run_audit(engine, rev_id, files_dir=tmp_path / "files")
-        a2 = audits.run_audit(engine, rev_id, files_dir=tmp_path / "files")
-
-        assert a1.reproducibility["file_sha256"] == a2.reproducibility["file_sha256"]
-        assert (
-            a1.reproducibility["ruleset_version"]
-            == a2.reproducibility["ruleset_version"]
-        )
+def test_absent_storey_prerequisite_is_retained_as_insufficient_data(
+    env: Env,
+    ifc_path: IfcPath,
+    tmp_path: Path,
+) -> None:
+    engine, _, _ = env
+    model = ifcopenshell.open(str(ifc_path("clean")))
+    for storey in model.by_type("IfcBuildingStorey"):
+        model.remove(storey)
+    source = tmp_path / "no-storeys.ifc"
+    model.write(str(source))
+    run = audits.run_audit(engine, _ingest(env, source))
+    findings = [f for f in audits.load_findings(engine, run.audit_run_id) if f.rule_id == "SPA-001"]
+    assert findings and all(f.status == "insufficient_data" for f in findings)
+    assert all(f.evidence["missing_inputs"] == ["IfcBuildingStorey or IfcFacility"] for f in findings)
+    assert "SPA-001" in run.completeness["unresolved_rule_ids"]
 
 
-class TestPersistedProvenanceAndCertificates:
-    def test_certificate_freezes_completeness_and_evidence_manifest(
-        self, db_and_repo, ifc_path, tmp_path
-    ):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-        audit = audits.run_audit(engine, rev_id, files_dir=tmp_path / "files")
-
-        summary = audits.load_audit_summary(engine, audit.audit_run_id)
-        cert = certificates.issue(engine, audit.audit_run_id, issued_by="test")
-
-        assert cert["payload"]["completeness"] == summary["completeness"]
-        assert (
-            cert["payload"]["evidence_manifest_sha256"]
-            == summary["evidence_manifest"]["sha256"]
-        )
-
-    def test_certificate_digest_validates(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-        audit = audits.run_audit(engine, rev_id, files_dir=tmp_path / "files")
-
-        cert = certificates.issue(engine, audit.audit_run_id, issued_by="test")
-        assert cert["valid"]
-
-        certs = certificates.list_for_audit(engine, audit.audit_run_id)
-        reread = next(c for c in certs if c["id"] == cert["id"])
-        assert reread["valid"]
-
-
-class TestComparison:
-    def test_comparison_between_revisions_works(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-
-        rev1_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-        audits.run_audit(engine, rev1_id, files_dir=tmp_path / "files")
-
-        rev2_id = revisions.ingest(
-            engine, model_id, ifc_path("missing_material"), files_dir=tmp_path / "files"
-        ).revision_id
-        audits.run_audit(engine, rev2_id, files_dir=tmp_path / "files")
-
-        cmp = comparisons.compare(engine, rev1_id, rev2_id)
-
-        assert cmp.diff is not None
-        assert cmp.events is not None
-        assert any(e.event == "new" for e in cmp.events)
-
-
-class TestKnownAnswers:
-    @pytest.mark.parametrize("fixture_name", FIXTURES)
-    def test_fixture_audit_deterministic_and_persists(
-        self, fixture_name, db_and_repo, ifc_path, tmp_path
-    ):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path(fixture_name), files_dir=tmp_path / "files"
-        ).revision_id
-
-        audit = audits.run_audit(engine, rev_id)
-        loaded = audits.load_findings(engine, audit.audit_run_id)
-
-        assert audit.findings == loaded
-
-        repro = audit.reproducibility
-        assert all(
-            k in repro
-            for k in ["file_sha256", "ruleset_version", "engine_version", "created_at"]
-        )
-
-    def test_fixture_counts_match_expected_defects(self, ifc_path):
-        from axiom.rules import run_rules  # noqa: PLC0415
-
-        defect_rule = {
-            "missing_material": "MAT-001",
-            "no_geometry": "GEO-001",
-            "uncontained": "SPA-001",
-        }
-
-        for key, rule_id in defect_rule.items():
-            if key not in FIXTURES:
-                continue
-
-            snap = extract(ifc_path(key))
-            output = run_rules(snap, model_id=1)
-            expected = load_expected(key)["defects"]
-
-            if expected.get(key):
-                assert rule_id in output.counts
-                fail_count = output.counts[rule_id].get("fail", 0)
-                assert fail_count > 0
-
-
-class TestEdgeCases:
-    def test_clean_model_zero_fail_findings(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-
-        audit = audits.run_audit(engine, rev_id)
-
-        assert len([f for f in audit.findings if f.status == CheckStatus.FAIL]) == 0
-
-    def test_audit_run_ids_differ_on_rerun(self, db_and_repo, ifc_path, tmp_path):
-        engine, model_id = db_and_repo
-        rev_id = revisions.ingest(
-            engine, model_id, ifc_path("clean"), files_dir=tmp_path / "files"
-        ).revision_id
-
-        audit1 = audits.run_audit(engine, rev_id)
-        audit2 = audits.run_audit(engine, rev_id)
-
-        assert audit1.audit_run_id != audit2.audit_run_id
-        assert audit1.findings == audit2.findings
-        assert audit1.mhi.score == audit2.mhi.score
+def test_duplicate_globalid_is_a_stored_failure_and_rejects_delivery(env: Env, ifc_path: IfcPath) -> None:
+    engine, _, files = env
+    run = audits.run_audit(engine, _ingest(env, ifc_path("duplicate_guid")), files_dir=files)
+    findings = [f for f in audits.load_findings(engine, run.audit_run_id) if f.rule_id == "GEO-002"]
+    assert findings and all(f.status == "fail" and f.global_id for f in findings)
+    assert gate.audit_gate(engine, run.audit_run_id)["decision"] == "rejected"
