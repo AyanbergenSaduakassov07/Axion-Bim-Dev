@@ -239,6 +239,9 @@
     "QTO-001": {
       "pass": 16
     },
+    "QTO-003": {
+      "pass": 16
+    },
     "SPA-001": {
       "pass": 16
     },
@@ -331,7 +334,7 @@
         "failed": 0,
         "insufficient_data": 0,
         "not_evaluated": 0,
-        "passed": 32,
+        "passed": 48,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.2
@@ -358,7 +361,7 @@
     "file_sha256": "<volatile>",
     "geometry": false,
     "ids_hash": "57148fa81f05d01a105f9151b7e70329a5b2ac49bbb9ac63ba3c3cbd7b52463b",
-    "ruleset_version": "b0f10e705501236d",
+    "ruleset_version": "4ac54f9372cc721a",
     "scoring_config": "2026.11-3"
   },
   "rules": [
@@ -532,6 +535,35 @@
         "uri": null
       },
       "version": "2"
+    },
+    {
+      "applies_to": [
+        "IfcWall",
+        "IfcColumn",
+        "IfcBeam",
+        "IfcSlab",
+        "IfcMember",
+        "IfcFooting"
+      ],
+      "category": "quantity",
+      "description": "Heuristic: an element with a body whose provided length, area and volume base quantities are all non-positive merits review; individual zero values may be legitimate.",
+      "dimension": "quantity",
+      "id": "QTO-003",
+      "name": "Dimensional base quantities are plausible",
+      "required_inputs": [
+        "quantities",
+        "IfcShapeRepresentation.RepresentationIdentifier"
+      ],
+      "scope": "element",
+      "severity": "medium",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "reference": "Axiom dimensional base quantity plausibility heuristic",
+        "uri": null
+      },
+      "version": "1"
     },
     {
       "applies_to": [
