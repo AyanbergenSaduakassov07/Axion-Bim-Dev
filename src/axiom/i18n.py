@@ -55,6 +55,18 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 )
 
 RU: dict[str, str] = {
+    "Rule provenance": "Происхождение правил",
+    "Rule source": "Источник правила",
+    "Required inputs": "Необходимые входные данные",
+    "IFC specification": "Спецификация IFC",
+    "IDS requirement": "Требование IDS",
+    "Project rule": "Правило проекта",
+    "Heuristic": "Эвристика",
+    "Edition": "Редакция",
+    "Clause": "Пункт",
+    "Source reference unavailable": "Ссылка на источник отсутствует",
+    "Source not recorded for this audit": "Источник не сохранён для этой проверки",
+    "Not recorded": "Не сохранено",
     "Check completeness": "Полнота проверки",
     "Required checks complete": "Обязательные проверки завершены",
     "Unresolved rules: {rules}": "Правила без результата: {rules}",
@@ -174,6 +186,18 @@ RU: dict[str, str] = {
 
 # Remaining backend texts use the existing Russian translations.
 KK: dict[str, str] = {
+    "Rule provenance": "Ережелердің шығу тегі",
+    "Rule source": "Ереже көзі",
+    "Required inputs": "Қажетті бастапқы деректер",
+    "IFC specification": "IFC спецификациясы",
+    "IDS requirement": "IDS талабы",
+    "Project rule": "Жоба ережесі",
+    "Heuristic": "Эвристика",
+    "Edition": "Басылым",
+    "Clause": "Тармақ",
+    "Source reference unavailable": "Дереккөз сілтемесі жоқ",
+    "Source not recorded for this audit": "Бұл тексеру үшін дереккөз сақталмаған",
+    "Not recorded": "Сақталмаған",
     "Check completeness": "Тексерудің толықтығы",
     "Required checks complete": "Міндетті тексерулер аяқталды",
     "Unresolved rules: {rules}": "Нәтижесі анықталмаған ережелер: {rules}",

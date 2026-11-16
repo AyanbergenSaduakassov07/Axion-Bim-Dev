@@ -99,9 +99,9 @@ def test_qto_002_passes_consistent_volumes_and_flags_unit_scale_errors(ifc_path)
     assert "7200" in f.actual and "7.2" in f.actual
 
 
-def test_qto_002_without_geometry_is_not_evaluated(ifc_path):
+def test_qto_002_without_geometry_is_insufficient_data(ifc_path):
     snap = extract(ifc_path("clean"))
-    assert run_qto_002(snap, {}, model_id=1).counts == {"QTO-002": {"not_evaluated": 16}}
+    assert run_qto_002(snap, {}, model_id=1).counts == {"QTO-002": {"insufficient_data": 16}}
 
 
 def test_qto_002_prefers_net_volume_since_geometry_has_openings_cut(ifc_path):

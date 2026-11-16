@@ -63,9 +63,6 @@ def test_checker_error_or_unsupported_schema_is_never_a_pass(ifc_path, monkeypat
     monkeypatch.setattr("axiom.schema_check.validate_file", lambda *_a, **_k: failed)
     out = _check(ifc_path("clean"))
     assert out.counts == {"IFC-SCHEMA": {counted: 1}}
-    if status == "unsupported":  # not_evaluated is counted, not stored; the summary keeps the reason
-        assert out.findings == ()
-        return
     [finding] = out.findings
     assert finding.evidence["layers_not_checked"] == ["schema", "express_rules"]
     assert finding.evidence["error"] == "validator broke"

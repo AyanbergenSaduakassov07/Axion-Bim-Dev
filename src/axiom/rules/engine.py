@@ -101,7 +101,13 @@ class AuditOutput:
 
 REGISTRY: dict[str, Rule] = {}
 REPORTED = frozenset(
-    {CheckStatus.FAIL, CheckStatus.WARNING, CheckStatus.ERROR, CheckStatus.INSUFFICIENT_DATA}
+    {
+        CheckStatus.FAIL,
+        CheckStatus.WARNING,
+        CheckStatus.ERROR,
+        CheckStatus.INSUFFICIENT_DATA,
+        CheckStatus.NOT_EVALUATED,
+    }
 )
 
 

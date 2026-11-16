@@ -172,7 +172,8 @@ def _coverage(i: int, spec: ids.Specification, model: ifcopenshell.file) -> Iter
             found = model.by_type(facet.name)
         except RuntimeError:  # class not in this schema
             continue
-        uncovered = Counter(e.is_a() for e in found if e.is_a().upper() != facet.name.upper())
+        skipped_elements = [e for e in found if e.is_a().upper() != facet.name.upper()]
+        uncovered = Counter(e.is_a() for e in skipped_elements)
         if uncovered:
             yield IdsResult(
                 CheckStatus.WARNING, f"{i}/coverage/subtypes", "info",
@@ -180,9 +181,16 @@ def _coverage(i: int, spec: ids.Specification, model: ifcopenshell.file) -> Iter
                 actual=f"{sum(uncovered.values())} subtype entities skipped",
                 evidence={"entity": facet.name, "uncovered": dict(sorted(uncovered.items()))},
             )  # fmt: skip
-            # skipped entities are coverage gaps: tallied, never reported as findings
-            skipped = IdsResult(CheckStatus.NOT_EVALUATED, f"{i}/coverage/subtypes")
-            yield from [skipped] * sum(uncovered.values())
+            for element in skipped_elements:
+                yield IdsResult(
+                    CheckStatus.NOT_EVALUATED,
+                    f"{i}/coverage/subtypes/not_evaluated",
+                    "info",
+                    element,
+                    expected=f"{element.is_a()} applicability evaluated",
+                    actual=f"subtype skipped by exact-class {facet.name} applicability",
+                    evidence={"entity": facet.name, "reason": "subtype_not_checked"},
+                )
 
 
 def _finding(model_id: int, meta: RuleMeta, spec: ids.Specification, r: IdsResult) -> Finding:

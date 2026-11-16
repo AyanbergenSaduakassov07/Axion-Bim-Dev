@@ -86,6 +86,20 @@ def _results(r: ConformanceResult) -> Iterable[tuple[None, CheckResult]]:
         groups[(a.rule, a.global_id)].append(a)
     if not groups:
         yield None, CheckResult(CheckStatus.PASS)
+    if r.assertions_total > len(r.assertions):
+        yield (
+            None,
+            CheckResult(
+                CheckStatus.INSUFFICIENT_DATA,
+                "schema:assertions_truncated",
+                message="Validator evidence was truncated; unreported violations cannot be compared.",
+                evidence={
+                    "missing_inputs": ["complete validator assertions"],
+                    "assertions_total": r.assertions_total,
+                    "assertions_retained": len(r.assertions),
+                },
+            ),
+        )
     for (key, gid), found in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
         yield (
             None,
