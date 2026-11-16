@@ -16,6 +16,8 @@ DEFECT_RULE = {"missing_material": "MAT-001", "no_geometry": "GEO-001", "unconta
 def findings_by_rule(output) -> dict[str, list]:
     got: dict[str, list] = defaultdict(list)
     for f in output.findings:
+        if f.status == "insufficient_data":  # explanations, not defects
+            continue
         got[f.rule_id].append(f.evidence["names"] if f.rule_id == "GEO-002" else f.element_name)
     return {k: sorted(v) for k, v in got.items()}
 
@@ -58,12 +60,12 @@ def test_rule_exception_becomes_error_not_crash(ifc_path):
     assert all(f.status == CheckStatus.ERROR and "bad rule" in f.message for f in out.findings)
 
 
-def test_containment_not_evaluated_when_model_has_no_storeys(ifc_path):
+def test_containment_is_insufficient_data_when_model_has_no_storeys(ifc_path):
     snap = extract(ifc_path("clean"))
     no_storeys = snap.model_copy(
         update={"spatial": tuple(n for n in snap.spatial if n.ifc_class != "IfcBuildingStorey")}
     )
-    assert run_rules(no_storeys, model_id=1).counts["SPA-001"] == {"not_evaluated": 16}
+    assert run_rules(no_storeys, model_id=1).counts["SPA-001"] == {"insufficient_data": 16}
 
 
 def test_aggregate_parent_with_geometric_children_passes_geometry(ifc_path):
@@ -162,12 +164,12 @@ def test_an_element_far_from_the_rest_of_the_model_is_flagged(ifc_path):
     assert "fail" not in out.counts["GEO-003"]
 
 
-def test_far_element_rule_is_not_evaluated_without_enough_placements(ifc_path):
+def test_far_element_rule_is_insufficient_data_without_enough_placements(ifc_path):
     snap = extract(ifc_path("clean"))
     snap = snap.model_copy(
         update={"elements": tuple(e.model_copy(update={"origin_m": None}) for e in snap.elements)}
     )
-    assert set(run_rules(snap, model_id=1).counts["GEO-003"]) == {"not_evaluated"}
+    assert set(run_rules(snap, model_id=1).counts["GEO-003"]) == {"insufficient_data"}
 
 
 def _edit(snap, name: str, **update):

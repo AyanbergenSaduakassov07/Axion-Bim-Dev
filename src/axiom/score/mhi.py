@@ -18,7 +18,8 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from axiom.findings import Finding
 
-STATUSES = ("pass", "fail", "warning", "not_evaluated", "error")
+STATUSES = ("pass", "fail", "warning", "not_evaluated", "insufficient_data", "error")
+UNEVALUATED = ("not_evaluated", "insufficient_data", "error")  # coverage denominator only
 
 
 class ScoringConfig(BaseModel):
@@ -56,11 +57,12 @@ class DimensionScore:
     weight: float
     effective_weight: float
     contribution: float
+    insufficient_data: int = 0  # a prerequisite was absent; old summaries lack it
 
     @property
     def coverage(self) -> float | None:
         evaluated = self.passed + self.failed + self.warnings
-        total = evaluated + self.not_evaluated + self.errors
+        total = evaluated + self.not_evaluated + self.insufficient_data + self.errors
         return 100 * evaluated / total if total else None
 
 
@@ -96,7 +98,7 @@ def compute_mhi(
     notes += [f"{d}: nothing evaluated, weight redistributed" for d, s in raw.items() if s is None]
     blocking = tuple(f.identity_key for f in findings if f.severity == "critical" and f.status == "fail")
     evaluated = sum(t["pass"] + t["fail"] + t["warning"] for t in tallies.values())
-    total = evaluated + sum(t["not_evaluated"] + t["error"] for t in tallies.values())
+    total = evaluated + sum(t[s] for t in tallies.values() for s in UNEVALUATED)
     return MhiResult(
         score=round(math.fsum(x.contribution for x in dims.values()), 6) if live else None,
         coverage=100 * evaluated / total if total else None,
@@ -120,4 +122,5 @@ def _dimension(t: dict[str, int], s: float | None, weight: float, live: float) -
         weight=weight,
         effective_weight=eff,
         contribution=100 * s * eff if s is not None else 0.0,
+        insufficient_data=t["insufficient_data"],
     )

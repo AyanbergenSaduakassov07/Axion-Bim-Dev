@@ -71,7 +71,7 @@ def geo_001(el: Element, ctx: ModelContext) -> CheckResult:
 
 @rule(
     id="GEO-002",
-    version="2",
+    version="3",
     name="GlobalId is unique",
     category="identity",
     severity="critical",
@@ -84,6 +84,9 @@ def geo_001(el: Element, ctx: ModelContext) -> CheckResult:
 )
 def geo_002(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
     """IFC: IfcRoot.GlobalId uniqueness. One finding per duplicated id, not per element."""
+    if not ctx.snapshot.elements and not ctx.snapshot.spatial:
+        yield None, NOT_APPLICABLE
+        return
     spatial = defaultdict(list)
     for n in ctx.snapshot.spatial:
         spatial[n.global_id].append(n)
@@ -121,7 +124,7 @@ MIN_PLACED = 3  # a centre needs a few placements to mean anything
 
 @rule(
     id="GEO-003",
-    version="1",
+    version="2",
     name="Element is placed near the rest of the model",
     category="geometry",
     severity="medium",
@@ -134,20 +137,21 @@ MIN_PLACED = 3  # a centre needs a few placements to mean anything
 )
 def geo_003(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
     """World placement origin from extraction, no geometry pass. Warning, not fail: it may be intended."""
+    if not ctx.snapshot.elements:
+        yield None, NOT_APPLICABLE
+        return
     placed = [e for e in ctx.snapshot.elements if e.origin_m is not None]
     if len(placed) < MIN_PLACED:
         for e in ctx.snapshot.elements:
-            yield (
-                e,
-                CheckResult(CheckStatus.NOT_EVALUATED, message="too few placed elements to find a centre"),
-            )
+            yield e, _insufficient("placement:too_few_placed", f"ObjectPlacement on {MIN_PLACED}+ elements",
+                                   "too few placed elements to find a centre")  # fmt: skip
         return
     centre = tuple(statistics.median(e.origin_m[i] for e in placed) for i in range(3))
     dist = {e.step_id: math.dist(e.origin_m, centre) for e in placed}
     limit = max(FAR_MIN_M, FAR_SPREAD_FACTOR * statistics.median(dist.values()))
     for e in ctx.snapshot.elements:
         if e.origin_m is None:
-            yield e, CheckResult(CheckStatus.NOT_EVALUATED, message="element has no placement")
+            yield e, _insufficient("placement:none", "ObjectPlacement", "element has no placement")
         elif dist[e.step_id] <= limit:
             yield e, PASS
         else:
@@ -170,7 +174,7 @@ def geo_003(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
 
 @rule(
     id="SPA-001",
-    version="2",
+    version="3",
     name="Element is contained in the spatial structure",
     category="spatial",
     severity="medium",
@@ -191,11 +195,17 @@ def spa_001(el: Element, ctx: ModelContext) -> CheckResult:
         if el.container_global_id:
             return PASS
         return _uncontained(el, "a spatial element", "facility or spatial element")
-    return CheckResult(
-        CheckStatus.NOT_EVALUATED,
+    return _insufficient(
         "storey:none_in_model",
-        message="model has no IfcBuildingStorey or IfcFacility; containment cannot be assessed",
+        "IfcBuildingStorey or IfcFacility",
+        "model has no IfcBuildingStorey or IfcFacility; containment cannot be assessed",
     )
+
+
+def _insufficient(issue_key: str, missing: str, message: str, **evidence: object) -> CheckResult:
+    """A prerequisite to evaluate the check is absent: not a pass, not a fail."""
+    return CheckResult(CheckStatus.INSUFFICIENT_DATA, issue_key, message=message,
+                       evidence={**evidence, "missing_inputs": [missing]})  # fmt: skip
 
 
 def _uncontained(el: Element, expected: str, where: str) -> CheckResult:
@@ -210,7 +220,7 @@ def _uncontained(el: Element, expected: str, where: str) -> CheckResult:
 
 @rule(
     id="SPA-002",
-    version="1",
+    version="2",
     name="Storeys have unique names and elevations",
     category="spatial",
     severity="high",
@@ -219,8 +229,11 @@ def _uncontained(el: Element, expected: str, where: str) -> CheckResult:
     description="IfcBuildingStorey.Name unique and IfcBuildingStorey.Elevation distinct.",
 )
 def spa_002(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
-    """IFC: IfcBuildingStorey.Name / .Elevation. Elevation missing -> not_evaluated for that storey."""
+    """IFC: IfcBuildingStorey.Name / .Elevation. Elevation missing -> insufficient_data for that storey."""
     storeys = [n for n in ctx.snapshot.spatial if n.ifc_class == "IfcBuildingStorey"]
+    if not storeys:
+        yield None, NOT_APPLICABLE
+        return
     names, elevations = defaultdict(list), defaultdict(list)
     for s in storeys:
         names[s.name].append(s)
@@ -241,7 +254,8 @@ def spa_002(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
                 ),
             )
         elif s.elevation_m is None:
-            yield None, CheckResult(CheckStatus.NOT_EVALUATED, "storey:no_elevation", evidence=ev)
+            msg = f"storey '{s.name}' has no elevation"
+            yield None, _insufficient("storey:no_elevation", "IfcBuildingStorey.Elevation", msg, **ev)
         elif len(elevations[round(s.elevation_m, 3)]) > 1:
             yield (
                 None,
