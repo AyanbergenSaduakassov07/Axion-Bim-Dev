@@ -11,7 +11,7 @@ test("perfect partial score keeps an undecided gate and exposes missing inputs a
   await page.goto(`/revisions/${cases.incomplete}/quality`);
   await expect(page.getByTestId("mhi-score")).toHaveText("100.0");
   await expect(page.getByTestId("gate-decision")).toHaveText("Not decided");
-  await expect(page.getByText("Unresolved rules: IFC-SCHEMA, SPA-001")).toBeVisible();
+  await expect(page.getByTestId("check-completeness")).toContainText("Unresolved rules: IFC-SCHEMA, SPA-001");
   await expect(page.getByText(`Evidence manifest SHA-256: ${cases.manifest}`)).toBeVisible();
   await page.getByRole("combobox", { name: "Status" }).selectOption("insufficient_data");
   const grid = page.getByRole("grid", { name: "Findings" });
@@ -29,7 +29,7 @@ test("perfect partial score keeps an undecided gate and exposes missing inputs a
 test("historical audit requires a rerun and identifies unavailable source provenance", async ({ page }) => {
   const cases = JSON.parse(readFileSync(CASES, "utf8"));
   await page.goto(`/revisions/${cases.legacy}/quality`);
-  await expect(page.getByText("Legacy audit — rerun required")).toBeVisible();
+  await expect(page.getByTestId("check-completeness")).toContainText("Legacy audit — rerun required");
   await expect(page.getByTestId("gate-decision")).toHaveText("Not decided");
   const grid = page.getByRole("grid", { name: "Findings" });
   await grid.locator("[tabindex='0']").focus();
