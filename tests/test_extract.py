@@ -1,9 +1,15 @@
 from collections import Counter
 
 import ifcopenshell
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.root
 import pytest
+from sqlalchemy import select, update
 
 from axiom.extract import extract
+from axiom.repo import revisions, tables
+from axiom.repo.db import get_engine, migrate
+from axiom.repo.projects import insert_model, insert_project
 from tests.conftest import load_expected
 from tests.test_fixtures import FIXTURES
 
@@ -96,3 +102,134 @@ def test_element_tag_is_kept_as_the_authoring_tool_id(ifc_path, tmp_path):
     snap = extract(tmp_path / "tagged.ifc")
     assert by_name(snap, "W1").tag == "348812"
     assert by_name(snap, "S1").tag is None
+
+
+@pytest.fixture
+def representation_model(ifc_path):
+    f = ifcopenshell.open(ifc_path("clean"))
+    wall = next(e for e in f.by_type("IfcWall") if e.Name == "W1")
+    body = wall.Representation.Representations[0]
+    axis = f.create_entity(
+        "IfcPolyline",
+        Points=[
+            f.create_entity("IfcCartesianPoint", Coordinates=p) for p in [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)]
+        ],
+    )
+
+    def set_identifiers(identifiers):
+        wall.Representation.Representations = tuple(
+            f.create_entity(
+                "IfcShapeRepresentation",
+                ContextOfItems=body.ContextOfItems,
+                RepresentationIdentifier=identifier,
+                RepresentationType="Curve3D" if identifier == "Axis" else body.RepresentationType,
+                Items=[axis] if identifier == "Axis" else body.Items,
+            )
+            for identifier in identifiers
+        )
+        return f, wall
+
+    return set_identifiers
+
+
+@pytest.mark.parametrize(
+    ("identifiers", "expected"),
+    [
+        (("Axis", "Body"), ("Axis", "Body")),
+        (("Body", "Axis"), ("Body", "Axis")),
+        (("Axis",), ("Axis",)),
+        ((None, "", "FootPrint", "Body", "Body"), ("FootPrint", "Body", "Body")),
+        ((None,), ()),
+        ((), ()),
+    ],
+)
+def test_representation_identifiers_follow_file_order(representation_model, tmp_path, identifiers, expected):
+    f, wall = representation_model(identifiers)
+    if not identifiers:
+        wall.Representation = None
+    path = tmp_path / "representations.ifc"
+    f.write(str(path))
+    element = by_name(extract(path), "W1")
+    assert element.representation_identifiers == expected
+    assert element.has_representation is bool(identifiers)
+    if identifiers == ("Axis",):
+        assert element.representation_types == ("Curve3D",)
+    if identifiers == (None,):
+        assert element.representation_types == ("SweptSolid",)
+
+
+def test_topology_representation_is_not_a_shape_identifier(representation_model, tmp_path):
+    f, wall = representation_model(())
+    wall.Representation.Representations = [
+        f.create_entity(
+            "IfcTopologyRepresentation",
+            ContextOfItems=f.by_type("IfcGeometricRepresentationContext")[0],
+            RepresentationIdentifier="Body",
+            RepresentationType="Vertex",
+            Items=[
+                f.create_entity(
+                    "IfcVertexPoint",
+                    VertexGeometry=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0)),
+                )
+            ],
+        )
+    ]
+    path = tmp_path / "topology.ifc"
+    f.write(str(path))
+    element = by_name(extract(path), "W1")
+    assert element.representation_identifiers == ()
+    assert element.has_representation is True
+
+
+@pytest.mark.parametrize("ifc_class", ["IfcStair", "IfcCurtainWall", "IfcElementAssembly"])
+@pytest.mark.parametrize("own_representation", [False, True])
+def test_aggregate_representation_identifiers_are_not_inherited(
+    representation_model, tmp_path, ifc_class, own_representation
+):
+    f, wall = representation_model(("Body",))
+    parent = ifcopenshell.api.root.create_entity(f, ifc_class=ifc_class, name="Parent")
+    if own_representation:
+        parent.Representation = f.create_entity(
+            "IfcProductDefinitionShape", Representations=[wall.Representation.Representations[0]]
+        )
+        parent.Representation.Representations[0].RepresentationIdentifier = "Axis"
+        representation_model(("Body",))
+    ifcopenshell.api.aggregate.assign_object(f, products=[wall], relating_object=parent)
+    path = tmp_path / "aggregate.ifc"
+    f.write(str(path))
+    snap = extract(path)
+    assert by_name(snap, "Parent").representation_identifiers == (("Axis",) if own_representation else ())
+    assert by_name(snap, "W1").representation_identifiers == ("Body",)
+
+
+@pytest.mark.parametrize("identifiers", [("Axis", "Body"), (), None])
+def test_representation_identifiers_persist(representation_model, tmp_path, identifiers):
+    f, _ = representation_model(identifiers or ())
+    path = tmp_path / "persist.ifc"
+    f.write(str(path))
+    snap = extract(path)
+    wall = by_name(snap, "W1")
+    if identifiers is None:
+        legacy_wall = wall.model_dump(exclude={"representation_identifiers"})
+        wall = type(wall).model_validate(legacy_wall)
+        assert wall.representation_identifiers is None
+        snap = snap.model_copy(update={"elements": (wall,)})
+    engine = get_engine(f"sqlite:///{tmp_path / 'identifiers.db'}")
+    migrate(engine)
+    with engine.begin() as conn:
+        model_id = insert_model(conn, insert_project(conn, "Demo"), "Model")
+        revision = revisions.insert_snapshot(conn, model_id, snap)
+        stored = conn.execute(
+            select(tables.elements.c.representation_identifiers).where(tables.elements.c.name == "W1")
+        ).scalar_one()
+        assert stored == (None if identifiers is None else ",".join(identifiers))
+        assert revisions.load_snapshot(conn, revision.id) == snap
+        assert (
+            revisions.load_element(conn, revision.id, wall.global_id).representation_identifiers
+            == identifiers
+        )
+        conn.execute(update(tables.elements).values(representation_identifiers=None))
+        assert all(
+            e.representation_identifiers is None for e in revisions.load_snapshot(conn, revision.id).elements
+        )
+        assert revisions.load_element(conn, revision.id, wall.global_id).representation_identifiers is None
