@@ -13,7 +13,9 @@ from axiom.services import audits, comparisons, projects, reports, revisions
 IDS = Path(__file__).parent.parent / "examples" / "ids" / "structural-basic.ids"
 GOLDEN = Path(__file__).parent / "fixtures" / "expected" / "report_rev1_rev2.json"
 # run-specific values: database ids, wall-clock times, and file hashes (owner-history timestamps vary)
-VOLATILE = re.compile(r"(run|revision|comparison)_id$|created_at|file_sha256|file_size")
+VOLATILE = re.compile(
+    r"(run|revision|comparison)_id$|created_at|file_sha256|file_size|evidence_manifest_sha256"
+)
 
 
 def _volatile(key: str, value) -> bool:
@@ -90,3 +92,60 @@ def test_findings_carry_element_origin_for_viewpoints(rev2_audit):
     placed = [f for f in findings if f["global_id"]]
     assert placed and all(len(f["origin_m"]) == 3 for f in placed)
     assert all(f["origin_m"] is None for f in findings if not f["global_id"])
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_report_preserves_completeness_and_manifest_hash(rev2_audit, legacy):
+    from sqlalchemy import update  # noqa: PLC0415
+
+    from axiom.repo.tables import audit_runs  # noqa: PLC0415
+
+    engine, aid = rev2_audit
+    summary = audits.load_audit_summary(engine, aid)
+    if legacy:
+        summary = {k: v for k, v in summary.items() if k not in ("completeness", "evidence_manifest")}
+        with engine.begin() as conn:
+            conn.execute(update(audit_runs).where(audit_runs.c.id == aid).values(summary_json=summary))
+    report = reports.build(engine, aid)
+    assert report["completeness"] == summary.get("completeness")
+    assert report["evidence_manifest_sha256"] == (None if legacy else summary["evidence_manifest"]["sha256"])
+    html = reports.render(report, "html")
+    assert ("Legacy audit — rerun required" in html) == legacy
+
+
+def test_html_explains_unresolved_rules_and_every_finding_status(rev2_audit):
+    engine, aid = rev2_audit
+    report = reports.build(engine, aid - 1)
+    report["completeness"] = {"complete": False, "unresolved_rule_ids": ["QTO-003"]}
+    report["gate"]["reasons"] = [
+        {"code": "required_checks_incomplete", "n": 1, "rule_ids": ["QTO-003"]},
+        {"code": "rerun_required"},
+    ]
+    base = report["findings"][0]
+    report["findings"] = [
+        {**base, "status": status, "evidence": {"missing_inputs": ["geometry_volume_m3", "<source>"]}}
+        for status in ("fail", "not_applicable", "not_evaluated", "insufficient_data", "error")
+    ]
+    html = reports.render(report, "html")
+    for text in (
+        "1 required checks are unresolved: QTO-003.",
+        "Legacy audit — rerun required",
+        "Unresolved rules: QTO-003",
+        "fail",
+        "not applicable",
+        "not checked",
+        "unavailable input",
+        "execution error",
+        "Missing inputs",
+        "geometry_volume_m3",
+        "&lt;source&gt;",
+    ):
+        assert text in html
+    assert "<source>" not in html
+
+
+def test_html_shows_complete_checks(rev2_audit):
+    engine, aid = rev2_audit
+    report = reports.build(engine, aid)
+    report["completeness"] = {"complete": True, "unresolved_rule_ids": []}
+    assert "Required checks complete" in reports.render(report, "html")

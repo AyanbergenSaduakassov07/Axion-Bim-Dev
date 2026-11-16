@@ -676,6 +676,7 @@ export interface components {
         AuditOut: {
             /** Blocked */
             blocked: boolean;
+            completeness: components["schemas"]["CompletenessOut"] | null;
             /** Coverage */
             coverage: number | null;
             /**
@@ -685,6 +686,8 @@ export interface components {
             created_at: string;
             /** Engine Version */
             engine_version: string;
+            /** Evidence Manifest Sha256 */
+            evidence_manifest_sha256: string | null;
             /** Id */
             id: number;
             /** Ids Hash */
@@ -697,6 +700,38 @@ export interface components {
             score: number | null;
             /** Status */
             status: string;
+        };
+        /** AuditSummaryOut */
+        AuditSummaryOut: {
+            completeness: components["schemas"]["CompletenessOut"] | null;
+            /** Counts */
+            counts: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Evidence Manifest */
+            evidence_manifest: {
+                [key: string]: unknown;
+            } | null;
+            /** Evidence Manifest Sha256 */
+            evidence_manifest_sha256: string | null;
+            /** Mhi */
+            mhi: {
+                [key: string]: unknown;
+            };
+            /** Reproducibility */
+            reproducibility: {
+                [key: string]: unknown;
+            };
+            /** Rules */
+            rules: {
+                [key: string]: unknown;
+            }[];
+            /** Scoring Config */
+            scoring_config: {
+                [key: string]: unknown;
+            } | null;
         };
         /** Body_add_project_ids_api_v1_projects__project_id__ids_post */
         Body_add_project_ids_api_v1_projects__project_id__ids_post: {
@@ -772,7 +807,7 @@ export interface components {
          * CheckStatus
          * @enum {string}
          */
-        CheckStatus: "pass" | "fail" | "warning" | "not_applicable" | "not_evaluated" | "error";
+        CheckStatus: "pass" | "fail" | "warning" | "not_applicable" | "not_evaluated" | "insufficient_data" | "error";
         /** CitationOut */
         CitationOut: {
             /** Id */
@@ -823,6 +858,32 @@ export interface components {
             summary_json: {
                 [key: string]: unknown;
             };
+        };
+        /** CompletenessOut */
+        CompletenessOut: {
+            /** Complete */
+            complete: boolean;
+            /** Counts */
+            counts: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Reasons */
+            reasons: components["schemas"]["CompletenessReason"][];
+            /** Required Rule Ids */
+            required_rule_ids: string[];
+            /** Unresolved Rule Ids */
+            unresolved_rule_ids: string[];
+        };
+        /** CompletenessReason */
+        CompletenessReason: {
+            /** Code */
+            code: string;
+            /** N */
+            n?: number | null;
+            /** Rule Id */
+            rule_id: string;
         };
         /** Coordination */
         Coordination: {
@@ -945,6 +1006,8 @@ export interface components {
             properties: components["schemas"]["PropertyValue"][];
             /** Quantities */
             quantities: components["schemas"]["Quantity"][];
+            /** Representation Identifiers */
+            representation_identifiers?: string[] | null;
             /** Representation Types */
             representation_types: string[];
             /** Step Id */
@@ -1492,9 +1555,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AuditSummaryOut"];
                 };
             };
             /** @description Validation Error */
@@ -1515,7 +1576,7 @@ export interface operations {
                 severity?: string | null;
                 category?: string | null;
                 rule?: string | null;
-                lang?: "en" | "ru";
+                lang?: "en" | "ru" | "kk";
             };
             header?: never;
             path: {
@@ -1614,7 +1675,7 @@ export interface operations {
             query?: {
                 format?: "json" | "csv" | "html" | "bcf" | "bcf21";
                 comparison_id?: number | null;
-                lang?: "en" | "ru";
+                lang?: "en" | "ru" | "kk";
             };
             header?: never;
             path: {

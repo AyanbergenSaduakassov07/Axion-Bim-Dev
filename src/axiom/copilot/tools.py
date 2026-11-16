@@ -269,7 +269,8 @@ _IMPLS: dict[str, tuple[ToolFn, str, dict]] = {
         {
             "revision_id": _REV,
             "status": _opt(
-                "Finding status", ["fail", "warning", "pass", "not_applicable", "not_evaluated", "error"]
+                "Finding status",
+                ["fail", "warning", "pass", "not_applicable", "not_evaluated", "insufficient_data", "error"],
             ),
             "severity": _opt("Severity", ["critical", "high", "medium", "low", "info"]),
             "rule_id": _opt("Rule id e.g. MAT-001, IDS:STR-COL"),

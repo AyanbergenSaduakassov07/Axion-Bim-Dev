@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { reasonText } from "./gate-reasons.ts";
+import { ru } from "../i18n-ru.ts";
+import { kk } from "../i18n-kk.ts";
+
+const t = (text: string, vars?: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (m, k) => String(vars?.[k] ?? m));
+const policy = { min_score: 80, block_severity: "high", require_ids: true } as const;
+const fmt = (n: number, digits = 1) => n.toFixed(digits);
+
+test("incomplete gate explains the exact unresolved rules", () => {
+  assert.equal(reasonText(t, { code: "required_checks_incomplete", n: 2, rule_ids: ["IFC-SCHEMA", "QTO-003"] }, policy, fmt),
+    "2 required checks are unresolved: IFC-SCHEMA, QTO-003.");
+});
+
+test("legacy gate asks for a rerun and existing reasons still render", () => {
+  assert.equal(reasonText(t, { code: "rerun_required" }, policy, fmt), "Legacy audit — rerun required");
+  assert.equal(reasonText(t, { code: "score_below_minimum", score: 70, minimum: 80 }, policy, fmt), "MHI 70.0 is below the project minimum of 80.");
+});
+
+for (const [lang, dict] of [["ru", ru], ["kk", kk]] as const) {
+  test(`${lang} translates incomplete and legacy gate reasons`, () => {
+    const translate = (text: string, vars?: Record<string, string | number>) => {
+      assert.ok(dict[text], `missing ${lang}: ${text}`);
+      return t(dict[text], vars);
+    };
+    assert.match(reasonText(translate, { code: "required_checks_incomplete", n: 2, rule_ids: ["R1", "R2"] }, policy, fmt), /R1, R2/);
+    assert.notEqual(reasonText(translate, { code: "rerun_required" }, policy, fmt), "Legacy audit — rerun required");
+  });
+}
