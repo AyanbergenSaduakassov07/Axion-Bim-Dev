@@ -15,6 +15,7 @@ import ifcopenshell.ifcopenshell_wrapper as wrapper
 
 from axiom.extract.snapshot import Element, Snapshot
 from axiom.findings import CheckStatus, Finding, identity_key
+from axiom.rules.provenance import RuleSource, builtin_provenance
 
 log = logging.getLogger(__name__)
 
@@ -35,6 +36,8 @@ class RuleMeta:
     scope: Scope
     applies_to: tuple[str, ...]  # IFC classes incl. subclasses; ignored for MODEL scope
     description: str
+    source: RuleSource = RuleSource()
+    required_inputs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,7 +105,7 @@ REPORTED = frozenset({CheckStatus.FAIL, CheckStatus.WARNING, CheckStatus.ERROR})
 
 def rule(**meta: Any) -> Callable[[Callable], Callable]:
     def register(fn: Callable) -> Callable:
-        m = RuleMeta(**{"scope": Scope.ELEMENT, "applies_to": (), **meta})
+        m = RuleMeta(**{"scope": Scope.ELEMENT, "applies_to": (), **builtin_provenance(meta["id"]), **meta})
         if m.id in REGISTRY:
             raise ValueError(f"duplicate rule id {m.id}")
         REGISTRY[m.id] = Rule(m, fn)

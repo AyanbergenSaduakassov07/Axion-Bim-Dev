@@ -25,6 +25,7 @@ from xmlschema import XMLSchemaValidationError
 from axiom.extract import file_sha256
 from axiom.findings import CheckStatus, Finding, identity_key
 from axiom.rules.engine import REPORTED, AuditOutput, RuleMeta, Scope
+from axiom.rules.provenance import RuleSource
 
 log = logging.getLogger(__name__)
 IDS_NS = "http://standards.buildingsmart.org/IDS"
@@ -104,6 +105,8 @@ def _meta(spec: ids.Specification, version: str) -> RuleMeta:
         scope=Scope.MODEL,
         applies_to=(),
         description=spec.description or "",
+        source=RuleSource(kind="ids", reference=spec.identifier or spec.name, edition="1.0"),
+        required_inputs=("IFC schema", "IDS applicability", "IDS requirement facets"),
     )
 
 

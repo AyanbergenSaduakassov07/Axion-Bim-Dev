@@ -361,8 +361,18 @@
       "dimension": "classification",
       "id": "CLS-001",
       "name": "Element has a classification reference",
+      "required_inputs": [
+        "classifications"
+      ],
       "scope": "element",
       "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "project_rule",
+        "reference": "Axiom classification presence recommendation",
+        "uri": null
+      },
       "version": "2"
     },
     {
@@ -379,8 +389,18 @@
       "dimension": "geometry",
       "id": "GEO-001",
       "name": "Element has a body representation",
+      "required_inputs": [
+        "Representation"
+      ],
       "scope": "element",
       "severity": "high",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "project_rule",
+        "reference": "Axiom representation presence policy",
+        "uri": null
+      },
       "version": "2"
     },
     {
@@ -390,8 +410,18 @@
       "dimension": "identity",
       "id": "GEO-002",
       "name": "GlobalId is unique",
+      "required_inputs": [
+        "GlobalId"
+      ],
       "scope": "model",
       "severity": "critical",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "ifc_spec",
+        "reference": "IfcRoot.GlobalId uniqueness; extracted elements and spatial nodes",
+        "uri": null
+      },
       "version": "2"
     },
     {
@@ -401,8 +431,18 @@
       "dimension": "geometry",
       "id": "GEO-003",
       "name": "Element is placed near the rest of the model",
+      "required_inputs": [
+        "origin_m"
+      ],
       "scope": "model",
       "severity": "medium",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "reference": "Axiom placement-outlier thresholds",
+        "uri": null
+      },
       "version": "1"
     },
     {
@@ -418,8 +458,18 @@
       "dimension": "material",
       "id": "MAT-001",
       "name": "Structural element has a material",
+      "required_inputs": [
+        "materials"
+      ],
       "scope": "element",
       "severity": "high",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "project_rule",
+        "reference": "Axiom named material requirement",
+        "uri": null
+      },
       "version": "1"
     },
     {
@@ -431,8 +481,18 @@
       "dimension": "naming",
       "id": "MET-001",
       "name": "Element has a name",
+      "required_inputs": [
+        "Name"
+      ],
       "scope": "element",
       "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "project_rule",
+        "reference": "Axiom element name requirement",
+        "uri": null
+      },
       "version": "2"
     },
     {
@@ -449,8 +509,18 @@
       "dimension": "quantity",
       "id": "QTO-001",
       "name": "Element has base quantities",
+      "required_inputs": [
+        "quantities"
+      ],
       "scope": "element",
       "severity": "medium",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "project_rule",
+        "reference": "Axiom non-zero base quantity requirement",
+        "uri": null
+      },
       "version": "2"
     },
     {
@@ -462,8 +532,19 @@
       "dimension": "spatial",
       "id": "SPA-001",
       "name": "Element is contained in the spatial structure",
+      "required_inputs": [
+        "spatial",
+        "container_global_id"
+      ],
       "scope": "element",
       "severity": "medium",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "project_rule",
+        "reference": "Axiom spatial containment policy",
+        "uri": null
+      },
       "version": "2"
     },
     {
@@ -473,8 +554,18 @@
       "dimension": "spatial",
       "id": "SPA-002",
       "name": "Storeys have unique names and elevations",
+      "required_inputs": [
+        "spatial"
+      ],
       "scope": "model",
       "severity": "high",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "project_rule",
+        "reference": "Axiom storey name/elevation uniqueness",
+        "uri": null
+      },
       "version": "1"
     },
     {
@@ -484,8 +575,20 @@
       "dimension": "information",
       "id": "IDS:STR-COL",
       "name": "Columns have material and LoadBearing",
+      "required_inputs": [
+        "IFC schema",
+        "IDS applicability",
+        "IDS requirement facets"
+      ],
       "scope": "model",
       "severity": "high",
+      "source": {
+        "clause": null,
+        "edition": "1.0",
+        "kind": "ids",
+        "reference": "STR-COL",
+        "uri": null
+      },
       "version": "57148fa81f05"
     },
     {
@@ -495,8 +598,20 @@
       "dimension": "information",
       "id": "IDS:STR-BEAM",
       "name": "Beams have material and LoadBearing",
+      "required_inputs": [
+        "IFC schema",
+        "IDS applicability",
+        "IDS requirement facets"
+      ],
       "scope": "model",
       "severity": "high",
+      "source": {
+        "clause": null,
+        "edition": "1.0",
+        "kind": "ids",
+        "reference": "STR-BEAM",
+        "uri": null
+      },
       "version": "57148fa81f05"
     },
     {
@@ -506,8 +621,20 @@
       "dimension": "information",
       "id": "IDS:STR-WALL",
       "name": "Walls have FireRating",
+      "required_inputs": [
+        "IFC schema",
+        "IDS applicability",
+        "IDS requirement facets"
+      ],
       "scope": "model",
       "severity": "high",
+      "source": {
+        "clause": null,
+        "edition": "1.0",
+        "kind": "ids",
+        "reference": "STR-WALL",
+        "uri": null
+      },
       "version": "57148fa81f05"
     }
   ]

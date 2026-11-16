@@ -9,6 +9,7 @@ from axiom.extract.snapshot import Element, Snapshot
 from axiom.findings import CheckStatus
 from axiom.rules.builtin import GEOMETRIC
 from axiom.rules.engine import AuditOutput, CheckResult, ModelContext, Rule, RuleMeta, Scope, run_rules
+from axiom.rules.provenance import RuleSource
 
 RATIO_LIMIT = 2.0  # Gross vs net (openings) stays well inside x2; unit-scale errors are x1000+
 MIN_GEOMETRY_M3 = 1e-9  # open shells tessellate to ~0 volume: not measurable
@@ -25,6 +26,8 @@ META = RuleMeta(
     scope=Scope.ELEMENT,
     applies_to=GEOMETRIC,
     description=f"Qto NetVolume (or GrossVolume) within x{RATIO_LIMIT:g} of the geometry volume.",
+    source=RuleSource(kind="heuristic", reference="Axiom QTO-002 volume-ratio thresholds"),
+    required_inputs=("NetVolume or GrossVolume", "geometry volume"),
 )
 
 

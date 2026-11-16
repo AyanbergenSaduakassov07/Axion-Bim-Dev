@@ -10,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 
 from axiom import __version__
+from axiom.audit_evidence import build_manifest, runtime_identity
 from axiom.extract import file_sha256
 from axiom.findings import Finding
 from axiom.ids import run_ids
@@ -64,7 +65,8 @@ def run_audit(
     }
     summary = {
         "counts": out.counts,
-        "rules": [vars(m) for m in out.rules],
+        "rules": [asdict(m) for m in out.rules],
+        "evidence_manifest": build_manifest(snap.meta, out, cfg, runtime_identity(), ids_hash=ids_hash),
         "reproducibility": repro,
         "mhi": asdict(mhi),
     }

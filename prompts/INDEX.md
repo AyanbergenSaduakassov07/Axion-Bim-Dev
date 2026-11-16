@@ -5,7 +5,7 @@ Read [roadmap](../docs/AXION_ROADMAP.md), [architecture](../docs/AXIOM_TARGET_AR
 | ID | Work | Depends | Status |
 |---|---|---|---|
 | P14 | [Create private development copy](P14-baseline-publication.md) | current product | done (private repo verified; release process documented) |
-| P15 | [Evidence-grade audit](P15-evidence-audit.md) | P14 | todo |
+| P15 | [Evidence-grade audit](P15-evidence-audit.md) | P14 | doing (Task 1 provenance; see docs/P15_IMPLEMENTATION_LOG.md) |
 | P16 | [Governed requirements](P16-governed-requirements.md) | P15 | todo |
 | P17 | [Controlled IFC edits](P17-controlled-edits.md) | P16 | todo |
 | P18 | [Coordination and team deployment](P18-coordination-deployment.md) | P17 | todo |
