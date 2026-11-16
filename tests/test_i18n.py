@@ -60,3 +60,20 @@ def test_every_report_label_has_a_russian_entry():
     template = (Path(__file__).parent.parent / "src/axiom/report/report.html.j2").read_text()
     keys = re.findall(r'_\("((?:[^"\\]|\\.)*)"', template)
     assert keys and [k for k in keys if k not in RU] == []
+
+
+@pytest.mark.parametrize("lang", ["en", "ru", "kk"])
+def test_incomplete_status_labels_and_gate_reasons_are_localized(lang):
+    from axiom.i18n import token  # noqa: PLC0415
+
+    labels = [
+        token(lang, s) for s in ("fail", "not_applicable", "not_evaluated", "insufficient_data", "error")
+    ]
+    assert len(set(labels)) == 5
+    if lang == "en":
+        assert labels == ["fail", "not applicable", "not checked", "unavailable input", "execution error"]
+    else:
+        assert tr(lang, "Legacy audit — rerun required") != "Legacy audit — rerun required"
+        assert tr(lang, "Missing inputs") != "Missing inputs"
+        text = tr(lang, "{n} required checks are unresolved: {rules}.", n=2, rules="R1, R2")
+        assert "R1, R2" in text and "2" in text and "required checks" not in text

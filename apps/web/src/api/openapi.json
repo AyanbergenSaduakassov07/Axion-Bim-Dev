@@ -43,6 +43,16 @@
             "title": "Blocked",
             "type": "boolean"
           },
+          "completeness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompletenessOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "coverage": {
             "anyOf": [
               {
@@ -62,6 +72,17 @@
           "engine_version": {
             "title": "Engine Version",
             "type": "string"
+          },
+          "evidence_manifest_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Manifest Sha256"
           },
           "id": {
             "title": "Id",
@@ -112,9 +133,100 @@
           "created_at",
           "score",
           "coverage",
-          "blocked"
+          "blocked",
+          "completeness",
+          "evidence_manifest_sha256"
         ],
         "title": "AuditOut",
+        "type": "object"
+      },
+      "AuditSummaryOut": {
+        "properties": {
+          "completeness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompletenessOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "evidence_manifest": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Manifest"
+          },
+          "evidence_manifest_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Manifest Sha256"
+          },
+          "mhi": {
+            "additionalProperties": true,
+            "title": "Mhi",
+            "type": "object"
+          },
+          "reproducibility": {
+            "additionalProperties": true,
+            "title": "Reproducibility",
+            "type": "object"
+          },
+          "rules": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "scoring_config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Config"
+          }
+        },
+        "required": [
+          "counts",
+          "rules",
+          "reproducibility",
+          "mhi",
+          "scoring_config",
+          "completeness",
+          "evidence_manifest",
+          "evidence_manifest_sha256"
+        ],
+        "title": "AuditSummaryOut",
         "type": "object"
       },
       "Body_add_project_ids_api_v1_projects__project_id__ids_post": {
@@ -295,6 +407,7 @@
           "warning",
           "not_applicable",
           "not_evaluated",
+          "insufficient_data",
           "error"
         ],
         "title": "CheckStatus",
@@ -467,6 +580,83 @@
           "created_at"
         ],
         "title": "ComparisonOut",
+        "type": "object"
+      },
+      "CompletenessOut": {
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "counts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/CompletenessReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "required_rule_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Rule Ids",
+            "type": "array"
+          },
+          "unresolved_rule_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unresolved Rule Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "complete",
+          "required_rule_ids",
+          "unresolved_rule_ids",
+          "reasons",
+          "counts"
+        ],
+        "title": "CompletenessOut",
+        "type": "object"
+      },
+      "CompletenessReason": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "code"
+        ],
+        "title": "CompletenessReason",
         "type": "object"
       },
       "Coordination": {
@@ -846,6 +1036,20 @@
             },
             "title": "Quantities",
             "type": "array"
+          },
+          "representation_identifiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Representation Identifiers"
           },
           "representation_types": {
             "items": {
@@ -2556,9 +2760,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Audit Summary Api V1 Audits  Audit Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AuditSummaryOut"
                 }
               }
             },
@@ -2663,7 +2865,8 @@
               "default": "en",
               "enum": [
                 "en",
-                "ru"
+                "ru",
+                "kk"
               ],
               "title": "Lang",
               "type": "string"
@@ -2835,7 +3038,8 @@
               "default": "en",
               "enum": [
                 "en",
-                "ru"
+                "ru",
+                "kk"
               ],
               "title": "Lang",
               "type": "string"

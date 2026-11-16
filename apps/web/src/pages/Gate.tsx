@@ -3,6 +3,7 @@ import type { Gate, GatePolicy } from "../api/client";
 import { useAuthorName, useCertificates, useGate, useGatePolicy, useIssueCertificate, useSetGatePolicy, useSetStage } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
 import { btn, fmt, input, Panel } from "../ui";
+import { reasonText } from "./gate-reasons";
 
 const BLOCK_SEVERITIES = ["critical", "high", "medium", "low"] as const;
 export const TONE: Record<Gate["decision"], string> = {
@@ -25,27 +26,7 @@ export function decisionLabel(t: T, d: Gate["decision"]): string {
   return t("Not decided");
 }
 
-function reasonText(t: T, r: Gate["reasons"][number], policy: GatePolicy): string {
-  const n = r.n as number;
-  switch (r.code) {
-    case "blocking_findings":
-      return t("{n} open findings at severity {severity} or above block acceptance.", { n, severity: tokenLabel(t, policy.block_severity) });
-    case "score_below_minimum":
-      return t("MHI {score} is below the project minimum of {minimum}.", { score: fmt(r.score as number), minimum: fmt(r.minimum as number, 0) });
-    case "ids_not_evaluated":
-      return t("No client requirement (IDS) was checked against this model, so the delivery cannot be accepted.");
-    case "score_not_evaluated":
-      return t("The MHI was not computed, so the delivery cannot be accepted.");
-    case "coverage_below_minimum":
-      return t("Only {coverage}% of checks reached a verdict (minimum {minimum}%), so the delivery cannot be accepted.", { coverage: fmt(r.coverage as number, 0), minimum: fmt(r.minimum as number, 0) });
-    case "open_findings":
-      return t("{n} findings remain open.", { n });
-    case "waived":
-      return t("{n} findings were accepted as they are by the reviewer.", { n });
-    default:
-      return String(r.code);
-  }
-}
+
 
 /** Delivery decision (D-36). Computed by the backend from findings, waivers and the project's gate policy. */
 export function GateDecision({ auditId, revisionId }: { auditId: number; revisionId: number }) {
@@ -78,7 +59,7 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
       {g.reasons.length > 0 && (
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">
           {g.reasons.map((r) => (
-            <li key={String(r.code)}>{reasonText(t, r, g.policy)}</li>
+            <li key={String(r.code)}>{reasonText(t, r, g.policy, fmt)}</li>
           ))}
         </ul>
       )}

@@ -52,6 +52,7 @@ export type Dimension = {
   failed: number;
   warnings: number;
   not_evaluated: number;
+  insufficient_data?: number; // absent in legacy audits
   errors: number;
   weight: number;
   effective_weight: number;
@@ -66,11 +67,23 @@ export type Mhi = {
   notes: string[];
   config_version: string;
 };
-export type RuleMeta = { id: string; version: string; name: string; description: string; dimension: string };
+export type RuleMeta = {
+  id: string; version: string; name: string; description: string; dimension: string;
+  category: string; severity: string; scope: "model" | "element"; applies_to: string[];
+  required_inputs?: string[];
+  source?: {
+    kind: "ifc_spec" | "ids" | "project_rule" | "heuristic" | "unknown";
+    reference: string | null; edition?: string | null; clause?: string | null; uri?: string | null;
+  };
+};
 export type AuditSummary = {
   mhi: Mhi;
   rules: RuleMeta[];
   reproducibility: Record<string, unknown>;
+  counts: Record<string, Partial<Record<Finding["status"], number>>>;
+  completeness: S["CompletenessOut"] | null;
+  evidence_manifest: Record<string, unknown> | null;
+  evidence_manifest_sha256: string | null;
 };
 
 export class ApiError extends Error {

@@ -40,6 +40,8 @@ def build(engine: Engine, audit_run_id: int, comparison_id: int | None = None) -
             },
             "reproducibility": summary["reproducibility"],
             "mhi": summary["mhi"],
+            "completeness": summary["completeness"],
+            "evidence_manifest_sha256": (summary["evidence_manifest"] or {}).get("sha256"),
             "gate": gate.for_audit(conn, audit),
             "counts": summary["counts"],
             "rules": summary["rules"],

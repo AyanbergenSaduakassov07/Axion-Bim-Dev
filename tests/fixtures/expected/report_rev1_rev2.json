@@ -205,6 +205,71 @@
       "unstable_classes": []
     }
   },
+  "completeness": {
+    "complete": true,
+    "counts": {
+      "CLS-001": {
+        "pass": 16
+      },
+      "GEO-001": {
+        "pass": 16
+      },
+      "GEO-002": {
+        "pass": 16
+      },
+      "GEO-003": {
+        "pass": 16
+      },
+      "IDS:STR-BEAM": {
+        "pass": 10
+      },
+      "IDS:STR-COL": {
+        "pass": 8
+      },
+      "IDS:STR-WALL": {
+        "pass": 5
+      },
+      "IFC-SCHEMA": {
+        "pass": 1
+      },
+      "MAT-001": {
+        "pass": 11
+      },
+      "MET-001": {
+        "pass": 16
+      },
+      "QTO-001": {
+        "pass": 16
+      },
+      "QTO-003": {
+        "pass": 16
+      },
+      "SPA-001": {
+        "pass": 16
+      },
+      "SPA-002": {
+        "pass": 2
+      }
+    },
+    "reasons": [],
+    "required_rule_ids": [
+      "CLS-001",
+      "GEO-001",
+      "GEO-002",
+      "GEO-003",
+      "IDS:STR-BEAM",
+      "IDS:STR-COL",
+      "IDS:STR-WALL",
+      "IFC-SCHEMA",
+      "MAT-001",
+      "MET-001",
+      "QTO-001",
+      "QTO-003",
+      "SPA-001",
+      "SPA-002"
+    ],
+    "unresolved_rule_ids": []
+  },
   "counts": {
     "CLS-001": {
       "pass": 16
@@ -249,6 +314,7 @@
       "pass": 2
     }
   },
+  "evidence_manifest_sha256": "<volatile>",
   "findings": [],
   "format": "axiom-report/1",
   "gate": {

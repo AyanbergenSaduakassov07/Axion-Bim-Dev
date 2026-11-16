@@ -136,6 +136,31 @@ class ElementPage(BaseModel):
     items: list[ElementRow]
 
 
+class CompletenessReason(BaseModel):
+    rule_id: str
+    code: str
+    n: int | None = None
+
+
+class CompletenessOut(BaseModel):
+    complete: bool
+    required_rule_ids: list[str]
+    unresolved_rule_ids: list[str]
+    reasons: list[CompletenessReason]
+    counts: dict[str, dict[str, int]]
+
+
+class AuditSummaryOut(BaseModel):
+    counts: dict[str, dict[str, int]]
+    rules: list[dict[str, Any]]
+    reproducibility: dict[str, Any]
+    mhi: dict[str, Any]
+    scoring_config: dict[str, Any] | None
+    completeness: CompletenessOut | None
+    evidence_manifest: dict[str, Any] | None
+    evidence_manifest_sha256: str | None
+
+
 class AuditOut(BaseModel):
     id: int
     revision_id: int
@@ -147,6 +172,8 @@ class AuditOut(BaseModel):
     score: float | None
     coverage: float | None
     blocked: bool
+    completeness: CompletenessOut | None
+    evidence_manifest_sha256: str | None
 
 
 class ComparisonOut(BaseModel):
