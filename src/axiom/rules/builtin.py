@@ -27,24 +27,35 @@ def _has_geometry(el: Element, ctx: ModelContext) -> bool:
     return el.has_representation or any(_has_geometry(c, ctx) for c in ctx.children.get(el.global_id, ()))
 
 
-def _has_body(el: Element, ctx: ModelContext) -> bool:
-    """A representation not declared curves/points only; an undeclared type gets the benefit of the doubt."""
-    own = el.has_representation and not (
-        el.representation_types and set(el.representation_types) <= NON_BODY_TYPES
-    )
-    return own or any(_has_body(c, ctx) for c in ctx.children.get(el.global_id, ()))
+def _own_body(el: Element) -> bool | None:
+    """RepresentationIdentifier 'Body' decides; unnamed representations fall back to the type check
+    (the attribute is optional). None: a snapshot from before identifiers were recorded."""
+    if not el.has_representation:
+        return False
+    if el.representation_identifiers is None:
+        return None
+    if el.representation_identifiers:
+        return "Body" in el.representation_identifiers
+    return not (el.representation_types and set(el.representation_types) <= NON_BODY_TYPES)
+
+
+def _has_body(el: Element, ctx: ModelContext) -> bool | None:
+    """True if the element or any aggregate part has a body; None if that cannot be told."""
+    found = [_own_body(el), *(_has_body(c, ctx) for c in ctx.children.get(el.global_id, ()))]
+    return True if True in found else None if None in found else False
 
 
 @rule(
     id="GEO-001",
-    version="2",
+    version="3",
     name="Element has a body representation",
     category="geometry",
     severity="high",
     dimension="geometry",
     applies_to=GEOMETRIC,
     description=(
-        "IfcProduct.Representation present and not only curves or points (RepresentationType); "
+        "IfcProduct.Representation with a 'Body' RepresentationIdentifier (unnamed: not only curves or "
+        "points by RepresentationType); "
         "an aggregate (IfcRelAggregates) passes if a part has one."
     ),
 )
@@ -58,13 +69,21 @@ def geo_001(el: Element, ctx: ModelContext) -> CheckResult:
             actual="none",
             message=f"{el.ifc_class} has no geometric representation",
         )
-    if not _has_body(el, ctx):
+    body = _has_body(el, ctx)
+    if body is None:
+        return _insufficient(
+            "geometry:identifiers_unknown",
+            "IfcShapeRepresentation.RepresentationIdentifier",
+            "snapshot predates representation identifiers; re-ingest the file to check for a body",
+        )
+    if not body:
+        shown = el.representation_identifiers or el.representation_types
         return CheckResult(
             CheckStatus.FAIL,
             "geometry:no_body",
             expected="body representation (solid, surface or mesh)",
-            actual=",".join(el.representation_types),
-            message=f"{el.ifc_class} has only {', '.join(el.representation_types)} geometry, no body",
+            actual=",".join(shown),
+            message=f"{el.ifc_class} has only {', '.join(shown)} geometry, no body",
         )
     return PASS
 

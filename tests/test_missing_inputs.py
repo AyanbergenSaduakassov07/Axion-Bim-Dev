@@ -198,3 +198,39 @@ def test_insufficient_data_finding_round_trips_through_persistence(audit_env, if
     stored = [f for f in audits.load_findings(engine, run.audit_run_id) if f.status == "insufficient_data"]
     assert stored and stored[0].evidence["missing_inputs"]
     assert run.completeness["complete"] is False
+
+
+# --- GEO-001 body by RepresentationIdentifier (Task 2a) --------------------------------------------
+
+
+def _column(ifc_path, **update):
+    snap = extract(ifc_path("clean"))
+    c1 = next(e for e in snap.elements if e.name == "C1")
+    els = tuple(e.model_copy(update=update) if e is c1 else e for e in snap.elements)
+    out = _run(snap.model_copy(update={"elements": els}), "GEO-001")
+    return [f for f in out.findings if f.element_name == "C1"]
+
+
+def test_extracted_elements_record_body_identifiers(ifc_path):
+    c1 = next(e for e in extract(ifc_path("clean")).elements if e.name == "C1")
+    assert "Body" in c1.representation_identifiers
+
+
+def test_axis_only_representation_has_no_body(ifc_path):
+    (f,) = _column(ifc_path, representation_identifiers=("Axis",), representation_types=("Curve3D",))
+    assert (f.status, f.issue_key) == ("fail", "geometry:no_body")
+
+
+def test_named_non_body_representation_fails_even_with_a_solid_type(ifc_path):
+    (f,) = _column(ifc_path, representation_identifiers=("Box",), representation_types=("BoundingBox",))
+    assert (f.status, f.issue_key) == ("fail", "geometry:no_body")
+
+
+def test_unnamed_solid_representation_falls_back_to_the_type_check(ifc_path):
+    assert _column(ifc_path, representation_identifiers=(), representation_types=("SweptSolid",)) == []
+
+
+def test_legacy_snapshot_without_identifiers_is_insufficient_data(ifc_path):
+    (f,) = _column(ifc_path, representation_identifiers=None)
+    assert (f.status, f.issue_key) == ("insufficient_data", "geometry:identifiers_unknown")
+    assert f.evidence["missing_inputs"] == ["IfcShapeRepresentation.RepresentationIdentifier"]

@@ -181,10 +181,15 @@ def _edit(snap, name: str, **update):
 
 
 def test_an_axis_only_element_fails_the_body_representation_check(ifc_path):
-    snap = _edit(extract(ifc_path("clean")), "W1", representation_types=("Curve2D",))
+    snap = _edit(
+        extract(ifc_path("clean")),
+        "W1",
+        representation_types=("Curve2D",),
+        representation_identifiers=("Axis",),
+    )
     [f] = [f for f in run_rules(snap, model_id=1).findings if f.rule_id == "GEO-001"]
     assert (f.element_name, f.status, f.issue_key) == ("W1", CheckStatus.FAIL, "geometry:no_body")
-    assert f.actual == "Curve2D"
+    assert f.actual == "Axis"
 
 
 def test_an_element_whose_base_quantities_are_all_zero_fails(ifc_path):

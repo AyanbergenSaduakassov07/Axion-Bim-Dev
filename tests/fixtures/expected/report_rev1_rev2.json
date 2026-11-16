@@ -358,7 +358,7 @@
     "file_sha256": "<volatile>",
     "geometry": false,
     "ids_hash": "57148fa81f05d01a105f9151b7e70329a5b2ac49bbb9ac63ba3c3cbd7b52463b",
-    "ruleset_version": "b8980eaa7c8e5200",
+    "ruleset_version": "b0f10e705501236d",
     "scoring_config": "2026.11-3"
   },
   "rules": [
@@ -395,7 +395,7 @@
         "IfcFooting"
       ],
       "category": "geometry",
-      "description": "IfcProduct.Representation present and not only curves or points (RepresentationType); an aggregate (IfcRelAggregates) passes if a part has one.",
+      "description": "IfcProduct.Representation with a 'Body' RepresentationIdentifier (unnamed: not only curves or points by RepresentationType); an aggregate (IfcRelAggregates) passes if a part has one.",
       "dimension": "geometry",
       "id": "GEO-001",
       "name": "Element has a body representation",
@@ -411,7 +411,7 @@
         "reference": "Axiom representation presence policy",
         "uri": null
       },
-      "version": "2"
+      "version": "3"
     },
     {
       "applies_to": [],
