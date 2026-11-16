@@ -14,6 +14,7 @@ from sqlalchemy import Engine
 from axiom.api.schemas import (
     Accepted,
     AuditOut,
+    AuditSummaryOut,
     CertificateIn,
     CertificateOut,
     ChangeOut,
@@ -323,7 +324,7 @@ def list_comparisons(db: Db, revision_id: int) -> list[dict]:
     return browse.list_comparisons(db, revision_id)
 
 
-@router.get("/audits/{audit_id}")
+@router.get("/audits/{audit_id}", response_model=AuditSummaryOut, response_model_exclude_unset=True)
 def audit_summary(db: Db, audit_id: int) -> dict[str, Any]:
     return browse.audit_summary(db, audit_id)
 

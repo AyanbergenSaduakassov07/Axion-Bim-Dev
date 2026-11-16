@@ -1,7 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import {
-  Bug,
-  Check,
   CircleAlert,
   CircleDashed,
   CircleX,
@@ -15,6 +13,7 @@ import type { ReactNode } from "react";
 import { Link, NavLink, Outlet } from "react-router";
 import { useRevision } from "./api/queries";
 import { LANGS, locale, tokenLabel, useT } from "./i18n";
+import { STATUS } from "./status";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 
@@ -32,14 +31,7 @@ const SEV_TEXT: Record<string, string> = {
   low: "text-sev-low",
   info: "text-sev-info",
 };
-const STATUS: Record<string, [LucideIcon, string]> = {
-  pass: [Check, "text-ok"],
-  fail: [CircleX, "text-sev-critical"],
-  warning: [TriangleAlert, "text-sev-medium"],
-  error: [Bug, "text-sev-high"],
-  not_evaluated: [CircleDashed, "text-ne"],
-  not_applicable: [CircleDashed, "text-muted"],
-};
+
 
 export function Severity({ value }: { value: string }) {
   const { t } = useT();

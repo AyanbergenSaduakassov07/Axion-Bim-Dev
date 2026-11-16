@@ -71,6 +71,9 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     assert all(f["rule_id"] == "IDS:STR-WALL" for f in walls)
     mhi = c.get(f"{V1}/audits/{audit_id}/health-index").json()
     assert 0 <= mhi["score"] <= 100
+    audit = c.get(f"{V1}/audits/{audit_id}").json()
+    assert audit["conformance"]["status"] == "completed"  # P15 Task 4 record reaches the API
+    assert audit["evidence_manifest"]["conformance"]["layers_checked"] == ["schema", "express_rules"]
 
     comparison_id = j2["result"]["comparison_id"]
     expected = load_expected("revisions")["rev1_rev2"]
@@ -172,3 +175,62 @@ def test_crashing_job_leaves_api_up(client):
     job_id = app.state.enqueue("abort", {})
     assert _wait(c, job_id)["status"] == "error"
     assert c.get(f"{V1}/projects").status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["complete", "incomplete", "legacy"])
+def test_audit_contract_exposes_frozen_completeness_and_manifest(client, ifc_path, kind):
+    from sqlalchemy import update  # noqa: PLC0415
+
+    from axiom.repo.tables import audit_runs  # noqa: PLC0415
+    from axiom.services import audits  # noqa: PLC0415
+
+    result = _upload(client, _model(client), ifc_path("clean"))["result"]
+    aid, rev = result["audit_run_id"], result["revision_id"]
+    engine = client.app.state.engine
+    if kind == "incomplete":
+        aid = audits.run_audit(engine, rev).audit_run_id
+    stored = audits.load_audit_summary(engine, aid)
+    legacy = kind == "legacy"
+    if legacy:
+        stored = {k: v for k, v in stored.items() if k not in ("completeness", "evidence_manifest")}
+        with engine.begin() as conn:
+            conn.execute(
+                update(audit_runs)
+                .where(audit_runs.c.id == aid)
+                .values(summary_json=stored, scoring_config_json=None)
+            )
+    summary = client.get(f"{V1}/audits/{aid}").json()
+    listed = next(a for a in client.get(f"{V1}/revisions/{rev}/audits").json() if a["id"] == aid)
+    expected_hash = None if legacy else stored["evidence_manifest"]["sha256"]
+    assert summary["completeness"] == listed["completeness"] == stored.get("completeness")
+    assert summary["evidence_manifest_sha256"] == listed["evidence_manifest_sha256"] == expected_hash
+    assert summary["evidence_manifest"] == stored.get("evidence_manifest")
+    if legacy:
+        assert summary["scoring_config"] is None
+    assert summary["counts"] == stored["counts"] and summary["mhi"] == stored["mhi"]
+    if not legacy:
+        assert summary["completeness"]["complete"] == (kind == "complete")
+    if kind == "incomplete":
+        assert summary["completeness"]["unresolved_rule_ids"] == ["IFC-SCHEMA"]
+    schema = client.get("/openapi.json").json()
+    response = schema["paths"][f"{V1}/audits/{{audit_id}}"]["get"]["responses"]["200"]
+    assert response["content"]["application/json"]["schema"]["$ref"].endswith("/AuditSummaryOut")
+
+
+def test_api_filters_unavailable_inputs_and_copilot_accepts_the_status(client, ifc_path):
+    from sqlalchemy import update  # noqa: PLC0415
+
+    from axiom.copilot.tools import TOOLS  # noqa: PLC0415
+    from axiom.repo.tables import findings  # noqa: PLC0415
+
+    aid = _upload(client, _model(client), ifc_path("rev1"))["result"]["audit_run_id"]
+    with client.app.state.engine.begin() as conn:
+        conn.execute(
+            update(findings)
+            .where(findings.c.audit_run_id == aid)
+            .values(status="insufficient_data", evidence_json={"missing_inputs": ["geometry_volume_m3"]})
+        )
+    rows = client.get(f"{V1}/audits/{aid}/findings", params={"status": "insufficient_data"}).json()
+    assert rows and all(r["evidence"]["missing_inputs"] == ["geometry_volume_m3"] for r in rows)
+    tool = next(t for t in TOOLS if t["name"] == "findings")
+    assert "insufficient_data" in tool["input_schema"]["properties"]["status"]["enum"]
