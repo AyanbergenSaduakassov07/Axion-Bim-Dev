@@ -159,6 +159,7 @@ class AuditSummaryOut(BaseModel):
     completeness: CompletenessOut | None
     evidence_manifest: dict[str, Any] | None
     evidence_manifest_sha256: str | None
+    conformance: dict[str, Any] | None  # IFC-SCHEMA validator record; None for legacy or no file
 
 
 class AuditOut(BaseModel):

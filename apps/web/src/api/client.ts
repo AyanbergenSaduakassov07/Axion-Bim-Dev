@@ -84,6 +84,7 @@ export type AuditSummary = {
   completeness: S["CompletenessOut"] | null;
   evidence_manifest: Record<string, unknown> | null;
   evidence_manifest_sha256: string | null;
+  conformance: Record<string, unknown> | null;
 };
 
 export class ApiError extends Error {

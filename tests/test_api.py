@@ -71,6 +71,9 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     assert all(f["rule_id"] == "IDS:STR-WALL" for f in walls)
     mhi = c.get(f"{V1}/audits/{audit_id}/health-index").json()
     assert 0 <= mhi["score"] <= 100
+    audit = c.get(f"{V1}/audits/{audit_id}").json()
+    assert audit["conformance"]["status"] == "completed"  # P15 Task 4 record reaches the API
+    assert audit["evidence_manifest"]["conformance"]["layers_checked"] == ["schema", "express_rules"]
 
     comparison_id = j2["result"]["comparison_id"]
     expected = load_expected("revisions")["rev1_rev2"]

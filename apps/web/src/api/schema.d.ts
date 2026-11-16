@@ -704,6 +704,10 @@ export interface components {
         /** AuditSummaryOut */
         AuditSummaryOut: {
             completeness: components["schemas"]["CompletenessOut"] | null;
+            /** Conformance */
+            conformance: {
+                [key: string]: unknown;
+            } | null;
             /** Counts */
             counts: {
                 [key: string]: {
