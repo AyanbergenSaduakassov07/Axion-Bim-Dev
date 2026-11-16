@@ -29,7 +29,7 @@ export function Quality() {
 
   if (rev.data && auditId == null) return <Empty>{t("This revision has not been audited yet.")}</Empty>;
   return (
-    <div className="flex h-[calc(100dvh-4.5rem)] flex-col gap-3">
+    <div className="flex h-[calc(100dvh-4.5rem)] flex-col gap-3 overflow-y-auto">
       <RevisionNav revisionId={revisionId} title={t("Quality Center")} actions={auditId != null && <ReportExport auditId={auditId} />} />
       <Q q={summary} rows={4}>
         {(s: AuditSummary) => (
@@ -48,7 +48,7 @@ export function Quality() {
           </>
         )}
       </Q>
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_400px]">
+      <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[1fr_400px]">
         <section className="flex min-h-0 min-w-0 flex-col rounded border border-line bg-panel">
           <Q q={findings} rows={8}>
             {(fs: Finding[]) => (
