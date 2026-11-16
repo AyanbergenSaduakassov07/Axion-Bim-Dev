@@ -128,6 +128,11 @@ def _element(f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scal
         parent_global_id=parent.GlobalId if parent else None,
         has_representation=bool(reps),
         representation_types=tuple(r.RepresentationType for r in reps if r.RepresentationType),
+        representation_identifiers=tuple(
+            r.RepresentationIdentifier
+            for r in reps
+            if r.is_a("IfcShapeRepresentation") and r.RepresentationIdentifier
+        ),
         properties=_properties(f, el),
         quantities=_quantities(f, el),
         materials=_materials(el),

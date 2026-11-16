@@ -96,6 +96,9 @@ def _element_row(revision_id: int, e: Element) -> dict:
         "parent_global_id": e.parent_global_id,
         "has_geometry": e.has_representation,
         "representation_types": ",".join(e.representation_types),
+        "representation_identifiers": (
+            ",".join(e.representation_identifiers) if e.representation_identifiers is not None else None
+        ),
         **dict(zip(ORIGIN_COLS, e.origin_m or (None, None, None), strict=True)),
         "tag": e.tag,
     }
@@ -166,10 +169,15 @@ def _element(r: Row, children: dict[str, dict[int, list[Row]]]) -> Element:
         **{
             k: getattr(r, k)
             for k in Element.model_fields
-            if k in r._fields and k not in ("representation_types",)
+            if k in r._fields and k not in ("representation_types", "representation_identifiers")
         },
         has_representation=r.has_geometry,
         representation_types=tuple(t for t in r.representation_types.split(",") if t),
+        representation_identifiers=(
+            tuple(t for t in r.representation_identifiers.split(",") if t)
+            if r.representation_identifiers is not None
+            else None
+        ),
         origin_m=(r.origin_x, r.origin_y, r.origin_z) if r.origin_x is not None else None,
         properties=tuple(
             PropertyValue(pset=p.pset, name=p.name, value=_decode_value(p), unit=p.unit)
