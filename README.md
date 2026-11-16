@@ -21,8 +21,9 @@ to check them before the models feed quantities, coordination and drawings. Toda
 or it runs in desktop tools that cost thousands per seat. Axiom does it in a browser or from a CI job and gives
 reproducible answers:
 
-- **Can we accept this delivery?** Accepted, accepted with comments, or rejected, under a per-project and
-  per-stage policy. The decision can be frozen as a certificate that hashes the file, ruleset and IDS.
+- **Can we accept this delivery?** Accepted, accepted with comments, rejected, or *not decided* when a
+  required check could not reach a verdict, under a per-project and per-stage policy. The decision can be frozen
+  as a certificate that hashes the file, ruleset, IDS and the audit's evidence manifest.
 - **What is wrong, exactly?** Every finding carries the element's GlobalId, the rule id and version, the
   expected and actual values, and the evidence.
 - **What changed since last time?** Elements are matched across revisions by GlobalId. Each finding is tracked
@@ -54,14 +55,16 @@ It also found three bugs *in Axiom*, fixed the same day ([D-49](docs/DECISIONS.m
 | Area | What it does |
 |---|---|
 | **Extraction** | Elements, property sets, materials, classifications, quantities, units and spatial structure into versioned revision snapshots |
-| **Validation** | IDS 1.0 via IfcTester plus 10 deterministic rules: materials, classification, spatial containment, geometry, placement outliers, quantity plausibility, and declared vs geometric volume |
+| **Validation** | IFC schema and EXPRESS rule conformance (IfcOpenShell validator, time- and memory-bounded), IDS 1.0 via IfcTester, and 11 deterministic rules: naming, materials, classification, spatial containment, unique storey names and elevations, 3D body geometry by representation identifier, placement outliers, plausible base and declared quantities, and declared vs geometric volume. Each rule records its source (IFC spec, IDS or project policy) and the inputs it needs |
+| **Evidence-grade audits** | A missing input is `insufficient_data` with the exact missing item, never a pass or a fail. Every audit freezes which required rules reached a verdict and a hashed evidence manifest (file, rules, config, validator layers). Legacy audits without this record are flagged for a rerun |
 | **Scoring** | Model Health Index (MHI) over seven weighted dimensions, with a versioned config. Unevaluated checks lower coverage, never the score ([formula](docs/PLAN.md)) |
-| **Delivery gate** | Per-project, per-stage policy (concept → as-built) and a hash-frozen certificate. `axiom audit --gate` fails a CI job when a delivery is rejected |
-| **Revisions** | GlobalId diff, finding event history, MHI waterfall, recurring-issue detection |
+| **Delivery gate** | Per-project, per-stage policy (concept → as-built) and a hash-frozen certificate. A perfect score with an unresolved required check stays *not decided*; waivers cannot waive a check that never ran. `axiom audit --gate` fails a CI job unless the delivery is accepted |
+| **Revisions** | GlobalId diff, finding event history, MHI waterfall, recurring-issue detection. A finding whose check lost its inputs in the new revision is `uncertain`, not `resolved` |
 | **Issues** | State, assignee, due date, notes, waivers, full change history, Markdown digest per assignee |
 | **Exchange** | BCF 3.0 and 2.1 export with stable topic GUIDs and issue history as comments. Each viewpoint carries the GlobalId and the Revit ElementId, so issues open on the element in Revit add-ins, Autodesk Construction Cloud, BIMcollab and Solibri ([Revit workflow](docs/revit.md)). Printable HTML reports and CSV quantities |
 | **3D viewer** | Browser viewer (ThatOpen / web-ifc): a click on a finding focuses the element, findings can be coloured, models are cached locally |
 | **Coordination** | Latest delivery of every discipline side by side: units, georeferencing, storey levels |
+| **Languages** | Web app, reports and finding messages in English, Russian and Kazakh |
 | **Copilot** (optional) | Read-only assistant in English, Russian and Kazakh. It answers through tools over stored results, and a post-check strips every element id it did not see in a tool result |
 
 ## Architecture
@@ -83,21 +86,23 @@ flowchart LR
   S --> L[Copilot: tool loop<br/>+ citation check]
 ```
 
-Design rules the code enforces ([all 50 decisions](docs/DECISIONS.md)):
+Design rules the code enforces ([all decisions](docs/DECISIONS.md)):
 - **The backend is the source of truth.** The viewer renders and the LLM explains; neither computes an
   engineering result.
 - **Strict layering.** Routes → services → repositories; routes never touch the database, and the CLI uses
   the same services.
 - **IFC never runs inside a request.** Parsing and geometry run in subprocesses with time and memory limits,
   so a malformed 50 MB file cannot take down the API.
-- **No false passes.** Statuses are `pass | fail | warning | not_applicable | not_evaluated | error`. A check
-  that could not run is never reported as passed.
+- **No false passes.** Statuses are `pass | fail | warning | not_applicable | not_evaluated | insufficient_data |
+  error`, shown apart in the API, web app and reports. A check that could not run is never reported as passed,
+  and the score's coverage says how much of the model was actually checked.
 - **Reproducible findings.** Identity keys are stable across revisions, and every finding records the rule
   version and config it was produced with.
 
 ## Engineering quality
 
-- **Tests:** 271 passing backend tests (pytest) on generated IFC fixtures with golden `expected.yaml` results, plus
+- **Tests:** 416 passing backend tests (pytest) on generated IFC fixtures with golden `expected.yaml` results,
+  including a known-answer corpus for every evidence state ([fixture matrix](docs/p15-fixture-matrix.md)), plus
   unit tests and Playwright end-to-end tests for the web app. CI runs both on every push.
 - **Copilot safety:** a live evaluation suite (`axiom.copilot.eval`), prompt-injection fixtures and a citation
   post-check. Model output never reaches the database.
