@@ -13,7 +13,8 @@ class CheckStatus(StrEnum):
     FAIL = "fail"
     WARNING = "warning"
     NOT_APPLICABLE = "not_applicable"
-    NOT_EVALUATED = "not_evaluated"
+    NOT_EVALUATED = "not_evaluated"  # deliberately skipped (layer off, no file)
+    INSUFFICIENT_DATA = "insufficient_data"  # a prerequisite to evaluate this check is absent
     ERROR = "error"
 
 

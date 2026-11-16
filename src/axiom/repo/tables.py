@@ -186,7 +186,7 @@ findings = Table(
     Column("identity_key", String(40), nullable=False, index=True),
     Column("rule_id", String, nullable=False),
     Column("rule_version", String, nullable=False),
-    Column("status", String(16), nullable=False),
+    Column("status", String(24), nullable=False),
     Column("severity", String(8), nullable=False),
     Column("category", String, nullable=False),
     Column("dimension", String, nullable=False),
