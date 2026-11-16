@@ -28,6 +28,11 @@ DECLARATIONS = {
     "MET-001": ("project_rule", "Axiom element name requirement", ("Name",)),
     "CLS-001": ("project_rule", "Axiom classification presence recommendation", ("classifications",)),
     "QTO-001": ("project_rule", "Axiom non-zero base quantity requirement", ("quantities",)),
+    "QTO-003": (
+        "heuristic",
+        "Axiom dimensional base quantity plausibility heuristic",
+        ("quantities", "IfcShapeRepresentation.RepresentationIdentifier"),
+    ),
 }
 
 

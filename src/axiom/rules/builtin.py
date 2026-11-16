@@ -407,3 +407,52 @@ def qto_001(el: Element, ctx: ModelContext) -> CheckResult:
         actual="none",
         message=f"{el.ifc_class} has no base quantity set",
     )
+
+
+@rule(
+    id="QTO-003",
+    version="1",
+    name="Dimensional base quantities are plausible",
+    category="quantity",
+    severity="medium",
+    dimension="quantity",
+    applies_to=GEOMETRIC,
+    description=(
+        "Heuristic: an element with a body whose provided length, area and volume base quantities "
+        "are all non-positive merits review; individual zero values may be legitimate."
+    ),
+)
+def qto_003(el: Element, ctx: ModelContext) -> CheckResult:
+    from axiom.quantities.aggregate import si_unit  # noqa: PLC0415 - quantities imports built-in rules
+
+    base = [
+        q
+        for q in el.quantities
+        if _is_base_qto(q.qto) and q.method == "qto" and si_unit(q.unit) in {"m", "m2", "m3"}
+    ]
+    if not base:
+        return NOT_APPLICABLE
+    body = _has_body(el, ctx)
+    if body is None:
+        return _insufficient(
+            "quantity:body_unknown",
+            "IfcShapeRepresentation.RepresentationIdentifier",
+            "body presence is unknown; re-ingest the file to evaluate the quantity heuristic",
+        )
+    if not body:
+        return NOT_APPLICABLE
+    if any(q.si_value > 0 for q in base):
+        return PASS
+    shown = "; ".join(f"{q.qto}.{q.name} = {q.value} {q.unit}" for q in base)
+    return CheckResult(
+        CheckStatus.WARNING,
+        "quantity:all_zero",
+        expected=f"at least one positive dimensional value among: {shown}",
+        actual=shown,
+        message=(
+            "All provided dimensional base quantities are non-positive despite a body; review plausibility."
+        ),
+        evidence={
+            "quantities": [{"qto": q.qto, "name": q.name, "value": q.value, "unit": q.unit} for q in base]
+        },
+    )
