@@ -227,6 +227,9 @@
     "IDS:STR-WALL": {
       "pass": 5
     },
+    "IFC-SCHEMA": {
+      "pass": 1
+    },
     "MAT-001": {
       "pass": 11
     },
@@ -258,7 +261,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.11-2",
+    "config_version": "2026.11-3",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -311,7 +314,7 @@
         "errors": 0,
         "failed": 0,
         "not_evaluated": 0,
-        "passed": 16,
+        "passed": 17,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.1
@@ -349,7 +352,7 @@
     "geometry": false,
     "ids_hash": "57148fa81f05d01a105f9151b7e70329a5b2ac49bbb9ac63ba3c3cbd7b52463b",
     "ruleset_version": "345c8260916d947f",
-    "scoring_config": "2026.11-2"
+    "scoring_config": "2026.11-3"
   },
   "rules": [
     {
@@ -636,6 +639,17 @@
         "uri": null
       },
       "version": "57148fa81f05"
+    },
+    {
+      "applies_to": [],
+      "category": "identity",
+      "description": "ifcopenshell.validate without EXPRESS function rules: attribute types, cardinalities, inverses and uniqueness rules such as IfcRoot.UR1 (GlobalId unique across every IfcRoot).",
+      "dimension": "identity",
+      "id": "IFC-SCHEMA",
+      "name": "File conforms to the IFC schema",
+      "scope": "model",
+      "severity": "medium",
+      "version": "0.9.0.post1"
     }
   ]
 }

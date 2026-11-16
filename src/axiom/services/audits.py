@@ -18,6 +18,7 @@ from axiom.quantities import run_qto_002
 from axiom.repo import audits as repo
 from axiom.rules import run_rules
 from axiom.rules.engine import AuditOutput
+from axiom.schema_check import not_evaluated, run_schema_check
 from axiom.score import MhiResult, ScoringConfig, compute_mhi, load_config
 from axiom.services.quantities import volumes_for
 from axiom.services.revisions import load_snapshot, store_file
@@ -44,12 +45,15 @@ def run_audit(
     scoring_config: ScoringConfig | None = None,
     geometry: bool = False,
 ) -> AuditResult:
-    """Built-in rules, plus IDS checks when `ids_path` is given and QTO-002 when `geometry` is set
-    (both need `files_dir`, where the IFC lives)."""
+    """Built-in rules and IFC schema validation, plus IDS checks when `ids_path` is given and QTO-002
+    when `geometry` is set. Schema, IDS and QTO-002 read the IFC in `files_dir`; without it the schema
+    layer is not_evaluated."""
     snap = load_snapshot(engine, revision_id)
     with engine.connect() as conn:
         model_id = repo.model_id_for_revision(conn, revision_id)
     out, ids_hash = _with_ids(run_rules(snap, model_id), snap.meta.file_sha256, model_id, ids_path, files_dir)
+    ifc = files_dir / f"{snap.meta.file_sha256}.ifc" if files_dir else None
+    out = _merge(out, run_schema_check(snap, ifc, model_id) if ifc else not_evaluated())
     if geometry:
         out = _merge(out, run_qto_002(snap, volumes_for(snap.meta.file_sha256, files_dir), model_id))
     cfg = scoring_config or load_config()

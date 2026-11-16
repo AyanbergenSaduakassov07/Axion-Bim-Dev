@@ -73,9 +73,9 @@ def test_audit_with_ids_merges_findings_and_records_hash(ingested, tmp_path):
     assert audits.load_findings(engine, result.audit_run_id) == result.findings
 
 
-def test_clean_model_scores_100_and_persists_scoring_config(ingested):
+def test_clean_model_scores_100_and_persists_scoring_config(ingested, tmp_path):
     engine, ingest = ingested
-    result = audits.run_audit(engine, ingest("clean"))
+    result = audits.run_audit(engine, ingest("clean"), files_dir=tmp_path / "files")
     assert result.mhi.score == 100 and result.mhi.coverage == 100 and not result.mhi.blocked
     assert result.mhi.dimensions["ids_compliance"].score is None  # no IDS given: flagged, not scored
     assert result.reproducibility["scoring_config"] == result.mhi.config_version

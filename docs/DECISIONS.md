@@ -439,3 +439,13 @@ Decision: treat "Structra output audits without high/medium findings" as a cross
 Reason: auditing a Structra IFC with `axiom audit` raised MAT-001 ×3 (high) and QTO-001 ×3 (medium) on slabs; after the fix both pass 100% (3/3, 27/27).
 Rejected: relaxing MAT-001/QTO-001 for slabs (hides a real deficiency); inventing a concrete grade (fabrication).
 
+
+## D-52 · P15 false passes closed: coverage floor, evaluated IDS, body/zero/duplicate checks (2026-11-16)
+Decision: the gate is `undecided` when MHI coverage is below 80% (`coverage_below_minimum`) or when no IDS specification reached pass/fail/warning (an IDS that applies to nothing is not a check). GEO-001 v2 fails `geometry:no_body` when every representation is declared curves/points; GEO-002 v2 checks GlobalIds across elements and the spatial structure; QTO-001 v2 fails `qto:base_zero` when all base quantities are zero.
+Reason: known-answer probes (docs/P15_EVIDENCE_AUDIT_RESEARCH.md §4) showed each case passing or being accepted.
+Limits: 80% is one global constant (per-project needs a migration); an undeclared RepresentationType still passes GEO-001.
+
+## D-53 · IFC-SCHEMA: local IfcOpenShell schema validation in every audit (2026-11-16)
+Decision: `ifcopenshell.validate` (express_rules off) runs on each audit as rule `IFC-SCHEMA`, version = IfcOpenShell version, severity medium, MHI `model_consistency` (config 2026.11-3). Issues group per (violated rule or attribute, GlobalId), so identity is stable across revisions; a clean file counts one pass; no IFC at hand counts not_evaluated; a validator crash counts error.
+Reason: catches what extraction never sees, e.g. a duplicate GlobalId on an IfcRelConnectsPathElements in Schependomlaan (IfcRoot.UR1). Cost measured: 0.5–10 s on the demo models (49 MB worst).
+Rejected for now: EXPRESS function rules (runtime unmeasured); ifc-gherkin-rules in-process (dependency pins conflict; evaluate later as a pinned subprocess).
