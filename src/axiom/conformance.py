@@ -6,6 +6,8 @@ found in the layers that ran", never "valid IFC". See docs/validation-adapter-de
 
 from __future__ import annotations
 
+import logging
+import multiprocessing
 import re
 import resource
 import sys
@@ -29,6 +31,7 @@ MAX_ASSERTIONS = 500
 MAX_MESSAGE = 400
 _RULE = re.compile(r"Rule (\S+?):")
 _UNSUPPORTED = "Unsupported schema:"
+log = logging.getLogger(__name__)
 
 Status = Literal["completed", "unsupported", "error"]
 
@@ -66,7 +69,10 @@ def validate_file(
     sha = file_sha256(path) if path.is_file() else None
     settings = Settings(data_dir=path.parent, db_url="", job_timeout_s=timeout_s, job_mem_mb=mem_mb)
     payload = {"path": str(path), "express_rules": express_rules}
-    value, err = _execute("axiom.conformance:_worker", payload, settings)
+    if multiprocessing.current_process().daemon:  # inside a bounded job worker, which cannot spawn
+        value, err = _in_process(payload, settings)
+    else:
+        value, err = _execute("axiom.conformance:_worker", payload, settings)
     if err is not None or value is None:
         return _failed(sha, None, "error", err or "no result", (*layers, *skipped))
     if value["unsupported"]:
@@ -84,6 +90,14 @@ def validate_file(
         layers,
         skipped,
     )
+
+
+def _in_process(payload: dict, settings: Settings) -> tuple[dict | None, str | None]:
+    try:
+        return _worker(payload, settings), None
+    except Exception as e:  # noqa: BLE001 - any validator failure is an error result, never a pass
+        log.exception("conformance check failed in process")
+        return None, str(e)
 
 
 def _failed(

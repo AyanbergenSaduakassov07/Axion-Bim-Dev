@@ -71,3 +71,19 @@ def test_timeout_and_missing_file_are_errors_not_passes(ifc_path, make, timeout,
     r = validate_file(make(ifc_path("clean")), timeout_s=timeout)
     assert (r.status, r.assertions, r.layers_checked) == ("error", (), ())
     assert needle in (r.error or "")
+
+
+def test_inside_a_daemonic_job_worker_it_validates_in_process(ifc_path, monkeypatch):
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        "axiom.conformance.multiprocessing.current_process", lambda: SimpleNamespace(daemon=True)
+    )
+    assert validate_file(ifc_path("clean"), timeout_s=TIMEOUT).status == "completed"
+
+    def boom(*_a):
+        raise RuntimeError("validator broke")
+
+    monkeypatch.setattr("axiom.conformance._worker", boom)
+    r = validate_file(ifc_path("clean"), timeout_s=TIMEOUT)
+    assert (r.status, r.error, r.layers_checked) == ("error", "validator broke", ())

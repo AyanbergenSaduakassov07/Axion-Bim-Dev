@@ -42,6 +42,7 @@ def load_audit_summary(conn: Connection, audit_run_id: int) -> dict:
     ).one()
     return {
         "evidence_manifest": None,
+        "conformance": None,
         "completeness": None,
         **row.summary_json,
         "scoring_config": row.scoring_config_json,

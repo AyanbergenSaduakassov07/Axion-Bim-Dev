@@ -55,7 +55,8 @@ def run_audit(
         model_id = repo.model_id_for_revision(conn, revision_id)
     out, ids_hash = _with_ids(run_rules(snap, model_id), snap.meta.file_sha256, model_id, ids_path, files_dir)
     ifc = files_dir / f"{snap.meta.file_sha256}.ifc" if files_dir else None
-    out = _merge(out, run_schema_check(snap, ifc, model_id) if ifc else not_evaluated())
+    schema_out, conformance = run_schema_check(snap, ifc, model_id) if ifc else (not_evaluated(), None)
+    out = _merge(out, schema_out)
     if geometry:
         out = _merge(out, run_qto_002(snap, volumes_for(snap.meta.file_sha256, files_dir), model_id))
     cfg = scoring_config or load_config()
@@ -73,10 +74,13 @@ def run_audit(
     summary = {
         "counts": out.counts,
         "rules": [asdict(m) for m in out.rules],
-        "evidence_manifest": build_manifest(snap.meta, out, cfg, runtime_identity(), ids_hash=ids_hash),
+        "evidence_manifest": build_manifest(
+            snap.meta, out, cfg, runtime_identity(), ids_hash=ids_hash, conformance=conformance
+        ),
         "reproducibility": repro,
         "mhi": asdict(mhi),
         "completeness": completeness,
+        "conformance": conformance,
     }
     row = {
         "ruleset_version": out.ruleset_version,

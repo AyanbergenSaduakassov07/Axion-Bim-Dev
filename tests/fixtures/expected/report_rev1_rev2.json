@@ -682,21 +682,23 @@
     {
       "applies_to": [],
       "category": "identity",
-      "description": "ifcopenshell.validate without EXPRESS function rules: attribute types, cardinalities, inverses and uniqueness rules such as IfcRoot.UR1 (GlobalId unique across every IfcRoot).",
+      "description": "ifcopenshell.validate with EXPRESS rules, in a time-limited worker: attribute types, cardinalities, inverses, uniqueness (IfcRoot.UR1), where rules and global rules. Not checked: strict STEP syntax, buildingSMART normative rules, industry practice.",
       "dimension": "identity",
       "id": "IFC-SCHEMA",
       "name": "File conforms to the IFC schema",
-      "required_inputs": [],
+      "required_inputs": [
+        "IFC file"
+      ],
       "scope": "model",
-      "severity": "medium",
+      "severity": "critical",
       "source": {
         "clause": null,
-        "edition": null,
-        "kind": "unknown",
-        "reference": null,
+        "edition": "file schema",
+        "kind": "ifc_spec",
+        "reference": "IFC EXPRESS schema",
         "uri": null
       },
-      "version": "0.9.0.post1"
+      "version": "0.9.0.post1+express_rules"
     }
   ]
 }
