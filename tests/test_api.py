@@ -54,7 +54,7 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     j1 = _upload(c, model_id, ifc_path("rev1"), ids_hash)
     j2 = _upload(c, model_id, ifc_path("rev2"), ids_hash)
     assert j1["status"] == j2["status"] == "done", (j1, j2)
-    rev2 = j2["result"]["revision_id"]
+    rev2, audit_id = j2["result"]["revision_id"], j2["result"]["audit_run_id"]
 
     revs = c.get(f"{V1}/models/{model_id}/revisions").json()
     assert [r["seq"] for r in revs] == [1, 2]
@@ -66,14 +66,14 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     # breadcrumb context, so revision pages can link back to their project
     assert summary["model_name"] and summary["project_name"] and summary["project_id"] > 0
 
-    audit_id = j2["result"]["audit_run_id"]
     walls = c.get(f"{V1}/audits/{audit_id}/findings", params={"rule": "IDS:STR-WALL"}).json()
     assert all(f["rule_id"] == "IDS:STR-WALL" for f in walls)
     mhi = c.get(f"{V1}/audits/{audit_id}/health-index").json()
     assert 0 <= mhi["score"] <= 100
     audit = c.get(f"{V1}/audits/{audit_id}").json()
-    assert audit["conformance"]["status"] == "completed"  # P15 Task 4 record reaches the API
-    assert audit["evidence_manifest"]["conformance"]["layers_checked"] == ["schema", "express_rules"]
+    assert audit["conformance"]["status"] == "completed" and audit["evidence_manifest"]["conformance"][
+        "layers_checked"
+    ] == ["schema", "express_rules"]  # P15 Task 4 record reaches the API
 
     comparison_id = j2["result"]["comparison_id"]
     expected = load_expected("revisions")["rev1_rev2"]
