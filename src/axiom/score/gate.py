@@ -2,7 +2,8 @@
 
 Pure: no DB, no IFC. Decision words are their own vocabulary, distinct from finding statuses and
 revision events.
-A delivery is never `accepted` when the score or the client requirements (IDS) were not evaluated.
+A delivery is never `accepted` when the score or the client requirements (IDS) were not evaluated, or when
+too few checks reached a verdict to support one.
 """
 
 from __future__ import annotations
@@ -15,6 +16,9 @@ from axiom.findings import Severity
 DECISIONS = ("accepted", "accepted_with_comments", "rejected", "undecided")
 OPEN_STATUSES = ("fail", "warning")
 _RANK = {s.value: i for i, s in enumerate(Severity)}  # critical = 0
+VERDICTS = ("pass", "fail", "warning")
+# shortcut: one global floor, not per project; move into GatePolicy (migration) when a BEP needs another
+MIN_COVERAGE = 80.0  # % of checks that reached a verdict (MHI coverage)
 
 
 @dataclass(frozen=True)
@@ -30,6 +34,7 @@ def decide(
     *,
     waived: set[str],
     ids_checked: bool,
+    coverage: float | None,
     policy: GatePolicy,
 ) -> dict:
     """`findings` are (severity, status, identity_key); `waived` are keys the reviewer took as they are."""
@@ -39,6 +44,7 @@ def decide(
     blocking = sum(1 for sev, status, _ in open_ if status == "fail" and _RANK[sev] <= limit)
     below = score is not None and score < policy.min_score
     unchecked = policy.require_ids and not ids_checked
+    thin = coverage is None or coverage < MIN_COVERAGE
 
     reasons: list[dict] = []
     if blocking:
@@ -49,6 +55,8 @@ def decide(
         reasons.append({"code": "ids_not_evaluated"})
     if score is None:
         reasons.append({"code": "score_not_evaluated"})
+    elif thin:
+        reasons.append({"code": "coverage_below_minimum", "coverage": coverage, "minimum": MIN_COVERAGE})
     if open_:
         reasons.append({"code": "open_findings", "n": len(open_)})
     if len(raised) > len(open_):
@@ -56,8 +64,13 @@ def decide(
 
     if blocking or below:
         decision = "rejected"
-    elif unchecked or score is None:
+    elif unchecked or score is None or thin:
         decision = "undecided"
     else:
         decision = "accepted_with_comments" if raised else "accepted"  # a waiver is still a comment
     return {"decision": decision, "reasons": reasons}
+
+
+def ids_evaluated(counts: dict[str, dict[str, int]]) -> bool:
+    """True when at least one IDS specification reached a verdict; all not_applicable is not a check."""
+    return any(c.get(s, 0) for rule, c in counts.items() if rule.startswith("IDS:") for s in VERDICTS)

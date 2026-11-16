@@ -17,60 +17,95 @@ GEOMETRIC = ("IfcWall", "IfcColumn", "IfcBeam", "IfcSlab", "IfcMember", "IfcFoot
 STRUCTURAL = ("IfcColumn", "IfcBeam", "IfcSlab", "IfcFooting", "IfcMember")
 
 
+# IfcShapeRepresentation.RepresentationType values that draw no volume: axis lines, footprints, annotation
+NON_BODY_TYPES = frozenset(
+    {"Point", "PointCloud", "Curve", "Curve2D", "Curve3D", "GeometricCurveSet", "Annotation2D"}
+)
+
+
 def _has_geometry(el: Element, ctx: ModelContext) -> bool:
     return el.has_representation or any(_has_geometry(c, ctx) for c in ctx.children.get(el.global_id, ()))
 
 
+def _has_body(el: Element, ctx: ModelContext) -> bool:
+    """A representation not declared curves/points only; an undeclared type gets the benefit of the doubt."""
+    own = el.has_representation and not (
+        el.representation_types and set(el.representation_types) <= NON_BODY_TYPES
+    )
+    return own or any(_has_body(c, ctx) for c in ctx.children.get(el.global_id, ()))
+
+
 @rule(
     id="GEO-001",
-    version="1",
+    version="2",
     name="Element has a body representation",
     category="geometry",
     severity="high",
     dimension="geometry",
     applies_to=GEOMETRIC,
-    description="IfcProduct.Representation present; an aggregate (IfcRelAggregates) passes if a part has it.",
+    description=(
+        "IfcProduct.Representation present and not only curves or points (RepresentationType); "
+        "an aggregate (IfcRelAggregates) passes if a part has one."
+    ),
 )
 def geo_001(el: Element, ctx: ModelContext) -> CheckResult:
     """IFC: IfcProduct.Representation; assemblies such as IfcCurtainWall/IfcStair carry geometry on parts."""
-    if _has_geometry(el, ctx):
-        return PASS
-    return CheckResult(
-        CheckStatus.FAIL,
-        "geometry:missing",
-        expected="body representation",
-        actual="none",
-        message=f"{el.ifc_class} has no geometric representation",
-    )
+    if not _has_geometry(el, ctx):
+        return CheckResult(
+            CheckStatus.FAIL,
+            "geometry:missing",
+            expected="body representation",
+            actual="none",
+            message=f"{el.ifc_class} has no geometric representation",
+        )
+    if not _has_body(el, ctx):
+        return CheckResult(
+            CheckStatus.FAIL,
+            "geometry:no_body",
+            expected="body representation (solid, surface or mesh)",
+            actual=",".join(el.representation_types),
+            message=f"{el.ifc_class} has only {', '.join(el.representation_types)} geometry, no body",
+        )
+    return PASS
 
 
 @rule(
     id="GEO-002",
-    version="1",
+    version="2",
     name="GlobalId is unique",
     category="identity",
     severity="critical",
     dimension="identity",
     scope=Scope.MODEL,
-    description="IfcRoot.GlobalId must be unique in the file; duplicates break revision tracking.",
+    description=(
+        "IfcRoot.GlobalId must be unique in the file; duplicates break revision tracking. "
+        "Checked across elements and the spatial structure; other IfcRoot entities are not extracted."
+    ),
 )
 def geo_002(ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
     """IFC: IfcRoot.GlobalId uniqueness. One finding per duplicated id, not per element."""
-    for gid, els in sorted(ctx.by_global_id.items()):
-        if len(els) == 1:
-            yield els[0], PASS
+    spatial = defaultdict(list)
+    for n in ctx.snapshot.spatial:
+        spatial[n.global_id].append(n)
+    for gid in sorted(ctx.by_global_id.keys() | spatial.keys()):
+        els, nodes = ctx.by_global_id.get(gid, ()), spatial.get(gid, [])
+        if len(els) + len(nodes) == 1:
+            if els:
+                yield els[0], PASS
             continue
+        n = len(els) + len(nodes)
         yield (
             None,
             CheckResult(
                 CheckStatus.FAIL,
                 "guid:duplicate",
                 expected="unique GlobalId",
-                actual=f"{len(els)} elements",
-                message=f"GlobalId {gid} is shared by {len(els)} elements",
+                actual=f"{n} entities",
+                message=f"GlobalId {gid} is shared by {n} entities",
                 evidence={
                     "global_id": gid,
-                    "names": sorted(e.name or "" for e in els),
+                    "names": sorted(x.name or "" for x in (*els, *nodes)),
+                    "ifc_classes": sorted(x.ifc_class for x in (*els, *nodes)),
                     "step_ids": sorted(e.step_id for e in els),
                 },
             ),
@@ -311,18 +346,27 @@ def _is_base_qto(name: str) -> bool:
 
 @rule(
     id="QTO-001",
-    version="1",
+    version="2",
     name="Element has base quantities",
     category="quantity",
     severity="medium",
     dimension="quantity",
     applies_to=GEOMETRIC,
-    description="IfcElementQuantity named Qto_*BaseQuantities with at least one quantity.",
+    description="IfcElementQuantity named Qto_*BaseQuantities with at least one non-zero quantity.",
 )
 def qto_001(el: Element, ctx: ModelContext) -> CheckResult:
     """IFC: IfcRelDefinesByProperties -> IfcElementQuantity (Qto_*BaseQuantities)."""
-    if any(_is_base_qto(q.qto) for q in el.quantities):
+    base = [q for q in el.quantities if _is_base_qto(q.qto)]
+    if any(q.value for q in base):
         return PASS
+    if base:
+        return CheckResult(
+            CheckStatus.FAIL,
+            "qto:base_zero",
+            expected="at least one non-zero base quantity",
+            actual=f"{len(base)} quantities, all 0",
+            message=f"{el.ifc_class} base quantities are all zero",
+        )
     return CheckResult(
         CheckStatus.FAIL,
         "qto:base_missing",

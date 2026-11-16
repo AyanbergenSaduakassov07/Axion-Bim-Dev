@@ -33,9 +33,11 @@ function reasonText(t: T, r: Gate["reasons"][number], policy: GatePolicy): strin
     case "score_below_minimum":
       return t("MHI {score} is below the project minimum of {minimum}.", { score: fmt(r.score as number), minimum: fmt(r.minimum as number, 0) });
     case "ids_not_evaluated":
-      return t("No client requirements file (IDS) was checked, so the delivery cannot be accepted.");
+      return t("No client requirement (IDS) was checked against this model, so the delivery cannot be accepted.");
     case "score_not_evaluated":
       return t("The MHI was not computed, so the delivery cannot be accepted.");
+    case "coverage_below_minimum":
+      return t("Only {coverage}% of checks reached a verdict (minimum {minimum}%), so the delivery cannot be accepted.", { coverage: fmt(r.coverage as number, 0), minimum: fmt(r.minimum as number, 0) });
     case "open_findings":
       return t("{n} findings remain open.", { n });
     case "waived":

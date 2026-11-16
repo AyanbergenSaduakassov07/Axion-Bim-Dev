@@ -104,3 +104,18 @@ def test_geometry_audit_keeps_volumes_for_the_quantities_report(ingested, tmp_pa
     audits.run_audit(engine, rev, geometry=True, files_dir=files)
     geo = [r for r in quantities.report(engine, rev, files_dir=files) if r.method == "geometry"]
     assert geo and all(r.unit == "m3" and r.total > 0 for r in geo)
+
+
+def test_an_ids_that_applies_to_nothing_leaves_the_delivery_undecided(ingested, tmp_path):
+    from pathlib import Path  # noqa: PLC0415
+
+    from axiom.services import gate  # noqa: PLC0415
+
+    engine, ingest = ingested
+    ids = tmp_path / "other_schema.ids"
+    src = Path(__file__).parent / "fixtures" / "ids" / "edge.ids"
+    ids.write_text(src.read_text().replace('ifcVersion="IFC4"', 'ifcVersion="IFC2X3"'))
+    run = audits.run_audit(engine, ingest("clean"), ids_path=ids, files_dir=tmp_path / "files")
+    g = gate.audit_gate(engine, run.audit_run_id)
+    assert g["decision"] == "undecided"
+    assert {"code": "ids_not_evaluated"} in g["reasons"]

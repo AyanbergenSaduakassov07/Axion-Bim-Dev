@@ -168,3 +168,42 @@ def test_far_element_rule_is_not_evaluated_without_enough_placements(ifc_path):
         update={"elements": tuple(e.model_copy(update={"origin_m": None}) for e in snap.elements)}
     )
     assert set(run_rules(snap, model_id=1).counts["GEO-003"]) == {"not_evaluated"}
+
+
+def _edit(snap, name: str, **update):
+    return snap.model_copy(
+        update={
+            "elements": tuple(e.model_copy(update=update) if e.name == name else e for e in snap.elements)
+        }
+    )
+
+
+def test_an_axis_only_element_fails_the_body_representation_check(ifc_path):
+    snap = _edit(extract(ifc_path("clean")), "W1", representation_types=("Curve2D",))
+    [f] = [f for f in run_rules(snap, model_id=1).findings if f.rule_id == "GEO-001"]
+    assert (f.element_name, f.status, f.issue_key) == ("W1", CheckStatus.FAIL, "geometry:no_body")
+    assert f.actual == "Curve2D"
+
+
+def test_an_element_whose_base_quantities_are_all_zero_fails(ifc_path):
+    snap = extract(ifc_path("clean"))
+    c1 = next(e for e in snap.elements if e.name == "C1")
+    zeros = tuple(q.model_copy(update={"value": 0.0, "si_value": 0.0}) for q in c1.quantities)
+    [f] = [
+        f
+        for f in run_rules(_edit(snap, "C1", quantities=zeros), model_id=1).findings
+        if f.rule_id == "QTO-001"
+    ]
+    assert (f.element_name, f.status, f.issue_key) == ("C1", CheckStatus.FAIL, "qto:base_zero")
+
+
+def test_an_element_sharing_a_globalid_with_a_storey_is_a_duplicate(ifc_path):
+    snap = extract(ifc_path("clean"))
+    storey = next(n for n in snap.spatial if n.ifc_class == "IfcBuildingStorey")
+    [f] = [
+        f
+        for f in run_rules(_edit(snap, "W1", global_id=storey.global_id), model_id=1).findings
+        if f.rule_id == "GEO-002"
+    ]
+    assert (f.status, f.issue_key, f.global_id) == (CheckStatus.FAIL, "guid:duplicate", storey.global_id)
+    assert f.evidence["ifc_classes"] == ["IfcBuildingStorey", "IfcWall"]

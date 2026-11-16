@@ -127,8 +127,10 @@ RU: dict[str, str] = {
     "{n} open findings at severity {severity} or above block acceptance.":
         "Открытых замечаний с важностью «{severity}» и выше: {n}. Они блокируют приёмку.",
     "MHI {score} is below the project minimum of {minimum}.": "MHI {score} ниже минимума проекта ({minimum}).",
-    "No client requirements file (IDS) was checked, so the delivery cannot be accepted.":
-        "Файл требований заказчика (IDS) не проверялся, поэтому выдача не может быть принята.",
+    "No client requirement (IDS) was checked against this model, so the delivery cannot be accepted.":
+        "Ни одно требование заказчика (IDS) не проверено на этой модели, поэтому выдача не может быть принята.",
+    "Only {coverage}% of checks reached a verdict (minimum {minimum}%), so the delivery cannot be accepted.":
+        "Только {coverage}% проверок дали результат (минимум {minimum}%), поэтому выдача не может быть принята.",
     "The MHI was not computed, so the delivery cannot be accepted.":
         "MHI не рассчитан, поэтому выдача не может быть принята.",
     "{n} findings remain open.": "Открытых замечаний: {n}.",

@@ -13,7 +13,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
-from axiom.score.gate import GatePolicy, decide
+from axiom.score.gate import GatePolicy, decide, ids_evaluated
 
 WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this finding as it is"
 
@@ -33,8 +33,17 @@ def for_audit(conn: Connection, audit) -> dict:
     policy = _effective(conn, repo.get_project(conn, model.project_id), rev.stage)
     waived = {i.identity_key for i in issue_repo.list_issues(conn, model.id) if i.state == WAIVED_STATE}
     findings = [(f.severity, f.status, f.identity_key) for f in audit_repo.load_findings(conn, audit.id)]
-    score = audit_repo.load_audit_summary(conn, audit.id)["mhi"]["score"]
-    result = decide(score, findings, waived=waived, ids_checked=audit.ids_hash is not None, policy=policy)
+    summary = audit_repo.load_audit_summary(conn, audit.id)
+    ids_checked = audit.ids_hash is not None and ids_evaluated(summary["counts"])
+    mhi = summary["mhi"]
+    result = decide(
+        mhi["score"],
+        findings,
+        waived=waived,
+        ids_checked=ids_checked,
+        coverage=mhi["coverage"],
+        policy=policy,
+    )
     return {**result, "policy": asdict(policy), "stage": rev.stage}
 
 

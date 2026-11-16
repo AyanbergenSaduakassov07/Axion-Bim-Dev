@@ -348,7 +348,7 @@
     "file_sha256": "<volatile>",
     "geometry": false,
     "ids_hash": "57148fa81f05d01a105f9151b7e70329a5b2ac49bbb9ac63ba3c3cbd7b52463b",
-    "ruleset_version": "ebf3d050a4c6d9cd",
+    "ruleset_version": "345c8260916d947f",
     "scoring_config": "2026.11-2"
   },
   "rules": [
@@ -375,24 +375,24 @@
         "IfcFooting"
       ],
       "category": "geometry",
-      "description": "IfcProduct.Representation present; an aggregate (IfcRelAggregates) passes if a part has it.",
+      "description": "IfcProduct.Representation present and not only curves or points (RepresentationType); an aggregate (IfcRelAggregates) passes if a part has one.",
       "dimension": "geometry",
       "id": "GEO-001",
       "name": "Element has a body representation",
       "scope": "element",
       "severity": "high",
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
       "category": "identity",
-      "description": "IfcRoot.GlobalId must be unique in the file; duplicates break revision tracking.",
+      "description": "IfcRoot.GlobalId must be unique in the file; duplicates break revision tracking. Checked across elements and the spatial structure; other IfcRoot entities are not extracted.",
       "dimension": "identity",
       "id": "GEO-002",
       "name": "GlobalId is unique",
       "scope": "model",
       "severity": "critical",
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -445,13 +445,13 @@
         "IfcFooting"
       ],
       "category": "quantity",
-      "description": "IfcElementQuantity named Qto_*BaseQuantities with at least one quantity.",
+      "description": "IfcElementQuantity named Qto_*BaseQuantities with at least one non-zero quantity.",
       "dimension": "quantity",
       "id": "QTO-001",
       "name": "Element has base quantities",
       "scope": "element",
       "severity": "medium",
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [
