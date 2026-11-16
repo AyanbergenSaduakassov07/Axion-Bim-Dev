@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import logging
+from pathlib import Path
+
 from axiom.config import Settings
+from axiom.conformance import validate_file
+from axiom.jobs.runner import GENERIC_ERROR, JobFailed
 from axiom.repo.db import get_engine
+from axiom.schema_check import TIMEOUT_S, conformance_record
 from axiom.services import audits, comparisons, revisions
+
+log = logging.getLogger(__name__)
 
 
 def pipeline(payload: dict, settings: Settings) -> dict:
@@ -12,9 +20,7 @@ def pipeline(payload: dict, settings: Settings) -> dict:
     engine = get_engine(settings.db_url)
     files = settings.files_dir
     ids_hash = payload.get("ids_hash")
-    ingested = revisions.ingest(
-        engine, payload["model_id"], files / f"{payload['file_sha256']}.ifc", files_dir=files
-    )
+    ingested = _ingest(engine, payload["model_id"], files / f"{payload['file_sha256']}.ifc", files)
     audit = audits.run_audit(
         engine,
         ingested.revision_id,
@@ -30,6 +36,19 @@ def pipeline(payload: dict, settings: Settings) -> dict:
         "audit_run_id": audit.audit_run_id,
         "comparison_id": cmp.comparison_id if cmp else None,
     }
+
+
+def _ingest(engine, model_id: int, src: Path, files: Path) -> revisions.IngestResult:
+    """No revision when the file cannot be read; the conformance evidence stays on the job (P15 Task 4)."""
+    try:
+        return revisions.ingest(engine, model_id, src, files_dir=files)
+    except MemoryError:
+        raise
+    except Exception as e:
+        log.exception("ingest failed for %s", src.name)
+        message = str(e) if isinstance(e, ValueError) else GENERIC_ERROR
+        evidence = {"conformance": conformance_record(validate_file(src, timeout_s=TIMEOUT_S))}
+        raise JobFailed(message, evidence) from e
 
 
 def compare(payload: dict, settings: Settings) -> dict:

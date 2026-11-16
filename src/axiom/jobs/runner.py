@@ -22,6 +22,14 @@ log = logging.getLogger(__name__)
 GENERIC_ERROR = "processing failed; see the server log for details"
 
 
+class JobFailed(Exception):
+    """A failed job that still has evidence to keep: stored as the job result next to the message."""
+
+    def __init__(self, message: str, evidence: dict) -> None:
+        super().__init__(message)
+        self.evidence = evidence
+
+
 class Runner:
     def __init__(self, engine: Engine, settings: Settings, kinds: dict[str, str] = jobs.KINDS) -> None:
         self.engine, self.settings, self.kinds = engine, settings, kinds
@@ -82,12 +90,12 @@ def _execute(target: str, payload: dict, settings: Settings) -> tuple[dict | Non
             proc.kill()
             return None, f"exceeded the time limit of {settings.job_timeout_s:g} s"
         try:
-            status, value = recv.recv()
+            status, value, evidence = recv.recv()
         except EOFError:
             proc.join(5)
             log.error("job child exited with code %s", proc.exitcode)
             return None, "the processing worker crashed (the file may be malformed or too large)"
-        return (value, None) if status == "ok" else (None, value)
+        return (value, None) if status == "ok" else (evidence, value)
     finally:
         proc.join(5)
         if proc.is_alive():
@@ -101,15 +109,17 @@ def _child(target: str, payload: dict, settings: Settings, conn: Connection) -> 
     try:
         module, func = target.split(":")
         result = getattr(importlib.import_module(module), func)(payload, settings)
-        conn.send(("ok", result))
+        conn.send(("ok", result, None))
+    except JobFailed as e:
+        conn.send(("error", str(e), e.evidence))
     except ValueError as e:  # our services raise ValueError with user-facing messages
         log.warning("job rejected: %s", e)
-        conn.send(("error", str(e)))
+        conn.send(("error", str(e), None))
     except MemoryError:
-        conn.send(("error", "exceeded the memory limit"))
+        conn.send(("error", "exceeded the memory limit", None))
     except Exception:
         log.exception("job failed")
-        conn.send(("error", GENERIC_ERROR))
+        conn.send(("error", GENERIC_ERROR, None))
     finally:
         conn.close()
 
