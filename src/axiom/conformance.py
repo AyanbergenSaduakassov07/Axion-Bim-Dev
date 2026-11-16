@@ -1,0 +1,144 @@
+"""Bounded local IFC conformance check (P15 Task 4): ifcopenshell.validate in a time-limited worker.
+
+The result says which layers ran and which did not. An empty assertion list means "no violation
+found in the layers that ran", never "valid IFC". See docs/validation-adapter-decision.md.
+"""
+
+from __future__ import annotations
+
+import re
+import resource
+import sys
+import time
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+import ifcopenshell
+
+from axiom.config import Settings
+from axiom.extract import file_sha256
+from axiom.jobs.runner import _execute
+
+ADAPTER = "ifcopenshell.validate"
+SCHEMA_LAYER = "schema"  # header, types, cardinalities, inverses, IfcRoot.UR1, GlobalId encoding
+EXPRESS_LAYER = "express_rules"  # where rules, global rules, simple type rules (EXPRESS functions)
+NOT_CHECKED = ("strict_step_syntax", "buildingsmart_normative_rules", "industry_practice")
+MAX_ASSERTIONS = 500
+MAX_MESSAGE = 400
+_RULE = re.compile(r"Rule (\S+?):")
+_UNSUPPORTED = "Unsupported schema:"
+
+Status = Literal["completed", "unsupported", "error"]
+
+
+@dataclass(frozen=True)
+class Assertion:
+    rule: str  # violated rule (IfcRoot.UR1, IfcUniqueQuantityNames) or attribute
+    layer: str
+    step_id: int | None
+    global_id: str | None
+    message: str
+
+
+@dataclass(frozen=True)
+class ConformanceResult:
+    adapter: str
+    adapter_version: str
+    source_sha256: str | None
+    schema: str | None
+    status: Status
+    assertions: tuple[Assertion, ...]
+    assertions_total: int
+    resources: dict[str, float]
+    layers_checked: tuple[str, ...]
+    layers_not_checked: tuple[str, ...]
+    error: str | None = None
+
+
+def validate_file(
+    path: Path, *, timeout_s: float, express_rules: bool = True, mem_mb: int = 8192
+) -> ConformanceResult:
+    """Validate one IFC in a spawned worker. Timeout, crash or exception -> status error."""
+    layers = (SCHEMA_LAYER, EXPRESS_LAYER) if express_rules else (SCHEMA_LAYER,)
+    skipped = NOT_CHECKED if express_rules else (EXPRESS_LAYER, *NOT_CHECKED)
+    sha = file_sha256(path) if path.is_file() else None
+    settings = Settings(data_dir=path.parent, db_url="", job_timeout_s=timeout_s, job_mem_mb=mem_mb)
+    payload = {"path": str(path), "express_rules": express_rules}
+    value, err = _execute("axiom.conformance:_worker", payload, settings)
+    if err is not None or value is None:
+        return _failed(sha, None, "error", err or "no result", (*layers, *skipped))
+    if value["unsupported"]:
+        return _failed(sha, value["schema"], "unsupported", value["unsupported"], (*layers, *skipped))
+    found = tuple(Assertion(**a) for a in value["assertions"])
+    return ConformanceResult(
+        ADAPTER,
+        ifcopenshell.version,
+        sha,
+        value["schema"],
+        "completed",
+        found[:MAX_ASSERTIONS],
+        len(found),
+        value["resources"],
+        layers,
+        skipped,
+    )
+
+
+def _failed(
+    sha: str | None, schema: str | None, status: Status, error: str, not_checked: tuple[str, ...]
+) -> ConformanceResult:
+    return ConformanceResult(
+        ADAPTER, ifcopenshell.version, sha, schema, status, (), 0, {}, (), not_checked, error
+    )
+
+
+def _worker(payload: dict, _settings: Settings) -> dict:
+    """Runs in the spawned child. Returns only picklable plain data."""
+    import ifcopenshell.validate  # noqa: PLC0415
+
+    path = payload["path"]
+    if not Path(path).is_file():
+        raise ValueError(f"file not found: {path}")
+    started = time.perf_counter()
+    schema = _header_schema(path)
+    logger = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(path, logger, express_rules=payload["express_rules"])
+    messages = [str(s.get("message", "")) for s in logger.statements]
+    unsupported = next((m for m in messages if m.startswith(_UNSUPPORTED)), None)
+    return {
+        "schema": schema,
+        "unsupported": unsupported,
+        "assertions": [_assertion(s) for s in logger.statements] if not unsupported else [],
+        "resources": {"seconds": round(time.perf_counter() - started, 3), "peak_rss_mb": _peak_mb()},
+    }
+
+
+def _header_schema(path: str) -> str | None:
+    import ifcopenshell.simple_spf  # noqa: PLC0415
+
+    try:
+        return ifcopenshell.simple_spf.open(path, only_header=True).header.file_schema.schema_identifiers[0]
+    except Exception:  # noqa: BLE001 -- a broken header is reported by the validator itself
+        return None
+
+
+def _assertion(s: Mapping) -> dict:
+    inst = s.get("instance")
+    is_inst = isinstance(inst, ifcopenshell.entity_instance)
+    gid = inst.GlobalId if is_inst and inst.is_a("IfcRoot") else None
+    message = str(s.get("message", ""))
+    rule = _RULE.search(message)
+    return {
+        "rule": rule.group(1) if rule else str(s.get("attribute") or message.splitlines()[0]),
+        "layer": SCHEMA_LAYER if s.get("type", "schema") == "schema" else EXPRESS_LAYER,
+        "step_id": inst.id() if is_inst else None,
+        "global_id": gid if isinstance(gid, str) else None,  # a broken file can hold any value here
+        "message": message[:MAX_MESSAGE],
+    }
+
+
+def _peak_mb() -> float:
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(rss / (1e6 if sys.platform == "darwin" else 1e3), 1)  # bytes on macOS, KB on Linux
