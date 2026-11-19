@@ -324,3 +324,26 @@ project_ids = Table(
     _created(),
     UniqueConstraint("project_id", "ids_hash"),
 )
+
+edit_actions = Table(  # P17 controlled edits; rows are never deleted, undo is a new row
+    "edit_actions",
+    metadata,
+    _id(),
+    _fk("model_id", "models"),
+    Column("base_revision_id", Integer, ForeignKey("revisions.id"), nullable=False),
+    Column("base_file_sha256", String(64), nullable=False),
+    Column("op_json", JSON, nullable=False),
+    Column("preview_json", JSON, nullable=False),
+    Column("preview_digest", String(64), nullable=False),
+    Column("proposed_by", String, nullable=False),
+    Column("state", String(16), nullable=False),
+    Column("approved_at", DateTime(timezone=True)),
+    Column("applied_at", DateTime(timezone=True)),
+    Column("result_revision_id", Integer, ForeignKey("revisions.id")),
+    Column("audit_run_id", Integer, ForeignKey("audit_runs.id")),
+    Column("comparison_id", Integer, ForeignKey("comparisons.id")),
+    Column("undo_of", Integer, ForeignKey("edit_actions.id")),
+    Column("error_code", String),
+    Column("error_detail", Text),
+    _created(),
+)
