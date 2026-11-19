@@ -137,3 +137,19 @@ The vocab branch merges first; Codex branches from the updated `main`.
 4. Egress off by default; consent required per request; redaction and size budget tested.
 5. English, Russian and Kazakh question cases, including refusals, in the copilot eval set; measured
    accuracy and cost recorded only from real runs (no provider calls in CI).
+
+## 6. Gate result (2026-11-19)
+
+Private main 2935479. Backend 495 passed, 1 xfailed; web 24 node tests, typecheck, build; Playwright 7/7 (run
+locally by Claude); ruff clean; OpenAPI in sync.
+
+| Gate | Evidence |
+|---|---|
+| 1 Invalid packs, located messages | `tests/test_vocab.py` (49 tests: every key rule, duplicate/mixed-type keys, SemVer, digest stability) |
+| 2 QueryError / QueryRefused | `tests/test_query.py::test_invalid_queries_are_rejected`, `test_unverified_terms_and_fields_require_opt_in`, `test_revision_must_belong_to_project` |
+| 3 Determinism | `tests/test_query.py::test_known_answers_paginate_and_use_si_values` (identical JSON on repeat) |
+| 4 Egress, consent, redaction, budget | `tests/test_privacy.py` (5 tests), `tests/copilot/test_api_copilot.py`; web consent never persisted (`e2e/copilot.spec.ts`) |
+| 5 en/ru/kk cases incl. refusals | `tests/copilot/evals.yaml` q26–q37 (3 answer + 1 refusal per language), q06/q09/q17/q21 re-routed to `typed_query`; offline fixture checks in `tests/copilot/test_eval.py` |
+
+Not measured: live copilot accuracy and cost. That needs a billed run (`axiom.copilot.eval` with a provider
+key and `AXIOM_COPILOT_EGRESS=on`), which the owner starts; record its numbers here when it happens.
