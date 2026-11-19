@@ -158,7 +158,7 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 - **Source never written.** No code path opens a stored `<sha>.ifc` for writing. A test asserts
   every pre-existing file's bytes are unchanged after apply and after undo.
 
-## 4. API, copilot and UI (Codex, after §3 merges)
+## 4. API, copilot and UI (OpenCode tasks O1–O4, after §3 merges)
 
 - Routes under `/api/v1`:
   - `POST /models/{id}/edits` (propose)
@@ -183,9 +183,13 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 
 | Stage | Owner | Branch / worktree | Files | Starts |
 |---|---|---|---|---|
-| A writer | Codex (running) | `agent/p17-codex-writer`, `../axiom-bim-p17-writer` | `src/axiom/edit/**`, `tests/test_edit_writer.py` | started 13:32 |
-| B actions | Claude | `agent/p17-claude-actions`, `../axiom-bim-p17-actions` | migration 0015, `src/axiom/repo/edits.py`, `repo/tables.py` (new table only), `src/axiom/services/edits.py`, `tests/test_edits_service.py` | in parallel with A, against the §2 signatures; merges after A |
-| C API/UI | Codex | `agent/p17-codex-api` | `src/axiom/api/**`, `src/axiom/copilot/**`, `apps/web/**`, `tests/test_api.py`, `tests/copilot/**`, e2e | after B merges |
+| A writer | Codex → Claude | merged `e0992b8`, GlobalId check `9f1b2a1` | `src/axiom/edit/**`, `tests/test_edit_writer.py` | done |
+| B actions | Claude | merged `ab77d42`, race fix `c3d684a` | migration 0015, `src/axiom/repo/edits.py`, `repo/tables.py` (new table only), `src/axiom/services/edits.py`, `tests/test_edits_service.py` | done |
+| O1 web helpers | OpenCode | `agent/p17-opencode-web-helpers`, `../axiom-bim-p17-web-helpers` | `apps/web/src/edits/**`, `i18n-ru.ts`, `i18n-kk.ts` | now |
+| O2 API routes | OpenCode | `agent/p17-opencode-api`, `../axiom-bim-p17-api` | `src/axiom/api/edits.py`, one `include_router` line in `api/app.py`, `tests/test_api_edits.py` | now (disjoint from O1) |
+| O3 copilot tools | OpenCode | `agent/p17-opencode-copilot` | `src/axiom/copilot/**`, `tests/copilot/**` | after O2 |
+| O4 edit panel UI | OpenCode | `agent/p17-opencode-panel` | `apps/web/src/edits/**`, element view hook-in | after O1 + O2 |
+| e2e, review, integration | Claude (lead) | main | Playwright journey, merges | after O4 |
 | docs | Claude (lead) | main | `docs/p17/**`, `docs/DECISIONS.md`, `prompts/**` | |
 
 ## 6. Acceptance gate (from prompts/P17)
@@ -205,3 +209,8 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 
 - IFC4 only. IFC2X3 support needs fixtures and a round-trip test before it is enabled.
 - Value types string and number; boolean/enumerated values deferred.
+
+Amendment 2026-11-19 (lead): Codex stopped (token budget). Its §4 work is split into small OpenCode tasks
+(§5). Apply now guards the expected head inside the revision-insert transaction (`after_seq`, backed by
+`UNIQUE(model_id, seq)`), and every action state transition is conditional, after a Codex probe showed a
+stale apply could land as a third revision. Regression: `tests/test_edits_service.py` concurrent/double apply.
