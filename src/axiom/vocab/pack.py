@@ -36,8 +36,8 @@ PATH_KEYS = {  # kind -> (required keys, optional keys)
 }
 _ID = re.compile(r"[a-z0-9_]+")
 _PACK_ID = re.compile(r"[a-z0-9-]+")
-_NUM = r"(?:0|[1-9]\d*)"
-_PRE = r"(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
+_NUM = r"(?:0|[1-9][0-9]*)"
+_PRE = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"  # ASCII only: \d matches any Unicode digit
 _SEMVER = re.compile(
     rf"{_NUM}\.{_NUM}\.{_NUM}(?:-{_PRE}(?:\.{_PRE})*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 )  # semver.org 2.0
@@ -133,7 +133,8 @@ def _mapping(raw: Any, where: str, required: set[str], optional: set[str] | None
     if missing := required - raw.keys():
         raise _fail(where, f"missing {sorted(missing)}")
     if extra := raw.keys() - required - (optional or set()):
-        raise _fail(f"{where}.{sorted(extra)[0]}" if where else sorted(extra)[0], "unknown key")
+        first = sorted(map(str, extra))[0]  # YAML keys may be ints/bools/null; str() keeps sorting total
+        raise _fail(f"{where}.{first}" if where else first, "unknown key")
     return raw
 
 
@@ -169,7 +170,7 @@ def _labels(raw: Any, where: str) -> Mapping[str, tuple[str, ...]]:
     if not isinstance(raw, dict) or "en" not in raw:
         raise _fail(where, "must be a mapping with an 'en' list")
     if bad := set(raw) - set(LANGS):
-        raise _fail(where, f"unsupported language {sorted(bad)[0]!r}; allowed {LANGS}")
+        raise _fail(where, f"unsupported language {sorted(map(str, bad))[0]!r}; allowed {LANGS}")
     try:
         return MappingProxyType(
             {lang: _str_list(raw[lang], f"{where}.{lang}") for lang in LANGS if lang in raw}
@@ -289,7 +290,9 @@ class _StrictLoader(yaml.SafeLoader):
 
 def _no_duplicates(loader: _StrictLoader, node: yaml.MappingNode) -> dict:
     keys = [loader.construct_object(k) for k, _ in node.value]
-    if dup := next((k for i, k in enumerate(keys) if k in keys[:i]), None):
+    dups = [k for i, k in enumerate(keys) if k in keys[:i]]
+    if dups:  # list, not walrus on the key: a duplicate key may itself be falsy (false, null, 0)
+        dup = dups[0]
         raise yaml.constructor.ConstructorError(None, None, f"duplicate key {dup!r}", node.start_mark)
     return loader.construct_mapping(node)
 

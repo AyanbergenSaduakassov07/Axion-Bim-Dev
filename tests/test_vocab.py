@@ -261,3 +261,32 @@ def test_semver_accepted(tmp_path: Path, version: str) -> None:
 def test_semver_rejected(tmp_path: Path, version: str) -> None:
     with pytest.raises(PackError, match="version"):
         load_pack(_write(tmp_path, _with("version", version)))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1: x\nfoo: y\n",  # two unknown root keys of mixed type (sorting them used to raise TypeError)
+        "schema: axiom-vocab/1\nid: a\nversion: 1.0.0\ntitle: t\nsource: {kind: synthetic}\n"
+        "terms: [{id: c, labels: {en: [c], null: [x], de: [y]}, ifc_classes: [IfcColumn], verified: true}]\n"
+        "fields: []\n",
+    ],
+)
+def test_mixed_type_keys_raise_pack_error(tmp_path: Path, text: str) -> None:
+    p = tmp_path / "mixed.yaml"
+    p.write_text(text, encoding="utf-8")
+    with pytest.raises(PackError):
+        load_pack(p)
+
+
+@pytest.mark.parametrize("key", ["false", "null"])
+def test_duplicate_falsy_yaml_key_reported_as_duplicate(tmp_path: Path, key: str) -> None:
+    p = tmp_path / "dup.yaml"
+    p.write_text(f"{key}: 1\n{key}: 2\n", encoding="utf-8")
+    with pytest.raises(PackError, match="duplicate key"):
+        load_pack(p)
+
+
+def test_semver_rejects_non_ascii_digits(tmp_path: Path) -> None:
+    with pytest.raises(PackError, match="version"):
+        load_pack(_write(tmp_path, _with("version", "1٢.0.0")))
