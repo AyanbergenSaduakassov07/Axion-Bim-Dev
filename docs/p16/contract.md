@@ -54,10 +54,10 @@ Loader API (import only from `axiom.vocab`):
 ```python
 class PackError(ValueError): ...            # invalid pack; message names the path, e.g. "fields[2].path.pset"
 @dataclass(frozen=True) class FieldPath: kind; pset; qto; name; system   # unused keys None
-@dataclass(frozen=True) class Term: id; labels: Mapping[str, tuple[str, ...]]; ifc_classes: tuple[str, ...]; verified: bool; source: RuleSource
-@dataclass(frozen=True) class Field: id; labels; path: FieldPath; applies_to: tuple[str, ...]; value_type; verified: bool; source: RuleSource; checks: tuple[str, ...]
+@dataclass(frozen=True) class Term: id; labels: Mapping[str, tuple[str, ...]]; ifc_classes: tuple[str, ...]; verified: bool; source: Source
+@dataclass(frozen=True) class Field: id; labels; path: FieldPath; applies_to: tuple[str, ...]; value_type; verified: bool; source: Source; checks: tuple[str, ...]
 @dataclass(frozen=True) class Pack:
-    id: str; version: str; title: str; source: RuleSource
+    id: str; version: str; title: str; source: Source
     terms: tuple[Term, ...]; fields: tuple[Field, ...]
     digest: str                              # sha256 of canonical JSON of the validated pack
     ref: str                                 # f"{id}@{version}"
@@ -65,13 +65,19 @@ class PackError(ValueError): ...            # invalid pack; message names the pa
     def field(self, field_id: str) -> Field       # KeyError
     def fields_for(self, term_id: str) -> tuple[Field, ...]
     def resolve(self, text: str, lang: str) -> Term | Field | None   # case-insensitive exact label match
+def parse_pack(raw: Any) -> Pack
 def load_pack(path: Path) -> Pack
 def builtin_packs() -> tuple[Pack, ...]      # src/axiom/vocab/packs/*.yaml
 def get_pack(ref: str) -> Pack               # "id@version"; KeyError
 ```
 
-`RuleSource` is reused from `axiom.rules.provenance`. Same file → same digest; key order and YAML
-formatting do not change the digest.
+Same file → same digest; key order and YAML formatting do not change the digest.
+
+Amendment 2026-11-19 (lead): `source` fields use `axiom.vocab.Source(kind, reference, edition, clause,
+uri)`, not `RuleSource`, whose `kind` describes rule origins. `parse_pack(raw)` validates an already-parsed
+document. Built-in pack: `synthetic-structural@1.0.0` (4 terms, 10 fields; `column_load_bearing` and
+`slab_area` are unverified on purpose). Fields have one path each, so pset/qto fields are per class
+(`fire_rating`, `column_volume`, `wall_volume`, …).
 
 ## 2. Typed read query (Codex, `axiom.query`)
 
