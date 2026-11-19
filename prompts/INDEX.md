@@ -1,10 +1,10 @@
 # Axiom evolution execution queue
 
-Read [roadmap](../docs/roadmap.md), [architecture](../docs/architecture.md), and [two-agent workflow](../docs/agent-workflow.md) first. Each prompt is a bounded stage with an evidence gate. Work in separate worktrees; update status only after the gate is met.
+Read [orchestration](AGENT_ORCHESTRATION.md), [roadmap](../docs/roadmap.md), [architecture](../docs/architecture.md), and [two-agent workflow](../docs/agent-workflow.md) first. Each prompt is a bounded stage with an evidence gate. Work in separate worktrees; update status only after the gate is met.
 
 | ID | Work | Depends | Status |
 |---|---|---|---|
-| P15 | Evidence-grade audit (D-54) | P14 | done |
+| P15 | Evidence-grade audit (D-54) | P14 | technical work integrated; BCF app import and outside pilot **pending** (docs/p15/) |
 | P16 | [Governed requirements](P16-governed-requirements.md) | P15 | todo |
 | P17 | [Controlled IFC edits](P17-controlled-edits.md) | P16 | todo |
 | P18 | [Coordination and team deployment](P18-coordination-deployment.md) | P17 | todo |

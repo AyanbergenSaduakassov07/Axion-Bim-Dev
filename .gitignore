@@ -16,7 +16,6 @@ data/
 !examples/models/**/*.ifc
 # Local AI workflow + throwaway spike code (kept on disk, not published)
 /.claude/
-/CLAUDE.md
 /docs/spikes/*
 !/docs/spikes/00-findings.md
 
