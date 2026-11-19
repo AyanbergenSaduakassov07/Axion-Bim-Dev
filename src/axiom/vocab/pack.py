@@ -11,10 +11,11 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from functools import cache
 from importlib.resources import files
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import yaml
@@ -35,7 +36,11 @@ PATH_KEYS = {  # kind -> (required keys, optional keys)
 }
 _ID = re.compile(r"[a-z0-9_]+")
 _PACK_ID = re.compile(r"[a-z0-9-]+")
-_SEMVER = re.compile(r"\d+\.\d+\.\d+")
+_NUM = r"(?:0|[1-9]\d*)"
+_PRE = r"(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
+_SEMVER = re.compile(
+    rf"{_NUM}\.{_NUM}\.{_NUM}(?:-{_PRE}(?:\.{_PRE})*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)  # semver.org 2.0
 
 
 class PackError(ValueError):
@@ -166,14 +171,16 @@ def _labels(raw: Any, where: str) -> Mapping[str, tuple[str, ...]]:
     if bad := set(raw) - set(LANGS):
         raise _fail(where, f"unsupported language {sorted(bad)[0]!r}; allowed {LANGS}")
     try:
-        return {lang: _str_list(raw[lang], f"{where}.{lang}") for lang in LANGS if lang in raw}
+        return MappingProxyType(
+            {lang: _str_list(raw[lang], f"{where}.{lang}") for lang in LANGS if lang in raw}
+        )
     except PackError as e:
         raise _fail(where, str(e)) from e
 
 
 def _path(raw: Any, where: str) -> FieldPath:
     kind = raw.get("kind") if isinstance(raw, dict) else None
-    if kind not in PATH_KEYS:
+    if not isinstance(kind, str) or kind not in PATH_KEYS:
         raise _fail(where, f"kind must be one of {sorted(PATH_KEYS)}")
     required, optional = PATH_KEYS[kind]
     try:
@@ -251,31 +258,62 @@ def parse_pack(raw: Any) -> Pack:
         for i, f in enumerate(_items(m["fields"], "fields"))
     ]
     _unique(fields, "fields")
-    canonical = json.dumps(raw, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    return Pack(
-        id=_str(m["id"], "id", _PACK_ID),
-        version=_str(m["version"], "version", _SEMVER),
-        title=_str(m["title"], "title"),
-        source=source,
-        terms=tuple(terms),
-        fields=tuple(fields),
-        digest=hashlib.sha256(canonical.encode()).hexdigest(),
-    )
+    content = {
+        "schema": SCHEMA,
+        "id": _str(m["id"], "id", _PACK_ID),
+        "version": _str(m["version"], "version", _SEMVER),
+        "title": _str(m["title"], "title"),
+        "source": source,
+        "terms": tuple(terms),
+        "fields": tuple(fields),
+    }
+    canonical = json.dumps(_plain(content), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    del content["schema"]
+    return Pack(**content, digest=hashlib.sha256(canonical.encode()).hexdigest())
+
+
+def _plain(obj: Any) -> Any:
+    """Validated objects as JSON data, so the digest ignores YAML spelling (key order, inherited sources)."""
+    if is_dataclass(obj):
+        return {f.name: _plain(getattr(obj, f.name)) for f in fields(obj)}
+    if isinstance(obj, Mapping):
+        return {k: _plain(v) for k, v in obj.items()}
+    if isinstance(obj, tuple):
+        return [_plain(v) for v in obj]
+    return obj
+
+
+class _StrictLoader(yaml.SafeLoader):
+    """SafeLoader that rejects repeated mapping keys; PyYAML silently keeps the last one."""
+
+
+def _no_duplicates(loader: _StrictLoader, node: yaml.MappingNode) -> dict:
+    keys = [loader.construct_object(k) for k, _ in node.value]
+    if dup := next((k for i, k in enumerate(keys) if k in keys[:i]), None):
+        raise yaml.constructor.ConstructorError(None, None, f"duplicate key {dup!r}", node.start_mark)
+    return loader.construct_mapping(node)
+
+
+_StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_duplicates)
+
+
+def _parse_yaml(text: str, where: str) -> Pack:
+    try:
+        raw = yaml.load(text, Loader=_StrictLoader)  # noqa: S506 - SafeLoader subclass
+    except yaml.YAMLError as e:
+        raise PackError(f"{where}: not valid YAML: {e}") from e
+    return parse_pack(raw)
 
 
 def load_pack(path: Path) -> Pack:
-    try:
-        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    except yaml.YAMLError as e:
-        raise PackError(f"{path}: not valid YAML: {e}") from e
-    return parse_pack(raw)
+    return _parse_yaml(Path(path).read_text(encoding="utf-8"), str(path))
 
 
 @cache
 def builtin_packs() -> tuple[Pack, ...]:
     root = files("axiom.vocab") / "packs"
     return tuple(
-        parse_pack(yaml.safe_load(p.read_text(encoding="utf-8")))
+        _parse_yaml(p.read_text(encoding="utf-8"), p.name)
         for p in sorted((p for p in root.iterdir() if p.name.endswith(".yaml")), key=lambda p: p.name)
     )
 

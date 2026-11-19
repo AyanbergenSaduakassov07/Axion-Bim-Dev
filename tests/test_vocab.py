@@ -213,3 +213,51 @@ def test_verified_builtin_fields_read_values_from_fixture(ifc_path) -> None:
             values = [_read(el, field.path) for el in elements if el.ifc_class in classes]
             assert values, f"no {term_ids} elements in fixture"
             assert any(v is not None for v in values), f"{field.id} reads nothing on {term_ids}"
+            if (
+                per_term
+            ):  # a class-specific pset/qto must be on every element of that class, with the declared type
+                assert all(isinstance(v, _PY_TYPES[field.value_type]) for v in values), (field.id, values)
+
+
+_PY_TYPES = {"string": str, "number": (int, float), "boolean": bool}
+
+
+# --- Codex review findings (P16-A report, 2026-11-19) ---
+
+
+def test_duplicate_yaml_key_rejected(tmp_path: Path) -> None:
+    text = _write(tmp_path, VALID).read_text(encoding="utf-8")
+    bad = tmp_path / "dup.yaml"
+    bad.write_text(
+        text.replace("  verified: false\n", "  verified: false\n  verified: true\n", 1), encoding="utf-8"
+    )
+    with pytest.raises(PackError, match="duplicate key"):
+        load_pack(bad)
+
+
+def test_non_string_path_kind_is_located_pack_error(tmp_path: Path) -> None:
+    with pytest.raises(PackError, match=r"fields\[0\]\.path"):
+        load_pack(_write(tmp_path, _with("fields.0.path.kind", ["property"])))
+
+
+def test_labels_are_immutable(tmp_path: Path) -> None:
+    pack = load_pack(_write(tmp_path, VALID))
+    with pytest.raises(TypeError):
+        pack.term("column").labels["en"] = ("beam",)  # type: ignore[index]
+
+
+def test_digest_covers_validated_content_not_spelling(tmp_path: Path) -> None:
+    a = load_pack(_write(tmp_path, VALID, "a.yaml"))
+    explicit = _with("terms.0.source", VALID["source"])  # same as the inherited pack source
+    assert load_pack(_write(tmp_path, explicit, "b.yaml")).digest == a.digest
+
+
+@pytest.mark.parametrize("version", ["1.2.3", "0.1.0", "1.2.3-rc.1", "1.0.0+build.5"])
+def test_semver_accepted(tmp_path: Path, version: str) -> None:
+    assert load_pack(_write(tmp_path, _with("version", version))).version == version
+
+
+@pytest.mark.parametrize("version", ["01.2.3", "1.2", "1.2.3-", "v1.2.3"])
+def test_semver_rejected(tmp_path: Path, version: str) -> None:
+    with pytest.raises(PackError, match="version"):
+        load_pack(_write(tmp_path, _with("version", version)))
