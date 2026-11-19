@@ -239,7 +239,7 @@ data remain English; the copilot answers in the language of the question.
   viewer's day, not a project setting: two people in different zones can see different overdue counts near midnight.
 - **Revisions list (F8)** returns `score` and `blocked` of the latest audit (`null` until audited).
 - **Explorer tree (F9)** uses CSS `content-visibility: auto` per row instead of a windowing library.
-- Engineer's audit, product vision and phased roadmap: `docs/AUDIT.md`.
+- Engineer's audit, product vision and phased roadmap: `docs/AUDIT.md` (removed 2026-11-19; superseded by `docs/roadmap.md`, see git history).
 
 ## D-36 Acceptance gate (2026-11-11)
 
@@ -442,7 +442,7 @@ Rejected: relaxing MAT-001/QTO-001 for slabs (hides a real deficiency); inventin
 
 ## D-52 · P15 false passes closed: coverage floor, evaluated IDS, body/zero/duplicate checks (2026-11-16)
 Decision: the gate is `undecided` when MHI coverage is below 80% (`coverage_below_minimum`) or when no IDS specification reached pass/fail/warning (an IDS that applies to nothing is not a check). GEO-001 v2 fails `geometry:no_body` when every representation is declared curves/points; GEO-002 v2 checks GlobalIds across elements and the spatial structure; QTO-001 v2 fails `qto:base_zero` when all base quantities are zero.
-Reason: known-answer probes (docs/P15_EVIDENCE_AUDIT_RESEARCH.md §4) showed each case passing or being accepted.
+Reason: known-answer probes (docs/p15/research.md §4) showed each case passing or being accepted.
 Limits: 80% is one global constant (per-project needs a migration); an undeclared RepresentationType still passes GEO-001.
 
 ## D-53 · IFC-SCHEMA: local IfcOpenShell schema validation in every audit (2026-11-16)

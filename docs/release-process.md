@@ -19,7 +19,7 @@ The private repository was created from Axiom commit 4742bb0 on 2026-11-16. It p
 
 ## Two-agent development
 
-Use separate worktrees and the ownership rules in [CODEX_CLAUDE_WORKFLOW.md](CODEX_CLAUDE_WORKFLOW.md). New work starts from private `main`, on an `agent/<task>` branch. Only the integrator merges a reviewed branch into private `main`, reruns relevant checks and pushes private `main`.
+Use separate worktrees and the ownership rules in [agent-workflow.md](agent-workflow.md). New work starts from private `main`, on an `agent/<task>` branch. Only the integrator merges a reviewed branch into private `main`, reruns relevant checks and pushes private `main`.
 
 ## Public release
 

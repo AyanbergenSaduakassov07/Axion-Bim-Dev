@@ -1,6 +1,6 @@
 # Axiom BIM roadmap — 2026-11-16
 
-This roadmap applies to Axiom BIM only. Structra and the Axion shell are outside this delivery sequence. Axiom is currently a local IFC quality and revision tool. The target is a private, evidence-based BIM engineering workbench with controlled edits, bounded analyses, and an optional agent interface. See [target architecture](AXIOM_TARGET_ARCHITECTURE.md).
+This roadmap applies to Axiom BIM only. Structra and the Axion shell are outside this delivery sequence. Axiom is currently a local IFC quality and revision tool. The target is a private, evidence-based BIM engineering workbench with controlled edits, bounded analyses, and an optional agent interface. See [target architecture](architecture.md).
 
 ## Product rule
 
@@ -37,8 +37,8 @@ Stages express dependencies, not dates. R1–R3 form the first product release p
 
 ## Repository and release policy
 
-The existing Axion-Bim GitHub repository stays public as the portfolio version. Create a separate **private** repository from the current reviewed development branch, including this roadmap and prompts. Use the private repository as the source of new development. Publish selected safe releases to the existing public repository only after review. The public repository already has history and cannot be made secret retroactively. The private copy needs no public model data beyond what is already in the source branch; never add customer IFCs, credentials or private evaluations to either Git history. The semantic dashboard's co-author license is unresolved; reuse its design pattern, not its code. See [Codex and Claude workflow](CODEX_CLAUDE_WORKFLOW.md).
+The existing Axion-Bim GitHub repository stays public as the portfolio version. Create a separate **private** repository from the current reviewed development branch, including this roadmap and prompts. Use the private repository as the source of new development. Publish selected safe releases to the existing public repository only after review. The public repository already has history and cannot be made secret retroactively. The private copy needs no public model data beyond what is already in the source branch; never add customer IFCs, credentials or private evaluations to either Git history. The semantic dashboard's co-author license is unresolved; reuse its design pattern, not its code. See [Codex and Claude workflow](agent-workflow.md).
 
 ## Execution prompts
 
-Use [P14](../prompts/P14-baseline-publication.md) through [P19](../prompts/P19-engineering-concept-twin.md) in order of dependencies. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.
+P14 (private copy) and P15 (evidence-grade audit) are done; use [P16](../prompts/P16-governed-requirements.md) through [P19](../prompts/P19-engineering-concept-twin.md) in order of dependencies. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.

@@ -6,7 +6,7 @@ After P14, the new private repository is the development source. The existing pu
 
 ## Claim a task
 
-1. Read docs/AXION_ROADMAP.md, docs/AXIOM_TARGET_ARCHITECTURE.md, prompts/INDEX.md, this file and .claude/handoff.md when present.
+1. Read docs/roadmap.md, docs/architecture.md, prompts/INDEX.md, this file and .claude/handoff.md when present.
 2. Inspect `git worktree list`, `git branch --list 'agent/*'` and `git diff --stat main...agent/<other>` before editing.
 3. Assign one prompt or a smaller bounded task to one agent. Record owner, files, dependencies, acceptance gate and branch in .claude/handoff.md. Keep that file around 60 lines.
 4. Create a separate worktree: `git worktree add ../axiom-bim-<task> -b agent/<task>`. Each agent owns its worktree and files. The other agent may review the diff read-only.

@@ -101,7 +101,7 @@ Everything in proposal §20, plus: auth/orgs, Postgres, Redis, S3, BCF, PDF libr
 
 ## 8. Future work (after the CPM feedback round, 2026-11-10)
 
-Ranked by value to a CPM / client. Status as of 2026-11-11; the phased roadmap (R1–R3) and the engineer's audit are in `docs/AUDIT.md`. Open items are not built yet; code-level limits are marked `shortcut:` in the source (`grep -rn "shortcut:" src apps/web/src`).
+Ranked by value to a CPM / client. Status as of 2026-11-11; the roadmap is in `docs/roadmap.md`. Open items are not built yet; code-level limits are marked `shortcut:` in the source (`grep -rn "shortcut:" src apps/web/src`).
 
 | # | Item | Why | Where it starts |
 |---|---|---|---|

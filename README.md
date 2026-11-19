@@ -102,7 +102,7 @@ Design rules the code enforces ([all decisions](docs/DECISIONS.md)):
 ## Engineering quality
 
 - **Tests:** 416 passing backend tests (pytest) on generated IFC fixtures with golden `expected.yaml` results,
-  including a known-answer corpus for every evidence state ([fixture matrix](docs/p15-fixture-matrix.md)), plus
+  including a known-answer corpus for every evidence state ([fixture matrix](docs/p15/fixture-matrix.md)), plus
   unit tests and Playwright end-to-end tests for the web app. CI runs both on every push.
 - **Copilot safety:** a live evaluation suite (`axiom.copilot.eval`), prompt-injection fixtures and a citation
   post-check. Model output never reaches the database.
