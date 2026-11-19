@@ -206,6 +206,9 @@ export function RevisionNav({ revisionId, title, actions }: { revisionId: number
           <NavLink className={tab} to={`/revisions/${revisionId}/quantities`}>
             {t("Quantities")}
           </NavLink>
+          <NavLink className={tab} to={`/revisions/${revisionId}/query`}>
+            {t("Query")}
+          </NavLink>
           {r && (
             <NavLink className={tab} to={`/models/${r.model_id}/revisions`}>
               {t("Revisions")}

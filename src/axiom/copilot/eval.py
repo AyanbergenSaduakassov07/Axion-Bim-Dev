@@ -2,7 +2,7 @@
 
 Seeds a throwaway project from the test fixtures (rev1..rev3 + an injection model), asks every question in
 tests/copilot/evals.yaml and grades deterministically: tools called, ids cited, phrases present/forbidden,
-and zero unverified citations. Billed: each run makes ~25 agent loops.
+and zero unverified citations. A live run makes one billed agent loop per selected case.
 """
 
 from __future__ import annotations

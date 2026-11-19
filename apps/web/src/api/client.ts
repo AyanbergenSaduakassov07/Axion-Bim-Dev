@@ -16,6 +16,13 @@ export type Change = S["ChangeOut"];
 export type FindingEvent = S["FindingEvent"];
 export type CopilotStatus = S["CopilotStatus"];
 export type CopilotAnswer = S["CopilotAnswer"];
+export type CopilotQuery = S["CopilotQuery"];
+export type VocabPack = S["VocabPack"];
+export type VocabField = S["VocabField"];
+export type ReadQuery = S["ReadQuery"];
+export type Predicate = S["Predicate"];
+export type QueryResult = S["QueryResult"];
+export type QueryRefusal = S["QueryRefusalDetail"];
 export type Citation = S["CitationOut"];
 export type Issue = S["IssueOut"];
 export type Dashboard = S["Dashboard"];
@@ -88,12 +95,15 @@ export type AuditSummary = {
 };
 
 export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
+  readonly status: number;
+  readonly code: string;
+  readonly details: unknown;
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 
@@ -109,7 +119,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const err = body?.error ?? {};
-    throw new ApiError(res.status, err.code ?? `http_${res.status}`, err.message ?? res.statusText);
+    throw new ApiError(res.status, err.code ?? `http_${res.status}`, err.message ?? res.statusText, err);
   }
   return body as T;
 }

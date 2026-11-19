@@ -15,10 +15,10 @@ async function json<T>(r: ReturnType<APIRequestContext["get"]>): Promise<T> {
 }
 
 /** Upload one revision through the API and wait for its pipeline (ingest → audit → compare) to finish. */
-async function upload(request: APIRequestContext, modelId: number, name: string, idsHash: string): Promise<void> {
+async function upload(request: APIRequestContext, modelId: number, name: string, idsHash?: string): Promise<void> {
   const file = { name: `${name}.ifc`, mimeType: "application/octet-stream", buffer: readFileSync(IFC(name)) };
   const { job_id } = await json<{ job_id: number }>(
-    request.post(`${API}/models/${modelId}/revisions`, { multipart: { file, ids_hash: idsHash } }),
+    request.post(`${API}/models/${modelId}/revisions`, { multipart: { file, ...(idsHash && { ids_hash: idsHash }) } }),
   );
   await expect
     .poll(async () => (await json<{ status: string }>(request.get(`${API}/jobs/${job_id}`))).status, { timeout: 60_000 })
@@ -55,4 +55,30 @@ test("r2 → r3: recurring MAT-001 on C2 is listed and focuses C2 in the viewer"
 
   await page.goto(`/revisions/${r3}/quantities`);
   await expect(page.getByRole("columnheader", { name: "Δ vs r2" })).toBeVisible();
+});
+
+test("query reads a selected revision and requires opt-in to unverified evidence", async ({ page, request }) => {
+  const project = await json<{ id: number }>(request.post(`${API}/projects`, { data: { name: "Query Tower" } }));
+  const model = await json<{ id: number }>(request.post(`${API}/projects/${project.id}/models`, { data: { name: "Structure" } }));
+  await upload(request, model.id, "rev1");
+  await upload(request, model.id, "rev2");
+  const [r1, r2] = await json<{ id: number }[]>(request.get(`${API}/models/${model.id}/revisions`));
+
+  await page.goto(`/revisions/${r1.id}/quantities`);
+  await page.getByRole("link", { name: "Query", exact: true }).click();
+  await page.getByLabel("Revision", { exact: true }).selectOption(String(r2.id));
+  await page.getByRole("checkbox", { name: "material", exact: true }).check();
+  await page.getByRole("button", { name: "Add filter" }).click();
+  await page.getByLabel("Value", { exact: true }).fill("C1");
+  await page.getByRole("button", { name: "Run query" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "C1" })).toContainText("S355");
+  await expect(page.getByText("synthetic-structural@1.0.0", { exact: true })).toBeVisible();
+
+  await page.getByRole("checkbox", { name: "load bearing", exact: true }).check();
+  await page.getByRole("button", { name: "Run query" }).click();
+  await expect(page.getByRole("alert")).toContainText("Mapping not verified");
+  await expect(page.getByRole("alert")).toContainText("column_load_bearing");
+  await page.getByRole("checkbox", { name: "Include unverified (non-authoritative)" }).check();
+  await expect(page.getByText("Non-authoritative", { exact: true })).toBeVisible();
+  await expect(page.getByText("Pset_ColumnCommon.LoadBearing", { exact: true })).toBeVisible();
 });

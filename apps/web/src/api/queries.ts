@@ -2,6 +2,7 @@ import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { api, postForm, postJson, putJson, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
+import type { CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
 
@@ -90,13 +91,19 @@ export const useQuantities = (revisionId: number, by: string, against: number | 
   });
 
 export const useCopilotStatus = () =>
-  useQuery({ queryKey: ["copilot"], queryFn: () => api<CopilotStatus>("/copilot"), staleTime: Infinity });
+  useQuery({ queryKey: ["copilot"], queryFn: () => api<CopilotStatus>("/copilot") });
 
 export const useCopilotAsk = (projectId: number) =>
   useMutation({
-    mutationFn: ({ question, history = [] }: { question: string; history?: { question: string; answer: string }[] }) =>
-      postJson<CopilotAnswer>("/copilot/query", { project_id: projectId, question, history }),
+    mutationFn: (body: Omit<CopilotQuery, "project_id" | "consent"> & { consent: true }) =>
+      postJson<CopilotAnswer>("/copilot/query", { ...body, project_id: projectId }),
   });
+
+export const useVocabPacks = () =>
+  useQuery({ queryKey: ["vocab-packs"], queryFn: () => api<VocabPack[]>("/vocab/packs") });
+
+export const useProjectQuery = (projectId: number) =>
+  useMutation({ mutationFn: (body: ReadQuery) => postJson<QueryResult>(`/projects/${projectId}/query`, body) });
 
 export const useIssues = (modelId: number | undefined) =>
   useQuery({ queryKey: ["issues", modelId], queryFn: () => api<Issue[]>(`/models/${modelId}/issues`), enabled: modelId != null });

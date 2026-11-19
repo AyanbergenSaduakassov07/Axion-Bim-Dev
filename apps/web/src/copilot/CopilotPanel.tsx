@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useCopilotStatus } from "../api/queries";
 import { useT } from "../i18n";
-import { btn, Panel } from "../ui";
+import { btn, Panel, Q } from "../ui";
 
 export const SUGGESTED = [
   "What changed between the last two revisions?",
@@ -12,13 +12,30 @@ export const SUGGESTED = [
   "What is the beam volume in the latest revision, and how was it computed?",
 ];
 
-/** Entry point on the project page: a question here opens the full chat. Rendered only when the backend has a key. */
+export const EGRESS_OFF = "Copilot is off. This server blocks sending data to external models.";
+
+/** A question here opens as a draft in the full chat. */
 export function CopilotPanel({ projectId }: { projectId: number }) {
   const status = useCopilotStatus();
+  const { t } = useT();
+  return (
+    <Q q={status} rows={1}>
+      {(s) => {
+        if (s.egress_enabled && s.available) return <CopilotEntry projectId={projectId} />;
+        return (
+          <Panel title={t("Copilot")}>
+            <p className="text-sm text-muted">{t(s.egress_enabled ? "Copilot is not configured on this server." : EGRESS_OFF)}</p>
+          </Panel>
+        );
+      }}
+    </Q>
+  );
+}
+
+function CopilotEntry({ projectId }: { projectId: number }) {
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
   const { t } = useT();
-  if (!status.data?.available) return null;
 
   const open = (q: string) => q.trim() && navigate(`/projects/${projectId}/copilot?q=${encodeURIComponent(q.trim())}`);
   return (

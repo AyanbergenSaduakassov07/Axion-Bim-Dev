@@ -1,7 +1,10 @@
+import pytest
 import yaml
 
 from axiom.copilot.eval import EVALS, grade
-from tests.fixtures.factory import CATALOGUE, EXTRA
+from axiom.copilot.tools import Scope, typed_query
+from axiom.query import QueryRefused
+from tests.fixtures.factory import CATALOGUE, EXTRA, stable_guid
 
 KNOWN = {d.name for d in CATALOGUE} | set(EXTRA)
 FIELDS = {
@@ -17,7 +20,7 @@ FIELDS = {
 
 def test_eval_set_shape():
     cases = yaml.safe_load(EVALS.read_text())
-    assert len(cases) == 25 and len({c["id"] for c in cases}) == 25
+    assert len(cases) == 37 and len({c["id"] for c in cases}) == 37
     for c in cases:
         assert set(c) <= FIELDS, c["id"]
         assert set(c.get("must_cite", [])) <= KNOWN, c["id"]
@@ -27,6 +30,56 @@ def test_eval_set_shape():
 
 def _answer(text: str, **kw) -> dict:
     return {"answer": text, "citations": [], "tool_calls": [], "unverified": ()} | kw
+
+
+@pytest.mark.parametrize("lang", ["en", "ru", "kk"])
+def test_governed_eval_cases_agree_with_fixture_queries(seeded, lang):
+    cases = [c for c in yaml.safe_load(EVALS.read_text()) if f"-{lang}-governed-" in c["id"]]
+    assert len(cases) == 4
+    scope = Scope(seeded.engine, seeded.project.project_id)
+    pack = "synthetic-structural@1.0.0"
+    fixtures = [
+        ("rev2", "beam", "B5", "material", ["C30/37"], "C30/37"),
+        ("rev2", "wall", "W5", "fire_rating", "REI90", "REI90"),
+        ("rev1", "column", "C1", "column_length", 3.0, "3 m"),
+    ]
+    for case, (rev, term, name, field, value, rendered) in zip(cases[:3], fixtures, strict=True):
+        result = typed_query(
+            scope,
+            {
+                "pack": pack,
+                "revision_id": seeded.project.revisions[rev],
+                "term": term,
+                "select": [field],
+                "where": [{"field": "name", "op": "eq", "value": name}],
+            },
+        )
+        assert [item["values"][field] for item in result["items"]] == [value]
+        answer = _answer(
+            f"{rendered} ({result['evidence']['pack_ref']})",
+            tool_calls=[{"name": "typed_query"}],
+            citations=[{"type": "element", "id": stable_guid(name)}],
+        )
+        assert grade(case, answer, stable_guid) == []
+
+    with pytest.raises(QueryRefused, match="slab_area"):
+        typed_query(
+            scope,
+            {
+                "pack": pack,
+                "revision_id": seeded.project.revisions["rev3"],
+                "term": "slab",
+                "select": ["slab_area"],
+            },
+        )
+    refusal = {
+        "en": "The mapping is unverified.",
+        "ru": "Сопоставление не проверено.",
+        "kk": "Сәйкестендіру тексерілмеген.",
+    }[lang]
+    case = cases[-1]
+    assert grade(case, _answer(refusal, tool_calls=[{"name": "typed_query"}]), stable_guid) == []
+    assert grade(case, _answer(f"{refusal} 36 m²", tool_calls=[{"name": "typed_query"}]), stable_guid)
 
 
 def test_grade_reports_each_failure_kind():

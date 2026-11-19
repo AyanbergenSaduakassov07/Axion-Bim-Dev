@@ -4,16 +4,20 @@ import { Link, useParams, useSearchParams } from "react-router";
 import type { CopilotAnswer } from "../api/client";
 import { useCopilotAsk, useCopilotStatus, useProjects } from "../api/queries";
 import { useT } from "../i18n";
-import { Empty, Skeleton } from "../ui";
+import { Empty, ErrorState, Skeleton } from "../ui";
 import { Answer, plainText } from "./Answer";
 import { type Chat, historyOf, lastIndex, loadChats, type Msg, saveChats } from "./chats";
-import { SUGGESTED } from "./CopilotPanel";
+import { EGRESS_OFF, SUGGESTED } from "./CopilotPanel";
 
 const newChat = (): Chat => ({ id: crypto.randomUUID(), title: "", updated: Date.now(), messages: [] });
 
 /** Full-page chat over one project's stored results, laid out like familiar AI chat apps. */
 export function CopilotChat() {
   const projectId = Number(useParams().projectId);
+  return <ProjectChat key={projectId} projectId={projectId} />;
+}
+
+function ProjectChat({ projectId }: { projectId: number }) {
   const [params, setParams] = useSearchParams();
   const status = useCopilotStatus();
   const project = useProjects().data?.find((p) => p.id === projectId);
@@ -23,7 +27,29 @@ export function CopilotChat() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sidebar, setSidebar] = useState(true);
   const active = chats.find((c) => c.id === activeId) ?? null;
-  const started = useRef(false);
+  const initial = params.get("q");
+  const [draft, setDraft] = useState(initial ?? "");
+  const [consentedModel, setConsentedModel] = useState<string | null>(null);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const enabled = !status.isError && !!(status.data?.egress_enabled && status.data.available);
+  const consent = enabled && consentedModel === status.data?.model;
+
+  const changeDraft = (text: string) => {
+    setDraft(text);
+    setConsentedModel(null);
+    setRetryAt(null);
+  };
+  const selectChat = (id: string | null) => {
+    setActiveId(id);
+    changeDraft("");
+  };
+
+  useEffect(() => {
+    if (!initial) return;
+    changeDraft(initial);
+    setActiveId(null);
+    setParams({}, { replace: true });
+  }, [initial, setParams]);
 
   const update = (change: (prev: Chat[]) => Chat[]) =>
     setChats((prev) => {
@@ -32,39 +58,36 @@ export function CopilotChat() {
       return next;
     });
 
-  const send = (question: string, base: Chat | null = active, prior: Msg[] = base?.messages ?? []) => {
-    const q = question.trim();
-    if (!q || ask.isPending) return;
-    const chat = base ?? newChat();
+  const send = () => {
+    const q = draft.trim();
+    if (!q || !enabled || !consent || ask.isPending) return;
+    const chat = active ?? newChat();
+    const prior = retryAt === null ? chat.messages : chat.messages.slice(0, retryAt);
+    changeDraft("");
     const asked: Chat = { ...chat, title: chat.title || q.slice(0, 60), updated: Date.now(), messages: [...prior, { role: "user", text: q }] };
     update((prev) => [asked, ...prev.filter((c) => c.id !== chat.id)]);
     setActiveId(chat.id);
     const append = (m: Msg) =>
       update((prev) => prev.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, m], updated: Date.now() } : c)));
     ask.mutate(
-      { question: q, history: historyOf(prior) },
+      { question: q, history: historyOf(prior), consent: true },
       { onSuccess: (a) => append({ role: "assistant", answer: a }), onError: (e) => append({ role: "error", text: e.message }) },
     );
   };
-
-  // a question typed on the project page arrives as ?q= and starts a new chat once
-  const initial = params.get("q");
-  useEffect(() => {
-    if (!initial || started.current || !status.data?.available) return;
-    started.current = true;
-    setParams({}, { replace: true });
-    send(initial, null);
-  });
 
   const regenerate = () => {
     if (!active) return;
     const lastUser = lastIndex(active.messages, (m) => m.role === "user");
     const m = active.messages[lastUser];
-    if (m?.role === "user") send(m.text, active, active.messages.slice(0, lastUser));
+    if (m?.role === "user") {
+      changeDraft(m.text);
+      setRetryAt(lastUser);
+    }
   };
 
   if (status.isPending) return <Skeleton rows={4} />;
-  if (!status.data?.available) return <Empty>{t("Copilot is not configured on this server.")}</Empty>;
+  if (status.isError) return <ErrorState error={status.error} retry={() => status.refetch()} />;
+  if (!enabled) return <Empty>{t(status.data.egress_enabled ? "Copilot is not configured on this server." : EGRESS_OFF)}</Empty>;
 
   return (
     <div className="-m-4 flex h-[calc(100dvh-2.5rem)] overflow-hidden">
@@ -76,7 +99,7 @@ export function CopilotChat() {
             </IconButton>
             <button
               className="ml-auto inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm hover:bg-raised"
-              onClick={() => setActiveId(null)}
+              onClick={() => selectChat(null)}
             >
               <SquarePen size={16} aria-hidden /> {t("New chat")}
             </button>
@@ -89,7 +112,7 @@ export function CopilotChat() {
             {chats.length === 0 && <p className="px-3 py-2 text-xs text-muted">{t("No chats yet.")}</p>}
             {chats.map((c) => (
               <div key={c.id} className={`group flex items-center rounded-lg ${c.id === activeId ? "bg-raised" : "hover:bg-raised"}`}>
-                <button className="flex-1 cursor-pointer truncate px-3 py-2 text-left text-sm" onClick={() => setActiveId(c.id)} title={c.title}>
+                <button className="flex-1 cursor-pointer truncate px-3 py-2 text-left text-sm" onClick={() => selectChat(c.id)} title={c.title}>
                   {c.title || t("New chat")}
                 </button>
                 <button
@@ -97,7 +120,7 @@ export function CopilotChat() {
                   className="mr-1 cursor-pointer rounded p-1 text-muted opacity-0 hover:text-sev-critical focus:opacity-100 group-hover:opacity-100"
                   onClick={() => {
                     update((prev) => prev.filter((x) => x.id !== c.id));
-                    if (c.id === activeId) setActiveId(null);
+                    if (c.id === activeId) selectChat(null);
                   }}
                 >
                   <Trash2 size={14} aria-hidden />
@@ -114,7 +137,7 @@ export function CopilotChat() {
               <IconButton label={t("Show sidebar")} onClick={() => setSidebar(true)}>
                 <PanelLeft size={18} />
               </IconButton>
-              <IconButton label={t("New chat")} onClick={() => setActiveId(null)}>
+              <IconButton label={t("New chat")} onClick={() => selectChat(null)}>
                 <SquarePen size={18} />
               </IconButton>
             </>
@@ -125,12 +148,10 @@ export function CopilotChat() {
         {active ? (
           <Thread messages={active.messages} pending={ask.isPending} onRegenerate={regenerate} />
         ) : (
-          <Welcome name={project?.name} onPick={(q) => send(q, null)} disabled={ask.isPending} />
+          <Welcome name={project?.name} onPick={changeDraft} disabled={ask.isPending} />
         )}
-        <Composer onSend={(q) => send(q)} busy={ask.isPending} />
-        <p className="px-4 pb-3 text-center text-xs text-muted">
-          {t("Answers come only from Axiom's stored results, cited by element or finding. Sent to {model}.", { model: status.data.model })}
-        </p>
+        <Composer text={draft} onChange={changeDraft} onSend={send} busy={ask.isPending}
+          consent={consent} onConsent={(checked) => setConsentedModel(checked ? status.data.model : null)} model={status.data.model} />
       </section>
     </div>
   );
@@ -243,20 +264,17 @@ function Actions({ a, onRegenerate }: { a: CopilotAnswer; onRegenerate?: () => v
   );
 }
 
-function Composer({ onSend, busy }: { onSend: (q: string) => void; busy: boolean }) {
+function Composer({ text, onChange, onSend, busy, consent, onConsent, model }: {
+  text: string; onChange: (text: string) => void; onSend: () => void; busy: boolean;
+  consent: boolean; onConsent: (checked: boolean) => void; model: string;
+}) {
   const { t } = useT();
-  const [text, setText] = useState("");
-  const submit = () => {
-    if (!text.trim() || busy) return;
-    onSend(text);
-    setText("");
-  };
   return (
     <form
-      className="mx-auto w-full max-w-3xl px-4 pb-2"
+      className="mx-auto w-full max-w-3xl space-y-2 px-4 pb-3"
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        onSend();
       }}
     >
       <div data-composer className="flex items-end gap-2 rounded-3xl border border-line bg-panel p-2 pl-5 shadow-sm focus-within:border-accent">
@@ -269,23 +287,27 @@ function Composer({ onSend, busy }: { onSend: (q: string) => void; busy: boolean
           maxLength={2000}
           value={text}
           placeholder={t("Ask about revisions, findings, health index or quantities")}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              submit();
+              onSend();
             }
           }}
           className="field-sizing-content max-h-48 min-h-6 flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none placeholder:text-muted"
         />
         <button
           aria-label={t("Send")}
-          disabled={busy || !text.trim()}
+          disabled={busy || !text.trim() || !consent}
           className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-fg text-bg disabled:cursor-not-allowed disabled:opacity-30"
         >
           <ArrowUp size={18} aria-hidden />
         </button>
       </div>
+      <label className="flex items-start gap-2 px-2 text-xs text-muted">
+        <input type="checkbox" checked={consent} disabled={busy || !text.trim()} onChange={(e) => onConsent(e.target.checked)} />
+        {t("Allow Copilot to send this question, recent chat history and relevant project data to {model}.", { model })}
+      </label>
     </form>
   );
 }

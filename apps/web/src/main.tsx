@@ -8,6 +8,7 @@ import { Overview } from "./pages/Overview";
 import { Projects } from "./pages/Projects";
 import { Quality } from "./pages/Quality";
 import { Quantities } from "./pages/Quantities";
+import { Query } from "./pages/Query";
 import { Revisions } from "./pages/Revisions";
 import { Upload } from "./pages/Upload";
 import { LangProvider, useT } from "./i18n";
@@ -37,6 +38,7 @@ w.__axiomRoot.render(
             <Route path="revisions/:revisionId/quality" element={<Quality />} />
             <Route path="revisions/:revisionId/explorer" element={<Explorer />} />
             <Route path="revisions/:revisionId/quantities" element={<Quantities />} />
+            <Route path="revisions/:revisionId/query" element={<Query />} />
             <Route path="models/:modelId/revisions" element={<Revisions />} />
             <Route path="*" element={<NotFound />} />
           </Route>

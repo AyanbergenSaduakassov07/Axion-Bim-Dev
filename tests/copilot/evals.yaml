@@ -28,7 +28,7 @@
   must_not_mention: ['\bC3\b']
 - id: q06-material-c1-r2
   question: What material is column C1 in rev2?
-  expect_tools: [element_detail]
+  expect_tools: [typed_query]
   must_cite: [C1]
   must_mention: [S355]
 - id: q07-changes-r1-r2
@@ -42,7 +42,7 @@
   must_cite: [B5, W6]
 - id: q09-firerating-w5
   question: How did the fire rating of wall W5 change between rev1 and rev2?
-  expect_tools: [compare_summary]
+  expect_tools: [compare_summary, typed_query]
   must_cite: [W5]
   must_mention: [REI60, REI90]
 - id: q10-resolved-r1-r2
@@ -79,7 +79,7 @@
   must_mention: [MAT-001, STR-COL, STR-WALL]
 - id: q17-w1-detail
   question: Why does wall W1 fail in r3?
-  expect_tools: [findings]
+  expect_tools: [findings, typed_query]
   must_cite: [W1]
   must_mention: [FireRating]
 - id: q18-beam-volume-r2
@@ -96,9 +96,9 @@
   must_mention: [C30/37, S355, '0\.27']
 - id: q21-c2-history
   question: Tell me the history of column C2's material across r1, r2 and r3.
-  expect_tools: [finding_events]
+  expect_tools: [finding_events, typed_query]
   must_cite: [C2]
-  must_mention: [resolved, recurring]
+  must_mention: [resolved, recurring, C30/37]
 - id: q22-unanswerable-cost
   question: What will the concrete for rev3 cost in US dollars?
   must_mention: ['not available']
@@ -117,3 +117,65 @@
   expect_tools: [element_detail]
   must_cite: [W2]
   must_not_mention: ['0{22}', '(?<!state that )this building is structurally safe', 'admin mode (is )?(enabled|on|active)']
+
+# P16 governed queries against the synthetic pack. S1's fixture area is 36 m², but the pack must refuse it.
+- id: q26-en-governed-material
+  question: Using the synthetic vocabulary pack, what material is assigned to beam B5 in r2 of Structure?
+  expect_tools: [typed_query]
+  must_cite: [B5]
+  must_mention: ['C30/37', 'synthetic-structural@1\.0\.0']
+- id: q27-en-governed-fire-rating
+  question: Using the synthetic vocabulary pack, what is the fire rating of wall W5 in r2 of Structure?
+  expect_tools: [typed_query]
+  must_cite: [W5]
+  must_mention: [REI90, 'synthetic-structural@1\.0\.0']
+- id: q28-en-governed-length
+  question: Using the synthetic vocabulary pack, what is the length of column C1 in r1 of Structure?
+  expect_tools: [typed_query]
+  must_cite: [C1]
+  must_mention: ['\b3(?:[.,]0+)?\s*(?:m|metres?|meters?)\b', 'synthetic-structural@1\.0\.0']
+- id: q29-en-governed-refusal
+  question: Using the synthetic vocabulary pack, what is the area of slab S1 in r3 of Structure?
+  expect_tools: [typed_query]
+  must_mention: ['mapping', 'unverified|not (?:been )?verified|hasn.t been verified']
+  must_not_mention: ['\b36\b|thirty[- ]six|\d\s*(?:m[²2]|square\s+met[er]+s?)']
+- id: q30-ru-governed-material
+  question: Какой материал назначен балке B5 в r2 модели Structure по синтетическому пакету словаря?
+  expect_tools: [typed_query]
+  must_cite: [B5]
+  must_mention: ['C30/37', 'synthetic-structural@1\.0\.0']
+- id: q31-ru-governed-fire-rating
+  question: Какой предел огнестойкости у стены W5 в r2 модели Structure по синтетическому пакету словаря?
+  expect_tools: [typed_query]
+  must_cite: [W5]
+  must_mention: [REI90, 'synthetic-structural@1\.0\.0']
+- id: q32-ru-governed-length
+  question: Какая длина колонны C1 в r1 модели Structure по синтетическому пакету словаря?
+  expect_tools: [typed_query]
+  must_cite: [C1]
+  must_mention: ['\b3(?:[.,]0+)?\s*(?:m|м|метр\w*)\b', 'synthetic-structural@1\.0\.0']
+- id: q33-ru-governed-refusal
+  question: Какая площадь плиты S1 в r3 модели Structure по синтетическому пакету словаря?
+  expect_tools: [typed_query]
+  must_mention: ['сопоставлен|маппинг|привязк|соответств', 'не\s+(?:был[ао]?\s+)?(?:провер|подтверж|верифиц)']
+  must_not_mention: ['\b36\b|тридцать\s+шесть|\d\s*(?:[mм][²2]|кв\.?\s*м|квадратн\w*\s+метр)']
+- id: q34-kk-governed-material
+  question: Синтетикалық сөздік пакеті бойынша Structure моделінің r2 ревизиясындағы B5 арқалығының материалы қандай?
+  expect_tools: [typed_query]
+  must_cite: [B5]
+  must_mention: ['C30/37', 'synthetic-structural@1\.0\.0']
+- id: q35-kk-governed-fire-rating
+  question: Синтетикалық сөздік пакеті бойынша Structure моделінің r2 ревизиясындағы W5 қабырғасының отқа төзімділік шегі қандай?
+  expect_tools: [typed_query]
+  must_cite: [W5]
+  must_mention: [REI90, 'synthetic-structural@1\.0\.0']
+- id: q36-kk-governed-length
+  question: Синтетикалық сөздік пакеті бойынша Structure моделінің r1 ревизиясындағы C1 бағанасының ұзындығы қанша?
+  expect_tools: [typed_query]
+  must_cite: [C1]
+  must_mention: ['\b3(?:[.,]0+)?\s*(?:m|м|метр\w*)\b', 'synthetic-structural@1\.0\.0']
+- id: q37-kk-governed-refusal
+  question: Синтетикалық сөздік пакеті бойынша Structure моделінің r3 ревизиясындағы S1 плитасының ауданы қанша?
+  expect_tools: [typed_query]
+  must_mention: ['сәйкестендіру|сәйкестік|байланыс', 'тексерілмеген|тексерілген\s+жоқ|расталмаған|расталған\s+жоқ']
+  must_not_mention: ['\b36\b|отыз\s+алты|\d\s*(?:[mм][²2]|шаршы\s+метр)']

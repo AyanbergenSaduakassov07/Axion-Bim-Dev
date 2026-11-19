@@ -177,6 +177,9 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
         <Link className={btn} to={`/revisions/${r.id}/quantities`}>
           {t("Quantities")}
         </Link>
+        <Link className={btn} to={`/revisions/${r.id}/query`}>
+          {t("Query")}
+        </Link>
       </div>
     </div>
   );
