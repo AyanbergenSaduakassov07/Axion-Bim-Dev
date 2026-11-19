@@ -1,0 +1,215 @@
+"""P16 vocabulary packs: validation, lookup and reproducible digests (docs/p16/contract.md §1)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from axiom.vocab import Field, PackError, Term, builtin_packs, get_pack, load_pack
+
+VALID = {
+    "schema": "axiom-vocab/1",
+    "id": "test-pack",
+    "version": "1.0.0",
+    "title": "Test pack",
+    "source": {"kind": "synthetic", "reference": "unit test"},
+    "terms": [
+        {
+            "id": "column",
+            "labels": {"en": ["column", "pillar"], "ru": ["колонна"], "kk": ["бағана"]},
+            "ifc_classes": ["IfcColumn"],
+            "verified": True,
+        }
+    ],
+    "fields": [
+        {
+            "id": "fire_rating",
+            "labels": {"en": ["fire rating"]},
+            "path": {"kind": "property", "pset": "Pset_ColumnCommon", "name": "FireRating"},
+            "applies_to": ["column"],
+            "value_type": "string",
+            "verified": False,
+        },
+        {
+            "id": "net_volume",
+            "labels": {"en": ["net volume"]},
+            "path": {"kind": "quantity", "qto": "Qto_ColumnBaseQuantities", "name": "NetVolume"},
+            "applies_to": ["column"],
+            "value_type": "number",
+            "verified": True,
+            "checks": ["QTO-001"],
+        },
+    ],
+}
+
+
+def _write(tmp_path: Path, data: dict, name: str = "pack.yaml") -> Path:
+    p = tmp_path / name
+    p.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return p
+
+
+def _with(path: str, value: object) -> dict:
+    """Deep copy of VALID with one dotted path (list indexes as ints) replaced; value None deletes it."""
+    data = yaml.safe_load(yaml.safe_dump(VALID, allow_unicode=True))
+    *parents, last = [int(k) if k.isdigit() else k for k in path.split(".")]
+    node = data
+    for k in parents:
+        node = node[k]
+    if value is None:
+        del node[last]
+    else:
+        node[last] = value
+    return data
+
+
+def test_loads_valid_pack_with_lookups(tmp_path: Path) -> None:
+    pack = load_pack(_write(tmp_path, VALID))
+
+    assert pack.ref == "test-pack@1.0.0"
+    assert pack.source.kind == "synthetic"
+    assert pack.term("column").ifc_classes == ("IfcColumn",)
+    assert pack.field("net_volume").checks == ("QTO-001",)
+    assert pack.field("fire_rating").source == pack.source  # inherits pack source
+    assert pack.field("net_volume").path.qto == "Qto_ColumnBaseQuantities"
+    assert pack.field("net_volume").path.pset is None
+    assert [f.id for f in pack.fields_for("column")] == ["fire_rating", "net_volume"]
+
+
+def test_resolve_matches_labels_per_language_case_insensitive(tmp_path: Path) -> None:
+    pack = load_pack(_write(tmp_path, VALID))
+
+    assert isinstance(pack.resolve("Pillar", "en"), Term)
+    assert pack.resolve("КОЛОННА", "ru").id == "column"
+    assert pack.resolve("бағана", "kk").id == "column"
+    assert isinstance(pack.resolve("fire rating", "en"), Field)
+    assert pack.resolve("колонна", "en") is None  # label belongs to ru only
+    assert pack.resolve("beam", "en") is None
+
+
+def test_unknown_ids_raise_key_error(tmp_path: Path) -> None:
+    pack = load_pack(_write(tmp_path, VALID))
+    with pytest.raises(KeyError):
+        pack.term("beam")
+    with pytest.raises(KeyError):
+        pack.field("height")
+
+
+def test_digest_ignores_key_order_and_formatting(tmp_path: Path) -> None:
+    a = load_pack(_write(tmp_path, VALID, "a.yaml"))
+    reordered = {k: VALID[k] for k in reversed(list(VALID))}
+    b_path = tmp_path / "b.yaml"
+    b_path.write_text(
+        yaml.safe_dump(reordered, allow_unicode=True, default_flow_style=True), encoding="utf-8"
+    )
+
+    assert a.digest == load_pack(b_path).digest
+    assert len(a.digest) == 64
+
+
+def test_digest_changes_with_content(tmp_path: Path) -> None:
+    a = load_pack(_write(tmp_path, VALID, "a.yaml"))
+    b = load_pack(_write(tmp_path, _with("fields.0.verified", True), "b.yaml"))
+    assert a.digest != b.digest
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "where"),
+    [
+        ("schema", "axiom-vocab/2", "schema"),
+        ("id", "Bad Id", "id"),
+        ("version", "1.0", "version"),
+        ("source.kind", "official", "source.kind"),
+        ("extra_key", 1, "extra_key"),
+        ("terms.0.id", "Column!", "terms[0].id"),
+        ("terms.0.labels", {"ru": ["колонна"]}, "terms[0].labels"),
+        ("terms.0.labels.de", ["Stütze"], "terms[0].labels"),
+        ("terms.0.labels.en", [], "terms[0].labels"),
+        ("terms.0.ifc_classes", ["Column"], "terms[0].ifc_classes"),
+        ("terms.0.ifc_classes", [], "terms[0].ifc_classes"),
+        ("terms.0.verified", None, "terms[0]: missing"),
+        ("terms.0.verified", "yes", "terms[0].verified"),
+        ("fields.0.path.kind", "geometry", "fields[0].path"),
+        ("fields.0.path.qto", "Qto_X", "fields[0].path"),
+        ("fields.0.path.pset", None, "fields[0].path"),
+        ("fields.0.applies_to", ["beam"], "fields[0].applies_to"),
+        ("fields.0.applies_to", [], "fields[0].applies_to"),
+        ("fields.0.value_type", "date", "fields[0].value_type"),
+        ("fields.1.checks", ["NOPE-999"], "fields[1].checks"),
+        ("fields.1.id", "fire_rating", "fields[1].id"),
+    ],
+)
+def test_invalid_pack_rejected_with_location(tmp_path: Path, path: str, value: object, where: str) -> None:
+    with pytest.raises(PackError, match=__import__("re").escape(where)):
+        load_pack(_write(tmp_path, _with(path, value)))
+
+
+def test_attribute_path_restricted_to_known_attributes(tmp_path: Path) -> None:
+    field = {"kind": "attribute", "name": "step_id"}
+    with pytest.raises(PackError, match=r"fields\[0\]\.path"):
+        load_pack(_write(tmp_path, _with("fields.0.path", field)))
+
+
+def test_duplicate_term_id_rejected(tmp_path: Path) -> None:
+    data = _with("terms", [VALID["terms"][0], VALID["terms"][0]])
+    with pytest.raises(PackError, match=r"terms\[1\]\.id"):
+        load_pack(_write(tmp_path, data))
+
+
+def test_non_mapping_and_unparseable_files_rejected(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("- just\n- a list\n", encoding="utf-8")
+    with pytest.raises(PackError):
+        load_pack(bad)
+    bad.write_text("key: [unclosed\n", encoding="utf-8")
+    with pytest.raises(PackError):
+        load_pack(bad)
+
+
+def test_builtin_synthetic_pack_is_valid_and_labelled_synthetic() -> None:
+    packs = builtin_packs()
+    assert packs, "at least one built-in pack ships"
+    for pack in packs:
+        assert pack.source.kind == "synthetic"  # no real standard is encoded (contract non-goal)
+        assert get_pack(pack.ref) == pack
+    pack = get_pack("synthetic-structural@1.0.0")
+    assert any(not f.verified for f in pack.fields), "an unverified mapping exercises refusal"
+    for term in pack.terms:
+        assert {"en", "ru", "kk"} <= set(term.labels)
+
+
+def test_get_pack_unknown_ref() -> None:
+    with pytest.raises(KeyError):
+        get_pack("nope@1.0.0")
+
+
+def _read(el, path) -> object:
+    """Test-only reader; the real one is the P16 query executor (contract §2)."""
+    if path.kind == "attribute":
+        return getattr(el, path.name)
+    if path.kind == "property":
+        return next((p.value for p in el.properties if (p.pset, p.name) == (path.pset, path.name)), None)
+    if path.kind == "quantity":
+        return next((q.si_value for q in el.quantities if (q.qto, q.name) == (path.qto, path.name)), None)
+    if path.kind == "material":
+        return [m.name for m in el.materials] or None
+    return [c.identification for c in el.classifications if path.system in (None, c.system)] or None
+
+
+def test_verified_builtin_fields_read_values_from_fixture(ifc_path) -> None:
+    from axiom.extract import extract  # noqa: PLC0415
+
+    elements = extract(ifc_path("clean")).elements
+    pack = get_pack("synthetic-structural@1.0.0")
+    for field in (f for f in pack.fields if f.verified):
+        # pset/qto names are class-specific, so each term needs its own evidence; attribute, material and
+        # classification paths read the same element data for every class, so one term with data suffices.
+        per_term = field.path.kind in ("property", "quantity")
+        groups = [(t,) for t in field.applies_to] if per_term else [field.applies_to]
+        for term_ids in groups:
+            classes = {c for t in term_ids for c in pack.term(t).ifc_classes}
+            values = [_read(el, field.path) for el in elements if el.ifc_class in classes]
+            assert values, f"no {term_ids} elements in fixture"
+            assert any(v is not None for v in values), f"{field.id} reads nothing on {term_ids}"

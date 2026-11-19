@@ -1,0 +1,95 @@
+# Synthetic test vocabulary. NOT a standard: no national or industry requirement is encoded here.
+# Paths match the generated fixtures in tests/fixtures/factory.py. ru/kk labels are working translations
+# not yet reviewed by a native-speaking engineer; "verified" means the IFC path was checked against the
+# fixtures, not that the term is approved for a project.
+schema: axiom-vocab/1
+id: synthetic-structural
+version: 1.0.0
+title: Synthetic structural vocabulary (test fixture, not a standard)
+source: {kind: synthetic, reference: "Axiom generated test fixtures (tests/fixtures/factory.py)"}
+
+terms:
+  - id: column
+    labels: {en: [column, columns], ru: [колонна, колонны], kk: [бағана, бағаналар]}
+    ifc_classes: [IfcColumn]
+    verified: true
+  - id: beam
+    labels: {en: [beam, beams], ru: [балка, балки], kk: [арқалық, арқалықтар]}
+    ifc_classes: [IfcBeam]
+    verified: true
+  - id: wall
+    labels: {en: [wall, walls], ru: [стена, стены], kk: [қабырға, қабырғалар]}
+    ifc_classes: [IfcWall]
+    verified: true
+  - id: slab
+    labels: {en: [slab, slabs], ru: [плита, плиты], kk: [плита, жабын тақтасы]}
+    ifc_classes: [IfcSlab]
+    verified: true
+
+fields:
+  - id: name
+    labels: {en: [name], ru: [наименование, имя], kk: [атауы]}
+    path: {kind: attribute, name: name}
+    applies_to: [column, beam, wall, slab]
+    value_type: string
+    verified: true
+    checks: [MET-001]
+  - id: material
+    labels: {en: [material], ru: [материал], kk: [материал]}
+    path: {kind: material}
+    applies_to: [column, beam, wall, slab]
+    value_type: string
+    verified: true
+    checks: [MAT-001]
+  - id: classification
+    labels: {en: [classification], ru: [классификация], kk: [жіктеу]}
+    path: {kind: classification}
+    applies_to: [column, beam, wall, slab]
+    value_type: string
+    verified: true
+    checks: [CLS-001]
+  - id: fire_rating
+    labels: {en: [fire rating], ru: [предел огнестойкости], kk: [отқа төзімділік шегі]}
+    path: {kind: property, pset: Pset_WallCommon, name: FireRating}
+    applies_to: [wall]
+    value_type: string
+    verified: true
+  - id: is_external
+    labels: {en: [external, is external], ru: [наружная], kk: [сыртқы]}
+    path: {kind: property, pset: Pset_WallCommon, name: IsExternal}
+    applies_to: [wall]
+    value_type: boolean
+    verified: true
+  - id: column_length
+    labels: {en: [column length], ru: [длина колонны], kk: [бағана ұзындығы]}
+    path: {kind: quantity, qto: Qto_ColumnBaseQuantities, name: Length}
+    applies_to: [column]
+    value_type: number
+    verified: true
+  - id: column_volume
+    labels: {en: [column volume], ru: [объём колонны], kk: [бағана көлемі]}
+    path: {kind: quantity, qto: Qto_ColumnBaseQuantities, name: GrossVolume}
+    applies_to: [column]
+    value_type: number
+    verified: true
+    checks: [QTO-001]
+  - id: wall_volume
+    labels: {en: [wall volume], ru: [объём стены], kk: [қабырға көлемі]}
+    path: {kind: quantity, qto: Qto_WallBaseQuantities, name: GrossVolume}
+    applies_to: [wall]
+    value_type: number
+    verified: true
+    checks: [QTO-001]
+  # Unverified on purpose: exercises QueryRefused (contract §2).
+  - id: column_load_bearing
+    labels: {en: [load bearing], ru: [несущая], kk: [жүк көтергіш]}
+    path: {kind: property, pset: Pset_ColumnCommon, name: LoadBearing}
+    applies_to: [column]
+    value_type: boolean
+    verified: false
+  - id: slab_area
+    labels: {en: [slab area], ru: [площадь плиты], kk: [плита ауданы]}
+    path: {kind: quantity, qto: Qto_SlabBaseQuantities, name: GrossArea}
+    applies_to: [slab]
+    value_type: number
+    verified: false
