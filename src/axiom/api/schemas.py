@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
+
+from axiom.vocab import FieldPath
 
 
 class NameIn(BaseModel):
@@ -204,6 +206,7 @@ class ChangeOut(BaseModel):
 
 class CopilotStatus(BaseModel):
     available: bool
+    egress_enabled: bool
     model: str
 
 
@@ -215,8 +218,47 @@ class CopilotExchange(BaseModel):
 class CopilotQuery(BaseModel):
     project_id: int  # the UI session's project; tools never take a project from the model
     question: str = Field(min_length=1, max_length=2000)
+    consent: StrictBool = False
     # earlier turns of the same chat, oldest first
     history: list[CopilotExchange] = Field(default=[], max_length=10)
+
+
+class VocabEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    labels: dict[str, tuple[str, ...]]
+    verified: bool
+
+
+class VocabTerm(VocabEntry):
+    ifc_classes: tuple[str, ...]
+
+
+class VocabField(VocabEntry):
+    path: FieldPath
+    applies_to: tuple[str, ...]
+    value_type: str
+    checks: tuple[str, ...]
+
+
+class VocabPack(BaseModel):
+    ref: str
+    title: str
+    source_kind: str
+    digest: str
+    terms: tuple[VocabTerm, ...]
+    fields: tuple[VocabField, ...]
+
+
+class QueryRefusalDetail(BaseModel):
+    code: Literal["query_refused"]
+    message: str
+    unverified: tuple[str, ...]
+
+
+class QueryRefusal(BaseModel):
+    error: QueryRefusalDetail
 
 
 class CitationOut(BaseModel):

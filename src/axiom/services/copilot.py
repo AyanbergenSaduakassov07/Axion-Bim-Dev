@@ -1,4 +1,4 @@
-"""Copilot service (P12). Runs without ANTHROPIC_API_KEY: status() says so and the UI hides the panel."""
+"""Copilot service with server egress and request consent gates."""
 
 from __future__ import annotations
 
@@ -27,6 +27,10 @@ class CopilotUnavailableError(RuntimeError):
 
 class CopilotBusyError(RuntimeError):
     """A query is already running, or the per-minute budget is spent; the API answers 429."""
+
+
+class CopilotForbiddenError(RuntimeError):
+    """Model egress is disabled or the request lacks consent."""
 
 
 class Limiter:
@@ -67,8 +71,8 @@ def available() -> bool:
     return agent.has_credentials()
 
 
-def status() -> dict:
-    return {"available": available(), "model": agent.model_name()}
+def status(egress: bool) -> dict:
+    return {"available": egress and available(), "egress_enabled": egress, "model": agent.model_name()}
 
 
 @functools.cache
@@ -77,8 +81,18 @@ def _client() -> Any:
 
 
 def query(
-    engine: Engine, project_id: int, question: str, history: list[tuple[str, str]] | None = None
+    engine: Engine,
+    project_id: int,
+    question: str,
+    history: list[tuple[str, str]] | None = None,
+    *,
+    egress: bool,
+    consent: bool,
 ) -> agent.Answer:
+    if not egress:
+        raise CopilotForbiddenError("model egress disabled on this server")
+    if not consent:
+        raise CopilotForbiddenError("model egress consent required for this request")
     if not available():
         raise CopilotUnavailableError("copilot is disabled: ANTHROPIC_API_KEY is not set")
     browse.list_models(engine, project_id)  # LookupError -> 404 for an unknown project

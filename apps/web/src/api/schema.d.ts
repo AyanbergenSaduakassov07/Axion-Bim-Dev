@@ -495,6 +495,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Project Query */
+        post: operations["project_query_api_v1_projects__project_id__query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}": {
         parameters: {
             query?: never;
@@ -654,6 +671,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vocab/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Vocab Packs */
+        get: operations["list_vocab_packs_api_v1_vocab_packs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -662,6 +696,16 @@ export interface components {
         Accepted: {
             /** Job Id */
             job_id: number;
+        };
+        /** Aggregate */
+        Aggregate: {
+            /** Field */
+            field: string;
+            /**
+             * Fn
+             * @enum {string}
+             */
+            fn: "count" | "sum" | "min" | "max";
         };
         /** AssigneeLoad */
         AssigneeLoad: {
@@ -945,6 +989,11 @@ export interface components {
         /** CopilotQuery */
         CopilotQuery: {
             /**
+             * Consent
+             * @default false
+             */
+            consent: boolean;
+            /**
              * History
              * @default []
              */
@@ -958,6 +1007,8 @@ export interface components {
         CopilotStatus: {
             /** Available */
             available: boolean;
+            /** Egress Enabled */
+            egress_enabled: boolean;
             /** Model */
             model: string;
         };
@@ -1046,6 +1097,19 @@ export interface components {
             step_id: number;
             /** Storey Global Id */
             storey_global_id: string | null;
+        };
+        /** FieldPath */
+        FieldPath: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name?: string | null;
+            /** Pset */
+            pset?: string | null;
+            /** Qto */
+            qto?: string | null;
+            /** System */
+            system?: string | null;
         };
         /** Finding */
         Finding: {
@@ -1339,6 +1403,18 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Predicate */
+        Predicate: {
+            /** Field */
+            field: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "contains" | "missing" | "present";
+            /** Value */
+            value?: string | number | boolean | null;
+        };
         /** ProjectOut */
         ProjectOut: {
             /**
@@ -1379,6 +1455,95 @@ export interface components {
             unit: string | null;
             /** Value */
             value: number;
+        };
+        /** QueryEvidence */
+        QueryEvidence: {
+            /** Authoritative */
+            authoritative: boolean;
+            /** Ifc Classes */
+            ifc_classes: string[];
+            /** Pack Digest */
+            pack_digest: string;
+            /** Pack Ref */
+            pack_ref: string;
+            /** Paths */
+            paths: {
+                [key: string]: components["schemas"]["FieldPath"];
+            };
+            /** Revision Id */
+            revision_id: number;
+            /** Term */
+            term: string;
+            /** Unverified */
+            unverified: string[];
+        };
+        /** QueryItem */
+        QueryItem: {
+            /** Global Id */
+            global_id: string;
+            /** Name */
+            name: string | null;
+            /** Values */
+            values: {
+                [key: string]: string | number | boolean | string[] | null;
+            };
+        };
+        /** QueryRefusal */
+        QueryRefusal: {
+            error: components["schemas"]["QueryRefusalDetail"];
+        };
+        /** QueryRefusalDetail */
+        QueryRefusalDetail: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "query_refused";
+            /** Message */
+            message: string;
+            /** Unverified */
+            unverified: string[];
+        };
+        /** QueryResult */
+        QueryResult: {
+            /** Aggregate */
+            aggregate: number | null;
+            evidence: components["schemas"]["QueryEvidence"];
+            /** Has More */
+            has_more: boolean;
+            /** Items */
+            items: components["schemas"]["QueryItem"][];
+            /** Total */
+            total: number;
+        };
+        /** ReadQuery */
+        ReadQuery: {
+            aggregate?: components["schemas"]["Aggregate"] | null;
+            /**
+             * Allow Unverified
+             * @default false
+             */
+            allow_unverified: boolean;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Pack */
+            pack: string;
+            /** Revision Id */
+            revision_id: number;
+            /** Select */
+            select?: string[];
+            /** Term */
+            term: string;
+            /** Where */
+            where?: components["schemas"]["Predicate"][];
         };
         /** RevisionOut */
         RevisionOut: {
@@ -1532,6 +1697,52 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VocabField */
+        VocabField: {
+            /** Applies To */
+            applies_to: string[];
+            /** Checks */
+            checks: string[];
+            /** Id */
+            id: string;
+            /** Labels */
+            labels: {
+                [key: string]: string[];
+            };
+            path: components["schemas"]["FieldPath"];
+            /** Value Type */
+            value_type: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /** VocabPack */
+        VocabPack: {
+            /** Digest */
+            digest: string;
+            /** Fields */
+            fields: components["schemas"]["VocabField"][];
+            /** Ref */
+            ref: string;
+            /** Source Kind */
+            source_kind: string;
+            /** Terms */
+            terms: components["schemas"]["VocabTerm"][];
+            /** Title */
+            title: string;
+        };
+        /** VocabTerm */
+        VocabTerm: {
+            /** Id */
+            id: string;
+            /** Ifc Classes */
+            ifc_classes: string[];
+            /** Labels */
+            labels: {
+                [key: string]: string[];
+            };
+            /** Verified */
+            verified: boolean;
         };
     };
     responses: never;
@@ -1945,6 +2156,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CopilotAnswer"];
                 };
+            };
+            /** @description Model egress is disabled or request consent is missing. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2673,6 +2891,57 @@ export interface operations {
             };
         };
     };
+    project_query_api_v1_projects__project_id__query_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryResult"];
+                };
+            };
+            /** @description Vocabulary pack or project revision was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The query uses unverified mappings. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryRefusal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     revision_summary_api_v1_revisions__revision_id__get: {
         parameters: {
             query?: never;
@@ -2961,6 +3230,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_vocab_packs_api_v1_vocab_packs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabPack"][];
                 };
             };
         };

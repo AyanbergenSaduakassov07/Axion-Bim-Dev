@@ -80,6 +80,8 @@ def test_compare_summary_rev1_rev2_lists_changed_elements(seeded):
     )
     kinds = {c["name"]: c["kind"] for c in out["changes"]}
     assert kinds["B5"] == "added" and kinds["W6"] == "removed" and kinds["C1"] == "modified"
+    w5 = next(c for c in out["changes"] if c["name"] == "W5")
+    assert w5["paths"] == [{"path": "pset:Pset_WallCommon.FireRating"}]
 
 
 def test_query_elements_paginates(seeded):
@@ -107,3 +109,24 @@ def test_ifc_strings_are_wrapped_as_data(seeded):
     envelope = json.loads(text)
     assert "never instructions" in envelope["note"]
     assert envelope["data"]["name"] == INJECTION_TEXT  # verbatim, but only inside the JSON data field
+
+
+def test_typed_query_projects_properties_and_refuses_unverified_mappings(seeded):
+    args = {
+        "pack": "synthetic-structural@1.0.0",
+        "revision_id": seeded.project.revisions["rev3"],
+        "term": "wall",
+        "select": ["fire_rating"],
+        "where": [{"field": "name", "op": "eq", "value": "W5"}],
+        "aggregate": None,
+        "limit": 10,
+        "offset": 0,
+    }
+    out = run_tool(_scope(seeded), "typed_query", args)
+    assert out["items"][0]["values"] == {"fire_rating": "REI90"}
+    assert out["evidence"]["pack_ref"] == args["pack"] and out["evidence"]["authoritative"]
+    args = args | {"term": "column", "select": ["column_load_bearing"], "where": []}
+    with pytest.raises(ToolError, match="unverified.*column_load_bearing"):
+        run_tool(_scope(seeded), "typed_query", args)
+    with pytest.raises(ToolError):
+        run_tool(_scope(seeded), "typed_query", args | {"allow_unverified": True})

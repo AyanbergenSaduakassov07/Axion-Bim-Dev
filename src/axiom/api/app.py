@@ -16,9 +16,10 @@ from axiom import __version__
 from axiom.api.routes import router
 from axiom.config import Settings, load_settings
 from axiom.jobs import Runner
+from axiom.query import QueryError, QueryRefused
 from axiom.repo.db import get_engine, migrate
 from axiom.services import jobs
-from axiom.services.copilot import CopilotBusyError, CopilotUnavailableError
+from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
 from axiom.services.uploads import TooLargeError
 
 log = logging.getLogger(__name__)
@@ -82,8 +83,8 @@ def _install_origin_guard(app: FastAPI, hosts: frozenset[str]) -> None:
         return await call_next(request)
 
 
-def _error(status: int, code: str, message: str) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
+def _error(status: int, code: str, message: str, **details: object) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": message, **details}}, status_code=status)
 
 
 def _install_error_handlers(app: FastAPI) -> None:
@@ -104,6 +105,18 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(CopilotUnavailableError)
     async def copilot_unavailable(_: Request, e: CopilotUnavailableError) -> JSONResponse:
         return _error(503, "copilot_unavailable", str(e))
+
+    @app.exception_handler(CopilotForbiddenError)
+    async def copilot_forbidden(_: Request, e: CopilotForbiddenError) -> JSONResponse:
+        return _error(403, "copilot_forbidden", str(e))
+
+    @app.exception_handler(QueryError)
+    async def invalid_query(_: Request, e: QueryError) -> JSONResponse:
+        return _error(422, "query_error", str(e))
+
+    @app.exception_handler(QueryRefused)
+    async def query_refused(_: Request, e: QueryRefused) -> JSONResponse:
+        return _error(409, "query_refused", str(e), unverified=e.unverified)
 
     @app.exception_handler(ValueError)
     async def invalid(_: Request, e: ValueError) -> JSONResponse:

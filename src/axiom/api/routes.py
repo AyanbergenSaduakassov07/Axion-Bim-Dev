@@ -41,17 +41,20 @@ from axiom.api.schemas import (
     ModelOut,
     NameIn,
     ProjectOut,
+    QueryRefusal,
     RevisionOut,
     RevisionSummary,
     SpatialTree,
     Stage,
     StageIn,
+    VocabPack,
 )
 from axiom.extract.snapshot import Element
 from axiom.findings import Finding
 from axiom.i18n import Lang
 from axiom.quantities import GROUPS
 from axiom.quantities.export import to_csv
+from axiom.query import QueryResult, ReadQuery
 from axiom.report import FORMATS, SUFFIX
 from axiom.revision import FindingEvent
 from axiom.score.gate import GatePolicy
@@ -67,6 +70,7 @@ from axiom.services import (
     jobs,
     projects,
     quantities,
+    query,
     reports,
     uploads,
 )
@@ -402,12 +406,37 @@ def list_events(db: Db, comparison_id: int) -> tuple[FindingEvent, ...]:
 
 
 @router.get("/copilot", response_model=CopilotStatus)
-def copilot_status() -> dict:
-    return copilot.status()
+def copilot_status(request: Request) -> dict:
+    return copilot.status(request.app.state.settings.copilot_egress)
 
 
-@router.post("/copilot/query", response_model=CopilotAnswer)
-def copilot_query(db: Db, body: CopilotQuery) -> dict:
+@router.post(
+    "/copilot/query",
+    response_model=CopilotAnswer,
+    responses={403: {"description": "Model egress is disabled or request consent is missing."}},
+)
+def copilot_query(request: Request, db: Db, body: CopilotQuery) -> dict:
     return copilot.query(
-        db, body.project_id, body.question, [(h.question, h.answer) for h in body.history]
+        db,
+        body.project_id,
+        body.question,
+        [(h.question, h.answer) for h in body.history],
+        egress=request.app.state.settings.copilot_egress,
+        consent=body.consent,
     ).as_dict()
+
+
+@router.get("/vocab/packs", response_model=list[VocabPack])
+def list_vocab_packs() -> list[dict]:
+    return query.list_packs()
+
+
+@router.post(
+    "/projects/{project_id}/query",
+    responses={
+        404: {"description": "Vocabulary pack or project revision was not found."},
+        409: {"model": QueryRefusal, "description": "The query uses unverified mappings."},
+    },
+)
+def project_query(db: Db, project_id: int, body: ReadQuery) -> QueryResult:
+    return query.query(db, project_id, body)

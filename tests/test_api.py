@@ -53,6 +53,36 @@ def _assert_conformance_reaches_api(c, audit_id: int) -> None:
     assert audit["evidence_manifest"]["conformance"]["layers_checked"] == ["schema", "express_rules"]
 
 
+def test_lists_vocabulary_and_queries_a_revision_without_model_egress(client, ifc_path):
+    packs = client.get(f"{V1}/vocab/packs")
+    assert packs.status_code == 200
+    pack = next(p for p in packs.json() if p["ref"] == "synthetic-structural@1.0.0")
+    assert pack["source_kind"] == "synthetic" and len(pack["digest"]) == 64
+    assert next(t for t in pack["terms"] if t["id"] == "column")["verified"]
+    assert not next(f for f in pack["fields"] if f["id"] == "column_load_bearing")["verified"]
+    rev = _upload(client, _model(client), ifc_path("clean"))["result"]["revision_id"]
+    pid = client.get(f"{V1}/revisions/{rev}").json()["project_id"]
+    path = f"{V1}/projects/{pid}/query"
+    body = {"pack": pack["ref"], "revision_id": rev, "term": "column", "select": ["material"]}
+    response = client.post(path, json=body)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["total"] == 4 and data["items"][0]["values"] == {"material": ["C30/37"]}
+    assert data["evidence"]["pack_digest"] == pack["digest"]
+
+    unverified = body | {"select": ["column_load_bearing"]}
+    refusal = client.post(path, json=unverified)
+    assert refusal.status_code == 409
+    assert refusal.json()["error"]["unverified"] == ["column_load_bearing"]
+    allowed = client.post(path, json=unverified | {"allow_unverified": True})
+    assert allowed.status_code == 200 and not allowed.json()["evidence"]["authoritative"]
+    assert client.post(path, json=body | {"select": ["fire_rating"]}).status_code == 422
+    assert client.post(path, json=body | {"pack": "unknown@1.0.0"}).status_code == 404
+    assert client.post(path, json=body | {"revision_id": 999}).status_code == 404
+    other = client.post(f"{V1}/projects", json={"name": "Other"}).json()["id"]
+    assert client.post(f"{V1}/projects/{other}/query", json=body).status_code == 404
+
+
 def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_path):
     c = client
     model_id = _model(c)

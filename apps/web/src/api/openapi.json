@@ -14,6 +14,31 @@
         "title": "Accepted",
         "type": "object"
       },
+      "Aggregate": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "fn": {
+            "enum": [
+              "count",
+              "sum",
+              "min",
+              "max"
+            ],
+            "title": "Fn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fn",
+          "field"
+        ],
+        "title": "Aggregate",
+        "type": "object"
+      },
       "AssigneeLoad": {
         "properties": {
           "active": {
@@ -829,6 +854,11 @@
       },
       "CopilotQuery": {
         "properties": {
+          "consent": {
+            "default": false,
+            "title": "Consent",
+            "type": "boolean"
+          },
           "history": {
             "default": [],
             "items": {
@@ -862,6 +892,10 @@
             "title": "Available",
             "type": "boolean"
           },
+          "egress_enabled": {
+            "title": "Egress Enabled",
+            "type": "boolean"
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -869,6 +903,7 @@
         },
         "required": [
           "available",
+          "egress_enabled",
           "model"
         ],
         "title": "CopilotStatus",
@@ -1200,6 +1235,63 @@
           "has_geometry"
         ],
         "title": "ElementRow",
+        "type": "object"
+      },
+      "FieldPath": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pset"
+          },
+          "qto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qto"
+          },
+          "system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FieldPath",
         "type": "object"
       },
       "Finding": {
@@ -2144,6 +2236,56 @@
         "title": "NameIn",
         "type": "object"
       },
+      "Predicate": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "eq",
+              "ne",
+              "lt",
+              "le",
+              "gt",
+              "ge",
+              "contains",
+              "missing",
+              "present"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field",
+          "op"
+        ],
+        "title": "Predicate",
+        "type": "object"
+      },
       "ProjectOut": {
         "properties": {
           "created_at": {
@@ -2263,6 +2405,267 @@
           "si_value"
         ],
         "title": "Quantity",
+        "type": "object"
+      },
+      "QueryEvidence": {
+        "properties": {
+          "authoritative": {
+            "title": "Authoritative",
+            "type": "boolean"
+          },
+          "ifc_classes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ifc Classes",
+            "type": "array"
+          },
+          "pack_digest": {
+            "title": "Pack Digest",
+            "type": "string"
+          },
+          "pack_ref": {
+            "title": "Pack Ref",
+            "type": "string"
+          },
+          "paths": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldPath"
+            },
+            "title": "Paths",
+            "type": "object"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "integer"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "unverified": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unverified",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pack_ref",
+          "pack_digest",
+          "revision_id",
+          "term",
+          "ifc_classes",
+          "paths",
+          "unverified",
+          "authoritative"
+        ],
+        "title": "QueryEvidence",
+        "type": "object"
+      },
+      "QueryItem": {
+        "properties": {
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "global_id",
+          "name",
+          "values"
+        ],
+        "title": "QueryItem",
+        "type": "object"
+      },
+      "QueryRefusal": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/QueryRefusalDetail"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "QueryRefusal",
+        "type": "object"
+      },
+      "QueryRefusalDetail": {
+        "properties": {
+          "code": {
+            "const": "query_refused",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "unverified": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unverified",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "unverified"
+        ],
+        "title": "QueryRefusalDetail",
+        "type": "object"
+      },
+      "QueryResult": {
+        "properties": {
+          "aggregate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aggregate"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/QueryEvidence"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "has_more",
+          "aggregate",
+          "evidence"
+        ],
+        "title": "QueryResult",
+        "type": "object"
+      },
+      "ReadQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Aggregate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allow_unverified": {
+            "default": false,
+            "title": "Allow Unverified",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "integer"
+          },
+          "select": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Select",
+            "type": "array"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "where": {
+            "items": {
+              "$ref": "#/components/schemas/Predicate"
+            },
+            "title": "Where",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pack",
+          "revision_id",
+          "term"
+        ],
+        "title": "ReadQuery",
         "type": "object"
       },
       "RevisionOut": {
@@ -2744,6 +3147,141 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VocabField": {
+        "properties": {
+          "applies_to": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Applies To",
+            "type": "array"
+          },
+          "checks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
+          "path": {
+            "$ref": "#/components/schemas/FieldPath"
+          },
+          "value_type": {
+            "title": "Value Type",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "labels",
+          "verified",
+          "path",
+          "applies_to",
+          "value_type",
+          "checks"
+        ],
+        "title": "VocabField",
+        "type": "object"
+      },
+      "VocabPack": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/VocabField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "source_kind": {
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/VocabTerm"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "title",
+          "source_kind",
+          "digest",
+          "terms",
+          "fields"
+        ],
+        "title": "VocabPack",
+        "type": "object"
+      },
+      "VocabTerm": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "ifc_classes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ifc Classes",
+            "type": "array"
+          },
+          "labels": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "labels",
+          "verified",
+          "ifc_classes"
+        ],
+        "title": "VocabTerm",
         "type": "object"
       }
     }
@@ -3378,6 +3916,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Model egress is disabled or request consent is missing."
           },
           "422": {
             "content": {
@@ -4448,6 +4989,68 @@
         "summary": "Create Model"
       }
     },
+    "/api/v1/projects/{project_id}/query": {
+      "post": {
+        "operationId": "project_query_api_v1_projects__project_id__query_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Vocabulary pack or project revision was not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryRefusal"
+                }
+              }
+            },
+            "description": "The query uses unverified mappings."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Query"
+      }
+    },
     "/api/v1/revisions/{revision_id}": {
       "get": {
         "operationId": "revision_summary_api_v1_revisions__revision_id__get",
@@ -4928,6 +5531,28 @@
           }
         },
         "summary": "Spatial Tree"
+      }
+    },
+    "/api/v1/vocab/packs": {
+      "get": {
+        "operationId": "list_vocab_packs_api_v1_vocab_packs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VocabPack"
+                  },
+                  "title": "Response List Vocab Packs Api V1 Vocab Packs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Vocab Packs"
       }
     }
   }

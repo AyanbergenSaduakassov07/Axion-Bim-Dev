@@ -17,6 +17,7 @@ class Settings:
     job_timeout_s: float = 900.0
     job_mem_mb: int = 8192
     allowed_hosts: tuple[str, ...] = DEFAULT_HOSTS
+    copilot_egress: bool = False
 
     @property
     def files_dir(self) -> Path:
@@ -33,4 +34,5 @@ def load_settings() -> Settings:
         job_timeout_s=float(os.environ.get("AXIOM_JOB_TIMEOUT_S", "900")),
         job_mem_mb=int(os.environ.get("AXIOM_JOB_MEM_MB", "8192")),
         allowed_hosts=tuple(h.strip() for h in hosts.split(",")) if hosts else DEFAULT_HOSTS,
+        copilot_egress=os.environ.get("AXIOM_COPILOT_EGRESS", "").strip().lower() in {"on", "1", "true"},
     )
