@@ -415,12 +415,6 @@ def test_missing_or_non_element_target_is_rejected() -> None:
             apply(_bytes(model), _property(model, step_id=step_id))
 
 
-def test_global_id_is_provenance_only() -> None:
-    model = build(CLEAN)
-    op = _property(model, global_id="stale-or-untrusted")
-    assert preview(_bytes(model), op).global_id == _element(model, "C1").GlobalId
-
-
 def test_operation_schema_is_discriminated_strict_and_frozen() -> None:
     op = _property(build(CLEAN))
     adapter = TypeAdapter(Operation)
@@ -434,7 +428,6 @@ def test_operation_schema_is_discriminated_strict_and_frozen() -> None:
 
 
 def test_global_id_must_match_step_id() -> None:
-    source = build(CLEAN).to_string().encode()
-    model = ifcopenshell.file.from_string(source.decode())
+    model = build(CLEAN)
     with pytest.raises(PreconditionError, match="not 0000000000000000000000"):
-        preview(source, _property(model, expected="REI60", global_id="0000000000000000000000"))
+        preview(_bytes(model), _property(model, global_id="0000000000000000000000"))

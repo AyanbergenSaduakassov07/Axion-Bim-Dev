@@ -33,7 +33,7 @@ database, no revision, no files_dir, no routes, no migration.
 class SetProperty(_Op):
     kind: Literal["set_property"]
     step_id: int                       # the one target element (el.id())
-    global_id: str                     # provenance only; step_id is the selector
+    global_id: str                     # must equal the element's GlobalId (PreconditionError otherwise)
     pset: str                          # e.g. "Pset_ColumnCommon"
     name: str                          # e.g. "FireRating"
     value: str | float                 # new NominalValue (bool/enum deferred)
