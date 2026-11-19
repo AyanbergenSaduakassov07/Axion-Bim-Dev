@@ -16,12 +16,14 @@ from pathlib import Path
 import ifcopenshell
 from pydantic import TypeAdapter
 from sqlalchemy import Engine, Row
+from sqlalchemy.exc import IntegrityError
 
 from axiom.edit import writer
 from axiom.edit.operations import Operation
 from axiom.extract import file_sha256
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import edits as repo
+from axiom.repo.revisions import HeadMoved
 from axiom.services import audits, comparisons, revisions
 
 log = logging.getLogger(__name__)
@@ -111,14 +113,14 @@ def approve(engine: Engine, action_id: int, *, preview_digest: str) -> Action:
     if preview_digest != action.preview_digest:
         raise EditConflict("digest_mismatch", "approval does not match the previewed change")
     _require_fresh(engine, action)
-    return _set(engine, action_id, state=APPROVED, approved_at=_now())
+    return _set(engine, action_id, (PROPOSED,), state=APPROVED, approved_at=_now())
 
 
 def reject(engine: Engine, action_id: int) -> Action:
     action = _load(engine, action_id)
     if action.state not in (PROPOSED, APPROVED):
         raise EditConflict("invalid_state", f"action {action_id} is {action.state}")
-    return _set(engine, action_id, state=REJECTED)
+    return _set(engine, action_id, (PROPOSED, APPROVED), state=REJECTED)
 
 
 def apply(engine: Engine, files_dir: Path, action_id: int) -> Action:
@@ -130,7 +132,14 @@ def apply(engine: Engine, files_dir: Path, action_id: int) -> Action:
     applied_at = _now()
     try:
         stored = _store(files_dir, _stamp(data, action.id, applied_at))
-        ingested = revisions.ingest(engine, action.model_id, stored, files_dir=files_dir)
+        base_seq = revisions.revision_seq(engine, action.base_revision_id)
+        try:
+            ingested = revisions.ingest(
+                engine, action.model_id, stored, files_dir=files_dir, after_seq=base_seq
+            )
+        except (HeadMoved, IntegrityError) as e:  # another apply or upload landed after the freshness check
+            _set(engine, action_id, (APPROVED,), state=STALE, error_code="stale", error_detail=str(e))
+            raise EditConflict("stale", "the model has a newer revision than this proposal") from e
         if (
             not ingested.created
         ):  # the stamp makes this impossible; never record an old revision as the result
@@ -139,12 +148,17 @@ def apply(engine: Engine, files_dir: Path, action_id: int) -> Action:
             engine, ingested.revision_id, files_dir=files_dir, **_audit_options(engine, files_dir, action)
         )
         comparison = comparisons.compare(engine, action.base_revision_id, ingested.revision_id)
+    except EditConflict:
+        raise
     except Exception as e:  # files already written stay; the action records the failure
         log.exception("edit %s failed during apply", action_id)
-        return _set(engine, action_id, state=FAILED, error_code="apply_failed", error_detail=str(e))
+        return _set(
+            engine, action_id, (APPROVED,), state=FAILED, error_code="apply_failed", error_detail=str(e)
+        )
     return _set(
-        engine, action_id, state=APPLIED, applied_at=applied_at, result_revision_id=ingested.revision_id,
-        audit_run_id=audit.audit_run_id, comparison_id=comparison.comparison_id,
+        engine, action_id, (APPROVED,), state=APPLIED, applied_at=applied_at,
+        result_revision_id=ingested.revision_id, audit_run_id=audit.audit_run_id,
+        comparison_id=comparison.comparison_id,
     )  # fmt: skip
 
 
@@ -213,7 +227,14 @@ def _require_fresh(engine: Engine, action: Action) -> None:
     with engine.connect() as conn:
         head = repo.head_revision(conn, action.model_id)
     if head.id != action.base_revision_id or head.file_sha256 != action.base_file_sha256:
-        _set(engine, action.id, state=STALE, error_code="stale", error_detail=f"head is revision {head.id}")
+        _set(
+            engine,
+            action.id,
+            (PROPOSED, APPROVED),
+            state=STALE,
+            error_code="stale",
+            error_detail=f"head is revision {head.id}",
+        )
         raise EditConflict("stale", "the model has a newer revision than this proposal")
 
 
@@ -233,9 +254,12 @@ def _load(engine: Engine, action_id: int) -> Action:
         return Action.from_row(repo.get(conn, action_id))
 
 
-def _set(engine: Engine, action_id: int, **fields) -> Action:
+def _set(engine: Engine, action_id: int, from_states: tuple[str, ...], **fields) -> Action:
     with engine.begin() as conn:
-        return Action.from_row(repo.set_fields(conn, action_id, fields))
+        row = repo.set_fields(conn, action_id, fields, from_states)
+    if row is None:
+        raise EditConflict("invalid_state", f"action {action_id} left {'/'.join(from_states)} concurrently")
+    return Action.from_row(row)
 
 
 def _now() -> datetime:

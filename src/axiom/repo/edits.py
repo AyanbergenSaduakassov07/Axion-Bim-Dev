@@ -30,6 +30,7 @@ def list_for_model(conn: Connection, model_id: int) -> list[Row]:
     return list(conn.execute(q))
 
 
-def set_fields(conn: Connection, action_id: int, fields: dict) -> Row:
-    conn.execute(update(edit_actions).where(edit_actions.c.id == action_id).values(**fields))
-    return get(conn, action_id)
+def set_fields(conn: Connection, action_id: int, fields: dict, from_states: tuple[str, ...]) -> Row | None:
+    """Update only while the action is in one of from_states; None when another call moved it first."""
+    q = update(edit_actions).where(edit_actions.c.id == action_id, edit_actions.c.state.in_(from_states))
+    return get(conn, action_id) if conn.execute(q.values(**fields)).rowcount else None

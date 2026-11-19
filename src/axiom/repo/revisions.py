@@ -53,10 +53,23 @@ def backfill_representation_identifiers(conn: Connection, revision_id: int, els:
         )
 
 
-def insert_snapshot(conn: Connection, model_id: int, snap: Snapshot, status: str = "extracted") -> Row:
+class HeadMoved(RuntimeError):
+    """The model gained a revision after the caller's expected head."""
+
+
+def insert_snapshot(
+    conn: Connection,
+    model_id: int,
+    snap: Snapshot,
+    status: str = "extracted",
+    *,
+    after_seq: int | None = None,
+) -> Row:
     seq = conn.execute(
         select(func.coalesce(func.max(revisions.c.seq), 0) + 1).where(revisions.c.model_id == model_id)
     ).scalar_one()
+    if after_seq is not None and seq != after_seq + 1:  # UNIQUE(model_id, seq) catches a concurrent insert
+        raise HeadMoved(f"model {model_id} head is seq {seq - 1}, expected {after_seq}")
     meta = snap.meta
     rev = conn.execute(
         insert(revisions).returning(revisions),

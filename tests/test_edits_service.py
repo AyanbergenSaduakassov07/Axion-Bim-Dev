@@ -144,3 +144,46 @@ def test_unknown_action_is_key_error(model):
     engine, *_ = model
     with pytest.raises(KeyError):
         edits.get(engine, 999)
+
+
+def _approved(engine, files, model_id, base, value):
+    action = edits.propose(engine, files, model_id, _op(engine, base, value=value), proposed_by="user")
+    return edits.approve(engine, action.id, preview_digest=action.preview_digest)
+
+
+def _interleave(monkeypatch, target_id, during):
+    """Run `during` after `target_id` passed its freshness check, before it ingests (Codex race probe)."""
+    original = edits._output_bytes
+
+    def hooked(engine, files_dir, action):
+        data = original(engine, files_dir, action)
+        if action.id == target_id:
+            during()
+        return data
+
+    monkeypatch.setattr(edits, "_output_bytes", hooked)
+
+
+def test_concurrent_apply_from_same_base_leaves_loser_stale(model, monkeypatch):
+    engine, files, model_id, base = model
+    a = _approved(engine, files, model_id, base, "REI120")
+    b = _approved(engine, files, model_id, base, "REI150")
+    _interleave(monkeypatch, a.id, lambda: edits.apply(engine, files, b.id))
+    with pytest.raises(EditConflict) as err:
+        edits.apply(engine, files, a.id)
+    assert err.value.code == "stale"
+    assert edits.get(engine, b.id).state == "applied"
+    assert edits.get(engine, a.id).state == "stale"
+    with engine.connect() as conn:
+        assert edits.repo.head_revision(conn, model_id).seq == 2  # no third revision from a stale base
+
+
+def test_double_apply_of_one_action_keeps_first_result(model, monkeypatch):
+    engine, files, model_id, base = model
+    a = _approved(engine, files, model_id, base, "REI120")
+    _interleave(monkeypatch, a.id, lambda: monkeypatch.undo() or edits.apply(engine, files, a.id))
+    with pytest.raises(EditConflict) as err:
+        edits.apply(engine, files, a.id)
+    assert err.value.code == "invalid_state"
+    done = edits.get(engine, a.id)
+    assert done.state == "applied" and revisions.revision_seq(engine, done.result_revision_id) == 2

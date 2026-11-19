@@ -35,7 +35,10 @@ def store_file(path: Path, files_dir: Path, sha256: str, suffix: str = ".ifc") -
     return dest
 
 
-def ingest(engine: Engine, model_id: int, path: str | Path, *, files_dir: Path) -> IngestResult:
+def ingest(
+    engine: Engine, model_id: int, path: str | Path, *, files_dir: Path, after_seq: int | None = None
+) -> IngestResult:
+    """after_seq: refuse (repo.HeadMoved) unless the new revision lands directly on that seq."""
     path = Path(path)
     sha = file_sha256(path)
     with engine.connect() as conn:
@@ -47,7 +50,7 @@ def ingest(engine: Engine, model_id: int, path: str | Path, *, files_dir: Path) 
     stored = store_file(path, files_dir, sha)
     snap = extract(stored)  # extract outside the transaction: it can take seconds on large models
     with engine.begin() as conn:
-        rev = repo.insert_snapshot(conn, model_id, snap)
+        rev = repo.insert_snapshot(conn, model_id, snap, after_seq=after_seq)
     return IngestResult(rev.id, rev.seq, sha, created=True)
 
 
