@@ -2,11 +2,11 @@
 
 Frozen 2026-11-19 by Claude (lead). Changes need lead approval and a dated note here.
 
-Amendment 2026-11-19 (freeze): Codex has a small token budget, so Claude implements stage A (writer) and
-stage B (actions). Codex takes small bounded tasks: A-tests (the §2 known-answer tests, written first
-against these signatures in `tests/test_edits_writer.py`), then a read-only review of the writer, then
-stage C split into small pieces. Shared definitions stay rejected in this slice (owner deferred
-copy-on-write).
+Amendment 2026-11-19 (freeze, lead): a Codex writer worker started by the previous coordinator was
+already implementing the writer against an earlier scratch draft. Its interface is adopted as §1–§2 (STEP-id
+selector, bytes in/out, copy-on-write of shared definitions) instead of restarting. Claude owns §3; Codex
+gets small follow-ups (review, API/UI pieces). Undo restores the undone action's base content instead of
+inverting operations (§3), so no remove-property operation is needed.
 
 ## Outcome
 
@@ -22,103 +22,91 @@ moves, creating or deleting elements, creating property sets, type-level (IfcTyp
 batch edits over many elements, IFC2X3 / IFC4X3, quantity edits, copy-on-write of shared definitions,
 merging concurrent proposals, identity/roles (P18), "rerun only affected checks" (the full audit reruns).
 
-## 1. Operations (`axiom.edits.models`, pydantic, `extra="forbid"`)
+## 1–2. Operations and IFC writer (Codex, `axiom.edit`, no database)
+
+A dependency-free kernel module: given **source IFC bytes** and a typed operation, it checks the
+precondition, computes the before/after of the single targeted field, and returns **new bytes**. No
+database, no revision, no files_dir, no routes, no migration.
 
 ```python
-class SetProperty(BaseModel):
-    op: Literal["set_property"]
-    global_id: str                    # 22-char IFC GlobalId
-    pset: str                         # existing occurrence property set on the element
-    name: str                         # property name (existing, or new inside that pset)
-    value: str | float | int | bool   # JSON scalar, StrictBool/StrictInt/StrictFloat/StrictStr
-    ifc_type: Literal["IfcLabel", "IfcText", "IfcIdentifier", "IfcBoolean", "IfcInteger", "IfcReal"]
-    expected: Scalar | None           # current value the proposer saw; None = property absent
+# src/axiom/edit/operations.py  — pydantic, frozen, extra="forbid"
+class SetProperty(_Op):
+    kind: Literal["set_property"]
+    step_id: int                       # the one target element (el.id())
+    global_id: str                     # provenance only; step_id is the selector
+    pset: str                          # e.g. "Pset_ColumnCommon"
+    name: str                          # e.g. "FireRating"
+    value: str | float                 # new NominalValue (bool/enum deferred)
+    expected: str | float | None       # precondition: current value; None = currently absent/unset
 
-class SetClassification(BaseModel):
-    op: Literal["set_classification"]
+class SetClassification(_Op):
+    kind: Literal["set_classification"]
+    step_id: int
     global_id: str
-    system: str                       # IfcClassification.Name already present in the file
-    identification: str
+    system: str                        # IfcClassification.Name, e.g. "Uniclass 2015"
+    identification: str                # IfcClassificationReference.Identification
     name: str | None = None
-    expected: str | None              # identification currently held in that system; None = none
+    expected_identification: str | None  # precondition on the existing ref in `system`; None = none yet
 
-Operation = Annotated[SetProperty | SetClassification, Field(discriminator="op")]
+Operation = SetProperty | SetClassification   # discriminated on `kind`
 ```
-
-Rules checked by the writer (each failure is an `EditRejected(code, detail)`; codes are stable strings):
-
-| code | when |
-|---|---|
-| `unsupported_schema` | file schema is not IFC4 |
-| `target_not_found` | no IfcProduct with that GlobalId |
-| `ambiguous_target` | more than one entity carries that GlobalId (fixture `duplicate_guid` W1/W2) |
-| `pset_not_found` | the element has no occurrence pset of that name (read with `should_inherit=False`) |
-| `shared_definition` | the pset, or the classification reference being replaced, is related to any other object; editing it would change that object too. Copy-on-write is deferred |
-| `type_mismatch` | existing property's nominal value type differs from `ifc_type`, or `value` does not fit `ifc_type` (bool for IfcReal, non-finite float, …) |
-| `system_not_found` | no IfcClassification with that Name |
-| `stale_value` | the current value or identification differs from `expected` |
-| `no_change` | the new value equals the current one |
-| `unexpected_change` | post-write check (§2) found a difference outside the target |
-
-Property values are typed from `ifc_type`, never guessed. Only `IfcPropertySingleValue` is in scope; any
-other property kind on the target name is `type_mismatch`.
-
-`set_classification` removes the element from its current reference in `system` with
-`classification.remove_reference(reference, products=[element])`. Other products on that reference
-keep it. The element is then linked to a reference in `system` with the same identification if one
-exists, otherwise to a new one. If the old reference served only this element, the API's normal cleanup
-applies. `shared_definition` applies only to set_property; a shared classification reference is safe
-because the target is detached, not edited.
-
-## 2. IFC writer (Codex, `axiom.edits.writer`, no database)
 
 ```python
-@dataclass(frozen=True) class Change:   # one per operation
-    global_id: str; step_id: int; field: str   # e.g. "property:Pset_WallCommon.FireRating", "classification:Uniclass 2015"
-    before: Scalar | None; after: Scalar | None
+# src/axiom/edit/writer.py
+@dataclass(frozen=True)
+class FieldDiff:
+    step_id: int; global_id: str
+    path: str                 # "property:Pset_ColumnCommon.FireRating" | "classification:Uniclass 2015"
+    before: Scalar; after: Scalar     # Scalar from axiom.extract.snapshot
 
-@dataclass(frozen=True) class Preview:
-    source_sha256: str; schema: str; changes: tuple[Change, ...]; digest: str   # sha256 of canonical JSON of (source_sha256, ops, changes)
+@dataclass(frozen=True)
+class EditResult:
+    new_bytes: bytes; diff: FieldDiff; schema_name: str
 
-class EditRejected(ValueError): code: str; detail: str
+class PreconditionError(ValueError): ...   # element absent, or expected value != current value
+class UnsupportedEdit(ValueError): ...      # non-IFC4, or shape the first slice does not support
 
-def preview(src: Path, ops: Sequence[Operation]) -> Preview                       # read-only; raises EditRejected
-def apply(src: Path, dest: Path, ops: Sequence[Operation], *, stamp: Stamp) -> Preview
-@dataclass(frozen=True) class Stamp: action_id: int; applied_at: datetime         # UTC
+def preview(source: bytes, op: Operation) -> FieldDiff: ...
+def apply(source: bytes, op: Operation) -> EditResult: ...
 ```
 
-- `apply` never opens `src` for writing. It writes `dest` via a temp file and atomic rename, the
-  same way `services.revisions.store_file` does.
-- `apply` sets the STEP header `FILE_NAME.name = "axiom-action-<action_id>.ifc"` and
-  `time_stamp = applied_at`. This makes the output deterministic for a given action, and different
-  from every earlier file. An undo that restores old values must still produce a new revision; the
-  `(model_id, file_sha256)` unique constraint would otherwise return the old revision.
-- Post-write check: extract both files (`axiom.extract.extract`). Every element other than the target
-  must be identical, and the target must differ only in the fields listed in `changes`. Otherwise
-  delete `dest` and raise `unexpected_change`.
-- `edit_pset(..., should_purge=False)`.
-- One operation per call in the first slice (`len(ops) == 1`, else `ValueError`). The tuple shape
-  stays so batches can come later without an API change.
+Rules the writer enforces (these are the contract, and each has a test in §4):
 
-Writer tests, `tests/test_edits_writer.py`, use synthetic fixtures from `tests/fixtures/factory.py`.
-Tests come first. Known answers:
+1. **Load from bytes, never mutate the input.** `ifcopenshell.file.from_string(source.decode())`; serialise
+   with `.to_string().encode()`. `source` is returned to the caller unchanged; the writer is pure.
+2. **IFC4 only.** `f.schema != "IFC4"` → `UnsupportedEdit`.
+3. **Exact target.** `f.by_id(op.step_id)`; if absent or not an `IfcElement` → `PreconditionError`.
+   Because the selector is the STEP id, duplicate GlobalIds select exactly one element.
+4. **Precondition.** Read the current value through the *same* accessor the extractor uses
+   (`ifcopenshell.util.element.get_psets` for property; `util.classification.get_references` for
+   classification). If it differs from `expected` → `PreconditionError` naming both values. (`expected`
+   is value-level; revision/hash-level staleness is checked in the service slice, §5.)
+5. **Element-scoped mutation only — copy-on-write for shared definitions.** If the target Pset or
+   classification reference instance is shared (referenced by more than one element via its
+   `IfcRelDefinesByProperties` / `IfcRelAssociatesClassification` inverse), the writer creates a dedicated
+   definition for the target so **unrelated elements are byte-for-byte unchanged** after round-trip. Use
+   the authoring APIs the factory already uses (`ifcopenshell.api.pset`, `ifcopenshell.api.classification`).
+6. **One field changes.** `extract(apply(source))` equals `extract(source)` except the one targeted field.
 
-| case | fixture | op | expect |
-|---|---|---|---|
-| change existing value | `rev2` | W5 `Pset_WallCommon.FireRating` REI90→REI120, expected REI90 | one Change; re-extract shows REI120 |
-| add missing property | `missing_props` | W1 FireRating = REI60 (IfcLabel), expected None | Change before None |
-| stale | `rev2` | W5 expected REI60 | `stale_value` |
-| no change | `rev2` | W5 → REI90 | `no_change` |
-| type | `clean` | C1 `Pset_ColumnCommon.LoadBearing` → "yes" as IfcLabel | `type_mismatch` |
-| duplicate | `duplicate_guid` | W1 | `ambiguous_target` |
-| shared pset | built in the test: one pset related to two walls | `shared_definition` |
-| classification | `clean` | C1 Uniclass 2015 Ss_20_10_75_35 → Ss_20_10_75_05 | C1 changes; every other column keeps its reference |
-| unknown system | `clean` | system "OmniClass" | `system_not_found` |
-| schema | IFC2X3 file built in the test | `unsupported_schema` |
-| source intact | any apply | sha256(src) unchanged; dest sha differs; repeat apply with same Stamp gives identical bytes |
-| survival | `rev2` apply | every non-target element equal before/after (the post-write check passes and is asserted directly) |
+### Writer acceptance (Codex, known-answer, no DB, no provider calls)
 
-Run: `uv run pytest tests/test_edits_writer.py -q`.
+Written RED first (all fail with `ModuleNotFoundError: axiom.edit`), then GREEN. Fixtures come from
+`tests/fixtures/factory.build()` (synthetic, deterministic; no customer data). Command:
+
+```
+uv run pytest tests/test_edit_writer.py -q
+```
+
+| Test | Asserts |
+|---|---|
+| `test_set_property_changes_only_target` | set `Pset_ColumnCommon.FireRating="REI 120"` on C1; re-extract: C1 changed, C2/C3/C4 identical; `source` arg unchanged |
+| `test_set_property_precondition_mismatch_rejected` | `expected` ≠ current → `PreconditionError` naming both |
+| `test_set_property_absent_precondition` | `expected=None` sets a new value; `expected="x"` on an absent prop → `PreconditionError` |
+| `test_shared_pset_copy_on_write` | two elements share one Pset; edit one; sibling byte-unchanged after round-trip |
+| `test_duplicate_guid_selected_by_step_id` | `duplicate_guid` fixture (W1/W2 share GUID): edit by W2's `step_id`; W1 unchanged |
+| `test_set_classification_adds_and_replaces` | add ref when none; replace when `expected_identification` matches; mismatch → `PreconditionError` |
+| `test_non_ifc4_rejected` | IFC2X3 byte input → `UnsupportedEdit` |
+| `test_roundtrip_preserves_unrelated_elements` | `extract(apply(src))` == `extract(src)` except the one field (full element-tuple compare) |
 
 ## 3. Actions, approval and undo (Claude, service + persistence)
 
@@ -140,11 +128,11 @@ Migration `0015_edit_actions`: table `edit_actions`:
 Service `axiom.services.edits`:
 
 ```python
-def propose(engine, settings, model_id, ops, *, proposed_by) -> Action        # runs preview; EditRejected → 422, nothing stored
+def propose(engine, settings, model_id, ops, *, proposed_by) -> Action        # runs preview; PreconditionError or UnsupportedEdit → 422, nothing stored
 def approve(engine, action_id, *, preview_digest) -> Action                    # binds approval to exactly what was shown
 def apply(engine, settings, action_id) -> Action                               # writer → ingest → audit → compare
 def reject(engine, action_id) -> Action
-def undo(engine, settings, action_id, *, proposed_by) -> Action                # proposes the inverse; needs its own approval
+def undo(engine, settings, action_id, *, proposed_by) -> Action                # preview = undone changes with before/after swapped; needs its own approval
 ```
 
 - **Stale.** Approve and apply both re-check that `base_revision_id` is still the model's latest
@@ -159,10 +147,14 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
   3. Store the three ids.
   4. If any step fails, set the action to `failed` with the error. Files already written stay; nothing
      is deleted.
-- **Undo.** The inverse is built from the applied action's `preview_json` (each Change's `before`).
-  For set_classification with `before = None`, the inverse removes the reference. The inverse is
-  proposed against the current head, so it goes stale if anything landed since. Undo creates a new
-  action with `undo_of` set, and the original action row is never modified.
+- **Header stamp.** Before ingest the service sets STEP `FILE_NAME.name = "axiom-action-<id>.ifc"` and
+  `time_stamp = applied_at` on the writer output, so every applied action yields new bytes and a new
+  revision; the `(model_id, file_sha256)` dedup can never return an older revision for an edit.
+- **Undo.** Allowed only while the undone action's result revision is still the model head (else
+  `stale`, 409). The undo action's output is the undone action's **base revision bytes**, header-stamped
+  with the undo action's id, ingested as a new revision, audited and compared. This restores additions
+  and replacements exactly without a removal operation. Undo is its own action (`undo_of` set), needs its
+  own approval bound to its preview digest, and the original row is never modified.
 - **Source never written.** No code path opens a stored `<sha>.ifc` for writing. A test asserts
   every pre-existing file's bytes are unchanged after apply and after undo.
 
@@ -176,7 +168,7 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
   - `POST /edits/{id}/apply`
   - `POST /edits/{id}/reject`
   - `POST /edits/{id}/undo`
-- Errors: 422 for `EditRejected`, carrying `code`. 409 for stale or a digest mismatch. 404 for an
+- Errors: 422 for `PreconditionError` / `UnsupportedEdit` (code `edit_precondition` / `edit_unsupported`). 409 for stale or a digest mismatch. 404 for an
   unknown id.
 - Copilot tools: `propose_edit` and `preview_edit` only, with `proposed_by="copilot"`. There is no
   approve, apply or undo tool. A test asserts those names are absent from the tool list.
@@ -191,8 +183,7 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 
 | Stage | Owner | Branch / worktree | Files | Starts |
 |---|---|---|---|---|
-| A-tests | Codex | `agent/p17-codex-writer-tests`, `../axiom-bim-p17-writer-tests` | `tests/test_edits_writer.py`, `tests/fixtures/factory.py` (additive helpers only) | now |
-| A writer | Claude | `agent/p17-claude-writer`, `../axiom-bim-p17-writer` | `src/axiom/edits/**` | now; merges with A-tests |
+| A writer | Codex (running) | `agent/p17-codex-writer`, `../axiom-bim-p17-writer` | `src/axiom/edit/**`, `tests/test_edit_writer.py` | started 13:32 |
 | B actions | Claude | `agent/p17-claude-actions`, `../axiom-bim-p17-actions` | migration 0015, `src/axiom/repo/edits.py`, `repo/tables.py` (new table only), `src/axiom/services/edits.py`, `tests/test_edits_service.py` | in parallel with A, against the §2 signatures; merges after A |
 | C API/UI | Codex | `agent/p17-codex-api` | `src/axiom/api/**`, `src/axiom/copilot/**`, `apps/web/**`, `tests/test_api.py`, `tests/copilot/**`, e2e | after B merges |
 | docs | Claude (lead) | main | `docs/p17/**`, `docs/DECISIONS.md`, `prompts/**` | |
@@ -212,6 +203,5 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 
 ## Open (owner)
 
-- Shared definitions are rejected, not split. Real exports often share property sets; copy-on-write is
-  the likely P17 follow-up and needs a decision on how the split is shown to the reviewer.
 - IFC4 only. IFC2X3 support needs fixtures and a round-trip test before it is enabled.
+- Value types string and number; boolean/enumerated values deferred.
