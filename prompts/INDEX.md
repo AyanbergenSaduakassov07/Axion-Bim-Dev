@@ -5,7 +5,7 @@ Read [orchestration](AGENT_ORCHESTRATION.md), [roadmap](../docs/roadmap.md), [ar
 | ID | Work | Depends | Status |
 |---|---|---|---|
 | P15 | Evidence-grade audit (D-54) | P14 | technical work integrated; BCF app import and outside pilot **pending** (docs/p15/) |
-| P16 | [Governed requirements](P16-governed-requirements.md) | P15 | todo |
+| P16 | [Governed requirements](P16-governed-requirements.md) ([contract](../docs/p16/contract.md)) | P15 | doing (Claude vocab, Codex query/privacy) |
 | P17 | [Controlled IFC edits](P17-controlled-edits.md) | P16 | todo |
 | P18 | [Coordination and team deployment](P18-coordination-deployment.md) | P17 | todo |
 | P19 | [Analysis, concept BIM and digital twin](P19-engineering-concept-twin.md) | P18 | research |
