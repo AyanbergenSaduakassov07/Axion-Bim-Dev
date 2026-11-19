@@ -99,6 +99,19 @@ Design rules the code enforces ([all decisions](docs/DECISIONS.md)):
 - **Reproducible findings.** Identity keys are stable across revisions, and every finding records the rule
   version and config it was produced with.
 
+## Repository layout
+
+```
+src/axiom/      backend: api/ → services/ → repo/; extract, rules, ids, score, revision, report, jobs, copilot
+apps/web/       React + TypeScript web app, 3D viewer, Playwright e2e
+tests/          pytest suite; fixtures/ holds generated IFCs with golden expected.yaml
+benchmarks/     load/check timings on public models (results in RESULTS*.md)
+examples/       sample IDS requirements and model sources
+scripts/        OpenAPI export, e2e seeding, BCF verification bundle
+docs/           roadmap, architecture, ADR log, limitations, protocols (index: docs/README.md)
+prompts/        execution queue for upcoming stages
+```
+
 ## Engineering quality
 
 - **Tests:** 416 passing backend tests (pytest) on generated IFC fixtures with golden `expected.yaml` results,
