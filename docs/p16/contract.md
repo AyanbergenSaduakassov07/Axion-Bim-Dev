@@ -102,6 +102,14 @@ Pydantic model, `extra="forbid"`:
   authoritative}`. Same pack digest + revision → identical result.
 - Runs on `axiom.services.browse` data only; no LLM.
 
+Amendment 2026-11-19 (lead, unblocks Codex P16-A): the executor reads
+`axiom.services.revisions.load_snapshot(engine, revision_id).elements` (read-only; `browse.get_element`
+returns one row per GlobalId and drops duplicate-GUID elements such as fixture `duplicate_guid` W1/W2).
+Revision ownership is still checked against `project_id`. HTTP routes are mounted under `/api/v1`
+(`GET /api/v1/vocab/packs`, `POST /api/v1/projects/{project_id}/query`). Vocab hardening after Codex
+review: duplicate YAML keys rejected, labels immutable, digest computed from validated content (explicit
+vs inherited source gives the same digest), full SemVer 2.0 versions.
+
 ## 3. Privacy and egress (Codex)
 
 - Setting `AXIOM_COPILOT_EGRESS` (default `off`) in `axiom.config.Settings`. Off → copilot query answers
