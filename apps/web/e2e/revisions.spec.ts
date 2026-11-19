@@ -66,7 +66,7 @@ test("query reads a selected revision and requires opt-in to unverified evidence
 
   await page.goto(`/revisions/${r1.id}/quantities`);
   await page.getByRole("link", { name: "Query", exact: true }).click();
-  await page.getByLabel("Revision", { exact: true }).selectOption(String(r2.id));
+  await page.getByRole("combobox", { name: "Revision", exact: true }).selectOption(String(r2.id));
   await page.getByRole("checkbox", { name: "material", exact: true }).check();
   await page.getByRole("button", { name: "Add filter" }).click();
   await page.getByLabel("Value", { exact: true }).fill("C1");
@@ -78,7 +78,7 @@ test("query reads a selected revision and requires opt-in to unverified evidence
   await page.getByRole("button", { name: "Run query" }).click();
   await expect(page.getByRole("alert")).toContainText("Mapping not verified");
   await expect(page.getByRole("alert")).toContainText("column_load_bearing");
-  await page.getByRole("checkbox", { name: "Include unverified (non-authoritative)" }).check();
+  await page.getByRole("checkbox", { name: "Include unverified (non-authoritative)" }).click(); // the rerun remounts the box; check() would re-read a detached node
   await expect(page.getByText("Non-authoritative", { exact: true })).toBeVisible();
   await expect(page.getByText("Pset_ColumnCommon.LoadBearing", { exact: true })).toBeVisible();
 });
