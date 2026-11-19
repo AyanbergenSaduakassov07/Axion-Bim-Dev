@@ -6,7 +6,7 @@ Read [orchestration](AGENT_ORCHESTRATION.md), [roadmap](../docs/roadmap.md), [ar
 |---|---|---|---|
 | P15 | Evidence-grade audit (D-54) | P14 | technical work integrated; BCF app import and outside pilot **pending** (docs/p15/) |
 | P16 | [Governed requirements](P16-governed-requirements.md) ([contract](../docs/p16/contract.md)) | P15 | done 2026-11-19 (gate evidence: [contract §6](../docs/p16/contract.md#6-gate-result-2026-11-19)); live copilot accuracy/cost **not measured** (no billed run) |
-| P17 | [Controlled IFC edits](P17-controlled-edits.md) | P16 | todo |
+| P17 | [Controlled IFC edits](P17-controlled-edits.md) | P16 | doing: contract draft ([docs/p17/contract.md](../docs/p17/contract.md)) |
 | P18 | [Coordination and team deployment](P18-coordination-deployment.md) | P17 | todo |
 | P19 | [Analysis, concept BIM and digital twin](P19-engineering-concept-twin.md) | P18 | research |
 
