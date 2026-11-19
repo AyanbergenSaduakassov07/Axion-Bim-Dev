@@ -1,7 +1,12 @@
 # P17 contract — controlled IFC edits (first slice)
 
-Drafted 2026-11-19 by Claude (lead). Status: **draft, not frozen**. Changes after freezing need lead
-approval and a dated note here.
+Frozen 2026-11-19 by Claude (lead). Changes need lead approval and a dated note here.
+
+Amendment 2026-11-19 (freeze): Codex has a small token budget, so Claude implements stage A (writer) and
+stage B (actions). Codex takes small bounded tasks: A-tests (the §2 known-answer tests, written first
+against these signatures in `tests/test_edits_writer.py`), then a read-only review of the writer, then
+stage C split into small pieces. Shared definitions stay rejected in this slice (owner deferred
+copy-on-write).
 
 ## Outcome
 
@@ -186,7 +191,8 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 
 | Stage | Owner | Branch / worktree | Files | Starts |
 |---|---|---|---|---|
-| A writer | Codex | `agent/p17-codex-writer`, `../axiom-bim-p17-writer` | `src/axiom/edits/**`, `tests/test_edits_writer.py`, `tests/fixtures/factory.py` (additive helpers only) | when this contract is frozen |
+| A-tests | Codex | `agent/p17-codex-writer-tests`, `../axiom-bim-p17-writer-tests` | `tests/test_edits_writer.py`, `tests/fixtures/factory.py` (additive helpers only) | now |
+| A writer | Claude | `agent/p17-claude-writer`, `../axiom-bim-p17-writer` | `src/axiom/edits/**` | now; merges with A-tests |
 | B actions | Claude | `agent/p17-claude-actions`, `../axiom-bim-p17-actions` | migration 0015, `src/axiom/repo/edits.py`, `repo/tables.py` (new table only), `src/axiom/services/edits.py`, `tests/test_edits_service.py` | in parallel with A, against the §2 signatures; merges after A |
 | C API/UI | Codex | `agent/p17-codex-api` | `src/axiom/api/**`, `src/axiom/copilot/**`, `apps/web/**`, `tests/test_api.py`, `tests/copilot/**`, e2e | after B merges |
 | docs | Claude (lead) | main | `docs/p17/**`, `docs/DECISIONS.md`, `prompts/**` | |
