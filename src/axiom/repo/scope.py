@@ -6,6 +6,7 @@ from sqlalchemy import Connection, Engine, select
 
 from axiom.repo import jobs
 from axiom.repo.tables import (
+    analysis_runs,
     audit_runs,
     clash_runs,
     comparisons,
@@ -17,7 +18,16 @@ from axiom.repo.tables import (
 )
 
 ScopeKind = Literal[
-    "project", "model", "revision", "audit", "comparison", "edit", "job", "ids_entry", "clash_run"
+    "project",
+    "model",
+    "revision",
+    "audit",
+    "comparison",
+    "edit",
+    "job",
+    "ids_entry",
+    "clash_run",
+    "analysis_run",
 ]
 
 _REVISION_MODEL = revisions.join(models)
@@ -36,6 +46,7 @@ _PROJECT_SELECTORS = {
     "edit": (edit_actions, _MODEL_PROJECT.select_from(edit_actions.join(models))),
     "ids_entry": (project_ids, select(project_ids.c.project_id)),
     "clash_run": (clash_runs, select(clash_runs.c.project_id)),
+    "analysis_run": (analysis_runs, _MODEL_PROJECT.select_from(analysis_runs.join(_REVISION_MODEL))),
 }
 
 
@@ -62,6 +73,8 @@ def _job_project(conn: Connection, resource_id: int) -> int:
         payload = job.payload_json
         if job.kind == "pipeline":
             return _project_of(conn, "model", payload.get("model_id"))
+        if job.kind == "analysis":
+            return _project_of(conn, "revision", payload.get("revision_id"))
         if job.kind == "clash":
             return _project_of(conn, "project", payload.get("project_id"))
         if job.kind == "compare":

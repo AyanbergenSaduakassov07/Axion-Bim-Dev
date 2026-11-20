@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from axiom import __version__
+from axiom.api.analysis import router as analysis_router
 from axiom.api.clash import router as clash_router
 from axiom.api.edits import router as edits_router
 from axiom.api.routes import router
@@ -24,6 +25,7 @@ from axiom.query import QueryError, QueryRefused
 from axiom.repo.db import get_engine, migrate
 from axiom.repo.revisions import AmbiguousGlobalId
 from axiom.services import auth, jobs
+from axiom.services.analysis import NotABeam
 from axiom.services.certificates import ConceptNotCertifiable
 from axiom.services.concepts import ConceptConflict
 from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
@@ -70,6 +72,7 @@ def create_app(
     app.include_router(router, prefix="/api/v1")
     app.include_router(edits_router, prefix="/api/v1")
     app.include_router(clash_router, prefix="/api/v1")
+    app.include_router(analysis_router, prefix="/api/v1")
     return app
 
 
@@ -126,6 +129,10 @@ def _error(status: int, code: str, message: str, **details: object) -> JSONRespo
 
 def _install_error_handlers(app: FastAPI) -> None:
     """Every error is {error: {code, message}}; messages never carry paths or tracebacks."""
+
+    @app.exception_handler(NotABeam)
+    async def not_a_beam(_: Request, e: NotABeam) -> JSONResponse:
+        return _error(422, "not_a_beam", str(e))
 
     @app.exception_handler(AmbiguousGlobalId)
     async def ambiguous_global_id(_: Request, e: AmbiguousGlobalId) -> JSONResponse:

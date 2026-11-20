@@ -11,6 +11,7 @@ KINDS = {
     "pipeline": "axiom.jobs.kinds:pipeline",
     "compare": "axiom.jobs.kinds:compare",
     "clash": "axiom.jobs.kinds:clash_check",
+    "analysis": "axiom.jobs.kinds:beam_analysis",
 }
 
 
