@@ -1,9 +1,13 @@
-# Hand-labelled pairs of element names. Units refer to the MEP model.
-deep: {elements: [structure-deep, mep-deep], unit: m, clash: true}
-shallow: {elements: [structure-shallow, mep-shallow], unit: m, clash: false}
-touching: {elements: [structure-touching, mep-touching], unit: m, clash: false}
-gap: {elements: [structure-gap, mep-gap], unit: m, clash: false}
-contained: {elements: [structure-contained, mep-contained], unit: m, clash: true}
-lshape: {elements: [structure-lshape, mep-lshape], unit: m, clash: false}
-diagonal: {elements: [structure-diagonal, mep-diagonal], unit: m, clash: false}
-crossmodel_mm: {elements: [structure-deep, mep-deep], unit: mm, clash: true}
+# Hand-labelled pairs of element names. Units refer to the MEP model. distance_m = minimum body gap, world metres.
+deep: {elements: [structure-deep, mep-deep], unit: m, clash: true, distance_m: 0.0}
+shallow: {elements: [structure-shallow, mep-shallow], unit: m, clash: false, distance_m: 0.0}
+touching: {elements: [structure-touching, mep-touching], unit: m, clash: false, distance_m: 0.0}
+gap: {elements: [structure-gap, mep-gap], unit: m, clash: false, distance_m: 0.001}
+contained: {elements: [structure-contained, mep-contained], unit: m, clash: true, distance_m: 0.0}
+lshape: {elements: [structure-lshape, mep-lshape], unit: m, clash: false, distance_m: 0.490}
+diagonal: {elements: [structure-diagonal, mep-diagonal], unit: m, clash: false, distance_m: 0.168700577}
+crossmodel_mm: {elements: [structure-deep, mep-deep], unit: mm, clash: true, distance_m: 0.0}
+# lshape: column faces start at 0.19 m, the elbow's inside faces at -0.30 m.
+# diagonal: nearest beam corner is 0.38 / sqrt(2) m from the pipe axis, less the 0.10 m radius.
+near: {elements: [structure-near, mep-near], unit: m, clash: false, distance_m: 0.030}
+far: {elements: [structure-far, mep-far], unit: m, clash: false, distance_m: 0.100}

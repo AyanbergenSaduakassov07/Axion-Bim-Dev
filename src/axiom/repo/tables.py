@@ -403,12 +403,15 @@ clash_runs = Table(  # P18 R4: one hard-clash check over the latest revision of 
     _fk("project_id", "projects"),
     _created(),
     Column("tolerance_m", Float, nullable=False),
+    Column("mode", Text, nullable=False, server_default="hard"),  # P18b: hard | clearance
+    Column("clearance_m", Float),
     Column("status", Text, nullable=False),
     Column("reason", Text),
     Column("revision_ids", JSON, nullable=False),
     Column("engine", Text, nullable=False),
     Column("duration_s", Float, nullable=False),
     CheckConstraint("status IN ('done', 'not_evaluated', 'error')", name="ck_clash_runs_status"),
+    CheckConstraint("mode IN ('hard', 'clearance')", name="ck_clash_runs_mode"),
 )
 
 clash_results = Table(
@@ -423,6 +426,7 @@ clash_results = Table(
     Column("b_global_id", String(22), nullable=False),
     Column("b_ifc_class", Text, nullable=False),
     Column("depth_m", Float, nullable=False),
+    Column("distance_m", Float),  # clearance runs only
     Column("x", Float, nullable=False),
     Column("y", Float, nullable=False),
     Column("z", Float, nullable=False),

@@ -1,4 +1,4 @@
-"""Hard clashes between IFC element bodies in world metres."""
+"""Hard and clearance clashes between IFC element bodies in world metres."""
 
 from __future__ import annotations
 
@@ -23,7 +23,16 @@ class Clash:
     point: tuple[float, float, float]
 
 
+@dataclass(frozen=True)
+class Clearance:
+    a: str
+    b: str
+    distance_m: float
+    point: tuple[float, float, float]
+
+
 Engine = Callable[[ifcopenshell.file, ifcopenshell.file, float], list[Clash]]
+MAX_CLEARANCE_M = 0.5
 
 
 def _meshes(model: ifcopenshell.file) -> Iterator[tuple[ifcopenshell.entity_instance, triangulation_element]]:
@@ -91,6 +100,45 @@ def clash_tree(a: ifcopenshell.file, b: ifcopenshell.file, tolerance_m: float) -
         x, y, z = hit.p1
         hits.append(Clash(first, second, hit.distance, (x, y, z)))
     return _unique_clashes(hits)
+
+
+def check_clearance(clearance_m: float | None) -> float:
+    if clearance_m is None or not 0 < clearance_m <= MAX_CLEARANCE_M:
+        raise ValueError(f"clash clearance must be greater than 0 and at most {MAX_CLEARANCE_M} m")
+    return clearance_m
+
+
+def clash_clearance(a: ifcopenshell.file, b: ifcopenshell.file, clearance_m: float) -> list[Clearance]:
+    """Measure gaps between bodies, with zero for touching or overlapping bodies."""
+    check_clearance(clearance_m)
+    tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
+    left = _tree_elements(tree, a)
+    right = left if a is b else _tree_elements(tree, b)
+    if not left or not right:
+        return []
+
+    # The clearance query measures surface gaps, so separately check touching and containment.
+    batches = (
+        (tree.clash_clearance_many(left, right, clearance=clearance_m, check_all=True), False),
+        (tree.clash_collision_many(left, right, allow_touching=True), True),
+        (tree.clash_intersection_many(left, right, tolerance=0, check_all=True), True),
+    )
+    pairs: dict[tuple[str, str], Clearance] = {}
+    for hits, contact in batches:
+        for hit in hits:
+            if a is b and hit.a.id() == hit.b.id():
+                continue
+            distance = 0.0 if contact else hit.distance
+            if not 0 <= distance < clearance_m:
+                continue
+            first, second = sorted((hit.a.get_argument(0), hit.b.get_argument(0)))
+            x, y, z = hit.p1
+            point = (x, y, z)
+            key = (first, second)
+            previous = pairs.get(key)
+            if previous is None or (distance, point) < (previous.distance_m, previous.point):
+                pairs[key] = Clearance(first, second, distance, point)
+    return [pairs[key] for key in sorted(pairs)]
 
 
 def _boxes(model: ifcopenshell.file) -> tuple[list[str], NDArray[np.float64], NDArray[np.float64]]:

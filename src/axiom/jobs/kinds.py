@@ -59,5 +59,12 @@ def compare(payload: dict, settings: Settings) -> dict:
 
 def clash_check(payload: dict, settings: Settings) -> dict:
     engine = get_engine(settings.db_url)
-    run_id = clash.run(engine, payload["project_id"], settings.files_dir, payload["tolerance_m"])
+    run_id = clash.run(
+        engine,
+        payload["project_id"],
+        settings.files_dir,
+        payload["tolerance_m"],
+        mode=payload.get("mode", "hard"),
+        clearance_m=payload.get("clearance_m"),
+    )
     return {"clash_run_id": run_id}

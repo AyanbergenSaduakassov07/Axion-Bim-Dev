@@ -1,4 +1,4 @@
-"""REST routes for hard-clash runs (P18 §5)."""
+"""REST routes for clash runs (P18 §5 and P18b C1)."""
 
 from __future__ import annotations
 
@@ -7,10 +7,11 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, ValidatorFunctionWrapHandler, field_validator
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, require
 from axiom.api.routes import MAX_PAGE, Accepted, Db
+from axiom.clash import MAX_CLEARANCE_M, check_clearance
 from axiom.repo.scope import project_of
 from axiom.services import clash
 
@@ -19,6 +20,21 @@ router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
 
 class ClashRunIn(BaseModel):
     tolerance_m: float = Field(clash.DEFAULT_TOLERANCE_M, ge=0, le=clash.MAX_TOLERANCE_M)
+    mode: Literal["hard", "clearance"] = "hard"
+    clearance_m: float | None = Field(
+        None,
+        validate_default=True,
+        description=f"Required in clearance mode, in (0, {MAX_CLEARANCE_M}] metres.",
+    )
+
+    @field_validator("clearance_m", mode="wrap")
+    @classmethod
+    def validate_clearance(
+        cls, value: object, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
+    ) -> float | None:
+        if info.data.get("mode") == "clearance":
+            return check_clearance(handler(value))
+        return None
 
 
 class ClashRunOut(BaseModel):
@@ -26,6 +42,8 @@ class ClashRunOut(BaseModel):
     project_id: int
     created_at: datetime
     tolerance_m: float
+    mode: Literal["hard", "clearance"]
+    clearance_m: float | None
     status: Literal["done", "not_evaluated", "error"]
     reason: str | None
     revision_ids: list[int]
@@ -45,6 +63,7 @@ class ClashResultOut(BaseModel):
     b_global_id: str
     b_ifc_class: str
     depth_m: float
+    distance_m: float | None
     x: float
     y: float
     z: float
@@ -66,6 +85,8 @@ class ClashResultPage(BaseModel):
 def request_clash_run(request: Request, db: Db, project_id: int, body: ClashRunIn) -> dict:
     project_of(db, "project", project_id)  # 404 also when auth is off
     payload = {"project_id": project_id, "tolerance_m": body.tolerance_m}
+    if body.mode == "clearance":
+        payload.update(mode=body.mode, clearance_m=body.clearance_m)
     return {"job_id": request.app.state.enqueue("clash", payload)}
 
 
