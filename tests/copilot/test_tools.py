@@ -12,7 +12,7 @@ def _scope(seeded) -> Scope:
 
 
 def test_tool_schemas_are_strict_and_few():
-    assert len(TOOLS) <= 10
+    assert len(TOOLS) <= 12
     for t in TOOLS:
         s = t["input_schema"]
         assert t["strict"] is True

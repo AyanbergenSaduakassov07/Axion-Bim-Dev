@@ -9,6 +9,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -88,6 +89,7 @@ def query(
     *,
     egress: bool,
     consent: bool,
+    files_dir: Path | None = None,
 ) -> agent.Answer:
     if not egress:
         raise CopilotForbiddenError("model egress disabled on this server")
@@ -98,7 +100,9 @@ def query(
     browse.list_models(engine, project_id)  # LookupError -> 404 for an unknown project
     try:
         with LIMIT.slot():
-            return agent.ask(_client(), Scope(engine, project_id), question, history=history or ())
+            return agent.ask(
+                _client(), Scope(engine, project_id, files_dir=files_dir), question, history=history or ()
+            )
     except anthropic.APIError as e:
         log.exception("copilot model call failed")
         raise CopilotUnavailableError("the model service failed; try again later") from e

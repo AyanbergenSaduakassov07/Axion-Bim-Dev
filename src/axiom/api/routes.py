@@ -423,6 +423,7 @@ def copilot_query(request: Request, db: Db, body: CopilotQuery) -> dict:
         [(h.question, h.answer) for h in body.history],
         egress=request.app.state.settings.copilot_egress,
         consent=body.consent,
+        files_dir=request.app.state.settings.files_dir,
     ).as_dict()
 
 

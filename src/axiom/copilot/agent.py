@@ -1,4 +1,4 @@
-"""Grounded copilot: a manual Claude tool-use loop over read-only tools + a citation post-check (P12, D-22).
+"""Grounded copilot: a manual Claude tool-use loop with a citation post-check (P12, D-22).
 
 Every GlobalId / finding id in the final answer must have appeared in a tool result of this turn. If not,
 the model gets one corrective retry; ids still unverified are stripped from the answer and reported.
@@ -49,6 +49,8 @@ call findings(revision_id=...). Always cite every mentioned element as [[el:<Glo
 - Use typed_query for governed field values. Cite evidence.pack_ref. If the query refuses an unverified
   mapping, say the mapping is unverified. A comparison lists changed paths. Use typed_query on both
   revisions to read mapped before/after values.
+- Only propose an edit when the user asks for the change. Preview it first and tell the user it needs
+  human approval in Axiom.
 - If the tools return nothing relevant, or the data does not exist in Axiom (costs, schedules, authors, \
 loads), say "not available" and what Axiom does have instead.
 - Never draw structural-safety conclusions (safe, unsafe, will fail, adequate). Axiom reports information \
