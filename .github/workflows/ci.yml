@@ -33,6 +33,7 @@ jobs:
         working-directory: .
       - run: npm ci
       - run: npm run gen:api && git diff --exit-code src/api/schema.d.ts
+      - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
