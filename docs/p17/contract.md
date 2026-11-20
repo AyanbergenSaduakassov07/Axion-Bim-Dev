@@ -185,10 +185,10 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 |---|---|---|---|---|
 | A writer | Codex → Claude | merged `e0992b8`, GlobalId check `9f1b2a1` | `src/axiom/edit/**`, `tests/test_edit_writer.py` | done |
 | B actions | Claude | merged `ab77d42`, race fix `c3d684a` | migration 0015, `src/axiom/repo/edits.py`, `repo/tables.py` (new table only), `src/axiom/services/edits.py`, `tests/test_edits_service.py` | done |
-| O1 web helpers | OpenCode | `agent/p17-opencode-web-helpers`, `../axiom-bim-p17-web-helpers` | `apps/web/src/edits/**`, `i18n-ru.ts`, `i18n-kk.ts` | now |
-| O2 API routes | OpenCode | `agent/p17-opencode-api`, `../axiom-bim-p17-api` | `src/axiom/api/edits.py`, one `include_router` line in `api/app.py`, `tests/test_api_edits.py` | now (disjoint from O1) |
-| O3 copilot tools | OpenCode | `agent/p17-opencode-copilot` | `src/axiom/copilot/**`, `tests/copilot/**` | after O2 |
-| O4 edit panel UI | OpenCode | `agent/p17-opencode-panel` | `apps/web/src/edits/**`, element view hook-in | after O1 + O2 |
+| O1 web helpers | Codex | merged `6341fea` | `apps/web/src/edits/**`, `i18n-ru.ts`, `i18n-kk.ts` | done |
+| O2 API routes | Codex | merged `4de4e98` | `src/axiom/api/edits.py`, one `include_router` line in `api/app.py`, `tests/test_api_edits.py` | done |
+| O3 copilot tools | Codex | merged `da2e500` | `src/axiom/copilot/**`, `tests/copilot/**` | done |
+| O4 edit panel UI | Claude | `813a75d` | `apps/web/src/edits/**`, element view hook-in | done |
 | e2e, review, integration | Claude (lead) | main | Playwright journey, merges | after O4 |
 | docs | Claude (lead) | main | `docs/p17/**`, `docs/DECISIONS.md`, `prompts/**` | |
 
@@ -205,6 +205,19 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 5. **Agent cannot apply.** The copilot tool list has no approve/apply/undo; an API test shows a
    copilot-proposed action still needs approve with the digest.
 
+### Gate evidence (2026-11-20, private main)
+
+| # | Evidence |
+|---|---|
+| 1 | `tests/test_edits_service.py`: `test_newer_revision_makes_proposal_stale`, `test_approved_proposal_goes_stale_before_apply`, `test_stale_value_is_rejected_without_a_row`, `test_approval_binds_digest_and_apply_needs_approval`, concurrent/double apply; `tests/test_api_edits.py::test_new_revision_makes_approved_edit_stale` (409) |
+| 2 | `test_apply_writes_new_revision_and_keeps_source`, `test_undo_restores_values_as_new_revision`: stored-file hashes unchanged |
+| 3 | same two tests: every non-target element snapshot equals the base |
+| 4 | same two tests: base/result revision, audit run, comparison, digest, approval time, `undo_of`; undo restores REI90 |
+| 5 | `tests/copilot/test_edit_tools.py::test_only_preview_and_propose_are_exposed_as_edit_tools`, `test_propose_edit_requires_human_approval_with_its_digest` |
+| UI | `apps/web/e2e/edits.spec.ts`: propose → approve → apply → revision 2 link → undo → approve → apply → revision 3 has REI90 |
+
+Runs: `uv run pytest -q` 552 passed, 1 xfailed; Playwright 8/8; web unit tests 30/30; ruff clean.
+
 ## Open (owner)
 
 - IFC4 only. IFC2X3 support needs fixtures and a round-trip test before it is enabled.
@@ -214,3 +227,8 @@ Amendment 2026-11-19 (lead): Codex stopped (token budget). Its §4 work is split
 (§5). Apply now guards the expected head inside the revision-insert transaction (`after_seq`, backed by
 `UNIQUE(model_id, seq)`), and every action state transition is conditional, after a Codex probe showed a
 stale apply could land as a third revision. Regression: `tests/test_edits_service.py` concurrent/double apply.
+
+Amendment 2026-11-20 (lead): Codex returned as the worker and did O1–O3. Claude did O4 and the e2e journey.
+`EditActionOut.state` is a Literal, so the web uses the generated `EditActionOut`/`SetProperty` types. Copilot
+element tools now return the STEP id so `propose_edit` can target an element. Migration 0016 (Codex) names
+the two revisions UNIQUE constraints distinctly; they shared one name, which made the migration test flaky.

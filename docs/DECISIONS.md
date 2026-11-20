@@ -462,3 +462,10 @@ Privacy: model egress is off unless `AXIOM_COPILOT_EGRESS` is on, and each copil
 Reason: answers must be traceable to a reviewed mapping, and project data should leave the machine only when the server and the user both say so.
 Cost: copilot questions about raw property values outside the pack can no longer be answered; eval cases that relied on removed fields re-route to `typed_query`.
 Open: ru/kk labels in the synthetic pack need review by a native-speaking engineer; real project packs need an owner-approved source.
+
+## D-56 · P17 controlled IFC edits (2026-11-20)
+Decision: an edit is a stored action: propose (preview against the model head) → approve (bound to the preview digest) → apply (new header-stamped file, ingested as a new revision, audited with the base revision's options, compared with the base) → undo (a new proposal restoring the undone action's base file). Stored source files are never modified. Apply guards the expected head inside the revision insert (`after_seq` + `UNIQUE(model_id, seq)`); every state transition is conditional. Operations: set a property value (string/number) or a classification reference, IFC4 only. The copilot may only `preview_edit` and `propose_edit` (`proposed_by="copilot"`); there is no approve/apply/undo tool. Contract: docs/p17/contract.md.
+Reason: model changes must be reviewable, reversible and traceable to the person who approved them.
+Cost: an edit always makes a full new revision and audit; IFC2X3 and boolean/enum values are out of scope.
+Open: ru/kk edit-panel strings need native-speaker review.
+
