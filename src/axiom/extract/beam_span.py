@@ -89,6 +89,8 @@ def _axis_points(rep: ifcopenshell.entity_instance) -> tuple[np.ndarray, np.ndar
     items, transform = rep.Items, np.eye(4)
     if len(items) == 1 and items[0].is_a("IfcMappedItem"):  # Revit IFC4 wraps the Axis in a type map
         transform = placement.get_mappeditem_transformation(items[0])
+        if transform is None:  # ifcopenshell maps 3D targets only
+            raise _Unavailable("the Axis mapping target is not 3D")
         items = items[0].MappingSource.MappedRepresentation.Items
     if len(items) != 1:
         raise _Unavailable("the Axis is not a single two-point polyline")

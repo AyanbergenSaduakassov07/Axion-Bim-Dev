@@ -201,3 +201,32 @@ def test_brep_only_beam_names_the_body_kind(beam_model: tuple) -> None:
     span = extract_beam_span(model, beam)
 
     assert isinstance(span, SpanUnavailable) and "Brep" in span.reason
+
+
+def test_mapped_axis_with_a_2d_target_is_unavailable_not_a_crash(beam_model: tuple) -> None:
+    model, beam = beam_model
+    ctx = model.by_type("IfcGeometricRepresentationContext", include_subtypes=False)[0]
+    line = model.create_entity(
+        "IfcPolyline", [model.create_entity("IfcCartesianPoint", p) for p in ((0.0, 0.0), (6.0, 0.0))]
+    )
+    source = model.create_entity(
+        "IfcRepresentationMap",
+        model.create_entity("IfcAxis2Placement2D", model.create_entity("IfcCartesianPoint", (0.0, 0.0))),
+        model.create_entity("IfcShapeRepresentation", ctx, "Axis", "Curve2D", [line]),
+    )
+    target = model.create_entity(
+        "IfcCartesianTransformationOperator2D",
+        None,
+        None,
+        model.create_entity("IfcCartesianPoint", (0.0, 0.0)),
+    )
+    axis = model.create_entity(
+        "IfcShapeRepresentation",
+        ctx,
+        "Axis",
+        "MappedRepresentation",
+        [model.create_entity("IfcMappedItem", source, target)],
+    )
+    beam.Representation.Representations = (axis,)
+
+    assert isinstance(extract_beam_span(model, beam), SpanUnavailable)

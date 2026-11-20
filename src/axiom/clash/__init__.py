@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from math import isclose
@@ -33,6 +34,7 @@ class Clearance:
 
 Engine = Callable[[ifcopenshell.file, ifcopenshell.file, float], list[Clash]]
 MAX_CLEARANCE_M = 0.5
+log = logging.getLogger(__name__)
 
 
 def _meshes(model: ifcopenshell.file) -> Iterator[tuple[ifcopenshell.entity_instance, triangulation_element]]:
@@ -51,8 +53,17 @@ def _meshes(model: ifcopenshell.file) -> Iterator[tuple[ifcopenshell.entity_inst
             ),
             None,
         )
-        if body is not None:
-            yield element, kernel.create_shape(element, repr=body)
+        if body is None:
+            continue
+        try:
+            shape = kernel.create_shape(element, repr=body)
+        except (
+            RuntimeError
+        ) as e:  # one bad shape (real exports: curve-only GeometricSet) must not sink the run
+            # shortcut: skipped elements are logged, not stored on the run; surface a count if users need it
+            log.warning("clash: skipped %s %s: %s", element.is_a(), element.GlobalId, str(e)[:200])
+            continue
+        yield element, shape
 
 
 def _check_tolerance(tolerance_m: float) -> None:
