@@ -1,0 +1,302 @@
+"""Seed the running demo API with real public IFC projects and probe every capability.
+
+uv run python scripts/real_models_demo.py MODELS_DIR OUT_JSON   (API at 127.0.0.1:8000, auth off)
+Models and sources: benchmarks/RESULTS-enterprise.md. IFC files are never committed.
+Never aborts on a failure: every step is recorded as ok / fail with the response body.
+"""
+
+import json
+import sys
+import time
+import traceback
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+API = "http://127.0.0.1:8000/api/v1"
+M = Path(sys.argv[1]).expanduser()
+OUT = Path(sys.argv[2])
+IDS = Path("examples/ids/structural-basic.ids")
+LOG: list[dict] = []
+
+PROJECTS = {
+    "Schependomlaan, Nijmegen (real housing project, 4D + subcontractors)": {
+        "Design model (Synchro 4D, weekly as-planned)": [
+            "Sch_Week26.ifc",
+            "Sch_Week30.ifc",
+            "Sch_Week37.ifc",
+        ],
+        "Steel (BERNTS)": ["Sch_BERNTS_Steel.ifc"],
+        "Structural (V&L)": ["Sch_VL_Structural.ifc"],
+        "Utilities (HB)": ["Sch_HB_Utilities.ifc"],
+        "Precast high-rise (WILLEMSEN)": ["Sch_WILLEMSEN_Highrise.ifc"],
+        "Floor slabs (GEELEN)": ["Sch_GEELEN_Slab_V1.ifc", "Sch_GEELEN_Slab_V3.ifc"],
+    },
+    "Medical-Dental Clinic (US Army ERDC, multi-discipline)": {
+        "Architecture": ["../Clinic_Architectural.ifc", "../Clinic_Architectural_revB.ifc"],
+        "Structure": ["../Clinic_Structural.ifc"],
+        "HVAC": ["../Clinic_HVAC.ifc"],
+    },
+    "Autodesk Revit sample projects (IFC export)": {
+        "Advanced Sample Project": ["Revit_AdvancedProject.ifc"],
+        "Basic Sample House": ["Revit_BasicHouse.ifc"],
+    },
+    "buildingSMART Revit office (fire-rating revision)": {
+        "Architecture": ["../Ifc4_Revit_ARC.ifc", "../Ifc4_Revit_ARC_FireRatingAdded.ifc"],
+        "Structure": ["../Ifc4_Revit_STR.ifc"],
+    },
+    "European real buildings": {
+        "Vienna permit building (TU Wien)": ["TUWien_Vienna_RealWorld.ifc"],
+        "KIT Institute (Karlsruhe)": ["KIT_Institute_Var2.ifc"],
+        "Esplanades (architecture v18)": ["Esplanades_AR_v18.ifc"],
+        "Schependomlaan design model": ["../IFC_Schependomlaan.ifc"],
+    },
+    "Chesapeake Bay Bridge-Tunnel (IFC4x3, 28 km)": {
+        "Bridge-tunnel": ["../chesapeake_bay_bridge_tunnel_4x3.ifc"],
+    },
+}
+
+
+def call(method, path, body=None, *, files=None, fields=None, raw=False, timeout=900):
+    data, headers = None, {}
+    if files:
+        b = "----axiomdemo7"
+        parts = b""
+        for k, v in (fields or {}).items():
+            parts += f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+        name, blob = files
+        parts += (
+            (
+                f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                "Content-Type: application/octet-stream\r\n\r\n"
+            ).encode()
+            + blob
+            + f"\r\n--{b}--\r\n".encode()
+        )
+        data, headers["content-type"] = parts, f"multipart/form-data; boundary={b}"
+    elif body is not None:
+        data, headers["content-type"] = json.dumps(body).encode(), "application/json"
+    req = urllib.request.Request(API + path, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        blob = r.read()
+        return blob if raw else json.loads(blob or b"null")
+
+
+def step(scope, name, fn):
+    t0 = time.perf_counter()
+    try:
+        out = fn()
+        LOG.append({"scope": scope, "step": name, "ok": True, "s": round(time.perf_counter() - t0, 2)})
+        return out
+    except urllib.error.HTTPError as e:
+        err = f"HTTP {e.code}: {e.read()[:600].decode(errors='replace')}"
+    except Exception as e:  # noqa: BLE001 - probe records every failure
+        err = f"{type(e).__name__}: {e}\n{traceback.format_exc()[-800:]}"
+    LOG.append(
+        {"scope": scope, "step": name, "ok": False, "s": round(time.perf_counter() - t0, 2), "error": err}
+    )
+    print(f"FAIL {scope} :: {name} :: {err[:300]}", flush=True)
+    return None
+
+
+def wait(job_id, limit_s=1800):
+    t0 = time.time()
+    while time.time() - t0 < limit_s:
+        job = call("GET", f"/jobs/{job_id}")
+        if job["status"] in ("done", "error", "failed"):
+            if job["status"] != "done":
+                raise RuntimeError(f"job {job_id} {job['status']}: {json.dumps(job)[:600]}")
+            return job
+        time.sleep(1)
+    raise TimeoutError(f"job {job_id} > {limit_s}s")
+
+
+def probe_revision(scope, pid, rev_id, audit_id):
+    step(scope, "revision", lambda: call("GET", f"/revisions/{rev_id}"))
+    step(scope, "spatial tree", lambda: call("GET", f"/revisions/{rev_id}/tree"))
+    els = step(scope, "elements page", lambda: call("GET", f"/revisions/{rev_id}/elements?limit=50"))
+    if els and els["items"]:
+        gid = els["items"][0]["global_id"]
+        step(scope, "element detail", lambda: call("GET", f"/revisions/{rev_id}/elements/{gid}"))
+    step(scope, "element search", lambda: call("GET", f"/revisions/{rev_id}/elements?search=wall&limit=20"))
+    for by in ("class", "storey", "material"):
+        step(
+            scope, f"quantities by {by}", lambda by=by: call("GET", f"/revisions/{rev_id}/quantities?by={by}")
+        )
+    step(scope, "quantities csv", lambda: call("GET", f"/revisions/{rev_id}/quantities?format=csv", raw=True))
+    step(scope, "IFC file download", lambda: len(call("GET", f"/revisions/{rev_id}/file", raw=True)))
+    if audit_id:
+        step(scope, "audit", lambda: call("GET", f"/audits/{audit_id}"))
+        for lang in ("en", "ru", "kk"):
+            step(
+                scope,
+                f"findings {lang}",
+                lambda lang=lang: call("GET", f"/audits/{audit_id}/findings?lang={lang}"),
+            )
+        step(scope, "gate", lambda: call("GET", f"/audits/{audit_id}/gate"))
+        step(scope, "health index", lambda: call("GET", f"/audits/{audit_id}/health-index"))
+        for fmt in ("json", "csv", "html", "bcf", "bcf21"):
+            step(
+                scope,
+                f"report {fmt}",
+                lambda fmt=fmt: len(call("POST", f"/audits/{audit_id}/reports?format={fmt}", raw=True)),
+            )
+        step(
+            scope,
+            "report html ru",
+            lambda: len(call("POST", f"/audits/{audit_id}/reports?format=html&lang=ru", raw=True)),
+        )
+    for term in ("wall", "beam", "column", "slab"):
+        step(
+            scope,
+            f"query count {term}",
+            lambda term=term: call(
+                "POST",
+                f"/projects/{pid}/query",
+                {
+                    "pack": "synthetic-structural@1.0.0",
+                    "revision_id": rev_id,
+                    "term": term,
+                    "aggregate": {"fn": "count", "field": "name"},
+                },
+            ),
+        )
+    beams = step(
+        scope, "list IfcBeam", lambda: call("GET", f"/revisions/{rev_id}/elements?ifc_class=IfcBeam&limit=3")
+    )
+    for b in (beams or {}).get("items", [])[:2]:
+
+        def run(b=b):
+            job = wait(
+                call(
+                    "POST",
+                    f"/revisions/{rev_id}/analysis-runs",
+                    {
+                        "beam_global_id": b["global_id"],
+                        "e_pa": 210e9,
+                        "i_m4": 8.356e-5,
+                        "support_start": "pin",
+                        "support_end": "roller",
+                        "idealization_confirmed": True,
+                        "loads": [{"udl_n_per_m": 10e3, "factor": 1.35}],
+                    },
+                )["job_id"]
+            )
+            run = call("GET", f"/analysis-runs/{job['result']['analysis_run_id']}")
+            return {
+                "beam": b.get("name"),
+                "outcome": run["outcome"],
+                "result": run.get("result_json"),
+                "reason": run.get("reason") or run.get("detail"),
+            }
+
+        res = step(scope, f"beam check {b.get('name')}", run)
+        if res:
+            LOG[-1]["detail"] = res
+
+
+def main():
+    ids_hash = None
+    for title, models in PROJECTS.items():
+        pid = step(
+            title, "create project", lambda title=title: call("POST", "/projects", {"name": title})["id"]
+        )
+        if pid is None:
+            continue
+        step(
+            title,
+            "add IDS to library",
+            lambda pid=pid: call(
+                "POST",
+                f"/projects/{pid}/ids",
+                files=(IDS.name, IDS.read_bytes()),
+                fields={"name": "Structural basic"},
+            ),
+        )
+        if ids_hash is None:
+            up = step(title, "upload IDS", lambda: call("POST", "/ids", files=(IDS.name, IDS.read_bytes())))
+            ids_hash = (up or {}).get("ids_hash") or (up or {}).get("sha256") or (up or {}).get("hash")
+        for mname, files in models.items():
+            scope = f"{title} / {mname}"
+            mid = step(
+                scope,
+                "create model",
+                lambda mname=mname, pid=pid: call("POST", f"/projects/{pid}/models", {"name": mname})["id"],
+            )
+            if mid is None:
+                continue
+            for f in files:
+                path = (M / f).resolve()
+                fields = {"geometry": "true"} | ({"ids_hash": ids_hash} if ids_hash else {})
+                job = step(
+                    f"{scope} / {path.name}",
+                    "upload + ingest + audit + compare",
+                    lambda path=path, mid=mid, fields=fields: wait(
+                        call(
+                            "POST",
+                            f"/models/{mid}/revisions",
+                            files=(path.name, path.read_bytes()),
+                            fields=fields,
+                        )["job_id"]
+                    ),
+                )
+                if job:
+                    r = job["result"]
+                    LOG[-1]["detail"] = {"size_mb": round(path.stat().st_size / 1e6, 1), **r}
+                    probe_revision(f"{scope} / {path.name}", pid, r["revision_id"], r.get("audit_run_id"))
+                    if r.get("comparison_id"):
+                        cid = r["comparison_id"]
+                        step(
+                            scope,
+                            "comparison changes",
+                            lambda cid=cid: call("GET", f"/comparisons/{cid}/changes"),
+                        )
+                        step(
+                            scope,
+                            "comparison events",
+                            lambda cid=cid: call("GET", f"/comparisons/{cid}/events"),
+                        )
+            step(scope, "issues", lambda mid=mid: call("GET", f"/models/{mid}/issues"))
+        step(title, "dashboard", lambda pid=pid: call("GET", f"/projects/{pid}/dashboard"))
+        step(title, "coordination", lambda pid=pid: call("GET", f"/projects/{pid}/coordination"))
+        if len(models) > 1:
+
+            def clash(pid=pid):
+                job = wait(call("POST", f"/projects/{pid}/clash-runs", {"tolerance_m": 0.01})["job_id"], 3600)
+                run = call(
+                    "GET", f"/clash-runs/{job['result'].get('clash_run_id') or job['result'].get('run_id')}"
+                )
+                return run
+
+            run = step(title, "clash run (hard)", clash)
+            if run:
+                LOG[-1]["detail"] = {
+                    k: run.get(k) for k in ("status", "result_count", "summary", "engine", "pairs")
+                }
+                step(
+                    title,
+                    "clash results",
+                    lambda run=run: call("GET", f"/clash-runs/{run['id']}/results?limit=50"),
+                )
+                step(
+                    title,
+                    "clash BCF",
+                    lambda run=run: len(call("GET", f"/clash-runs/{run['id']}/bcf", raw=True)),
+                )
+        step(
+            title,
+            "copilot (egress off)",
+            lambda pid=pid: call(
+                "POST",
+                "/copilot/query",
+                {"project_id": pid, "question": "How many walls fail checks?", "consent": False},
+            ),
+        )
+        OUT.write_text(json.dumps(LOG, indent=1))
+    OUT.write_text(json.dumps(LOG, indent=1))
+    fails = [x for x in LOG if not x["ok"]]
+    print(f"DONE steps={len(LOG)} fails={len(fails)}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

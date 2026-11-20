@@ -4,6 +4,7 @@ import * as FRAGS from "@thatopen/fragments";
 import * as THREE from "three";
 import { getCached, putCached } from "./cache";
 import { authFetch } from "../api/client";
+import { wheelIntent } from "./trackpad";
 
 export type FocusResult = "ok" | "no_geometry" | "not_found";
 export type LoadStats = { ms: number; cached: boolean; bytes: number };
@@ -30,6 +31,11 @@ const FOCUS_COLOR = "#ffb300";
 const NEAR_FAR_RATIO = 1e5; // keeps depth precision without z-fighting on building-scale models
 const FIT_PADDING = 1.5; // single-element boxes frame too tightly without it
 const DEG = Math.PI / 180;
+// camera-controls ACTION values; it is ThatOpen's dependency, not ours
+const ACTION_TRUCK = 0b10;
+const ACTION_DOLLY = 0b10000;
+const PINCH_GAIN = 1.5; // a full pinch then walks about one room depth, not through the building
+const ROOM_PIVOT_M = 1; // infinity dolly pushes the pivot ahead once closer than this, so you walk into rooms
 
 const material = (color: string): FRAGS.MaterialDefinition => ({
   color: new THREE.Color(color),
@@ -54,8 +60,38 @@ function createWorld(el: HTMLElement) {
     fragments.core.update().catch(() => {});
   };
   world.camera.controls.addEventListener("update", onCameraUpdate);
-  world.camera.controls.dollyToCursor = true; // trackpad scroll zooms toward what is under the pointer
-  return { components, world, fragments, onCameraUpdate };
+  world.camera.controls.dollyToCursor = true; // wheel and pinch move toward what is under the pointer
+  const offWheel = trackpadNavigation(world.renderer.three.domElement, world.camera.controls);
+  return { components, world, fragments, onCameraUpdate, offWheel };
+}
+
+type Controls = OBC.OrthoPerspectiveCamera["controls"];
+
+/** Pinch walks toward the cursor, two-finger scroll pans, a mouse wheel dollies. Returns a remover. */
+function trackpadNavigation(dom: HTMLElement, controls: Controls): () => void {
+  controls.infinityDolly = true;
+  controls.minDistance = ROOM_PIVOT_M;
+  const relayed = new WeakSet<Event>();
+  const onWheel = (e: WheelEvent) => {
+    if (relayed.has(e)) return;
+    const intent = wheelIntent(e as WheelEvent & { wheelDeltaY?: number });
+    controls.mouseButtons.wheel = intent === "pan" ? ACTION_TRUCK : ACTION_DOLLY;
+    if (intent !== "pinch") return;
+    // camera-controls turns ctrl+wheel into a lens zoom that never moves the camera; relay it as a dolly
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const walk = new WheelEvent("wheel", {
+      deltaY: e.deltaY * PINCH_GAIN,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      bubbles: true,
+      cancelable: true,
+    });
+    relayed.add(walk);
+    dom.dispatchEvent(walk);
+  };
+  dom.addEventListener("wheel", onWheel, { capture: true, passive: false });
+  return () => dom.removeEventListener("wheel", onWheel, { capture: true });
 }
 
 function convert(bytes: ArrayBuffer, onProgress?: (p: number) => void): Promise<Uint8Array> {
@@ -78,7 +114,7 @@ async function fetchBytes(url: string): Promise<ArrayBuffer> {
 }
 
 export function createViewer(el: HTMLElement): Viewer {
-  const { components, world, fragments, onCameraUpdate } = createWorld(el);
+  const { components, world, fragments, onCameraUpdate, offWheel } = createWorld(el);
   let disposed = false;
   let model: FRAGS.FragmentsModel | null = null;
   let painted = new Map<number, string>(); // localId → highlight colour, so focus can restore it
@@ -239,6 +275,7 @@ export function createViewer(el: HTMLElement): Viewer {
       if (disposed) return;
       disposed = true;
       canvas.removeEventListener("click", onClick);
+      offWheel();
       world.camera.controls.removeEventListener("update", onCameraUpdate);
       listeners.clear();
       if (import.meta.env.DEV) delete (window as unknown as Record<string, unknown>).__axiomViewer;

@@ -65,3 +65,17 @@
 - **Visual:** Terminal showing `axiom compare` CLI output, then repo URL.
 - **Voiceover:**
   > "Axiom runs locally via Python, CLI, or Docker Compose. Fast, deterministic, and open source under the MIT license. Check it out on GitHub."
+
+## Optional extended cut: real enterprise models (about 2 min)
+
+Server: `demo/real` (see README → Demo). Projects come from [RESULTS-enterprise](../benchmarks/RESULTS-enterprise.md).
+
+1. **Projects page:** six real projects: Schependomlaan, ERDC Clinic, Revit samples, buildingSMART office,
+   European buildings, Chesapeake. *"Twenty-three real exports from five authoring tools, all audited."*
+2. **Schependomlaan → Design model → week 37 → 3D:** pinch to walk into the building, two-finger scroll to pan.
+   Click a finding to focus its element.
+3. **Coordination → clash run:** 12,242 hits in 112 s. Be honest: *"71% is the design model clashing with its own
+   subcontractor models. Clash triage is the next stage (P20)."*
+4. **Clinic → Structure → beam check:** a real beam's span comes from the IFC Axis; the result says "Not for design".
+5. **Quality → gate:** `rejected` because of exporter schema findings. *"The gate is strict on purpose; calibrating
+   it per stage is an owner decision in P20."*
