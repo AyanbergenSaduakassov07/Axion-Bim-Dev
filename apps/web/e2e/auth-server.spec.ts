@@ -1,11 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { AUTH_DB_URL } from "../playwright.config";
 
 // Runs against the real auth-on server (playwright project "auth-on", seed: scripts/e2e_auth_seed.py).
-type Seed = { project_id: number; owner: string; viewer: string; outsider: string; revoked: string };
-const seed = (): Seed =>
-  JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../.e2e-auth/data/tokens.json"), "utf8")) as Seed;
+type Seed = { project_id: number; midsession_id: number } & Record<"owner" | "viewer" | "outsider" | "revoked" | "midsession", string>;
+const ROOT = path.resolve(import.meta.dirname, "../../..");
+const seed = (): Seed => JSON.parse(readFileSync(path.join(ROOT, ".e2e-auth/data/tokens.json"), "utf8")) as Seed;
 
 async function signIn(page: Page, token: string) {
   await page.goto("/");
@@ -35,6 +37,18 @@ test("P18b: a viewer reads the project but may not start a clash run", async ({ 
   await page.goto(`/projects/${project_id}`);
   await page.getByRole("button", { name: "Run clash check" }).click();
   await expect(page.getByRole("alert")).toHaveText("Your role in this project does not allow this.");
+});
+
+test("P18b: revoking the token of a signed-in session returns it to sign-in", async ({ page }) => {
+  const { midsession, midsession_id } = seed();
+  await signIn(page, midsession);
+  await expect(page.getByRole("link", { name: "Auth Tower" })).toBeVisible();
+  execFileSync("uv", ["run", "axiom", "user", "revoke", String(midsession_id)], {
+    cwd: ROOT,
+    env: { ...process.env, AXIOM_DATA_DIR: ".e2e-auth/data", AXIOM_DB_URL: AUTH_DB_URL },
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
 test("P18b: an outsider gets not-found for the project", async ({ page }) => {
