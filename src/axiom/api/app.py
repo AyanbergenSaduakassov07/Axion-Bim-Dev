@@ -10,17 +10,18 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from axiom import __version__
 from axiom.api.edits import router as edits_router
 from axiom.api.routes import router
-from axiom.config import Settings, load_settings
+from axiom.config import DEFAULT_HOSTS, Settings, load_settings
 from axiom.edit.writer import PreconditionError, UnsupportedEdit
 from axiom.jobs import Runner
 from axiom.query import QueryError, QueryRefused
 from axiom.repo.db import get_engine, migrate
-from axiom.services import jobs
+from axiom.services import auth, jobs
 from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
 from axiom.services.edits import EditConflict
 from axiom.services.uploads import TooLargeError
@@ -36,6 +37,8 @@ def create_app(
     run_jobs: bool = True,
 ) -> FastAPI:
     settings = settings or load_settings()
+    if not settings.auth and set(settings.allowed_hosts).difference(DEFAULT_HOSTS):
+        raise ValueError("AXIOM_AUTH must be enabled for non-loopback AXIOM_ALLOWED_HOSTS")
     engine = get_engine(settings.db_url)
     runner = Runner(engine, settings, kinds)
 
@@ -47,7 +50,8 @@ def create_app(
         yield
         runner.stop()
 
-    app = FastAPI(title="Axiom BIM", version=__version__, lifespan=lifespan)
+    docs_settings = {"redoc_url": None, "swagger_ui_oauth2_redirect_url": None} if settings.auth else {}
+    app = FastAPI(title="Axiom BIM", version=__version__, lifespan=lifespan, **docs_settings)
     app.state.engine, app.state.settings, app.state.kinds = engine, settings, kinds
 
     def enqueue(kind: str, payload: dict) -> int:
@@ -58,6 +62,7 @@ def create_app(
     app.state.enqueue, app.state.wake = enqueue, runner.wake
     _install_error_handlers(app)
     _install_origin_guard(app, frozenset(settings.allowed_hosts))
+    _install_audit_log(app)
     app.include_router(router, prefix="/api/v1")
     app.include_router(edits_router, prefix="/api/v1")
     return app
@@ -75,7 +80,7 @@ def _hostname(value: str | None, *, url: bool = False) -> str | None:
 
 
 def _install_origin_guard(app: FastAPI, hosts: frozenset[str]) -> None:
-    """No auth (local-first), so: Host allowlist stops DNS rebinding; Origin check stops cross-site writes."""
+    """The Host allowlist stops DNS rebinding and the Origin check stops cross-site writes."""
 
     @app.middleware("http")
     async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -85,6 +90,29 @@ def _install_origin_guard(app: FastAPI, hosts: frozenset[str]) -> None:
         if request.method not in SAFE_METHODS and origin and _hostname(origin, url=True) not in hosts:
             return _error(403, "cross_origin_write", "cross-origin writes are not allowed")
         return await call_next(request)
+
+
+def _install_audit_log(app: FastAPI) -> None:
+    @app.middleware("http")
+    async def audit(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            if request.method != "GET" or status in {401, 403}:
+                user = getattr(request.state, "user", None)
+                await run_in_threadpool(
+                    auth.record,
+                    app.state.engine,
+                    user_id=user.id if user else None,
+                    method=request.method,
+                    path=request.url.path,
+                    project_id=getattr(request.state, "project_id", None),
+                    status=status,
+                    action=getattr(request.state, "action", None),
+                )
 
 
 def _error(status: int, code: str, message: str, **details: object) -> JSONResponse:
@@ -145,7 +173,11 @@ def _install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def http(_: Request, e: HTTPException) -> JSONResponse:
-        return _error(e.status_code, f"http_{e.status_code}", str(e.detail))
+        code = {401: "unauthenticated", 403: "forbidden"}.get(e.status_code, f"http_{e.status_code}")
+        response = _error(e.status_code, code, str(e.detail))
+        if e.headers:
+            response.headers.update(e.headers)
+        return response
 
     @app.exception_handler(Exception)
     async def internal(_: Request, e: Exception) -> JSONResponse:

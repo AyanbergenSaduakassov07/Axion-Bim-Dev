@@ -15,6 +15,7 @@ from typing import Any
 import anthropic
 from sqlalchemy import Engine
 
+from axiom.auth import Role, User
 from axiom.copilot import agent
 from axiom.copilot.tools import Scope
 from axiom.services import browse
@@ -90,6 +91,8 @@ def query(
     egress: bool,
     consent: bool,
     files_dir: Path | None = None,
+    role: Role = "owner",
+    user: User | None = None,
 ) -> agent.Answer:
     if not egress:
         raise CopilotForbiddenError("model egress disabled on this server")
@@ -100,9 +103,8 @@ def query(
     browse.list_models(engine, project_id)  # LookupError -> 404 for an unknown project
     try:
         with LIMIT.slot():
-            return agent.ask(
-                _client(), Scope(engine, project_id, files_dir=files_dir), question, history=history or ()
-            )
+            scope = Scope(engine, project_id, files_dir, role=role, actor_name=user.name if user else "local")
+            return agent.ask(_client(), scope, question, history=history or ())
     except anthropic.APIError as e:
         log.exception("copilot model call failed")
         raise CopilotUnavailableError("the model service failed; try again later") from e

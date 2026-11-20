@@ -21,12 +21,14 @@ from typing import Any, get_args
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Engine
 
+from axiom.auth import Role, allows
 from axiom.edit import writer
 from axiom.edit.operations import Operation
 from axiom.quantities import GROUPS
 from axiom.query import ReadQuery, execute
 from axiom.query.models import AggregateFn, FilterOp
 from axiom.repo import edits as edit_repo
+from axiom.repo.scope import project_of
 from axiom.services import browse, edits, quantities
 from axiom.vocab import builtin_packs, get_pack
 
@@ -49,6 +51,8 @@ class Scope:
     engine: Engine
     project_id: int
     files_dir: Path | None = None
+    role: Role = "owner"
+    actor_name: str = "copilot"
 
 
 def _schema(props: dict[str, dict]) -> dict:
@@ -92,15 +96,12 @@ _EDIT_TARGET_HINT = "Get step_id and global_id from element_detail or query_elem
 
 def _require_revision(scope: Scope, revision_id: int) -> dict:
     try:
-        rev = browse.revision_summary(scope.engine, revision_id)
-        in_project = any(
-            m["id"] == rev["model_id"] for m in browse.list_models(scope.engine, scope.project_id)
-        )
+        project_id = project_of(scope.engine, "revision", revision_id)
     except LookupError as e:
-        raise ToolError(str(e)) from e
-    if not in_project:
+        raise ToolError(f"revision {revision_id} not found in this project") from e
+    if project_id != scope.project_id:
         raise ToolError(f"revision {revision_id} not found in this project")
-    return rev
+    return browse.revision_summary(scope.engine, revision_id)
 
 
 def _page(items: list, limit: int, offset: int) -> dict:
@@ -339,9 +340,11 @@ def preview_edit(scope: Scope, args: dict) -> dict:
 
 
 def propose_edit(scope: Scope, args: dict) -> dict:
+    if not allows(scope.role, "write"):
+        raise ToolError("proposing an edit requires an editor or owner role")
     files_dir, model_id, op = _edit_target(scope, args)
     try:
-        action = edits.propose(scope.engine, files_dir, model_id, op, proposed_by="copilot")
+        action = edits.propose(scope.engine, files_dir, model_id, op, proposed_by=scope.actor_name)
     except KeyError as e:
         raise ToolError(f"model {model_id} has no revisions") from e
     except OSError as e:

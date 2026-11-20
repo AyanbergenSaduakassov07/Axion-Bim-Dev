@@ -42,6 +42,7 @@ def _approve(client: TestClient, action: dict) -> None:
     )
     assert response.status_code == 200, response.text
     assert response.json()["state"] == "approved"
+    assert response.json()["approved_by"] == "local"
 
 
 def test_propose_edit(client: TestClient, edit_target: tuple[int, dict]) -> None:
@@ -60,13 +61,15 @@ def test_propose_edit(client: TestClient, edit_target: tuple[int, dict]) -> None
         "preview",
         "preview_digest",
         "proposed_by",
+        "approved_by",
         "undo_of",
         "error_code",
         "created_at",
         "approved_at",
         "applied_at",
     }
-    assert action["state"] == "proposed" and action["proposed_by"] == "user"
+    assert action["state"] == "proposed" and action["proposed_by"] == "local"
+    assert action["approved_by"] is None
     assert action["model_id"] == model_id and action["base_revision_id"] == before[0]["id"]
     assert action["preview"] == {
         "step_id": operation["step_id"],
