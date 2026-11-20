@@ -39,6 +39,8 @@ rest, live BCF server (BCF-API).
 | L6 | Coordinates: IFC world coordinates as tessellated by IfcOpenShell (`use-world-coords`), SI metres. Models are clashed together only when the project coordination check `georeferencing` is not `fail`; otherwise the run ends `not_evaluated` with that reason. | Unit conversion is done by the geometry kernel; differing georeferencing would make every result meaningless. |
 | L7 | Tolerance: a pair is a hard clash when penetration depth **> 0.010 m**. Touching or penetration ≤ 10 mm is not a clash. Tolerance is a run parameter (default 0.010, allowed 0–0.5 m). | Common coordination default; recorded so FP/FN numbers have a fixed meaning. |
 | L8 | Engines benchmarked: (A) `ifcopenshell.geom.tree.clash_intersection_many` (LGPL-3.0, already a dependency); (B) axis-aligned bounding-box overlap baseline (own code, numpy). No new dependency. | License-compatible, measurable; (B) shows what a naive engine gets wrong. |
+| L9 | (Added during T4, lead) A clash run compares elements of **different** models only; a project with fewer than two models with a revision ends `not_evaluated`. | Coordination clashes are between disciplines; in-model overlaps belong to the model's own audit. |
+| L10 | (Added during T6, lead) The viewer shows one model at a time, so a clash row links each element into its own model's viewer, focused on it, instead of one view focusing both. | A federated viewer is out of this slice. |
 
 ## 1. R5 data model (task T1)
 
@@ -226,6 +228,18 @@ typecheck/unit/build and Playwright on integrated main, and merges `--no-ff` one
 3. Unauthorized access rejects: every route tested for 401 / 404 / 403 with auth on.
 4. Restore drill and worker-failure drills pass (§3).
 5. Storage/jobs decision D-57 recorded from measured numbers.
+
+## 10. Gate evidence (2026-11-20, lead)
+
+| Gate | Status | Evidence |
+|---|---|---|
+| 1 clash FP/FN per engine | met | `benchmarks/RESULTS-clash.md`: ifcopenshell-tree 0 FP / 0 FN on the labelled corpus at 0.010 m; AABB 2 FP (`diagonal`, `lshape`). 1024-element grid in 0.41 s. |
+| 2 BCF re-import | automated part met | `tests/test_clash_service.py::test_bcf_reimports_with_one_topic_per_clash` (bcf-client: topic per clash, both GUIDs selected, camera). **External-app import: owner gate, pending.** |
+| 3 unauthorized access | met | `tests/test_api_auth.py` enumerates every `/api/v1` route: 401 without token, 404 for outsiders, 403 for too-low roles (clash routes included). Web: `e2e/auth.spec.ts`. |
+| 4 restore + worker drills | met | `tests/test_backup.py` (backup → wipe → restore, tamper rejection, older-DB migration), `tests/test_drills.py` (failed child, orphan recovery); quota `tests/test_quota.py`. |
+| 5 D-57 | met | `docs/DECISIONS.md` D-57 from `benchmarks/RESULTS-workload.md`. |
+
+Integrated main: ruff clean, pytest 605 passed / 1 skipped / 1 xfailed, web typecheck + 30 unit tests + build, Playwright 11/11 (incl. `clash.spec.ts`, `auth.spec.ts`).
 
 ## Open (owner)
 

@@ -469,3 +469,9 @@ Reason: model changes must be reviewable, reversible and traceable to the person
 Cost: an edit always makes a full new revision and audit; IFC2X3 and boolean/enum values are out of scope.
 Open: ru/kk edit-panel strings need native-speaker review.
 
+
+## D-57 · P18 storage and jobs for a small team (2026-11-20)
+Decision: keep SQLite (WAL) and the local job runner (child process per job) for a small team on one server. No shared database server and no distributed queue in this slice.
+Reason: measured in `benchmarks/RESULTS-workload.md` (one writer uploading and queuing full audits, 20 s per row): 0 `database is locked` errors and 0 HTTP errors at 1–16 concurrent readers; read p95 is 2.3 ms at 1 reader, 16.5 ms at 4, 108.9 ms at 8, 307 ms at 16; audits finished with 0 errors in every row (8–9 per 20 s).
+Cost: one machine. Read latency grows past ~8 concurrent readers, and jobs run on that machine only. Backups are the `axiom backup` archive (P18 §3), not database replication.
+Revisit when: p95 reads stay above ~300 ms under real use, more than ~15 people work at once, or jobs must run on more than one machine. Then move to PostgreSQL (`backup` already refuses non-SQLite URLs) and an external queue.
