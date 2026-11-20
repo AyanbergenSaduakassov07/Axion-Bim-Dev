@@ -21,6 +21,7 @@ from axiom.repo.tables import (
     classifications,
     elements,
     material_assocs,
+    models,
     property_values,
     quantities,
     revisions,
@@ -223,3 +224,13 @@ def _element(r: Row, children: dict[str, dict[int, list[Row]]]) -> Element:
 
 def revision_seq(conn: Connection, revision_id: int) -> int:
     return conn.execute(select(revisions.c.seq).where(revisions.c.id == revision_id)).scalar_one()
+
+
+def project_bytes(conn: Connection, project_id: int) -> int:
+    """Stored IFC bytes across every revision of the project's models (P18 quota)."""
+    query = (
+        select(func.coalesce(func.sum(revisions.c.file_size), 0))
+        .select_from(revisions.join(models))
+        .where(models.c.project_id == project_id)
+    )
+    return conn.execute(query).scalar_one()

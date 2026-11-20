@@ -24,7 +24,7 @@ from axiom.repo.db import get_engine, migrate
 from axiom.services import auth, jobs
 from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
 from axiom.services.edits import EditConflict
-from axiom.services.uploads import TooLargeError
+from axiom.services.uploads import QuotaExceededError, TooLargeError
 
 log = logging.getLogger(__name__)
 
@@ -125,6 +125,10 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(LookupError)
     async def not_found(_: Request, e: LookupError) -> JSONResponse:
         return _error(404, "not_found", str(e.args[0]) if e.args else "not found")
+
+    @app.exception_handler(QuotaExceededError)
+    async def quota_exceeded(_: Request, e: QuotaExceededError) -> JSONResponse:
+        return _error(413, "quota_exceeded", str(e))
 
     @app.exception_handler(TooLargeError)
     async def too_large(_: Request, e: TooLargeError) -> JSONResponse:
