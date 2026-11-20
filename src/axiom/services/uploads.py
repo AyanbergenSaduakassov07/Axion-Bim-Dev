@@ -12,6 +12,7 @@ from sqlalchemy import Engine
 
 from axiom.config import Settings
 from axiom.ids import load_ids
+from axiom.repo import revisions
 from axiom.services import browse, jobs
 
 IFC_MAGIC = b"ISO-10303-21;"
@@ -20,6 +21,10 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 class TooLargeError(ValueError):
+    pass
+
+
+class QuotaExceededError(TooLargeError):
     pass
 
 
@@ -35,7 +40,7 @@ def accept_revision(
     kinds: dict[str, str] = jobs.KINDS,
 ) -> int:
     """Validate + store an IFC upload and enqueue the pipeline job. Returns the job id."""
-    browse.require_model(engine, model_id)
+    project_id = browse.get_model(engine, model_id)["project_id"]
     if ids_hash is not None and not (
         SHA256.match(ids_hash) and (settings.files_dir / f"{ids_hash}.ids").exists()
     ):
@@ -44,6 +49,7 @@ def accept_revision(
     try:
         if not _has_step_header(tmp):
             raise ValueError("not an IFC file: missing the ISO-10303-21 header")
+        _check_quota(engine, settings, project_id, tmp.stat().st_size)
         _commit(tmp, settings.files_dir / f"{sha}.ifc")
     finally:
         tmp.unlink(missing_ok=True)
@@ -84,6 +90,15 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
         tmp.unlink(missing_ok=True)
         raise
     return tmp, digest.hexdigest()
+
+
+def _check_quota(engine: Engine, settings: Settings, project_id: int, size: int) -> None:
+    if settings.project_quota_mb <= 0:
+        return
+    with engine.connect() as conn:
+        stored = revisions.project_bytes(conn, project_id)
+    if stored + size > settings.project_quota_mb * 1024 * 1024:
+        raise QuotaExceededError(f"upload would exceed the project's {settings.project_quota_mb} MB quota")
 
 
 def _has_step_header(path: Path) -> bool:
