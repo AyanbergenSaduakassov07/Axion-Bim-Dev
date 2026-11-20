@@ -5,6 +5,7 @@ import { useElement, useFindings, useRevision, useTree } from "../api/queries";
 import { Empty, fmt, Panel, Q, RevisionNav, Severity, Status } from "../ui";
 import { locale, useT } from "../i18n";
 import { useFocus, Viewport, type Viewer } from "../viewer/Viewport";
+import { EditPanel } from "../edits/EditPanel";
 
 export function Explorer() {
   const revisionId = Number(useParams().revisionId);
@@ -52,7 +53,7 @@ export function Explorer() {
         )}
         <aside className="min-h-0 overflow-auto rounded border border-line bg-panel">
           {selected ? (
-            <ElementPanel revisionId={revisionId} globalId={selected} findings={findings.data ?? []} />
+            <ElementPanel revisionId={revisionId} modelId={rev.data?.model_id} globalId={selected} findings={findings.data ?? []} />
           ) : (
             <Empty>{t("Select an element in the tree or the 3D view.")}</Empty>
           )}
@@ -135,7 +136,9 @@ function index(tree: SpatialTree) {
   return { roots, children, byContainer, classes: [...counts].sort((a, b) => a[0].localeCompare(b[0])) };
 }
 
-function ElementPanel({ revisionId, globalId, findings }: { revisionId: number; globalId: string; findings: Finding[] }) {
+function ElementPanel({ revisionId, modelId, globalId, findings }: {
+  revisionId: number; modelId: number | undefined; globalId: string; findings: Finding[];
+}) {
   const q = useElement(revisionId, globalId);
   const mine = findings.filter((f) => f.global_id === globalId);
   const { t } = useT();
@@ -176,6 +179,7 @@ function ElementPanel({ revisionId, globalId, findings }: { revisionId: number; 
           <Panel title={t("Materials")}>
             <Rows rows={el.materials.map((m) => [m.name, m.kind])} />
           </Panel>
+          {modelId != null && <EditPanel el={el} revisionId={revisionId} modelId={modelId} />}
         </div>
       )}
     </Q>

@@ -39,6 +39,19 @@
         "title": "Aggregate",
         "type": "object"
       },
+      "ApproveIn": {
+        "properties": {
+          "preview_digest": {
+            "title": "Preview Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_digest"
+        ],
+        "title": "ApproveIn",
+        "type": "object"
+      },
       "AssigneeLoad": {
         "properties": {
           "active": {
@@ -950,6 +963,189 @@
           "is_default"
         ],
         "title": "DefaultIn",
+        "type": "object"
+      },
+      "EditActionOut": {
+        "properties": {
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "base_revision_id": {
+            "title": "Base Revision Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "integer"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/EditPreviewOut"
+          },
+          "preview_digest": {
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "proposed_by": {
+            "title": "Proposed By",
+            "type": "string"
+          },
+          "result_revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Revision Id"
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "approved",
+              "applied",
+              "rejected",
+              "stale",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "undo_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undo Of"
+          }
+        },
+        "required": [
+          "id",
+          "model_id",
+          "state",
+          "base_revision_id",
+          "result_revision_id",
+          "preview",
+          "preview_digest",
+          "proposed_by",
+          "undo_of",
+          "error_code",
+          "created_at",
+          "approved_at",
+          "applied_at"
+        ],
+        "title": "EditActionOut",
+        "type": "object"
+      },
+      "EditPreviewOut": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step_id",
+          "global_id",
+          "path",
+          "before",
+          "after"
+        ],
+        "title": "EditPreviewOut",
         "type": "object"
       },
       "Element": {
@@ -2875,6 +3071,126 @@
         "title": "RuleLoad",
         "type": "object"
       },
+      "SetClassification": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_identification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Identification"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "identification": {
+            "title": "Identification",
+            "type": "string"
+          },
+          "kind": {
+            "const": "set_classification",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "system": {
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id",
+          "global_id",
+          "kind",
+          "system",
+          "identification",
+          "expected_identification"
+        ],
+        "title": "SetClassification",
+        "type": "object"
+      },
+      "SetProperty": {
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "set_property",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pset": {
+            "title": "Pset",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "step_id",
+          "global_id",
+          "kind",
+          "pset",
+          "name",
+          "value",
+          "expected"
+        ],
+        "title": "SetProperty",
+        "type": "object"
+      },
       "Severity": {
         "enum": [
           "critical",
@@ -3934,6 +4250,211 @@
         "summary": "Copilot Query"
       }
     },
+    "/api/v1/edits/{action_id}": {
+      "get": {
+        "operationId": "get_edit_action_api_v1_edits__action_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "title": "Action Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Edit Action"
+      }
+    },
+    "/api/v1/edits/{action_id}/apply": {
+      "post": {
+        "operationId": "apply_edit_api_v1_edits__action_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "title": "Action Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Edit"
+      }
+    },
+    "/api/v1/edits/{action_id}/approve": {
+      "post": {
+        "operationId": "approve_edit_api_v1_edits__action_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "title": "Action Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Edit"
+      }
+    },
+    "/api/v1/edits/{action_id}/reject": {
+      "post": {
+        "operationId": "reject_edit_api_v1_edits__action_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "title": "Action Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Edit"
+      }
+    },
+    "/api/v1/edits/{action_id}/undo": {
+      "post": {
+        "operationId": "undo_edit_api_v1_edits__action_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "title": "Action Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Edit"
+      }
+    },
     "/api/v1/ids": {
       "post": {
         "operationId": "upload_ids_api_v1_ids_post",
@@ -4048,6 +4569,111 @@
           }
         },
         "summary": "Get Model"
+      }
+    },
+    "/api/v1/models/{model_id}/edits": {
+      "get": {
+        "operationId": "list_edit_actions_api_v1_models__model_id__edits_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EditActionOut"
+                  },
+                  "title": "Response List Edit Actions Api V1 Models  Model Id  Edits Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Edit Actions"
+      },
+      "post": {
+        "operationId": "propose_edit_api_v1_models__model_id__edits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "set_classification": "#/components/schemas/SetClassification",
+                    "set_property": "#/components/schemas/SetProperty"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SetProperty"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetClassification"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose Edit"
       }
     },
     "/api/v1/models/{model_id}/issues": {

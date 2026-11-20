@@ -21,6 +21,7 @@ const INDIRECT = [
   ...["open", "in progress", "disputed", "accepted", "closed", "overdue", "Issue"],
   ...["Severity", "Status", "Category", "Rule", "Class", "Element", "GlobalId", "Message"],
   ...["Change", "Path", "Old", "New"],
+  ...["proposed", "approved", "applied", "rejected", "stale", "failed"],
   ...["Zoom in", "Zoom out", "Fit model", "Tilt up", "Rotate left", "Rotate right", "Tilt down"],
   ...["Pan up", "Pan left", "Pan right", "Pan down", "Orbit", "Pan"],
   "What changed between the last two revisions?",

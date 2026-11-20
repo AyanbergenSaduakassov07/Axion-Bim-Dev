@@ -465,4 +465,6 @@ export const ru: Record<string, string> = {
   "rejected": "отклонено",
   "stale": "устарело",
   "failed": "ошибка",
+  "Propose": "Предложить",
+  "Edits apply to the latest revision only.": "Правки применяются только к последней ревизии.",
 };

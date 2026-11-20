@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { api, postForm, postJson, putJson, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
 import type { CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
+import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
 
@@ -233,3 +234,20 @@ export const useIdsDiff = (projectId: number, head: number | undefined, base: nu
     enabled: head != null && base != null && head !== base,
     staleTime: Infinity, // library files are content-addressed
   });
+
+// P17 edit actions.
+export const useEdits = (modelId: number | undefined) =>
+  useQuery({ queryKey: ["edits", modelId], queryFn: () => api<EditAction[]>(`/models/${modelId}/edits`), enabled: modelId != null });
+
+export function useEditMutations(modelId: number) {
+  const qc = useQueryClient();
+  const refresh = () => Promise.all(["edits", "revisions"].map((k) => qc.invalidateQueries({ queryKey: [k, modelId] })));
+  const step = (path: string, body: unknown = {}) => postJson<EditAction>(path, body);
+  return {
+    propose: useMutation({ mutationFn: (op: SetPropertyOp) => step(`/models/${modelId}/edits`, op), onSuccess: refresh }),
+    approve: useMutation({ mutationFn: (a: EditAction) => step(`/edits/${a.id}/approve`, { preview_digest: a.preview_digest }), onSuccess: refresh }),
+    apply: useMutation({ mutationFn: (a: EditAction) => step(`/edits/${a.id}/apply`), onSuccess: refresh }),
+    reject: useMutation({ mutationFn: (a: EditAction) => step(`/edits/${a.id}/reject`), onSuccess: refresh }),
+    undo: useMutation({ mutationFn: (a: EditAction) => step(`/edits/${a.id}/undo`), onSuccess: refresh }),
+  };
+}

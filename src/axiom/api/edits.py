@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Request
 from pydantic import BaseModel, ConfigDict
@@ -29,7 +29,7 @@ class EditActionOut(BaseModel):
 
     id: int
     model_id: int
-    state: str
+    state: Literal["proposed", "approved", "applied", "rejected", "stale", "failed"]
     base_revision_id: int
     result_revision_id: int | None
     preview: EditPreviewOut

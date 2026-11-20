@@ -218,6 +218,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/edits/{action_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edit Action */
+        get: operations["get_edit_action_api_v1_edits__action_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/edits/{action_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Edit */
+        post: operations["apply_edit_api_v1_edits__action_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/edits/{action_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Edit */
+        post: operations["approve_edit_api_v1_edits__action_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/edits/{action_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Edit */
+        post: operations["reject_edit_api_v1_edits__action_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/edits/{action_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Edit */
+        post: operations["undo_edit_api_v1_edits__action_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ids": {
         parameters: {
             query?: never;
@@ -263,6 +348,24 @@ export interface paths {
         get: operations["get_model_api_v1_models__model_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{model_id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Edit Actions */
+        get: operations["list_edit_actions_api_v1_models__model_id__edits_get"];
+        put?: never;
+        /** Propose Edit */
+        post: operations["propose_edit_api_v1_models__model_id__edits_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -707,6 +810,11 @@ export interface components {
              */
             fn: "count" | "sum" | "min" | "max";
         };
+        /** ApproveIn */
+        ApproveIn: {
+            /** Preview Digest */
+            preview_digest: string;
+        };
         /** AssigneeLoad */
         AssigneeLoad: {
             /** Active */
@@ -1026,6 +1134,53 @@ export interface components {
         DefaultIn: {
             /** Is Default */
             is_default: boolean;
+        };
+        /** EditActionOut */
+        EditActionOut: {
+            /** Applied At */
+            applied_at: string | null;
+            /** Approved At */
+            approved_at: string | null;
+            /** Base Revision Id */
+            base_revision_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Id */
+            id: number;
+            /** Model Id */
+            model_id: number;
+            preview: components["schemas"]["EditPreviewOut"];
+            /** Preview Digest */
+            preview_digest: string;
+            /** Proposed By */
+            proposed_by: string;
+            /** Result Revision Id */
+            result_revision_id: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "proposed" | "approved" | "applied" | "rejected" | "stale" | "failed";
+            /** Undo Of */
+            undo_of: number | null;
+        };
+        /** EditPreviewOut */
+        EditPreviewOut: {
+            /** After */
+            after: string | number | boolean | null;
+            /** Before */
+            before: string | number | boolean | null;
+            /** Global Id */
+            global_id: string;
+            /** Path */
+            path: string;
+            /** Step Id */
+            step_id: number;
         };
         /** Element */
         Element: {
@@ -1615,6 +1770,46 @@ export interface components {
             /** Rule Id */
             rule_id: string;
         };
+        /** SetClassification */
+        SetClassification: {
+            /** Expected Identification */
+            expected_identification: string | null;
+            /** Global Id */
+            global_id: string;
+            /** Identification */
+            identification: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_classification";
+            /** Name */
+            name?: string | null;
+            /** Step Id */
+            step_id: number;
+            /** System */
+            system: string;
+        };
+        /** SetProperty */
+        SetProperty: {
+            /** Expected */
+            expected: string | number | null;
+            /** Global Id */
+            global_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_property";
+            /** Name */
+            name: string;
+            /** Pset */
+            pset: string;
+            /** Step Id */
+            step_id: number;
+            /** Value */
+            value: string | number;
+        };
         /**
          * Severity
          * @enum {string}
@@ -2175,6 +2370,165 @@ export interface operations {
             };
         };
     };
+    get_edit_action_api_v1_edits__action_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_edit_api_v1_edits__action_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_edit_api_v1_edits__action_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_edit_api_v1_edits__action_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_edit_api_v1_edits__action_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_ids_api_v1_ids_post: {
         parameters: {
             query?: never;
@@ -2257,6 +2611,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_edit_actions_api_v1_models__model_id__edits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditActionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_edit_api_v1_models__model_id__edits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProperty"] | components["schemas"]["SetClassification"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditActionOut"];
                 };
             };
             /** @description Validation Error */

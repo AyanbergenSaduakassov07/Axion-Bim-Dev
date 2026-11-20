@@ -438,4 +438,6 @@ export const kk: Record<string, string> = {
   "rejected": "қабылданбады",
   "stale": "ескірген",
   "failed": "қате",
+  "Propose": "Ұсыну",
+  "Edits apply to the latest revision only.": "Түзетулер тек соңғы ревизияға қолданылады.",
 };
