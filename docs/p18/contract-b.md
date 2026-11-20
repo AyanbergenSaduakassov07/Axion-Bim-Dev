@@ -23,10 +23,10 @@ benchmark changes, tolerance presets.
 ## C1 — clearance clashes, backend (Codex, `agent/p18b-codex-clearance`)
 
 Owned files: `src/axiom/clash/__init__.py`, `src/axiom/services/clash.py`, `src/axiom/api/clash.py`,
-`src/axiom/repo/clash.py`, `src/axiom/report/bcf.py` (clash part only),
+`src/axiom/repo/clash.py`, `src/axiom/repo/tables.py` (clash tables, granted during review), `src/axiom/report/bcf.py` (clash part only),
 new `src/axiom/repo/migrations/versions/0019_clash_clearance.py`, `src/axiom/jobs/*` only if the job
 payload needs it, `tests/test_clash.py`, `tests/test_clash_service.py`, `tests/fixtures/clash_factory.py`,
-`tests/fixtures/expected/clash.yaml`, generated `openapi.json` and `apps/web/src/api/schema.d.ts`.
+`tests/fixtures/clash_labels.yaml` (labels live here; `expected/` is the audit-fixture glob), generated `openapi.json` and `apps/web/src/api/schema.d.ts`.
 
 - Kernel: `Clearance(a: str, b: str, distance_m: float, point: tuple[float, float, float])` (frozen,
   `(a, b)` sorted, one entry per pair, smallest distance kept) and
@@ -55,7 +55,7 @@ payload needs it, `tests/test_clash.py`, `tests/test_clash_service.py`, `tests/f
 ## C2 — auth-on browser test (Claude, `agent/p18b-claude-auth-e2e`)
 
 Owned files: `apps/web/playwright.config.ts`, new `apps/web/e2e/auth-server.spec.ts`, new
-`scripts/e2e_auth_seed.py`. `apps/web/e2e/auth.spec.ts` keeps its mocked cases.
+`scripts/e2e_auth_seed.py`, `.gitignore` (`.e2e-auth/`). `apps/web/e2e/auth.spec.ts` keeps its mocked cases.
 
 - Seed script: fresh data dir, one project, users `owner`/`viewer`/`outsider` with tokens written to
   `<dir>/tokens.json` (gitignored dir), viewer added with role `viewer`.
@@ -75,6 +75,19 @@ C1 and C2 run in parallel (disjoint files). Lead reviews C1 read-only, merges C1
 `--no-ff`, then implements C3 on main's next branch. Gate: ruff check + format --check, pytest, web
 typecheck + unit tests + build, Playwright (all specs, both servers).
 
+## Gate evidence (2026-11-21, lead)
+
+| Item | Evidence |
+|---|---|
+| C1 | `cc77b4a` (Codex; lead fixes: columns in `repo/tables.py`, distances in `clash_labels.yaml`). `tests/test_clash.py::test_clearance_known_answers` at 20/30/50/500 mm in m and mm models; measured `lshape` 0.490 m, `diagonal` 0.1687 m. Reviewed by lead. |
+| C2 | `a82667a` + `bf801ab` (Codex review fixes: AXIOM_DB_URL/AXIOM_AUTH pinned per server and in the seed, token file moved to repo-root `.e2e-auth/` outside the Vite root, mid-session revoke test). Seed run with a decoy inherited `AXIOM_DB_URL` left the decoy untouched. |
+| C3 | `8f30fd9` + `d63cd32` (Codex review fixes: clearance requests omit the hidden hard tolerance, fractional-mm clearance input and gap display). `e2e/clash.spec.ts` runs a 50 mm clearance check: 6 rows, gap cells 1.0 and 30.0 mm plus four at 0.0, "Gap, mm" header, run label "Clearance 50 mm", then "Depth, mm" on the older hard run. |
+| Integrated main | ruff clean, pytest 623 passed / 1 skipped / 1 xfailed, web typecheck + 30 unit tests + build, Playwright 16/16 (auth-off 11, auth-on 5 against a real `AXIOM_AUTH=on` server). |
+
+Note: the pre-existing auth-off e2e data dir `apps/web/.e2e/` sits inside the Vite root (synthetic data, auth off); move it out if real data ever goes there.
+
 ## Open (owner)
+
+- Native ru/kk review of the 7 new clearance strings (last entries of `apps/web/src/i18n-ru.ts` / `i18n-kk.ts`).
 
 - Override L11–L13 (e.g. clearance should exclude hard clashes).
