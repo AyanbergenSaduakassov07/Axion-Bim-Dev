@@ -26,6 +26,7 @@ class Label:
     pair: tuple[str, str]
     unit: str
     clash: bool
+    distance_m: float
 
 
 def load_labels() -> dict[str, Label]:
@@ -33,7 +34,7 @@ def load_labels() -> dict[str, Label]:
     result = {}
     for case, label in labels.items():
         first, second = sorted(stable_guid(f"clash-{name}") for name in label["elements"])
-        result[case] = Label((first, second), label["unit"], label["clash"])
+        result[case] = Label((first, second), label["unit"], label["clash"], label["distance_m"])
     return result
 
 
@@ -101,6 +102,8 @@ def _structure() -> ifcopenshell.file:
     block = _rectangle(model, 0.22, 0.22)
     _extrude(model, body, "IfcColumn", "structure-lshape", block, origin=(20.3, 0.3, 0.0), depth=0.6)
     _extrude(model, body, "IfcBeam", "structure-diagonal", block, origin=(24.3, -0.3, 0.0), depth=0.6)
+    for x, case in ((28.0, "near"), (32.0, "far")):
+        _extrude(model, body, "IfcSlab", f"structure-{case}", section, origin=(x, 0.0, 0.0), depth=0.6)
     return model
 
 
@@ -155,6 +158,17 @@ def _mep(millimetres: bool = False) -> ifcopenshell.file:
         axis=(diagonal, diagonal, 0.0),
         x_axis=(0.0, 0.0, 1.0),
     )
+    for x, case, gap in ((28.0, "near", 0.030), (32.0, "far", 0.100)):
+        _extrude(
+            model,
+            body,
+            "IfcPipeSegment",
+            f"mep-{case}",
+            circle,
+            origin=(x, 0.3, -gap),
+            axis=(0, 0, -1),
+            depth=0.3,
+        )
     return model
 
 

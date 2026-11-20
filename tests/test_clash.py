@@ -5,6 +5,7 @@ import ifcopenshell.api.context
 import pytest
 from ifcopenshell.util.unit import calculate_unit_scale
 
+from axiom import clash
 from axiom.clash import ENGINES, clash_tree
 from tests.fixtures.clash_factory import build_corpus, build_grid, load_labels
 from tests.fixtures.factory import stable_guid
@@ -24,6 +25,8 @@ def test_tree_has_no_false_positives_or_negatives() -> None:
         "lshape",
         "diagonal",
         "crossmodel_mm",
+        "near",
+        "far",
     }
     expected = {label.pair for label in labels.values() if label.clash}
     for model in (mep, mep_mm):
@@ -31,6 +34,34 @@ def test_tree_has_no_false_positives_or_negatives() -> None:
         actual = {(hit.a, hit.b) for hit in hits}
         assert (actual - expected, expected - actual) == (set(), set())
         assert len(hits) == len(expected)
+
+
+@pytest.mark.parametrize("threshold", [0.020, 0.030, 0.050, 0.5])
+@pytest.mark.parametrize("millimetres", [False, True])
+def test_clearance_known_answers(threshold: float, millimetres: bool) -> None:
+    structure, mep, mep_mm = build_corpus()
+    expected = {
+        label.pair: label.distance_m for label in load_labels().values() if label.distance_m < threshold
+    }
+    hits = clash.clash_clearance(structure, mep_mm if millimetres else mep, threshold)
+    assert [(hit.a, hit.b) for hit in hits] == sorted(expected)
+    for hit in hits:
+        distance = expected[(hit.a, hit.b)]
+        assert hit.distance_m == pytest.approx(distance, abs=0.0005 if distance else 0.0)
+
+
+@pytest.mark.parametrize("threshold", [-0.001, 0, 0.501, float("nan")])
+def test_clearance_rejects_invalid_thresholds(threshold: float) -> None:
+    model = build_grid(1)
+    with pytest.raises(ValueError, match="clearance"):
+        clash.clash_clearance(model, model, threshold)
+
+
+def test_intra_model_clearance_reports_one_pair_and_skips_self() -> None:
+    model = build_grid(1)
+    assert [(hit.a, hit.b, hit.distance_m) for hit in clash.clash_clearance(model, model, 0.05)] == [
+        (*sorted((stable_guid("clash-grid-0-a"), stable_guid("clash-grid-0-b"))), 0.0)
+    ]
 
 
 def test_tree_depth_is_in_metres_for_both_ifc_units() -> None:

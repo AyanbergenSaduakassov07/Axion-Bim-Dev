@@ -188,20 +188,32 @@ def _description(f: dict, audit_id: int) -> str:
 
 
 def clash_to_bcf(project_name: str, run: dict, results: list[dict]) -> bytes:
-    """BCF 3.0, one topic per hard clash (P18 §5). The GUID derives from the element pair, so re-running
-    the check updates the same topics in a BCF tool; the viewpoint selects both elements."""
+    """BCF 3.0, one topic per clash, keyed by mode and element pair."""
     api = APIS["3.0"]
     m = api.mdl
     bcf = api.bcfxml.BcfXml.create_new(project_name=project_name or "Axiom BIM")
     now = XmlDateTime.from_datetime(datetime.datetime.now(datetime.UTC))
+    clearance = run.get("mode") == "clearance"
+    prefix = "clearance" if clearance else "clash"
     for r in results:
-        guid = topic_guid(f"clash:{r['a_global_id']}:{r['b_global_id']}")
+        guid = topic_guid(f"{prefix}:{r['a_global_id']}:{r['b_global_id']}")
+        title = f"{r['a_ifc_class']} × {r['b_ifc_class']}"
+        if clearance:
+            title = f"Clearance: {title}"
+            measurement = (
+                f"Clearance clash, gap {r['distance_m'] * 1000:.6g} mm "
+                f"(clearance {run['clearance_m'] * 1000:.6g} mm)."
+            )
+        else:
+            measurement = (
+                f"Hard clash, depth {r['depth_m'] * 1000:.0f} mm "
+                f"(tolerance {run['tolerance_m'] * 1000:.0f} mm)."
+            )
         topic = m.Topic(
             guid=guid,
-            title=f"{r['a_ifc_class']} × {r['b_ifc_class']}",
+            title=title,
             description=(
-                f"Hard clash, depth {r['depth_m'] * 1000:.0f} mm "
-                f"(tolerance {run['tolerance_m'] * 1000:.0f} mm).\n"
+                f"{measurement}\n"
                 f"{r['a_model']}: {r['a_ifc_class']} {r['a_global_id']}\n"
                 f"{r['b_model']}: {r['b_ifc_class']} {r['b_global_id']}\n"
                 f"Axiom clash run {run['id']} · engine {run['engine']}"

@@ -544,6 +544,17 @@
             "title": "Depth M",
             "type": "number"
           },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -572,6 +583,7 @@
           "b_global_id",
           "b_ifc_class",
           "depth_m",
+          "distance_m",
           "x",
           "y",
           "z"
@@ -612,6 +624,27 @@
       },
       "ClashRunIn": {
         "properties": {
+          "clearance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required in clearance mode, in (0, 0.5] metres.",
+            "title": "Clearance M"
+          },
+          "mode": {
+            "default": "hard",
+            "enum": [
+              "hard",
+              "clearance"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "tolerance_m": {
             "default": 0.01,
             "maximum": 0.5,
@@ -625,6 +658,17 @@
       },
       "ClashRunOut": {
         "properties": {
+          "clearance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clearance M"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -641,6 +685,14 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "hard",
+              "clearance"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "project_id": {
             "title": "Project Id",
@@ -687,6 +739,8 @@
           "project_id",
           "created_at",
           "tolerance_m",
+          "mode",
+          "clearance_m",
           "status",
           "reason",
           "revision_ids",

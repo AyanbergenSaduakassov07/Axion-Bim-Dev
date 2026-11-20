@@ -1064,6 +1064,8 @@ export interface components {
             b_revision_id: number;
             /** Depth M */
             depth_m: number;
+            /** Distance M */
+            distance_m: number | null;
             /** Id */
             id: number;
             /** X */
@@ -1087,6 +1089,17 @@ export interface components {
         /** ClashRunIn */
         ClashRunIn: {
             /**
+             * Clearance M
+             * @description Required in clearance mode, in (0, 0.5] metres.
+             */
+            clearance_m?: number | null;
+            /**
+             * Mode
+             * @default hard
+             * @enum {string}
+             */
+            mode: "hard" | "clearance";
+            /**
              * Tolerance M
              * @default 0.01
              */
@@ -1094,6 +1107,8 @@ export interface components {
         };
         /** ClashRunOut */
         ClashRunOut: {
+            /** Clearance M */
+            clearance_m: number | null;
             /**
              * Created At
              * Format: date-time
@@ -1105,6 +1120,11 @@ export interface components {
             engine: string;
             /** Id */
             id: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "hard" | "clearance";
             /** Project Id */
             project_id: number;
             /** Reason */
