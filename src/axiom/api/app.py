@@ -13,13 +13,16 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 
 from axiom import __version__
+from axiom.api.edits import router as edits_router
 from axiom.api.routes import router
 from axiom.config import Settings, load_settings
+from axiom.edit.writer import PreconditionError, UnsupportedEdit
 from axiom.jobs import Runner
 from axiom.query import QueryError, QueryRefused
 from axiom.repo.db import get_engine, migrate
 from axiom.services import jobs
 from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
+from axiom.services.edits import EditConflict
 from axiom.services.uploads import TooLargeError
 
 log = logging.getLogger(__name__)
@@ -56,6 +59,7 @@ def create_app(
     _install_error_handlers(app)
     _install_origin_guard(app, frozenset(settings.allowed_hosts))
     app.include_router(router, prefix="/api/v1")
+    app.include_router(edits_router, prefix="/api/v1")
     return app
 
 
@@ -117,6 +121,18 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(QueryRefused)
     async def query_refused(_: Request, e: QueryRefused) -> JSONResponse:
         return _error(409, "query_refused", str(e), unverified=e.unverified)
+
+    @app.exception_handler(PreconditionError)
+    async def edit_precondition(_: Request, e: PreconditionError) -> JSONResponse:
+        return _error(422, "edit_precondition", str(e))
+
+    @app.exception_handler(UnsupportedEdit)
+    async def edit_unsupported(_: Request, e: UnsupportedEdit) -> JSONResponse:
+        return _error(422, "edit_unsupported", str(e))
+
+    @app.exception_handler(EditConflict)
+    async def edit_conflict(_: Request, e: EditConflict) -> JSONResponse:
+        return _error(409, e.code, str(e))
 
     @app.exception_handler(ValueError)
     async def invalid(_: Request, e: ValueError) -> JSONResponse:
