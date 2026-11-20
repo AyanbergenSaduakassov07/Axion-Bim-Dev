@@ -45,8 +45,14 @@ def _same(name: str, models: list[ModelFacts], value) -> dict:
 
 
 def _georef(models: list[ModelFacts]) -> dict:
-    # a model without georeferencing next to one that has it cannot be placed together: that is a fail
-    return _same("georeferencing", models, lambda m: m.georef)
+    """Two different IfcMapConversions place the models apart: fail. Anything weaker cannot be verified, so it
+    is a warning, not a pass: a model without a georeference next to one that has it, or differing IfcSite
+    locations (approximate metadata, often a tool default, that does not move world coordinates)."""
+    result = _same("georeferencing", models, lambda m: m.georef)
+    if result["status"] != "fail":
+        return result
+    conversions = {repr(v) for v in result["actual"].values() if v is not None and "eastings" in v}
+    return result if len(conversions) > 1 else _result("georeferencing", "warning", result["actual"])
 
 
 def _storeys(models: list[ModelFacts]) -> dict:

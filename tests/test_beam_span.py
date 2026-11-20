@@ -152,3 +152,52 @@ def test_axis_agreement_tolerance_is_one_millimetre_in_a_mm_file(
 
     span = extract_beam_span(model, beam)
     assert isinstance(span, BeamSpan) == agrees, span
+
+
+def test_curve2d_axis_lies_in_local_xy_plane(beam_model: tuple) -> None:
+    """Revit and ArchiCAD export the Axis as Curve2D; z is 0 in the beam's local frame."""
+    model, beam = beam_model
+    _add_axis(model, beam, ((0.0, 0.0), (6.0, 0.0)))
+    beam.Representation.Representations = beam.Representation.Representations[1:]
+
+    _assert_span(extract_beam_span(model, beam), (0, 0, 2.75), (0, 6, 2.75), "axis")
+
+
+def test_mapped_indexed_polycurve_axis_applies_the_mapping_target(beam_model: tuple) -> None:
+    """Revit IFC4 wraps the Axis in an IfcMappedItem around a two-point IfcIndexedPolyCurve."""
+    model, beam = beam_model
+    ctx = model.by_type("IfcGeometricRepresentationContext", include_subtypes=False)[0]
+    curve = model.create_entity(
+        "IfcIndexedPolyCurve",
+        model.create_entity("IfcCartesianPointList3D", ((0.0, 0.0, 6.0), (0.0, 0.0, 0.0))),
+    )
+    source = model.create_entity(
+        "IfcRepresentationMap",
+        model.create_entity("IfcAxis2Placement3D", model.create_entity("IfcCartesianPoint", (0.0, 0.0, 0.0))),
+        model.create_entity("IfcShapeRepresentation", ctx, "Axis", "Curve3D", [curve]),
+    )
+    target = model.create_entity(
+        "IfcCartesianTransformationOperator3D",
+        None,
+        None,
+        model.create_entity("IfcCartesianPoint", (0.2, 0.1, 0.0)),
+    )
+    axis = model.create_entity(
+        "IfcShapeRepresentation",
+        ctx,
+        "Axis",
+        "MappedRepresentation",
+        [model.create_entity("IfcMappedItem", source, target)],
+    )
+    beam.Representation.Representations = (*beam.Representation.Representations, axis)
+
+    _assert_span(extract_beam_span(model, beam), (6, 0.2, 2.85), (0, 0.2, 2.85), "axis")
+
+
+def test_brep_only_beam_names_the_body_kind(beam_model: tuple) -> None:
+    model, beam = beam_model
+    beam.Representation.Representations[0].RepresentationType = "Brep"
+
+    span = extract_beam_span(model, beam)
+
+    assert isinstance(span, SpanUnavailable) and "Brep" in span.reason

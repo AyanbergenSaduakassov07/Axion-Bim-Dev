@@ -24,12 +24,25 @@ def test_differences_are_named_per_model_and_missing_georef_is_not_a_pass():
     got = _by_check([ARCH, mm])
     assert got["length_unit"]["status"] == "fail"
     assert got["length_unit"]["actual"] == {"ARCH": "METRE", "MEP": "MILLIMETRE"}
-    assert got["georeferencing"]["status"] == "fail" and got["georeferencing"]["actual"]["MEP"] is None
+    assert got["georeferencing"]["status"] == "warning" and got["georeferencing"]["actual"]["MEP"] is None
     assert got["storey_elevations"]["status"] == "warning"
     assert got["storey_elevations"]["actual"] == {"ARCH": [3.0], "MEP": [3.2]}  # only the unmatched levels
     none = ModelFacts("STR", "METRE", None, ())
     got = _by_check([none, ModelFacts("MEP", "METRE", None, ())])
     assert got["georeferencing"]["status"] == got["storey_elevations"]["status"] == "not_evaluated"
+
+
+def test_only_differing_map_conversions_fail():
+    def conv(e: float) -> dict:
+        return {"crs": "EPSG:28992", "eastings": e, "northings": 0.0, "orthogonal_height": 0.0, "scale": None}
+
+    def site(lat: float) -> ModelFacts:
+        return ModelFacts("STR", "METRE", {"ref_latitude": lat, "ref_longitude": 54.4}, ())
+
+    a, b = ModelFacts("A", "METRE", conv(1.0), ()), ModelFacts("B", "METRE", conv(2.0), ())
+    assert _by_check([a, b])["georeferencing"]["status"] == "fail"
+    assert _by_check([site(24.5), site(43.9)])["georeferencing"]["status"] == "warning"  # Revit default sites
+    assert _by_check([a, site(24.5)])["georeferencing"]["status"] == "warning"
 
 
 def test_project_decision_is_the_worst_model_decision_and_unaudited_models_leave_it_undecided():
