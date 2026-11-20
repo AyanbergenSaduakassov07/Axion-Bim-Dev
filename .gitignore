@@ -21,6 +21,7 @@ data/
 
 # web
 apps/web/.e2e/
+.e2e-auth/
 apps/web/test-results/
 apps/web/playwright-report/
 apps/web/public/wasm/
