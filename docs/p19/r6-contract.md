@@ -58,8 +58,11 @@ Before the warning is removed, record the engineer’s independent hand calculat
 
 ## Gate evidence
 
-- C1 commit, scoped checks and independent review — pending.
-- C2 commit, migration, API/web checks and independent review — pending.
-- Integrated private-main checks and Playwright — pending.
-- Owner decisions, scope sign-off and independent engineering benchmark — pending.
+Codex ran out of quota after drafting the C1 tests (2026-11-21); Claude implemented C1 and C2.
 
+- **C1** `8cfca19`: `beam_analysis.py` (`ss-udl-v1`) and `extract/beam_span.py`; 38 scoped tests incl. known answer 36 kN / 54 kN·m / 12.65625 mm and B1 span 6.000 m in `clean` and `weird_units` (mm).
+- **C2** `0c81052` (duplicate GlobalId → 409), `fe4860f` (migration 0021 `analysis_runs`, API, job kind `analysis`, HTML report, role/scope wiring), `05ea130` (Explorer beam-check panel for IfcBeam, en/ru/kk, e2e auth-off known answer + auth-on viewer 403).
+- **Independent review** (Opus code-reviewer): approve, no critical/high. MEDIUM fixed: Axis/Body 1 mm agreement was compared in model units (1 µm in a mm file); now in metres, with a mm-file regression test.
+- **Readings recorded (review LOWs):** `idealization_confirmed=false` and `loads=[]` mean "not confirmed / none given" and are stored as `insufficient_data`, not 422; numeric output stays blocked either way. The web form takes I in cm⁴ (section-table convention) and converts to m⁴; the API stays SI.
+- Integrated private-main checks: see the merge commit (ruff, pytest, web typecheck/test/build, Playwright auth-off + auth-on).
+- **Still open (owner):** scope rows marked "owner to confirm" above, and the independent engineer's benchmark before the warning may be removed.

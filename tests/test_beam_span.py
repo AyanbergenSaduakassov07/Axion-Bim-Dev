@@ -140,3 +140,15 @@ def test_ids_beam_has_no_derivable_span(filename: str) -> None:
 
     assert beam.is_a("IfcBeam")
     assert isinstance(extract_beam_span(model, beam), SpanUnavailable)
+
+
+@pytest.mark.parametrize(("offset_mm", "agrees"), [(0.5, True), (2.0, False)])
+def test_axis_agreement_tolerance_is_one_millimetre_in_a_mm_file(
+    ifc_path: Callable[[str], Path], offset_mm: float, agrees: bool
+) -> None:
+    model = ifcopenshell.open(str(ifc_path("weird_units")))
+    beam = next(beam for beam in model.by_type("IfcBeam") if beam.Name == "B1")
+    _add_axis(model, beam, ((0.0, 0.0, offset_mm), (0.0, 0.0, 6000.0 + offset_mm)))
+
+    span = extract_beam_span(model, beam)
+    assert isinstance(span, BeamSpan) == agrees, span
