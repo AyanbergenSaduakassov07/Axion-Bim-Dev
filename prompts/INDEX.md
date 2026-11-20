@@ -8,6 +8,6 @@ Read [orchestration](AGENT_ORCHESTRATION.md), [roadmap](../docs/roadmap.md), [ar
 | P16 | [Governed requirements](P16-governed-requirements.md) ([contract](../docs/p16/contract.md)) | P15 | done 2026-11-19 (gate evidence: [contract §6](../docs/p16/contract.md#6-gate-result-2026-11-19)); live copilot accuracy/cost **not measured** (no billed run) |
 | P17 | [Controlled IFC edits](P17-controlled-edits.md) | P16 | done 2026-11-20 ([docs/p17/contract.md](../docs/p17/contract.md) §6) |
 | P18 | [Coordination and team deployment](P18-coordination-deployment.md) | P17 | done: first slice 2026-11-20 ([contract](../docs/p18/contract.md) §10), P18b clearance + auth-on e2e 2026-11-21 ([contract-b](../docs/p18/contract-b.md)); external-app BCF import and ru/kk review **pending** (owner) |
-| P19 | [Analysis, concept BIM and digital twin](P19-engineering-concept-twin.md) | P18 | planning: [docs/p19/plan.md](../docs/p19/plan.md) recommends R7 first; awaiting owner answers |
+| P19 | [Analysis, concept BIM and digital twin](P19-engineering-concept-twin.md) | P18 | R7 first slice integrated ([docs/p19/r7-contract.md](../docs/p19/r7-contract.md)); open: Revit acceptance, ru/kk review; R6/R8 not started |
 
 P19 contains separate R6–R8 projects. The plan in docs/p19/plan.md lists each first slice and the owner decisions that block it.

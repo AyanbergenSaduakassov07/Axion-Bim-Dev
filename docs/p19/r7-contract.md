@@ -92,4 +92,15 @@ result is recorded below with Revit version and date.
 
 ## Gate evidence
 
-(filled at integration)
+Integrated 2026-11-21 on private main.
+
+- C1 (Codex, 3bfd36b): 22 generator tests; 8 × 6 m brief gives wall 16.32 m³, slab 7.20 m³, interior 42.56 m²;
+  zero EXPRESS findings on reopen; 100 replays byte-identical; GlobalIds stable across dimension changes.
+- C2 (Claude, 9b23e88 + review fixes bafeaee): `tests/test_api_concepts.py` 21 tests (pipeline, replay, 409s,
+  strict 422s, quota-rejected retry, concurrent replay, file-level label after re-upload, CSV/BCF labels,
+  certificate 409, P17 edit + undo); 0020 downgrade refused while concept models exist; viewer role hides the form.
+- Codex read-only review of C2: 8 findings, all fixed (atomic intake, race, downgrade guard, re-upload provenance,
+  viewer form via `ProjectRoleOut.role`, strict brief, trimmed names, export labels).
+- Full gate: ruff check + format check clean; pytest 667 passed, 1 skipped, 1 xfailed; web typecheck, 30 unit
+  tests, build; Playwright 17/17 (auth-off and auth-on).
+- Open owner gates: Revit open/edit of a generated wall; ru/kk native review of the concept strings.
