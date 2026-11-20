@@ -395,3 +395,35 @@ audit_log = Table(
     Column("action", Text),
     Column("detail", Text),
 )
+
+clash_runs = Table(  # P18 R4: one hard-clash check over the latest revision of every model
+    "clash_runs",
+    metadata,
+    _id(),
+    _fk("project_id", "projects"),
+    _created(),
+    Column("tolerance_m", Float, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("reason", Text),
+    Column("revision_ids", JSON, nullable=False),
+    Column("engine", Text, nullable=False),
+    Column("duration_s", Float, nullable=False),
+    CheckConstraint("status IN ('done', 'not_evaluated', 'error')", name="ck_clash_runs_status"),
+)
+
+clash_results = Table(
+    "clash_results",
+    metadata,
+    _id(),
+    _fk("run_id", "clash_runs"),
+    Column("a_revision_id", Integer, ForeignKey("revisions.id", ondelete="CASCADE"), nullable=False),
+    Column("a_global_id", String(22), nullable=False),
+    Column("a_ifc_class", Text, nullable=False),
+    Column("b_revision_id", Integer, ForeignKey("revisions.id", ondelete="CASCADE"), nullable=False),
+    Column("b_global_id", String(22), nullable=False),
+    Column("b_ifc_class", Text, nullable=False),
+    Column("depth_m", Float, nullable=False),
+    Column("x", Float, nullable=False),
+    Column("y", Float, nullable=False),
+    Column("z", Float, nullable=False),
+)

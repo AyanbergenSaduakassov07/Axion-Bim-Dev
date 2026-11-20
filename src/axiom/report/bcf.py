@@ -185,3 +185,48 @@ def _description(f: dict, audit_id: int) -> str:
         f"Rule {f['rule_id']} v{f['rule_version']} · severity {f['severity']} · Axiom audit {audit_id} · "
         f"finding {f['identity_key']}"
     )
+
+
+def clash_to_bcf(project_name: str, run: dict, results: list[dict]) -> bytes:
+    """BCF 3.0, one topic per hard clash (P18 §5). The GUID derives from the element pair, so re-running
+    the check updates the same topics in a BCF tool; the viewpoint selects both elements."""
+    api = APIS["3.0"]
+    m = api.mdl
+    bcf = api.bcfxml.BcfXml.create_new(project_name=project_name or "Axiom BIM")
+    now = XmlDateTime.from_datetime(datetime.datetime.now(datetime.UTC))
+    for r in results:
+        guid = topic_guid(f"clash:{r['a_global_id']}:{r['b_global_id']}")
+        topic = m.Topic(
+            guid=guid,
+            title=f"{r['a_ifc_class']} × {r['b_ifc_class']}",
+            description=(
+                f"Hard clash, depth {r['depth_m'] * 1000:.0f} mm "
+                f"(tolerance {run['tolerance_m'] * 1000:.0f} mm).\n"
+                f"{r['a_model']}: {r['a_ifc_class']} {r['a_global_id']}\n"
+                f"{r['b_model']}: {r['b_ifc_class']} {r['b_global_id']}\n"
+                f"Axiom clash run {run['id']} · engine {run['engine']}"
+            ),
+            topic_type="Clash",
+            topic_status=BCF_STATUS["open"],
+            labels=m.TopicLabels(label=["clash"]),
+            creation_date=now,
+            creation_author=AUTHOR,
+        )
+        handler = api.topic.TopicHandler(topic_dir=Path(guid))
+        handler.markup = m.Markup(topic=topic)
+        components = [m.Component(ifc_guid=g) for g in (r["a_global_id"], r["b_global_id"])]
+        vi = m.VisualizationInfo(
+            guid=str(uuid.uuid5(NAMESPACE, f"{guid}:viewpoint")),
+            components=m.Components(
+                selection=m.ComponentSelection(component=components),
+                visibility=m.ComponentVisibility(default_visibility=True),
+            ),
+            perspective_camera=_camera(api, [r["x"], r["y"], r["z"]]),
+        )
+        handler.add_visinfo_handler(api.visinfo.VisualizationInfoHandler(visualization_info=vi))
+        bcf.topics[guid] = handler
+    bcf.extensions = _extensions([h.topic for h in bcf.topics.values()])
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "clash.bcf"
+        bcf.save(path)
+        return path.read_bytes()

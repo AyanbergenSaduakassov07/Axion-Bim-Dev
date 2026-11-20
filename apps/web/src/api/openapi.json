@@ -506,6 +506,197 @@
         "title": "CitationOut",
         "type": "object"
       },
+      "ClashResultOut": {
+        "properties": {
+          "a_global_id": {
+            "title": "A Global Id",
+            "type": "string"
+          },
+          "a_ifc_class": {
+            "title": "A Ifc Class",
+            "type": "string"
+          },
+          "a_model": {
+            "title": "A Model",
+            "type": "string"
+          },
+          "a_revision_id": {
+            "title": "A Revision Id",
+            "type": "integer"
+          },
+          "b_global_id": {
+            "title": "B Global Id",
+            "type": "string"
+          },
+          "b_ifc_class": {
+            "title": "B Ifc Class",
+            "type": "string"
+          },
+          "b_model": {
+            "title": "B Model",
+            "type": "string"
+          },
+          "b_revision_id": {
+            "title": "B Revision Id",
+            "type": "integer"
+          },
+          "depth_m": {
+            "title": "Depth M",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          },
+          "z": {
+            "title": "Z",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "a_revision_id",
+          "a_model",
+          "a_global_id",
+          "a_ifc_class",
+          "b_revision_id",
+          "b_model",
+          "b_global_id",
+          "b_ifc_class",
+          "depth_m",
+          "x",
+          "y",
+          "z"
+        ],
+        "title": "ClashResultOut",
+        "type": "object"
+      },
+      "ClashResultPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClashResultOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "items"
+        ],
+        "title": "ClashResultPage",
+        "type": "object"
+      },
+      "ClashRunIn": {
+        "properties": {
+          "tolerance_m": {
+            "default": 0.01,
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Tolerance M",
+            "type": "number"
+          }
+        },
+        "title": "ClashRunIn",
+        "type": "object"
+      },
+      "ClashRunOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "result_count": {
+            "title": "Result Count",
+            "type": "integer"
+          },
+          "revision_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Revision Ids",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "not_evaluated",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tolerance_m": {
+            "title": "Tolerance M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "created_at",
+          "tolerance_m",
+          "status",
+          "reason",
+          "revision_ids",
+          "engine",
+          "duration_s",
+          "result_count"
+        ],
+        "title": "ClashRunOut",
+        "type": "object"
+      },
       "ClassificationRef": {
         "additionalProperties": false,
         "properties": {
@@ -4178,6 +4369,199 @@
         "summary": "Issue Certificate"
       }
     },
+    "/api/v1/clash-runs/{run_id}": {
+      "get": {
+        "operationId": "get_clash_run_api_v1_clash_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClashRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Clash Run"
+      }
+    },
+    "/api/v1/clash-runs/{run_id}/bcf": {
+      "get": {
+        "operationId": "export_clash_bcf_api_v1_clash_runs__run_id__bcf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Clash Bcf"
+      }
+    },
+    "/api/v1/clash-runs/{run_id}/results": {
+      "get": {
+        "operationId": "list_clash_results_api_v1_clash_runs__run_id__results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClashResultPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Clash Results"
+      }
+    },
     "/api/v1/comparisons": {
       "post": {
         "operationId": "request_comparison_api_v1_comparisons_post",
@@ -5550,6 +5934,134 @@
           }
         ],
         "summary": "Create Project"
+      }
+    },
+    "/api/v1/projects/{project_id}/clash-runs": {
+      "get": {
+        "operationId": "list_clash_runs_api_v1_projects__project_id__clash_runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClashRunOut"
+                  },
+                  "title": "Response List Clash Runs Api V1 Projects  Project Id  Clash Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Clash Runs"
+      },
+      "post": {
+        "operationId": "request_clash_run_api_v1_projects__project_id__clash_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClashRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Clash Run"
       }
     },
     "/api/v1/projects/{project_id}/coordination": {

@@ -7,7 +7,11 @@ from sqlalchemy import Engine, Row
 from axiom.repo import jobs as repo
 
 # kind -> "module:function" run in the job child; only these targets can ever be imported there
-KINDS = {"pipeline": "axiom.jobs.kinds:pipeline", "compare": "axiom.jobs.kinds:compare"}
+KINDS = {
+    "pipeline": "axiom.jobs.kinds:pipeline",
+    "compare": "axiom.jobs.kinds:compare",
+    "clash": "axiom.jobs.kinds:clash_check",
+}
 
 
 def enqueue(engine: Engine, kind: str, payload: dict, *, kinds: dict[str, str] = KINDS) -> int:
