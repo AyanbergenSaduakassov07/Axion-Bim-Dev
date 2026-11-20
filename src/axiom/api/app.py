@@ -22,6 +22,7 @@ from axiom.edit.writer import PreconditionError, UnsupportedEdit
 from axiom.jobs import Runner
 from axiom.query import QueryError, QueryRefused
 from axiom.repo.db import get_engine, migrate
+from axiom.repo.revisions import AmbiguousGlobalId
 from axiom.services import auth, jobs
 from axiom.services.certificates import ConceptNotCertifiable
 from axiom.services.concepts import ConceptConflict
@@ -125,6 +126,10 @@ def _error(status: int, code: str, message: str, **details: object) -> JSONRespo
 
 def _install_error_handlers(app: FastAPI) -> None:
     """Every error is {error: {code, message}}; messages never carry paths or tracebacks."""
+
+    @app.exception_handler(AmbiguousGlobalId)
+    async def ambiguous_global_id(_: Request, e: AmbiguousGlobalId) -> JSONResponse:
+        return _error(409, "ambiguous_global_id", str(e))
 
     @app.exception_handler(LookupError)
     async def not_found(_: Request, e: LookupError) -> JSONResponse:

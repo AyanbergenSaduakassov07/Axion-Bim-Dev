@@ -175,11 +175,20 @@ def load_snapshot(conn: Connection, revision_id: int) -> Snapshot:
     )
 
 
+class AmbiguousGlobalId(LookupError):
+    """Two or more elements of one revision share a GlobalId; never pick one silently."""
+
+
 def load_element(conn: Connection, revision_id: int, global_id: str) -> Element | None:
     q = select(elements).where(elements.c.revision_id == revision_id, elements.c.global_id == global_id)
-    r = conn.execute(q.order_by(elements.c.id).limit(1)).first()
-    if r is None:
+    rows = conn.execute(q.order_by(elements.c.id).limit(2)).all()
+    if not rows:
         return None
+    if len(rows) > 1:
+        raise AmbiguousGlobalId(
+            f"GlobalId {global_id} is used by more than one element in revision {revision_id}"
+        )
+    r = rows[0]
     return _element(r, {t.name: _children(conn, t, elements.c.id == r.id) for t in CHILD_TABLES})
 
 
