@@ -1,7 +1,10 @@
 """Test-only job kinds, imported by spawned job children (D-18)."""
 
 import os
+import resource
 import time
+
+from axiom.config import Settings
 
 
 def echo(payload: dict, settings) -> dict:
@@ -21,4 +24,17 @@ def boom(payload: dict, settings) -> dict:
     raise RuntimeError("/secret/path/internal detail")
 
 
-TEST_KINDS = {k: f"tests.jobkinds:{k}" for k in ("echo", "sleep", "abort", "boom")}
+def exit_one(payload: dict, settings: Settings) -> dict:
+    os._exit(1)
+
+
+def over_memory(payload: dict, settings: Settings) -> dict:
+    if payload.get("simulate"):
+        raise MemoryError
+    limit = settings.job_mem_mb * 1024**2
+    assert resource.getrlimit(resource.RLIMIT_AS)[0] == limit
+    bytearray(limit + 1)
+    return {}
+
+
+TEST_KINDS = {k: f"tests.jobkinds:{k}" for k in ("echo", "sleep", "abort", "boom", "exit_one", "over_memory")}

@@ -12,6 +12,7 @@ from sqlalchemy import Engine
 
 from axiom import __version__
 from axiom.auth import Role
+from axiom.backup import backup, restore
 from axiom.config import load_settings
 from axiom.digest import to_markdown
 from axiom.extract import extract, profile
@@ -117,6 +118,24 @@ def serve(
 def version() -> None:
     """Print the Axiom engine version."""
     typer.echo(__version__)
+
+
+@app.command("backup")
+def backup_command(out: Path) -> None:
+    """Back up the SQLite database and stored files to OUT.tar.gz."""
+    try:
+        backup(load_settings(), out)
+    except (ValueError, OSError) as error:
+        raise typer.BadParameter(str(error), param_hint="OUT") from error
+
+
+@app.command("restore")
+def restore_command(archive: Path = ExistingFile, data_dir: Path = typer.Option(..., "--data-dir")) -> None:
+    """Verify and restore a backup into an empty data directory."""
+    try:
+        restore(archive, data_dir)
+    except (ValueError, OSError) as error:
+        raise typer.BadParameter(str(error)) from error
 
 
 @app.command()
