@@ -1,4 +1,4 @@
-# Axiom BIM roadmap — 2026-11-16
+# Axiom BIM roadmap — updated 2026-11-21
 
 This roadmap applies to Axiom BIM only. Structra and the Axion shell are outside this delivery sequence. Axiom is currently a local IFC quality and revision tool. The target is a private, evidence-based BIM engineering workbench with controlled edits, bounded analyses, and an optional agent interface. See [target architecture](architecture.md).
 
@@ -18,9 +18,10 @@ Every result identifies its model revision, rule or calculation version, inputs,
 | R5 — secure team deployment | Project teams work with controlled access | Auth, project permissions, backup/restore, quotas, resource limits, audit logs; database scaling from measured load | Unauthorized access rejected; restore drill; worker recovery verified |
 | R6 — bounded engineering analysis | Engineer reviews one supported calculation | Choose jurisdiction, structural system, load cases, solver and analysis model; reference cases | Qualified engineer reviews benchmark and tolerances; missing inputs block conclusions |
 | R7 — concept authoring | Prompts produce editable concept IFC | Structured brief, visible assumptions, constrained IFC primitives, validation and revision | IFC validity and project checks; clearly labeled concept status |
+| P20 — real-model hardening | Clash list, gate and beam check usable on real vendor exports | Clash triage (pairs, ignore rules, grouping, status), gate calibration, beam inputs from IFC profile and material, federated viewer, georeference offsets ([assessment](assessment/2026-11-21-real-models.md)) | Schependomlaan clash under 2,000 groups; owner-approved gate policy; corpus rerun has 0 failed steps |
 | R8 — digital twin | Model assets link to lifecycle data | Customer-backed inspection or sensor use case; asset identity, time and provenance model | Real owner, data rights and measurable user benefit |
 
-Stages express dependencies, not dates. R1–R3 form the first product release path. R5 must precede any untrusted-network or team launch. R6–R8 are separately validated expansions; they do not imply that generated buildings are construction-ready.
+Stages express dependencies, not dates. P20 comes from the [real-model run](../benchmarks/RESULTS-enterprise.md) (23 enterprise and landmark IFCs, 2026-11-21) and runs before further R6–R8 expansion. R1–R3 form the first product release path. R5 must precede any untrusted-network or team launch. R6–R8 are separately validated expansions; they do not imply that generated buildings are construction-ready.
 
 ## Current limitations and closure
 
@@ -28,7 +29,10 @@ Stages express dependencies, not dates. R1–R3 form the first product release p
 |---|---|
 | MHI is not structural safety or code compliance | Preserve its meaning; R6 adds explicit, bounded engineering checks |
 | GlobalId-only revision matching | R1 measures ID stability; later add confidence-scored candidate matching with human confirmation |
-| Limited geometry; hard and clearance clashes between models only (P18, P18b) | R4 next: clash grouping and status, federated viewer |
+| Clash runs are correct but noisy: 12,242 hits on Schependomlaan, 71% the design model against its own subcontractor models | P20 C1: model pairs, ignore rules, grouping, status workflow |
+| The gate rejects every real vendor export (exporter schema where-rule findings block) | P20 C2: stage policy calibration, owner decides defaults |
+| Beam check takes I and E from the user; no ULS or code combinations | P20 C3 derives section and material from IFC; R6 engineer gate for design checks |
+| Viewer is single-model; no section or measure tools | P20 C4 federated view; Mac trackpad navigation fixed 2026-11-21 |
 | Edits limited to properties and classification (P17); no BCF import | R3 widens edit operations on demand; R1 verifies outbound BCF; inbound sync is a later scoped feature |
 | Token auth, backup, quotas on one SQLite server (P18, D-57) | R5 next: SSO/password login, shared database and queue when measured load needs them |
 | Copilot quality and privacy unproven | R2 typed tools, local-only default, consent controls and language evaluation |
@@ -41,4 +45,4 @@ The existing Axion-Bim GitHub repository stays public as the portfolio version. 
 
 ## Execution prompts
 
-P14 (private copy) and P15 (evidence-grade audit) are done; use [P16](../prompts/P16-governed-requirements.md) through [P19](../prompts/P19-engineering-concept-twin.md) in order of dependencies. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.
+P14–P18 are done and P19 has its R6 and R7 first slices; [P20](../prompts/P20-real-model-hardening.md) (real-model hardening) is next. See [prompts/INDEX.md](../prompts/INDEX.md) for status. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.

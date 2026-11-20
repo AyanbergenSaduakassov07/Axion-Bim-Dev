@@ -33,10 +33,18 @@ Axiom measures *information quality*. It does not assess structural safety, and 
 
 ## Tested on real models
 
-The tool ran end to end on **15 public sample models**. The largest has
-17,553 elements; the files span IFC2X3, IFC4 and IFC4X3, 2–49 MB. It found no crashes. Each model ran the audit,
-the geometry pass and the BCF export in **0.9–24.5 s**, with peak memory **under 2.7 GB**.
-Full tables: [heavy models](benchmarks/RESULTS-heavy.md) and [popular samples](benchmarks/RESULTS-popular.md).
+**Enterprise and landmark run (2026-11-21):** 23 real IFC revisions in 6 projects, 0.3–65 MB, IFC2X3, IFC4
+and IFC4X3. The set includes the Schependomlaan housing project (design model, 4D weeks and five subcontractors),
+the US Army ERDC clinic, the Autodesk Revit samples, TU Wien, KIT and the 28 km Chesapeake Bay Bridge-Tunnel.
+Every capability ran on every revision: 758 API steps, 0 failures. A 65 MB model is audited in 30 s; a
+6-model clash run finds 12,242 hits in 112 s. The run found **5 defects in Axiom**, all fixed with regression
+tests. Results: [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md). Expert critique, with what still blocks
+real use: [assessment](docs/assessment/2026-11-21-real-models.md).
+
+Earlier runs on 15 public sample models (2–49 MB) took 0.9–24.5 s per model with peak memory under 2.7 GB:
+[heavy models](benchmarks/RESULTS-heavy.md) and [popular samples](benchmarks/RESULTS-popular.md).
+
+![Schependomlaan design model, week 37, in the 3D viewer](docs/images/real-schependomlaan-3d.png)
 
 A [civil-engineer walkthrough](docs/user-test.md) of the web app on the Revit ARC/STR samples found real defects
 *in the models*:
@@ -62,7 +70,12 @@ It also found three bugs *in Axiom*, fixed the same day ([D-49](docs/DECISIONS.m
 | **Revisions** | GlobalId diff, finding event history, MHI waterfall, recurring-issue detection. A finding whose check lost its inputs in the new revision is `uncertain`, not `resolved` |
 | **Issues** | State, assignee, due date, notes, waivers, full change history, Markdown digest per assignee |
 | **Exchange** | BCF 3.0 and 2.1 export with stable topic GUIDs and issue history as comments. Each viewpoint carries the GlobalId and the Revit ElementId, so issues open on the element in Revit add-ins, Autodesk Construction Cloud, BIMcollab and Solibri ([Revit workflow](docs/revit.md)). Printable HTML reports and CSV quantities |
-| **3D viewer** | Browser viewer (ThatOpen / web-ifc): a click on a finding focuses the element, findings can be coloured, models are cached locally |
+| **3D viewer** | Browser viewer (ThatOpen / web-ifc): a click on a finding focuses the element, findings can be coloured, models are cached locally. Mac trackpad: pinch walks toward the cursor into rooms, two-finger scroll pans; keyboard and on-screen controls for orbit, pan and zoom |
+| **Clash detection** | Hard clashes (depth over tolerance) and clearance checks between the latest model of each discipline, with IfcOpenShell's BVH tree in world metres. Results export as BCF. Shapes that cannot be processed are skipped and logged, not fatal |
+| **Controlled edits** | Typed property and classification edits: preview, approval, a new IFC revision with the original hash kept, diff and undo |
+| **Beam check** (bounded) | One simply supported beam under UDL (`ss-udl-v1`): span from the IFC Axis or Body, deflection and moment from user-given E, I and loads. Always labelled "Not for design"; missing inputs give `insufficient_data` |
+| **Concept authoring** | A structured brief produces a one-storey IFC4 concept model that enters the normal audit loop, labelled concept-only |
+| **Team access** | Bearer-token auth with viewer, editor and owner roles; non-members get 404. Backup, restore and upload quotas |
 | **Coordination** | Latest delivery of every discipline side by side: units, georeferencing, storey levels |
 | **Languages** | Web app, reports and finding messages in English, Russian and Kazakh |
 | **Copilot** (optional) | Read-only assistant in English, Russian and Kazakh. It answers through tools over stored results, and a post-check strips every element id it did not see in a tool result |
@@ -149,6 +162,16 @@ The models in `demo/models/` can be uploaded live. The best story is `Ifc4_Revit
 `Ifc4_Revit_ARC_FireRatingAdded.ifc` as revision 2, with `examples/ids/structural-basic.ids`. Without the
 folder, `uv run python scripts/e2e_fixtures.py /tmp/axiom-models` generates a small deterministic set. The
 [demo script](docs/demo-script.md) walks through it.
+
+The real-model demo lives in `demo/real/` (also gitignored): a database preloaded with the 6 enterprise projects
+of [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md).
+
+```bash
+D=demo/real AXIOM_AUTH=off AXIOM_DATA_DIR=$D/data AXIOM_DB_URL=sqlite:///$D/data/axiom.db uv run axiom serve --port 8000
+```
+
+To rebuild it, download the public models listed there and run
+`uv run python scripts/real_models_demo.py MODELS_DIR OUT.json` against an empty API.
 
 ### CLI
 
