@@ -94,8 +94,10 @@ Never push to the public remote. Do not push a phase that has failing checks, in
 
 After a phase passes and its private-main push succeeds, prepare the next phase from the updated main and repeat this procedure. Do not begin future implementation merely because a later prompt exists. If the next phase requires a product, jurisdiction, engineering, data-rights, or customer decision that is not already recorded, ask that focused question and continue only with independent, non-dependent work.
 
-## P16 start assignment
+## P19 start assignment
 
-P16 is the next implementation phase. Before starting it, first integrate any active repository-tidy work without discarding it, then start from clean private `main`. Verify P15 evidence status from the actual BCF and pilot records; do not overwrite or relabel them based on this prompt.
-
-Claude owns the pack contract/loader workstream. Codex owns typed read-only query and copilot privacy integration. Claude freezes the pack/query interface and exact file ownership first, creates separate worktrees, and sends Codex its named branch and task. Codex waits for that assignment and must not independently start P16 in another checkout. Both branches report back to Claude for read-only review and serial integration.
+P16–P18 are done (see `prompts/INDEX.md`). P19 is next and starts with R7 only after the owner answers the
+R7 questions in `docs/p19/plan.md` and approves the frozen `docs/p19/r7-contract.md`. Codex then owns the
+concept generator (`src/axiom/concept.py` and its test) in `agent/p19-codex-concept-gen`; Claude owns the
+API, intake, certificate rule and web flow after the generator merges. R6 and R8 stay unstarted until their
+owner decisions are recorded.
