@@ -19,13 +19,15 @@ function ElementLink({ revisionId, model, globalId }: { revisionId: number; mode
   );
 }
 
-function ResultRow({ r }: { r: ClashResult }) {
+type Mode = "hard" | "clearance";
+
+function ResultRow({ r, mode }: { r: ClashResult; mode: Mode }) {
   return (
     <tr className="border-t border-line align-top">
       <td className="py-1 pr-3">
         {r.a_ifc_class} × {r.b_ifc_class}
       </td>
-      <td className="py-1 pr-3 text-right tabular-nums">{fmt(r.depth_m * 1000, 0)}</td>
+      <td className="py-1 pr-3 text-right tabular-nums">{fmt((mode === "clearance" ? (r.distance_m ?? 0) : r.depth_m) * 1000, 0)}</td>
       <td className="space-y-0.5 py-1">
         <div>
           <ElementLink revisionId={r.a_revision_id} model={r.a_model} globalId={r.a_global_id} />
@@ -38,26 +40,31 @@ function ResultRow({ r }: { r: ClashResult }) {
   );
 }
 
-function Results({ runId }: { runId: number }) {
+function Results({ runId, mode }: { runId: number; mode: Mode }) {
   const { t } = useT();
   const [limit, setLimit] = useState(PAGE);
   const q = useClashResults(runId, limit);
   if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return null;
-  if (q.data.total === 0) return <p className="text-muted">{t("No hard clashes deeper than the tolerance.")}</p>;
+  if (q.data.total === 0)
+    return (
+      <p className="text-muted">
+        {mode === "clearance" ? t("No elements closer than the clearance.") : t("No hard clashes deeper than the tolerance.")}
+      </p>
+    );
   return (
     <div className="space-y-2">
       <table className="w-full text-left" data-testid="clash-results">
         <thead className="text-xs text-muted">
           <tr>
             <th className="py-1 pr-3 font-normal">{t("Classes")}</th>
-            <th className="py-1 pr-3 text-right font-normal">{t("Depth, mm")}</th>
+            <th className="py-1 pr-3 text-right font-normal">{mode === "clearance" ? t("Gap, mm") : t("Depth, mm")}</th>
             <th className="py-1 font-normal">{t("Elements")}</th>
           </tr>
         </thead>
         <tbody>
           {q.data.items.map((r) => (
-            <ResultRow key={r.id} r={r} />
+            <ResultRow key={r.id} r={r} mode={mode} />
           ))}
         </tbody>
       </table>
@@ -70,13 +77,15 @@ function Results({ runId }: { runId: number }) {
   );
 }
 
-/** Hard clashes between the latest revisions of the project's models (P18 R4). */
+/** Hard or clearance clashes between the latest revisions of the project's models (P18 R4). */
 export function ClashPanel({ projectId }: { projectId: number }) {
   const { t } = useT();
   const qc = useQueryClient();
   const runs = useClashRuns(projectId);
   const start = useRunClash(projectId);
+  const [mode, setMode] = useState<Mode>("hard");
   const [toleranceMm, setToleranceMm] = useState(10);
+  const [clearanceMm, setClearanceMm] = useState(50);
   const [jobId, setJobId] = useState<number>();
   const [selected, setSelected] = useState<number>();
   const job = useJob(jobId).data;
@@ -93,7 +102,8 @@ export function ClashPanel({ projectId }: { projectId: number }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    start.mutate(toleranceMm / 1000, { onSuccess: (r) => setJobId(r.job_id) });
+    const body = mode === "clearance" ? { tolerance_m: toleranceMm / 1000, mode, clearance_m: clearanceMm / 1000 } : { tolerance_m: toleranceMm / 1000 };
+    start.mutate(body, { onSuccess: (r) => setJobId(r.job_id) });
   };
   const busy = start.isPending || jobId != null;
 
@@ -102,18 +112,41 @@ export function ClashPanel({ projectId }: { projectId: number }) {
       <div className="space-y-3 px-3 py-2 text-sm">
         <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
           <label className="flex flex-col gap-1 text-xs text-muted">
-            {t("Tolerance, mm")}
-            <input
-              className={`${input} w-24 text-fg`}
-              type="number"
-              min={0}
-              max={MAX_TOLERANCE_MM}
-              step={1}
-              required
-              value={toleranceMm}
-              onChange={(e) => setToleranceMm(Number(e.target.value))}
-            />
+            {t("Check")}
+            <select className={`${input} text-fg`} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+              <option value="hard">{t("Hard clashes")}</option>
+              <option value="clearance">{t("Clearance")}</option>
+            </select>
           </label>
+          {mode === "hard" ? (
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              {t("Tolerance, mm")}
+              <input
+                className={`${input} w-24 text-fg`}
+                type="number"
+                min={0}
+                max={MAX_TOLERANCE_MM}
+                step={1}
+                required
+                value={toleranceMm}
+                onChange={(e) => setToleranceMm(Number(e.target.value))}
+              />
+            </label>
+          ) : (
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              {t("Clearance, mm")}
+              <input
+                className={`${input} w-24 text-fg`}
+                type="number"
+                min={1}
+                max={MAX_TOLERANCE_MM}
+                step={1}
+                required
+                value={clearanceMm}
+                onChange={(e) => setClearanceMm(Number(e.target.value))}
+              />
+            </label>
+          )}
           <button className={btnPrimary} type="submit" disabled={busy}>
             {busy ? t("Checking clashes…") : t("Run clash check")}
           </button>
@@ -142,11 +175,15 @@ export function ClashPanel({ projectId }: { projectId: number }) {
           <div className="space-y-2">
             <p className="flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="clash-run">
               <Status value={run.status} />
-              <span>{t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) })}</span>
+              <span>
+                {run.mode === "clearance"
+                  ? t("Clearance {mm} mm", { mm: fmt((run.clearance_m ?? 0) * 1000, 0) })
+                  : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) })}
+              </span>
               <span>{fmt(run.duration_s, 2)} s</span>
               {run.reason && <span>{run.reason}</span>}
             </p>
-            {run.status === "done" && <Results runId={run.id} />}
+            {run.status === "done" && <Results runId={run.id} mode={run.mode} />}
           </div>
         )}
         <p className="text-xs text-muted">
