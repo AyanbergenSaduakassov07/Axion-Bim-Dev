@@ -50,9 +50,12 @@ test("P18: run a clash check across two models, page results, download BCF, open
   await expect(page.getByTestId("clash-run")).toContainText("Clearance 50 mm", { timeout: 60_000 });
   await expect(results.locator("tbody tr")).toHaveCount(6);
   await expect(results.locator("thead")).toContainText("Gap, mm");
+  for (const gap of ["1.0", "30.0"]) await expect(results.getByRole("cell", { name: gap, exact: true })).toHaveCount(1); // gap, near
+  await expect(results.getByRole("cell", { name: "0.0", exact: true })).toHaveCount(4); // deep, shallow, touching, contained
   await expect(page.getByLabel("Run").locator("option")).toHaveCount(3);
 
-  await page.getByLabel("Run").selectOption({ index: 2 });
+  await page.getByLabel("Run").selectOption({ index: 2 }); // oldest: the 10 mm hard run
+  await expect(results.locator("thead")).toContainText("Depth, mm");
   await results.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/revisions\/\d+\/explorer\?focus=/);
 });
