@@ -28,8 +28,8 @@ This document records the intentional design boundaries, known trade-offs, and o
 
 - **Representation Inspection:**
   Geometry verification focuses on presence of representation (`GEO-001`), axis placement (`SPA-001`), storey containment (`SPA-002`), and bounding-box / boundary-representation volume extraction via IfcOpenShell.
-- **No Heavy Clash Detection:**
-  Axiom does not execute multi-discipline spatial interference / clash detection between trade models (MEP vs Structural vs Architectural).
+- **Hard Clashes Only, Between Models:**
+  Clash runs (P18) find hard clashes deeper than a tolerance (default 10 mm) between the latest revisions of different models in one project, in IFC world coordinates. No clearance (soft) clashes, no in-model clashes, no clash grouping or status tracking. Models whose georeferencing differs are not compared. The engine can miss coincident solids, and penetration depth depends on tessellation (`benchmarks/RESULTS-clash.md`).
 - **Quantity Methods:**
   Quantities are distinguished between:
   - `qto`: Summed directly from explicit IFC quantity sets (`Qto_*`).
@@ -40,7 +40,7 @@ This document records the intentional design boundaries, known trade-offs, and o
 
 ## 4. Single-User & Local Deployment
 
-- **No Multi-Tenant Authentication:**
-  Designed for local-first single-user workflows. The API runs without authentication or per-user rate limits (the copilot alone is capped: one question at a time, 10 per minute, per process); deploying to an untrusted public network requires placing it behind a reverse proxy with authentication and rate limiting. The API answers only to `Host` names in `AXIOM_ALLOWED_HOSTS` (default `localhost,127.0.0.1,::1,testserver`) and rejects state-changing requests from other origins; add a LAN hostname there to reach it from another machine.
+- **Authentication Is Opt-In:**
+  By default (`AXIOM_AUTH=off`) the API runs single-user without authentication, and it refuses to start if `AXIOM_ALLOWED_HOSTS` names a non-loopback host. With `AXIOM_AUTH=on`, every request needs a bearer token (`axiom user token NAME`) and project roles (viewer, editor, owner) apply. There is no password login, SSO or per-user rate limiting (the copilot alone is capped: one question at a time, 10 per minute, per process); on an untrusted network, still put it behind a TLS reverse proxy. The API answers only to `Host` names in `AXIOM_ALLOWED_HOSTS` (default `localhost,127.0.0.1,::1,testserver`) and rejects state-changing requests from other origins; add a LAN hostname there to reach it from another machine.
 - **SQLite Single-Writer Concurrency:**
-  Data persistence uses SQLite with SQLAlchemy Core and write-ahead logging (WAL). Concurrent write access is managed via the subprocess job runner queue rather than distributed queues (e.g. Celery / Redis).
+  Data persistence uses SQLite with SQLAlchemy Core and write-ahead logging (WAL). Concurrent write access is managed via the subprocess job runner queue rather than distributed queues (e.g. Celery / Redis). Measured to 16 concurrent readers with 0 lock errors (D-57); one machine only.

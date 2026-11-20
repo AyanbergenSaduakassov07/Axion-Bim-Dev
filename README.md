@@ -176,9 +176,10 @@ uv run python benchmarks/run.py --local <folder-of-ifc-files>   # benchmark your
 
 ## Scope
 
-Axiom is local-first and single-user: there is no authentication, so keep it on a trusted network. Revision
-matching relies on GlobalId, so a re-export that renews ids shows as removed plus added. The tool does no clash
-detection, no structural capacity checks and no code-compliance calculations. Read the
+Axiom is local-first: by default it runs single-user without authentication, so keep it on a trusted network or
+start it with `AXIOM_AUTH=on` and bearer tokens for a team. Revision matching relies on GlobalId, so a re-export that
+renews ids shows as removed plus added. Clash detection covers hard clashes between models only. The tool does no
+structural capacity checks and no code-compliance calculations. Read the
 [limitations](docs/limitations.md) before using results on a project.
 
 ## Stack
