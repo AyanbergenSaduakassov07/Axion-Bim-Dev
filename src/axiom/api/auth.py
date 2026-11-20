@@ -1,0 +1,116 @@
+"""Bearer authentication and project authorization for the API."""
+
+from collections.abc import Awaitable, Callable
+from typing import Annotated, Literal
+
+from fastapi import Depends, HTTPException, Request
+from fastapi.params import Depends as Dependency
+from fastapi.responses import Response
+from fastapi.routing import APIRoute
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.concurrency import run_in_threadpool
+
+from axiom.auth import Action, Role, User, allows
+from axiom.repo import auth as auth_repo
+from axiom.repo import projects as project_repo
+from axiom.repo.scope import ScopeKind, project_of
+from axiom.services import auth, browse, projects
+
+_bearer = HTTPBearer(auto_error=False)
+RouteAction = Action | Literal["authenticated"]
+AUTH_RESPONSES = {
+    401: {
+        "description": "A valid bearer token is required.",
+        "headers": {"WWW-Authenticate": {"schema": {"type": "string", "example": "Bearer"}}},
+    },
+    403: {"description": "The project role does not allow this action."},
+}
+
+
+async def current_user(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None,
+) -> User | None:
+    if not request.app.state.settings.auth:
+        return None
+    if hasattr(request.state, "user"):
+        return request.state.user
+    if credentials is None:
+        credentials = await _bearer(request)
+    if credentials is not None:
+        user = await run_in_threadpool(auth.user_for_token, request.app.state.engine, credentials.credentials)
+        if user is not None:
+            request.state.user = user
+            return user
+    raise HTTPException(401, "valid bearer token required", headers={"WWW-Authenticate": "Bearer"})
+
+
+class BearerRoute(APIRoute):
+    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
+        handler = super().get_route_handler()
+
+        async def handle(request: Request) -> Response:
+            # FastAPI parses request bodies before solving dependencies.
+            await current_user(request)
+            return await handler(request)
+
+        return handle
+
+
+CurrentUser = Annotated[User | None, Depends(current_user)]
+
+
+def require(action: RouteAction, *path_resources: tuple[ScopeKind, str]) -> Dependency:
+    def check_access(request: Request, user: CurrentUser) -> None:
+        request.state.action = action
+        if user is None or not path_resources:
+            return
+        try:
+            resources = tuple((kind, int(request.path_params[param])) for kind, param in path_resources)
+        except ValueError as e:
+            raise HTTPException(422, "invalid resource ID") from e
+        authorize(request, *resources)
+
+    return Depends(check_access)
+
+
+def authorize(request: Request, *resources: tuple[ScopeKind, int]) -> Role:
+    """Check typed resource references from the path, query or request body."""
+    user = getattr(request.state, "user", None)
+    if user is None:
+        return "owner"
+    engine = request.app.state.engine
+    project_id = getattr(request.state, "project_id", None)
+    for kind, resource_id in resources:
+        owner_id = project_of(engine, kind, resource_id)
+        if project_id is not None and owner_id != project_id:
+            raise LookupError("resource not found")
+        project_id = owner_id
+        request.state.project_id = project_id
+    role = auth.role_in(engine, user.id, project_id)
+    if role is None:
+        raise LookupError("resource not found")
+    if not allows(role, request.state.action):
+        raise HTTPException(403, "project role does not allow this action")
+    return role
+
+
+def visible_projects(request: Request, user: User | None) -> list[dict]:
+    engine = request.app.state.engine
+    rows = browse.list_projects(engine)
+    if user is None:
+        return rows
+    visible_ids = set(auth.member_project_ids(engine, user.id))
+    return [row for row in rows if row["id"] in visible_ids]
+
+
+def create_project_for_user(request: Request, name: str, user: User | None) -> dict:
+    engine = request.app.state.engine
+    if user is None:
+        project_id = projects.create_project(engine, name)
+    else:
+        with engine.begin() as conn:
+            project_id = project_repo.insert_project(conn, name)
+            auth_repo.set_member(conn, project_id, user.id, "owner")
+    request.state.project_id = project_id
+    return next(row for row in browse.list_projects(engine) if row["id"] == project_id)

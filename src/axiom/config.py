@@ -18,6 +18,8 @@ class Settings:
     job_mem_mb: int = 8192
     allowed_hosts: tuple[str, ...] = DEFAULT_HOSTS
     copilot_egress: bool = False
+    auth: bool = False
+    project_quota_mb: int = 0
 
     @property
     def files_dir(self) -> Path:
@@ -35,4 +37,6 @@ def load_settings() -> Settings:
         job_mem_mb=int(os.environ.get("AXIOM_JOB_MEM_MB", "8192")),
         allowed_hosts=tuple(h.strip() for h in hosts.split(",")) if hosts else DEFAULT_HOSTS,
         copilot_egress=os.environ.get("AXIOM_COPILOT_EGRESS", "").strip().lower() in {"on", "1", "true"},
+        auth=os.environ.get("AXIOM_AUTH", "").strip().lower() in {"on", "1", "true"},
+        project_quota_mb=int(os.environ.get("AXIOM_PROJECT_QUOTA_MB", "0")),
     )

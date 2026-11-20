@@ -58,6 +58,7 @@ class Action:
     preview: dict
     preview_digest: str
     proposed_by: str
+    approved_by: str | None
     undo_of: int | None
     result_revision_id: int | None
     audit_run_id: int | None
@@ -70,9 +71,11 @@ class Action:
 
     @classmethod
     def from_row(cls, r: Row) -> Action:
+        preview = {key: value for key, value in r.preview_json.items() if key != "approved_by"}
         return cls(
-            r.id, r.model_id, r.state, r.base_revision_id, r.base_file_sha256, r.op_json, r.preview_json,
-            r.preview_digest, r.proposed_by, r.undo_of, r.result_revision_id, r.audit_run_id, r.comparison_id,
+            r.id, r.model_id, r.state, r.base_revision_id, r.base_file_sha256, r.op_json, preview,
+            r.preview_digest, r.proposed_by, r.preview_json.get("approved_by"), r.undo_of,
+            r.result_revision_id, r.audit_run_id, r.comparison_id,
             r.error_code, r.error_detail, r.created_at, r.approved_at, r.applied_at,
         )  # fmt: skip
 
@@ -107,13 +110,17 @@ def undo(engine: Engine, action_id: int, *, proposed_by: str) -> Action:
     return _insert(engine, done.model_id, head, done.op, swapped, proposed_by=proposed_by, undo_of=action_id)
 
 
-def approve(engine: Engine, action_id: int, *, preview_digest: str) -> Action:
+def approve(engine: Engine, action_id: int, *, preview_digest: str, approved_by: str = "local") -> Action:
     action = _load(engine, action_id)
     _require_state(action, PROPOSED)
     if preview_digest != action.preview_digest:
         raise EditConflict("digest_mismatch", "approval does not match the previewed change")
     _require_fresh(engine, action)
-    return _set(engine, action_id, (PROPOSED,), state=APPROVED, approved_at=_now())
+    # Store the approver with the state change. The digest still covers only the preview fields.
+    return _set(
+        engine, action_id, (PROPOSED,), state=APPROVED, approved_at=_now(),
+        preview_json=action.preview | {"approved_by": approved_by},
+    )  # fmt: skip
 
 
 def reject(engine: Engine, action_id: int) -> Action:
