@@ -139,3 +139,21 @@ def test_intra_model_reports_one_pair_and_skips_excluded_geometry(engine_name: s
     if engine_name == "aabb":
         assert hits[0].depth_m == pytest.approx(0.30)
         assert hits[0].point == pytest.approx((0.35, 0.05, 0.60))
+
+
+def test_an_unprocessable_body_is_skipped_not_fatal() -> None:
+    """Schependomlaan utilities: a proxy whose Body is an empty GeometricSet failed the whole run."""
+    structure, mep, _ = build_corpus()
+    baseline = clash_tree(structure, mep, 0.01)
+    ctx = next(c for c in mep.by_type("IfcGeometricRepresentationContext") if c.ContextIdentifier == "Body")
+    body = mep.create_entity(
+        "IfcShapeRepresentation", ctx, "Body", "GeometricSet", [mep.create_entity("IfcGeometricSet", [])]
+    )
+    mep.create_entity(
+        "IfcBuildingElementProxy",
+        stable_guid("bad-proxy"),
+        ObjectPlacement=mep.by_type("IfcLocalPlacement")[0],
+        Representation=mep.create_entity("IfcProductDefinitionShape", None, None, [body]),
+    )
+
+    assert clash_tree(structure, mep, 0.01) == baseline

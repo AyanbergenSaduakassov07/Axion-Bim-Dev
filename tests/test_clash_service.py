@@ -33,14 +33,14 @@ def _write(model: ifcopenshell.file, path: Path) -> Path:
     return path
 
 
-def _georeference(model: ifcopenshell.file) -> ifcopenshell.file:
+def _georeference(model: ifcopenshell.file, eastings: float = 1.0) -> ifcopenshell.file:
     context = model.by_type("IfcGeometricRepresentationContext")[0]
     crs = model.create_entity("IfcProjectedCRS", Name="EPSG:32642")
     model.create_entity(
         "IfcMapConversion",
         SourceCRS=context,
         TargetCRS=crs,
-        Eastings=1.0,
+        Eastings=eastings,
         Northings=2.0,
         OrthogonalHeight=0.0,
     )
@@ -181,7 +181,11 @@ def test_single_model_is_not_evaluated(tmp_path, options):
 
 @pytest.mark.parametrize("options", [{}, {"mode": "clearance", "clearance_m": 0.05}])
 def test_georeferencing_mismatch_is_not_evaluated(setup, options):
-    engine, files, project_id, (_, mep), _, m_model, tmp_path = setup
+    engine, files, project_id, (structure, mep), _, m_model, tmp_path = setup
+    s_model = projects.ensure_model(engine, "Tower", "Structure")
+    revisions.ingest(
+        engine, s_model, _write(_georeference(structure, 5.0), tmp_path / "s2.ifc"), files_dir=files
+    )
     revisions.ingest(engine, m_model, _write(_georeference(mep), tmp_path / "m2.ifc"), files_dir=files)
     run = clash.get_run(engine, clash.run(engine, project_id, files, **options))
     assert run["status"] == "not_evaluated" and "georeferencing" in run["reason"]
@@ -279,3 +283,11 @@ def test_api_rejects_missing_or_invalid_clearance(tmp_path: Path) -> None:
             assert c.post(url, json={"mode": "clearance", **extra}).status_code == 422
         assert c.post(url, json={"mode": "aabb"}).status_code == 422
         assert c.post(url, json={"mode": "hard", "clearance_m": "unused"}).status_code == 202
+
+
+def test_one_georeferenced_model_next_to_unreferenced_ones_still_clashes(setup):
+    """Real exports (Schependomlaan) carry a lone default site location; it must not block the project."""
+    engine, files, project_id, (_, mep), _, m_model, tmp_path = setup
+    revisions.ingest(engine, m_model, _write(_georeference(mep), tmp_path / "m2.ifc"), files_dir=files)
+    run = clash.get_run(engine, clash.run(engine, project_id, files))
+    assert run["status"] == "done"

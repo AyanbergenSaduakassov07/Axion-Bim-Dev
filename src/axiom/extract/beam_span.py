@@ -1,6 +1,7 @@
 """Beam axis and span from IFC geometry, in metres (P19/R6 C1, L18).
 
-Sources, in order: one explicit straight `Axis` (a single 3D two-point IfcPolyline), else one direct
+Sources, in order: one explicit straight `Axis` (a single two-point IfcPolyline or IfcIndexedPolyCurve,
+3D or Curve2D in the local XY plane, optionally inside an IfcMappedItem), else one direct
 IfcExtrudedAreaSolid in a `SweptSolid` `Body`, swept perpendicular to its profile. When both are
 present they must agree (parallel, end stations within 1 mm). Quantity `Length`, the placement origin and
 mesh bounds are never used. Anything else is SpanUnavailable with the reason.
@@ -60,7 +61,8 @@ def _extract(ifc: ifcopenshell.file, beam: ifcopenshell.entity_instance) -> Beam
     axis = _axis_points(axes[0]) if axes else None
     body = _body_points(bodies) if len(bodies) == 1 else None
     if axis is None and body is None:
-        raise _Unavailable("no supported Axis or Body representation")
+        kinds = ", ".join(sorted({str(r.RepresentationType) for r in bodies})) or "none"
+        raise _Unavailable(f"no Axis and no supported Body representation (Body: {kinds})")
     if axis is not None and body is not None:
         _check_agreement(axis, body, scale)
     source: Literal["axis", "body_extrusion"] = "axis" if axis is not None else "body_extrusion"
@@ -84,15 +86,37 @@ def _length_scale(ifc: ifcopenshell.file) -> float:
 
 
 def _axis_points(rep: ifcopenshell.entity_instance) -> tuple[np.ndarray, np.ndarray]:
-    items = rep.Items
-    if len(items) != 1 or not items[0].is_a("IfcPolyline") or len(items[0].Points) != 2:
+    items, transform = rep.Items, np.eye(4)
+    if len(items) == 1 and items[0].is_a("IfcMappedItem"):  # Revit IFC4 wraps the Axis in a type map
+        transform = placement.get_mappeditem_transformation(items[0])
+        if transform is None:  # ifcopenshell maps 3D targets only
+            raise _Unavailable("the Axis mapping target is not 3D")
+        items = items[0].MappingSource.MappedRepresentation.Items
+    if len(items) != 1:
         raise _Unavailable("the Axis is not a single two-point polyline")
-    pts = [np.array(p.Coordinates, dtype=float) for p in items[0].Points]
-    if any(p.shape != (3,) for p in pts):
-        raise _Unavailable("the Axis is not 3D")
+    pts = [_point3(c) for c in _two_points(items[0])]
+    pts = [(transform @ np.append(p, 1.0))[:3] for p in pts]
     if np.linalg.norm(pts[1] - pts[0]) == 0:
         raise _Unavailable("the Axis has zero length")
     return pts[0], pts[1]
+
+
+def _two_points(curve: ifcopenshell.entity_instance) -> list[tuple[float, ...]]:
+    if curve.is_a("IfcPolyline") and len(curve.Points) == 2:
+        return [p.Coordinates for p in curve.Points]
+    if curve.is_a("IfcIndexedPolyCurve") and not curve.Segments and len(curve.Points.CoordList) == 2:
+        return list(curve.Points.CoordList)
+    raise _Unavailable("the Axis is not a single two-point polyline")
+
+
+def _point3(coords: tuple[float, ...]) -> np.ndarray:
+    """A Curve2D Axis lies in the beam's local XY plane (IFC Axis 'Curve2D'), so z = 0."""
+    p = np.array(coords, dtype=float)
+    if p.shape == (2,):
+        return np.append(p, 0.0)
+    if p.shape != (3,):
+        raise _Unavailable("the Axis is neither 2D nor 3D")
+    return p
 
 
 def _body_points(bodies: list[ifcopenshell.entity_instance]) -> tuple[np.ndarray, np.ndarray] | None:

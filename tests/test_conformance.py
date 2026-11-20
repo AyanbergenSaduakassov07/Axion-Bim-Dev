@@ -89,3 +89,14 @@ def test_inside_a_daemonic_job_worker_it_uses_a_bounded_subprocess(ifc_path, mon
 def test_error_text_carries_no_machine_path_into_the_hashed_manifest(tmp_path):
     r = validate_file(tmp_path / "missing.ifc", timeout_s=TIMEOUT)
     assert "missing.ifc" in r.error and str(tmp_path) not in r.error
+
+
+def test_header_violation_is_named_by_its_entity_not_by_the_for_instance_line():
+    """simplebim-edited V&L export: FILE_NAME with an empty author list (real Schependomlaan file)."""
+    from axiom.conformance import _assertion  # noqa: PLC0415
+
+    message = (
+        "For instance:\n    FILE_NAME('V_L.ifc','2015-03-02T15:09:57',(),(),'EDM','Exporter',$)\n      ^^"
+    )
+    assert _assertion({"message": message})["rule"] == "FILE_NAME"
+    assert _assertion({"message": "For instance:\n    #12=IfcWall('x',$)"})["rule"] == "IfcWall"

@@ -295,8 +295,9 @@ Closes the core of audit gap G1: an audit now yields a delivery decision, not on
   no audited delivery makes the project `undecided`: an absent discipline is not a passed one.
 - **Checks** (`axiom/coordination.py`, pure, snapshot facts only):
   - `length_unit` — same LENGTHUNIT in every model, else `fail`.
-  - `georeferencing` — same IfcMapConversion / site reference in every model; a model without one next to a
-    georeferenced model is a `fail`; nobody georeferenced is `not_evaluated`.
+  - `georeferencing` — same IfcMapConversion / site reference in every model; two different IfcMapConversions
+    are a `fail`; differing IfcSite locations, or a model without one next to a georeferenced model, are a
+    `warning` (D-58); nobody georeferenced is `not_evaluated`.
   - `storey_elevations` — each model's levels must exist in the others within 10 mm. A mismatch is a
     `warning`, not a fail: a structural model may legitimately carry a foundation level. `actual` lists only
     the unmatched levels per model.
@@ -475,3 +476,9 @@ Decision: keep SQLite (WAL) and the local job runner (child process per job) for
 Reason: measured in `benchmarks/RESULTS-workload.md` (one writer uploading and queuing full audits, 20 s per row): 0 `database is locked` errors and 0 HTTP errors at 1–16 concurrent readers; read p95 is 2.3 ms at 1 reader, 16.5 ms at 4, 108.9 ms at 8, 307 ms at 16; audits finished with 0 errors in every row (8–9 per 20 s).
 Cost: one machine. Read latency grows past ~8 concurrent readers, and jobs run on that machine only. Backups are the `axiom backup` archive (P18 §3), not database replication.
 Revisit when: p95 reads stay above ~300 ms under real use, more than ~15 people work at once, or jobs must run on more than one machine. Then move to PostgreSQL (`backup` already refuses non-SQLite URLs) and an external queue.
+
+## D-58 · Only differing map conversions block clash (2026-11-21)
+Decision: coordination `georeferencing` fails only when two models carry different IfcMapConversions. Differing IfcSite RefLatitude/RefLongitude, or a model with no georeference next to one that has it, is a `warning`, so clash runs still go ahead (amends P18 L6).
+Reason: real-model test (`benchmarks/RESULTS-enterprise.md`): every real multi-discipline set was blocked. Schependomlaan: only the utilities model has a site location (24.47 N, 54.42 E, a Revit default far from Nijmegen). Medical-Dental Clinic: the HVAC model's site differs from ARC/STR by ~3°. buildingSMART Revit office: ARC and STR sites differ by ~2.6°. IfcSite lat/long is approximate metadata and does not move IFC world coordinates, so it cannot prove a misalignment; an IfcMapConversion can.
+Cost: models exported in different local origins without map conversions are no longer stopped by this check; the warning stays visible in the coordination panel.
+Revisit when: projects carry real map conversions often enough that missing ones should block.

@@ -32,6 +32,7 @@ NOT_CHECKED = ("strict_step_syntax", "buildingsmart_normative_rules", "industry_
 MAX_ASSERTIONS = 500
 MAX_MESSAGE = 400
 _RULE = re.compile(r"Rule (\S+?):")
+_INSTANCE = re.compile(r"For instance:\s*(?:#\d+\s*=\s*)?(\w+)\(")  # header/instance-only messages
 _UNSUPPORTED = "Unsupported schema:"
 
 Status = Literal["completed", "unsupported", "error"]
@@ -167,8 +168,10 @@ def _assertion(s: Mapping) -> dict:
     gid = inst.GlobalId if is_inst and inst.is_a("IfcRoot") else None
     message = str(s.get("message", ""))
     rule = _RULE.search(message)
+    instance = _INSTANCE.search(message)  # fallback only: keeps existing identity keys stable
+    fallback = instance.group(1) if instance else (message.splitlines() or [""])[0]
     return {
-        "rule": rule.group(1) if rule else str(s.get("attribute") or message.splitlines()[0]),
+        "rule": rule.group(1) if rule else str(s.get("attribute") or fallback),
         "layer": SCHEMA_LAYER if s.get("type", "schema") == "schema" else EXPRESS_LAYER,
         "step_id": inst.id() if is_inst else None,
         "global_id": gid if isinstance(gid, str) else None,  # a broken file can hold any value here
