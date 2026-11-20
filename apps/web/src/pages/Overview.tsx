@@ -2,7 +2,8 @@ import { ShieldAlert, Upload } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { Finding, Model, Revision, RevisionSummary } from "../api/client";
 import { useAuditSummary, useFindings, useModels, useProjects, useRevision, useRevisions } from "../api/queries";
-import { btn, btnPrimary, bytes, date, fmt, Panel, Q, Severity, SEVERITIES } from "../ui";
+import { btn, btnPrimary, bytes, ConceptBadge, date, fmt, Panel, Q, Severity, SEVERITIES } from "../ui";
+import { ConceptForm } from "./ConceptForm";
 import { CopilotPanel } from "../copilot/CopilotPanel";
 import { NameForm } from "./Projects";
 import { Dashboard } from "./Dashboard";
@@ -50,13 +51,18 @@ export function Overview() {
                   className={m.id === modelId ? btnPrimary : btn}
                   onClick={() => setParams({ model: String(m.id) })}
                 >
-                  {m.name}
+                  {m.name} {m.concept && <ConceptBadge />}
                 </button>
               ))}
             </div>
           )}
         </Q>
       </Panel>
+      {project != null && project.role !== "viewer" && (
+        <Panel title={t("New concept model")}>
+          <ConceptForm projectId={projectId} onCreated={(id) => setParams({ model: String(id) })} />
+        </Panel>
+      )}
       {modelId != null && <ModelOverview modelId={modelId} />}
       <IdsLibrary projectId={projectId} />
       <GatePolicyPanel projectId={projectId} />

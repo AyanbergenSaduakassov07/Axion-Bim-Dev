@@ -36,7 +36,7 @@ test("P18b: a viewer reads the project but may not start a clash run", async ({ 
   await signIn(page, viewer);
   await page.goto(`/projects/${project_id}`);
   await page.getByRole("button", { name: "Run clash check" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Your role in this project does not allow this.");
+  await expect(page.getByRole("alert")).toHaveText("Your role in this project does not allow this.");  await expect(page.getByRole("form", { name: "New concept model" })).toHaveCount(0); // editor-only (P19/R7)
 });
 
 test("P18b: revoking the token of a signed-in session returns it to sign-in", async ({ page }) => {

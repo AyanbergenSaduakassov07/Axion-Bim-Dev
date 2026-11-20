@@ -102,6 +102,7 @@ RU: dict[str, str] = {
     "Axiom audit report": "Отчёт Axiom о проверке",
     "Model audit report": "Отчёт о проверке модели",
     "Unnamed project": "Проект без названия",
+    "Concept only — not for construction.": "Только концепция — не для строительства.",
     "revision": "ревизия",
     "audited": "проверено",
     "Model Health Index": "Индекс качества модели (MHI)",
@@ -186,6 +187,7 @@ RU: dict[str, str] = {
 
 # Remaining backend texts use the existing Russian translations.
 KK: dict[str, str] = {
+    "Concept only — not for construction.": "Тек тұжырымдама — құрылысқа арналмаған.",
     "Rule provenance": "Ережелердің шығу тегі",
     "Rule source": "Ереже көзі",
     "Required inputs": "Қажетті бастапқы деректер",

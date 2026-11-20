@@ -29,6 +29,8 @@ from axiom.api.schemas import (
     ChangeOut,
     CompareIn,
     ComparisonOut,
+    ConceptAccepted,
+    ConceptBriefIn,
     Coordination,
     CopilotAnswer,
     CopilotQuery,
@@ -49,7 +51,7 @@ from axiom.api.schemas import (
     JobOut,
     ModelOut,
     NameIn,
-    ProjectOut,
+    ProjectRoleOut,
     QueryRefusal,
     RevisionOut,
     RevisionSummary,
@@ -58,6 +60,7 @@ from axiom.api.schemas import (
     StageIn,
     VocabPack,
 )
+from axiom.concept import ConceptBriefV1
 from axiom.extract.snapshot import Element
 from axiom.findings import Finding
 from axiom.i18n import Lang
@@ -70,6 +73,7 @@ from axiom.score.gate import GatePolicy
 from axiom.services import (
     browse,
     certificates,
+    concepts,
     coordination,
     copilot,
     dashboard,
@@ -95,12 +99,14 @@ def _engine(request: Request) -> Engine:
 Db = Annotated[Engine, Depends(_engine)]
 
 
-@router.get("/projects", response_model=list[ProjectOut], dependencies=[require("authenticated")])
+@router.get("/projects", response_model=list[ProjectRoleOut], dependencies=[require("authenticated")])
 def list_projects(request: Request, user: CurrentUser) -> list[dict]:
     return visible_projects(request, user)
 
 
-@router.post("/projects", response_model=ProjectOut, status_code=201, dependencies=[require("authenticated")])
+@router.post(
+    "/projects", response_model=ProjectRoleOut, status_code=201, dependencies=[require("authenticated")]
+)
 def create_project(request: Request, body: NameIn, user: CurrentUser) -> dict:
     return create_project_for_user(request, body.name, user)
 
@@ -124,6 +130,21 @@ def create_model(db: Db, project_id: int, body: NameIn) -> dict:
     browse.list_models(db, project_id)  # 404 for an unknown project
     mid = projects.create_model(db, project_id, body.name)
     return next(m for m in browse.list_models(db, project_id) if m["id"] == mid)
+
+
+@router.post(
+    "/projects/{project_id}/concept-models",
+    response_model=ConceptAccepted,
+    status_code=202,
+    dependencies=[require("write", ("project", "project_id"))],
+)
+def create_concept_model(request: Request, project_id: int, body: ConceptBriefIn, user: CurrentUser) -> dict:
+    """Generate a one-storey concept IFC from a brief and run it through the normal pipeline (P19/R7)."""
+    s = request.app.state
+    brief = ConceptBriefV1(**body.model_dump())
+    out = concepts.create(s.engine, s.settings, project_id, brief, user.id if user else None, kinds=s.kinds)
+    s.wake()
+    return out
 
 
 @router.get(

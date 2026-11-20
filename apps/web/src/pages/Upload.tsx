@@ -103,7 +103,7 @@ export function Upload() {
   );
 }
 
-function JobStatus({ jobId, modelId }: { jobId: number; modelId: number }) {
+export function JobStatus({ jobId, modelId }: { jobId: number; modelId: number }) {
   const q = useJob(jobId);
   const qc = useQueryClient();
   const job = q.data;

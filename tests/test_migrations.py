@@ -56,7 +56,10 @@ def test_revisions_unique_names_preserve_existing_rows(tmp_path: Path) -> None:
         "stage": "design",
     }
     tables = (projects, models, revisions, comparisons)
-    queries = [select(table).order_by(table.c.id) for table in tables]
+    added_later = {"concept_manifest_json"}  # columns from migrations after 0016 do not exist at 0015
+    queries = [
+        select(*(c for c in table.c if c.name not in added_later)).order_by(table.c.id) for table in tables
+    ]
     with engine.begin() as conn:
         config.attributes["connection"] = conn
         command.upgrade(config, "0015")
@@ -90,3 +93,22 @@ def test_revisions_unique_names_preserve_existing_rows(tmp_path: Path) -> None:
         for seq, sha, column in [(3, "a" * 64, "file_sha256"), (1, "c" * 64, "seq")]:
             with pytest.raises(IntegrityError, match=rf"revisions\.model_id, revisions\.{column}"):
                 conn.execute(revisions.insert().values(**revision_data, seq=seq, file_sha256=sha))
+
+
+def test_downgrade_0020_refuses_while_concept_models_exist(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    migrate(engine)
+    with engine.begin() as conn:
+        conn.execute(projects.insert().values(id=1, name="P"))
+        conn.execute(models.insert().values(id=1, project_id=1, name="Plain"))
+        conn.execute(
+            models.insert().values(id=2, project_id=1, name="C", concept_manifest_json={"brief": {}})
+        )
+    config = alembic_config(engine)
+    with engine.begin() as conn, pytest.raises(RuntimeError, match="concept model"):
+        config.attributes["connection"] = conn
+        command.downgrade(config, "0019")
+    with engine.begin() as conn:
+        conn.execute(models.delete().where(models.c.id == 2))
+        config.attributes["connection"] = conn
+        command.downgrade(config, "0019")  # plain models only: allowed

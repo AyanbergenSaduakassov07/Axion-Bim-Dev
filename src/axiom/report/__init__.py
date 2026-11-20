@@ -23,7 +23,7 @@ SUFFIX = {"bcf21": ".bcf"}  # file extension when it differs from the format nam
 CSV_FIELDS = (
     "global_id", "element_name", "ifc_class", "rule_id", "rule_version", "status", "severity",
     "category", "dimension", "expected", "actual", "message", "identity_key",
-    "state", "assignee", "due_date", "note",
+    "state", "assignee", "due_date", "note", "concept",
 )  # fmt: skip
 
 _env = Environment(
@@ -41,7 +41,7 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
     if lang != "en":
         report = {**report, "findings": [localize_finding(f, lang) for f in report["findings"]]}
     if fmt == "csv":
-        return _csv(report["findings"])
+        return _csv(report["findings"], concept=report["audit"].get("concept", False))
     if fmt == "html":
         return _env.get_template("report.html.j2").render(
             r=report, lang=lang, _=lambda text, **v: tr(lang, text, **v), tok=lambda v: token(lang, v)
@@ -53,10 +53,10 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
     raise ValueError(f"unknown report format {fmt!r}; use one of {', '.join(FORMATS)}")
 
 
-def _csv(findings: list[dict]) -> str:
+def _csv(findings: list[dict], *, concept: bool = False) -> str:
     out = io.StringIO()
     w = csv.DictWriter(out, fieldnames=CSV_FIELDS, extrasaction="ignore", lineterminator="\n")
     w.writeheader()
     # triage columns: a finding nobody touched is open and unassigned
-    w.writerows({"state": "open", **f, **(f.get("issue") or {})} for f in findings)
+    w.writerows({"state": "open", **f, **(f.get("issue") or {}), "concept": concept} for f in findings)
     return out.getvalue()

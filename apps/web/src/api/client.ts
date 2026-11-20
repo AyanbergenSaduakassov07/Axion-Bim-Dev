@@ -2,7 +2,7 @@
 import type { components } from "./schema";
 
 type S = components["schemas"];
-export type Project = S["ProjectOut"];
+export type Project = S["ProjectRoleOut"];
 export type Model = S["ModelOut"];
 export type Revision = S["RevisionOut"];
 export type RevisionSummary = S["RevisionSummary"];

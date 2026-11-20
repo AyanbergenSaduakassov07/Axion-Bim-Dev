@@ -23,6 +23,7 @@ IDS = Path(__file__).resolve().parents[1] / "examples/ids/structural-basic.ids"
 GLOBAL = {"list_projects", "create_project", "upload_ids", "list_vocab_packs", "copilot_status"}
 WRITE = {
     "create_model",
+    "create_concept_model",
     "update_issues",
     "upload_revision",
     "add_project_ids",
@@ -122,6 +123,14 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
     pid, rev = team.ids["project_id"], team.ids["revision_id"]
     bodies = {
         "create_model": {"name": "MEP"},
+        "create_concept_model": {
+            "name": "Concept",
+            "length_m": 8,
+            "width_m": 6,
+            "wall_height_m": 3,
+            "wall_thickness_m": 0.2,
+            "slab_thickness_m": 0.15,
+        },  # fmt: skip
         "create_project": {"name": "Created"},
         "update_issues": {"identity_keys": [team.ids["identity_key"]], "state": "open"},
         "set_default_ids": {"is_default": True},
@@ -198,6 +207,9 @@ def test_projects_are_filtered_and_creator_is_owner(team):
     client, headers = team.client, team.headers["outsider"]
     before = client.get(f"{V1}/projects", headers=headers)
     assert [p["id"] for p in before.json()] == [team.other_project_id]
+    for role in ("owner", "editor", "viewer"):
+        roles = {p["id"]: p["role"] for p in client.get(f"{V1}/projects", headers=team.headers[role]).json()}
+        assert roles[team.ids["project_id"]] == role
     created = client.post(f"{V1}/projects", headers=headers, json={"name": "New project"})
     assert created.status_code == 201
     project_id = created.json()["id"]

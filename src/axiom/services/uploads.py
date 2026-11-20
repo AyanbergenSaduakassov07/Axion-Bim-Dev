@@ -45,6 +45,12 @@ def accept_revision(
         SHA256.match(ids_hash) and (settings.files_dir / f"{ids_hash}.ids").exists()
     ):
         raise ValueError("unknown ids_hash; upload the IDS file first")
+    sha = store_ifc(engine, settings, project_id, src, filename)
+    return jobs.enqueue(engine, "pipeline", pipeline_payload(model_id, sha, ids_hash, geometry), kinds=kinds)
+
+
+def store_ifc(engine: Engine, settings: Settings, project_id: int, src: BinaryIO, filename: str) -> str:
+    """Validate an IFC upload against the header and project quota, store it by hash. Returns the sha256."""
     tmp, sha = _receive(src, filename, ".ifc", settings)
     try:
         if not _has_step_header(tmp):
@@ -53,8 +59,11 @@ def accept_revision(
         _commit(tmp, settings.files_dir / f"{sha}.ifc")
     finally:
         tmp.unlink(missing_ok=True)
-    payload = {"model_id": model_id, "file_sha256": sha, "ids_hash": ids_hash, "geometry": geometry}
-    return jobs.enqueue(engine, "pipeline", payload, kinds=kinds)
+    return sha
+
+
+def pipeline_payload(model_id: int, sha: str, ids_hash: str | None = None, geometry: bool = False) -> dict:
+    return {"model_id": model_id, "file_sha256": sha, "ids_hash": ids_hash, "geometry": geometry}
 
 
 def accept_ids(settings: Settings, src: BinaryIO, filename: str) -> str:

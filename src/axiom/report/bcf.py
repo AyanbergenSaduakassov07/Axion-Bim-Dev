@@ -67,7 +67,10 @@ def topic_guid(identity_key: str) -> str:
 def to_bcf(report: dict, version: str = "3.0") -> bytes:
     api = APIS[version]
     revision = report["audit"]["revision"]
-    bcf = api.bcfxml.BcfXml.create_new(project_name=revision.get("project_name") or "Axiom BIM")
+    name = revision.get("project_name") or "Axiom BIM"
+    if report["audit"].get("concept"):  # recipients of the file must see it is not for construction
+        name = f"Concept only — not for construction: {name}"
+    bcf = api.bcfxml.BcfXml.create_new(project_name=name)
     now = XmlDateTime.from_datetime(datetime.datetime.now(datetime.UTC))
     for f in report["findings"]:
         if f["status"] in OPEN:

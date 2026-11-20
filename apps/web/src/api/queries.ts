@@ -7,8 +7,8 @@ import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
 
-export const useModels = (projectId: number) =>
-  useQuery({ queryKey: ["models", projectId], queryFn: () => api<Model[]>(`/projects/${projectId}/models`) });
+export const useModels = (projectId: number, enabled = true) =>
+  useQuery({ queryKey: ["models", projectId], queryFn: () => api<Model[]>(`/projects/${projectId}/models`), enabled });
 
 export const useRevisions = (modelId: number | undefined) =>
   useQuery({
