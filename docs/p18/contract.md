@@ -2,6 +2,9 @@
 
 Frozen 2026-11-20 by Claude (lead). Changes need lead approval and a dated note here.
 
+Amendment 2026-11-20 (lead): there is no `/health` route. With auth on, every `/api/v1` route needs a
+token; only FastAPI's `/docs` and `/openapi.json` stay public (schema, no data).
+
 Source: `prompts/P18-coordination-deployment.md`, `prompts/AGENT_ORCHESTRATION.md` (P18 row).
 
 ## Outcome
@@ -100,7 +103,7 @@ list_audit_log(engine, project_id=None, limit=100) -> list[dict]
   - approve: approve/apply/undo edit, gate-policy PUT, certificates POST, revision stage PUT.
   - authenticated, no project: `GET /projects` (only member projects), `POST /projects` (caller becomes
     owner), `POST /ids`, `GET /vocab/packs`, `GET /copilot`, `GET /jobs/{id}` (resolved via its model).
-  - public: `GET /health` only.
+  - public: none under `/api/v1` (see amendment).
 - Edit actions record the acting user's name in `proposed_by` / `approved_by` (auth off: `"local"`).
 - Middleware writes one `audit_log` row for every non-GET request and every 401/403 (any method).
 - Error codes: 401 `unauthenticated` with `WWW-Authenticate: Bearer`, 403 `forbidden`.
