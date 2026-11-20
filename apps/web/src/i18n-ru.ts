@@ -486,4 +486,11 @@ export const ru: Record<string, string> = {
   "Access token": "Токен доступа",
   "The token was not accepted. Check it and try again.": "Токен не принят. Проверьте его и попробуйте снова.",
   "Sign out": "Выйти",
+  "Check": "Проверка",
+  "Hard clashes": "Жёсткие коллизии",
+  "Clearance": "Зазор",
+  "Clearance, mm": "Зазор, мм",
+  "Gap, mm": "Расстояние, мм",
+  "No elements closer than the clearance.": "Нет элементов ближе заданного зазора.",
+  "Clearance {mm} mm": "Зазор {mm} мм",
 };

@@ -459,4 +459,11 @@ export const kk: Record<string, string> = {
   "Access token": "Қатынау токені",
   "The token was not accepted. Check it and try again.": "Токен қабылданбады. Тексеріп, қайталап көріңіз.",
   "Sign out": "Шығу",
+  "Check": "Тексеру",
+  "Hard clashes": "Қатаң коллизиялар",
+  "Clearance": "Саңылау",
+  "Clearance, mm": "Саңылау, мм",
+  "Gap, mm": "Арақашықтық, мм",
+  "No elements closer than the clearance.": "Берілген саңылаудан жақын элементтер жоқ.",
+  "Clearance {mm} mm": "Саңылау {mm} мм",
 };

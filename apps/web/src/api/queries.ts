@@ -263,4 +263,7 @@ export const useClashResults = (runId: number | undefined, limit: number) =>
   });
 
 export const useRunClash = (projectId: number) =>
-  useMutation({ mutationFn: (toleranceM: number) => postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, { tolerance_m: toleranceM }) });
+  useMutation({
+    mutationFn: (body: { tolerance_m: number; mode?: "hard" | "clearance"; clearance_m?: number }) =>
+      postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, body),
+  });

@@ -43,7 +43,16 @@ test("P18: run a clash check across two models, page results, download BCF, open
   await expect(page.getByText("No hard clashes deeper than the tolerance.")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByLabel("Run").locator("option")).toHaveCount(2);
 
-  await page.getByLabel("Run").selectOption({ index: 1 });
+  // P18b clearance: everything closer than 50 mm (deep, shallow, touching, gap, contained, near; far is 100 mm)
+  await page.getByLabel("Check").selectOption("clearance");
+  await expect(page.getByLabel("Clearance, mm")).toHaveValue("50");
+  await page.getByRole("button", { name: "Run clash check" }).click();
+  await expect(page.getByTestId("clash-run")).toContainText("Clearance 50 mm", { timeout: 60_000 });
+  await expect(results.locator("tbody tr")).toHaveCount(6);
+  await expect(results.locator("thead")).toContainText("Gap, mm");
+  await expect(page.getByLabel("Run").locator("option")).toHaveCount(3);
+
+  await page.getByLabel("Run").selectOption({ index: 2 });
   await results.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/revisions\/\d+\/explorer\?focus=/);
 });
