@@ -955,6 +955,75 @@
         "title": "CompletenessReason",
         "type": "object"
       },
+      "ConceptAccepted": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model_id",
+          "job_id"
+        ],
+        "title": "ConceptAccepted",
+        "type": "object"
+      },
+      "ConceptBriefIn": {
+        "description": "One-storey rectangular envelope brief (P19/R7). Ranges mirror axiom.concept.ConceptBriefV1.",
+        "properties": {
+          "length_m": {
+            "maximum": 100.0,
+            "minimum": 2.0,
+            "title": "Length M",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slab_thickness_m": {
+            "maximum": 1.0,
+            "minimum": 0.05,
+            "title": "Slab Thickness M",
+            "type": "number"
+          },
+          "wall_height_m": {
+            "maximum": 10.0,
+            "minimum": 2.0,
+            "title": "Wall Height M",
+            "type": "number"
+          },
+          "wall_thickness_m": {
+            "maximum": 1.0,
+            "minimum": 0.05,
+            "title": "Wall Thickness M",
+            "type": "number"
+          },
+          "width_m": {
+            "maximum": 100.0,
+            "minimum": 2.0,
+            "title": "Width M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "length_m",
+          "width_m",
+          "wall_height_m",
+          "wall_thickness_m",
+          "slab_thickness_m"
+        ],
+        "title": "ConceptBriefIn",
+        "type": "object"
+      },
       "Coordination": {
         "properties": {
           "checks": {
@@ -2646,6 +2715,11 @@
       },
       "ModelOut": {
         "properties": {
+          "concept": {
+            "default": false,
+            "title": "Concept",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -6116,6 +6190,75 @@
           }
         ],
         "summary": "Request Clash Run"
+      }
+    },
+    "/api/v1/projects/{project_id}/concept-models": {
+      "post": {
+        "description": "Generate a one-storey concept IFC from a brief and run it through the normal pipeline (P19/R7).",
+        "operationId": "create_concept_model_api_v1_projects__project_id__concept_models_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConceptBriefIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Concept Model"
       }
     },
     "/api/v1/projects/{project_id}/coordination": {

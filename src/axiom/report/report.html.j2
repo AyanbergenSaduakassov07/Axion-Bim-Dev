@@ -23,6 +23,7 @@
 <body>
 <header>
   <h1>{{ _("Model audit report") }}</h1>
+  {% if r.audit.concept %}<div class="banner"><b>{{ _("Concept only — not for construction.") }}</b></div>{% endif %}
   <div class="muted">{{ rev.project_name or _("Unnamed project") }} · {{ _("revision") }} {{ rev.seq }} · {{ rev.schema_name }} · {{ _("audited") }} {{ r.reproducibility.created_at }}</div>
 </header>
 

@@ -23,6 +23,8 @@ from axiom.jobs import Runner
 from axiom.query import QueryError, QueryRefused
 from axiom.repo.db import get_engine, migrate
 from axiom.services import auth, jobs
+from axiom.services.certificates import ConceptNotCertifiable
+from axiom.services.concepts import ConceptConflict
 from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
 from axiom.services.edits import EditConflict
 from axiom.services.uploads import QuotaExceededError, TooLargeError
@@ -167,6 +169,14 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(EditConflict)
     async def edit_conflict(_: Request, e: EditConflict) -> JSONResponse:
         return _error(409, e.code, str(e))
+
+    @app.exception_handler(ConceptConflict)
+    async def concept_conflict(_: Request, e: ConceptConflict) -> JSONResponse:
+        return _error(409, "concept_conflict", str(e))
+
+    @app.exception_handler(ConceptNotCertifiable)
+    async def concept_not_certifiable(_: Request, e: ConceptNotCertifiable) -> JSONResponse:
+        return _error(409, "concept_not_certifiable", str(e))
 
     @app.exception_handler(ValueError)
     async def invalid(_: Request, e: ValueError) -> JSONResponse:

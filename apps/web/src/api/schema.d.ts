@@ -515,6 +515,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/concept-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Concept Model
+         * @description Generate a one-storey concept IFC from a brief and run it through the normal pipeline (P19/R7).
+         */
+        post: operations["create_concept_model_api_v1_projects__project_id__concept_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/coordination": {
         parameters: {
             query?: never;
@@ -1207,6 +1227,31 @@ export interface components {
             /** Rule Id */
             rule_id: string;
         };
+        /** ConceptAccepted */
+        ConceptAccepted: {
+            /** Job Id */
+            job_id: number;
+            /** Model Id */
+            model_id: number;
+        };
+        /**
+         * ConceptBriefIn
+         * @description One-storey rectangular envelope brief (P19/R7). Ranges mirror axiom.concept.ConceptBriefV1.
+         */
+        ConceptBriefIn: {
+            /** Length M */
+            length_m: number;
+            /** Name */
+            name: string;
+            /** Slab Thickness M */
+            slab_thickness_m: number;
+            /** Wall Height M */
+            wall_height_m: number;
+            /** Wall Thickness M */
+            wall_thickness_m: number;
+            /** Width M */
+            width_m: number;
+        };
         /** Coordination */
         Coordination: {
             /** Checks */
@@ -1709,6 +1754,11 @@ export interface components {
         };
         /** ModelOut */
         ModelOut: {
+            /**
+             * Concept
+             * @default false
+             */
+            concept: boolean;
             /**
              * Created At
              * Format: date-time
@@ -3727,6 +3777,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Accepted"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_concept_model_api_v1_projects__project_id__concept_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConceptBriefIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptAccepted"];
                 };
             };
             /** @description A valid bearer token is required. */

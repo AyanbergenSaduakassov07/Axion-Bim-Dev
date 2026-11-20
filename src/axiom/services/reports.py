@@ -36,6 +36,7 @@ def build(engine: Engine, audit_run_id: int, comparison_id: int | None = None) -
             "audit": {
                 "id": audit.id,
                 "status": audit.status,
+                "concept": _is_concept(conn, audit.revision_id),
                 "revision": _revision(conn, audit.revision_id),
             },
             "reproducibility": summary["reproducibility"],
@@ -67,6 +68,11 @@ def _findings(conn: Connection, audit_run_id: int, revision_id: int) -> list[dic
         }
         for f in audit_repo.load_findings(conn, audit_run_id)
     ]
+
+
+def _is_concept(conn: Connection, revision_id: int) -> bool:
+    model = repo.get_model(conn, repo.get_revision(conn, revision_id).model_id)
+    return model.concept_manifest_json is not None
 
 
 def _revision(conn: Connection, revision_id: int) -> dict:

@@ -1,5 +1,6 @@
 {
   "audit": {
+    "concept": false,
     "id": "<volatile>",
     "revision": {
       "authoring_app": "IfcOpenShell 0.9.0.post1",

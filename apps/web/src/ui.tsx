@@ -14,7 +14,7 @@ import { Link, NavLink, Outlet } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { auth, type ApiError } from "./api/client";
-import { useRevision } from "./api/queries";
+import { useModels, useRevision } from "./api/queries";
 import { LANGS, locale, tokenLabel, useT } from "./i18n";
 import { STATUS } from "./status";
 
@@ -43,6 +43,16 @@ export function Severity({ value }: { value: string }) {
     <span className={`inline-flex items-center gap-1 ${SEV_TEXT[value] ?? ""}`}>
       <Icon size={14} aria-hidden />
       {t(value)}
+    </span>
+  );
+}
+
+/** Generated concept model: never a deliverable (P19/R7, L16). */
+export function ConceptBadge() {
+  const { t } = useT();
+  return (
+    <span className="rounded border border-sev-high px-1.5 py-0.5 text-xs font-medium text-sev-high" title={t("Concept only — not for construction. It cannot receive a delivery certificate.")}>
+      {t("Concept only")}
     </span>
   );
 }
@@ -210,6 +220,7 @@ export function Shell() {
 export function RevisionNav({ revisionId, title, actions }: { revisionId: number; title: string; actions?: ReactNode }) {
   const { t } = useT();
   const r = useRevision(revisionId).data;
+  const concept = useModels(r?.project_id ?? 0, r != null).data?.find((m) => m.id === r?.model_id)?.concept;
   const tab = ({ isActive }: { isActive: boolean }) =>
     `border-b-2 px-2 py-1 ${isActive ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`;
   return (
@@ -232,6 +243,7 @@ export function RevisionNav({ revisionId, title, actions }: { revisionId: number
       </nav>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold">{title}</h1>
+        {concept && <ConceptBadge />}
         <nav className="flex text-sm">
           <NavLink className={tab} to={`/revisions/${revisionId}/quality`}>
             {t("Quality")}

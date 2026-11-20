@@ -56,7 +56,10 @@ def test_revisions_unique_names_preserve_existing_rows(tmp_path: Path) -> None:
         "stage": "design",
     }
     tables = (projects, models, revisions, comparisons)
-    queries = [select(table).order_by(table.c.id) for table in tables]
+    added_later = {"concept_manifest_json"}  # columns from migrations after 0016 do not exist at 0015
+    queries = [
+        select(*(c for c in table.c if c.name not in added_later)).order_by(table.c.id) for table in tables
+    ]
     with engine.begin() as conn:
         config.attributes["connection"] = conn
         command.upgrade(config, "0015")

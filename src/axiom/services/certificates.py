@@ -49,9 +49,17 @@ def _out(row) -> dict:
     return {**row._asdict(), "payload": row.payload_json, "valid": verify(row.payload_json, row.sha256)}
 
 
+class ConceptNotCertifiable(Exception):
+    """409: concept models never receive a delivery certificate (P19/R7, L16)."""
+
+
 def issue(engine: Engine, audit_run_id: int, issued_by: str) -> dict:
     with engine.begin() as conn:
-        payload = _payload(conn, _audit(conn, audit_run_id), issued_by)
+        audit = _audit(conn, audit_run_id)
+        model = repo.get_model(conn, repo.get_revision(conn, audit.revision_id).model_id)
+        if model.concept_manifest_json is not None:
+            raise ConceptNotCertifiable(f"model {model.name!r} is a concept model and cannot be certified")
+        payload = _payload(conn, audit, issued_by)
         cid = cert_repo.insert_certificate(conn, audit_run_id, payload, digest(payload))
         return next(_out(r) for r in cert_repo.list_for_audit(conn, audit_run_id) if r.id == cid)
 

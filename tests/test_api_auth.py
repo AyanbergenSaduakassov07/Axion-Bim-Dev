@@ -23,6 +23,7 @@ IDS = Path(__file__).resolve().parents[1] / "examples/ids/structural-basic.ids"
 GLOBAL = {"list_projects", "create_project", "upload_ids", "list_vocab_packs", "copilot_status"}
 WRITE = {
     "create_model",
+    "create_concept_model",
     "update_issues",
     "upload_revision",
     "add_project_ids",
@@ -122,6 +123,14 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
     pid, rev = team.ids["project_id"], team.ids["revision_id"]
     bodies = {
         "create_model": {"name": "MEP"},
+        "create_concept_model": {
+            "name": "Concept",
+            "length_m": 8,
+            "width_m": 6,
+            "wall_height_m": 3,
+            "wall_thickness_m": 0.2,
+            "slab_thickness_m": 0.15,
+        },  # fmt: skip
         "create_project": {"name": "Created"},
         "update_issues": {"identity_keys": [team.ids["identity_key"]], "state": "open"},
         "set_default_ids": {"is_default": True},

@@ -33,12 +33,16 @@ def list_projects(engine: Engine) -> list[dict]:
 def list_models(engine: Engine, project_id: int) -> list[dict]:
     with engine.connect() as conn:
         _found(repo.get_project(conn, project_id), "project", project_id)
-        return [r._asdict() for r in repo.list_models(conn, project_id)]
+        return [_model(r) for r in repo.list_models(conn, project_id)]
 
 
 def get_model(engine: Engine, model_id: int) -> dict:
     with engine.connect() as conn:
-        return _found(repo.get_model(conn, model_id), "model", model_id)._asdict()
+        return _model(_found(repo.get_model(conn, model_id), "model", model_id))
+
+
+def _model(row) -> dict:
+    return {**row._asdict(), "concept": row.concept_manifest_json is not None}
 
 
 def require_model(engine: Engine, model_id: int) -> None:

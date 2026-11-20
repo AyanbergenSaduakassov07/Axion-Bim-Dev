@@ -10,10 +10,19 @@ def insert_project(conn: Connection, name: str) -> int:
     return conn.execute(insert(projects).returning(projects.c.id), {"name": name}).scalar_one()
 
 
-def insert_model(conn: Connection, project_id: int, name: str) -> int:
+def insert_model(conn: Connection, project_id: int, name: str, concept_manifest: dict | None = None) -> int:
+    row = {"project_id": project_id, "name": name, "concept_manifest_json": concept_manifest}
+    return conn.execute(insert(models).returning(models.c.id), row).scalar_one()
+
+
+def model_by_name(conn: Connection, project_id: int, name: str) -> Row | None:
     return conn.execute(
-        insert(models).returning(models.c.id), {"project_id": project_id, "name": name}
-    ).scalar_one()
+        select(models).where(models.c.project_id == project_id, models.c.name == name)
+    ).first()
+
+
+def set_concept_manifest(conn: Connection, model_id: int, manifest: dict) -> None:
+    conn.execute(update(models).where(models.c.id == model_id).values(concept_manifest_json=manifest))
 
 
 def find_model(conn: Connection, project_name: str, model_name: str) -> int | None:
