@@ -60,3 +60,23 @@ test("P18b: an outsider gets not-found for the project", async ({ page }) => {
   await page.goto(`/projects/${project_id}`);
   await expect(page.getByText(/not found/i).first()).toBeVisible();
 });
+
+test("P19/R6: a viewer sees the beam check but may not run it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { owner, viewer, project_id } = seed();
+  const auth = { authorization: `Bearer ${owner}` };
+  const model = await (await page.request.post(`/api/v1/projects/${project_id}/models`, { headers: auth, data: { name: "Beams" } })).json();
+  const buffer = readFileSync(path.join(ROOT, "apps/web/.e2e/rev1.ifc"));
+  const up = await page.request.post(`/api/v1/models/${model.id}/revisions`, { headers: auth, multipart: { file: { name: "rev1.ifc", mimeType: "application/octet-stream", buffer } } });
+  const { job_id } = await up.json();
+  await expect.poll(async () => (await (await page.request.get(`/api/v1/jobs/${job_id}`, { headers: auth })).json()).status, { timeout: 60_000 }).toBe("done");
+  const [rev] = await (await page.request.get(`/api/v1/models/${model.id}/revisions`, { headers: auth })).json();
+  const { items } = await (await page.request.get(`/api/v1/revisions/${rev.id}/elements?limit=500`, { headers: auth })).json();
+  const b1 = items.find((e: { name: string }) => e.name === "B1").global_id;
+
+  await signIn(page, viewer);
+  await expect(page.getByRole("link", { name: "Auth Tower" })).toBeVisible();
+  await page.goto(`/revisions/${rev.id}/explorer?focus=${encodeURIComponent(b1)}`);
+  await page.getByRole("button", { name: "Run beam check" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Your role in this project does not allow this.");
+});

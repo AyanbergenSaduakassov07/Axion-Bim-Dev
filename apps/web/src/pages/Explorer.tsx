@@ -6,6 +6,7 @@ import { Empty, fmt, Panel, Q, RevisionNav, Severity, Status } from "../ui";
 import { locale, useT } from "../i18n";
 import { useFocus, Viewport, type Viewer } from "../viewer/Viewport";
 import { EditPanel } from "../edits/EditPanel";
+import { AnalysisPanel } from "./Analysis";
 
 export function Explorer() {
   const revisionId = Number(useParams().revisionId);
@@ -179,6 +180,7 @@ function ElementPanel({ revisionId, modelId, globalId, findings }: {
           <Panel title={t("Materials")}>
             <Rows rows={el.materials.map((m) => [m.name, m.kind])} />
           </Panel>
+          {el.ifc_class === "IfcBeam" && <AnalysisPanel revisionId={revisionId} globalId={el.global_id} />}
           {modelId != null && <EditPanel el={el} revisionId={revisionId} modelId={modelId} />}
         </div>
       )}

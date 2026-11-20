@@ -39,6 +39,218 @@
         "title": "Aggregate",
         "type": "object"
       },
+      "AnalysisRunIn": {
+        "additionalProperties": false,
+        "properties": {
+          "beam_global_id": {
+            "maxLength": 22,
+            "minLength": 22,
+            "title": "Beam Global Id",
+            "type": "string"
+          },
+          "e_pa": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Young's modulus, Pa.",
+            "title": "E Pa"
+          },
+          "i_m4": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Second moment of area about the bending axis, m\u2074.",
+            "title": "I M4"
+          },
+          "idealization_confirmed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The IFC axis endpoints are the support centres.",
+            "title": "Idealization Confirmed"
+          },
+          "loads": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LoadIn"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loads"
+          },
+          "support_end": {
+            "anyOf": [
+              {
+                "const": "roller",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support End"
+          },
+          "support_start": {
+            "anyOf": [
+              {
+                "const": "pin",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Start"
+          }
+        },
+        "required": [
+          "beam_global_id"
+        ],
+        "title": "AnalysisRunIn",
+        "type": "object"
+      },
+      "AnalysisRunOut": {
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "beam_global_id": {
+            "title": "Beam Global Id",
+            "type": "string"
+          },
+          "beam_step_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beam Step Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "geometry_json": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BeamGeometryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ifc_sha256": {
+            "title": "Ifc Sha256",
+            "type": "string"
+          },
+          "inputs_json": {
+            "additionalProperties": true,
+            "title": "Inputs Json",
+            "type": "object"
+          },
+          "method_version": {
+            "title": "Method Version",
+            "type": "string"
+          },
+          "missing_json": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Json",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "done",
+              "insufficient_data",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "result_json": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BeamResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "integer"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "created_at",
+          "actor",
+          "ifc_sha256",
+          "beam_global_id",
+          "beam_step_id",
+          "method_version",
+          "inputs_json",
+          "geometry_json",
+          "outcome",
+          "missing_json",
+          "reason",
+          "result_json",
+          "warning"
+        ],
+        "title": "AnalysisRunOut",
+        "type": "object"
+      },
       "ApproveIn": {
         "properties": {
           "preview_digest": {
@@ -278,6 +490,102 @@
           "conformance"
         ],
         "title": "AuditSummaryOut",
+        "type": "object"
+      },
+      "BeamGeometryOut": {
+        "properties": {
+          "end_m": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "End M",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "axis",
+              "body_extrusion"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "span_m": {
+            "title": "Span M",
+            "type": "number"
+          },
+          "start_m": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Start M",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start_m",
+          "end_m",
+          "span_m",
+          "source"
+        ],
+        "title": "BeamGeometryOut",
+        "type": "object"
+      },
+      "BeamResultOut": {
+        "properties": {
+          "max_deflection_m": {
+            "title": "Max Deflection M",
+            "type": "number"
+          },
+          "max_moment_nm": {
+            "title": "Max Moment Nm",
+            "type": "number"
+          },
+          "reaction_end_n": {
+            "title": "Reaction End N",
+            "type": "number"
+          },
+          "reaction_start_n": {
+            "title": "Reaction Start N",
+            "type": "number"
+          },
+          "span_m": {
+            "title": "Span M",
+            "type": "number"
+          },
+          "w_n_per_m": {
+            "title": "W N Per M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "w_n_per_m",
+          "reaction_start_n",
+          "reaction_end_n",
+          "max_moment_nm",
+          "max_deflection_m",
+          "span_m"
+        ],
+        "title": "BeamResultOut",
         "type": "object"
       },
       "Body_add_project_ids_api_v1_projects__project_id__ids_post": {
@@ -2604,6 +2912,39 @@
         "title": "JobOut",
         "type": "object"
       },
+      "LoadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "factor": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Load factor for this combination.",
+            "title": "Factor"
+          },
+          "udl_n_per_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Downward uniform load, N/m.",
+            "title": "Udl N Per M"
+          }
+        },
+        "title": "LoadIn",
+        "type": "object"
+      },
       "MaterialRef": {
         "additionalProperties": false,
         "properties": {
@@ -3955,6 +4296,122 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/analysis-runs/{run_id}": {
+      "get": {
+        "operationId": "get_analysis_run_api_v1_analysis_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Analysis Run"
+      }
+    },
+    "/api/v1/analysis-runs/{run_id}/report": {
+      "get": {
+        "operationId": "analysis_report_api_v1_analysis_runs__run_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Analysis Report"
+      }
+    },
     "/api/v1/audits/{audit_id}": {
       "get": {
         "operationId": "audit_summary_api_v1_audits__audit_id__get",
@@ -7284,6 +7741,130 @@
           }
         ],
         "summary": "Revision Summary"
+      }
+    },
+    "/api/v1/revisions/{revision_id}/analysis-runs": {
+      "get": {
+        "operationId": "list_analysis_runs_api_v1_revisions__revision_id__analysis_runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AnalysisRunOut"
+                  },
+                  "title": "Response List Analysis Runs Api V1 Revisions  Revision Id  Analysis Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Analysis Runs"
+      },
+      "post": {
+        "operationId": "request_analysis_run_api_v1_revisions__revision_id__analysis_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "409": {
+            "description": "ambiguous GlobalId"
+          },
+          "422": {
+            "description": "not an IfcBeam"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Analysis Run"
       }
     },
     "/api/v1/revisions/{revision_id}/audits": {

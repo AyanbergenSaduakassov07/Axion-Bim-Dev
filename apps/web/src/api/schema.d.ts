@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/analysis-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analysis Run */
+        get: operations["get_analysis_run_api_v1_analysis_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis-runs/{run_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Analysis Report */
+        get: operations["analysis_report_api_v1_analysis_runs__run_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audits/{audit_id}": {
         parameters: {
             query?: never;
@@ -721,6 +755,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/analysis-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Analysis Runs */
+        get: operations["list_analysis_runs_api_v1_revisions__revision_id__analysis_runs_get"];
+        put?: never;
+        /** Request Analysis Run */
+        post: operations["request_analysis_run_api_v1_revisions__revision_id__analysis_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/audits": {
         parameters: {
             query?: never;
@@ -899,6 +951,71 @@ export interface components {
              */
             fn: "count" | "sum" | "min" | "max";
         };
+        /** AnalysisRunIn */
+        AnalysisRunIn: {
+            /** Beam Global Id */
+            beam_global_id: string;
+            /**
+             * E Pa
+             * @description Young's modulus, Pa.
+             */
+            e_pa?: number | null;
+            /**
+             * I M4
+             * @description Second moment of area about the bending axis, m⁴.
+             */
+            i_m4?: number | null;
+            /**
+             * Idealization Confirmed
+             * @description The IFC axis endpoints are the support centres.
+             */
+            idealization_confirmed?: boolean | null;
+            /** Loads */
+            loads?: components["schemas"]["LoadIn"][] | null;
+            /** Support End */
+            support_end?: "roller" | null;
+            /** Support Start */
+            support_start?: "pin" | null;
+        };
+        /** AnalysisRunOut */
+        AnalysisRunOut: {
+            /** Actor */
+            actor: string;
+            /** Beam Global Id */
+            beam_global_id: string;
+            /** Beam Step Id */
+            beam_step_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            geometry_json: components["schemas"]["BeamGeometryOut"] | null;
+            /** Id */
+            id: number;
+            /** Ifc Sha256 */
+            ifc_sha256: string;
+            /** Inputs Json */
+            inputs_json: {
+                [key: string]: unknown;
+            };
+            /** Method Version */
+            method_version: string;
+            /** Missing Json */
+            missing_json: string[];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "done" | "insufficient_data" | "rejected";
+            /** Reason */
+            reason: string | null;
+            result_json: components["schemas"]["BeamResultOut"] | null;
+            /** Revision Id */
+            revision_id: number;
+            /** Warning */
+            warning: string;
+        };
         /** ApproveIn */
         ApproveIn: {
             /** Preview Digest */
@@ -977,6 +1094,43 @@ export interface components {
             scoring_config: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** BeamGeometryOut */
+        BeamGeometryOut: {
+            /** End M */
+            end_m: [
+                number,
+                number,
+                number
+            ];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "axis" | "body_extrusion";
+            /** Span M */
+            span_m: number;
+            /** Start M */
+            start_m: [
+                number,
+                number,
+                number
+            ];
+        };
+        /** BeamResultOut */
+        BeamResultOut: {
+            /** Max Deflection M */
+            max_deflection_m: number;
+            /** Max Moment Nm */
+            max_moment_nm: number;
+            /** Reaction End N */
+            reaction_end_n: number;
+            /** Reaction Start N */
+            reaction_start_n: number;
+            /** Span M */
+            span_m: number;
+            /** W N Per M */
+            w_n_per_m: number;
         };
         /** Body_add_project_ids_api_v1_projects__project_id__ids_post */
         Body_add_project_ids_api_v1_projects__project_id__ids_post: {
@@ -1721,6 +1875,19 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** LoadIn */
+        LoadIn: {
+            /**
+             * Factor
+             * @description Load factor for this combination.
+             */
+            factor?: number | null;
+            /**
+             * Udl N Per M
+             * @description Downward uniform load, N/m.
+             */
+            udl_n_per_m?: number | null;
+        };
         /** MaterialRef */
         MaterialRef: {
             /** Kind */
@@ -2171,6 +2338,98 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_analysis_run_api_v1_analysis_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRunOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analysis_report_api_v1_analysis_runs__run_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     audit_summary_api_v1_audits__audit_id__get: {
         parameters: {
             query?: never;
@@ -4553,6 +4812,107 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_analysis_runs_api_v1_revisions__revision_id__analysis_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRunOut"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_analysis_run_api_v1_revisions__revision_id__analysis_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisRunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accepted"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ambiguous GlobalId */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not an IfcBeam */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
