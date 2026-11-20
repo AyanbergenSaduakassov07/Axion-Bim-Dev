@@ -29,7 +29,7 @@ class Label:
 
 
 def load_labels() -> dict[str, Label]:
-    labels = yaml.safe_load((Path(__file__).parent / "expected" / "clash.yaml").read_text(encoding="utf-8"))
+    labels = yaml.safe_load((Path(__file__).parent / "clash_labels.yaml").read_text(encoding="utf-8"))
     result = {}
     for case, label in labels.items():
         first, second = sorted(stable_guid(f"clash-{name}") for name in label["elements"])
