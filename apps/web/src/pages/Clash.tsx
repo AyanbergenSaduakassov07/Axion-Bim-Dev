@@ -27,7 +27,7 @@ function ResultRow({ r, mode }: { r: ClashResult; mode: Mode }) {
       <td className="py-1 pr-3">
         {r.a_ifc_class} × {r.b_ifc_class}
       </td>
-      <td className="py-1 pr-3 text-right tabular-nums">{fmt((mode === "clearance" ? (r.distance_m ?? 0) : r.depth_m) * 1000, 0)}</td>
+      <td className="py-1 pr-3 text-right tabular-nums">{mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}</td>
       <td className="space-y-0.5 py-1">
         <div>
           <ElementLink revisionId={r.a_revision_id} model={r.a_model} globalId={r.a_global_id} />
@@ -102,7 +102,8 @@ export function ClashPanel({ projectId }: { projectId: number }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const body = mode === "clearance" ? { tolerance_m: toleranceMm / 1000, mode, clearance_m: clearanceMm / 1000 } : { tolerance_m: toleranceMm / 1000 };
+    // clearance runs omit the hidden hard-mode tolerance so the API default applies
+    const body = mode === "clearance" ? { mode, clearance_m: clearanceMm / 1000 } : { tolerance_m: toleranceMm / 1000 };
     start.mutate(body, { onSuccess: (r) => setJobId(r.job_id) });
   };
   const busy = start.isPending || jobId != null;
@@ -138,9 +139,9 @@ export function ClashPanel({ projectId }: { projectId: number }) {
               <input
                 className={`${input} w-24 text-fg`}
                 type="number"
-                min={1}
+                min={0.1}
                 max={MAX_TOLERANCE_MM}
-                step={1}
+                step="any"
                 required
                 value={clearanceMm}
                 onChange={(e) => setClearanceMm(Number(e.target.value))}
