@@ -207,6 +207,9 @@ def test_projects_are_filtered_and_creator_is_owner(team):
     client, headers = team.client, team.headers["outsider"]
     before = client.get(f"{V1}/projects", headers=headers)
     assert [p["id"] for p in before.json()] == [team.other_project_id]
+    for role in ("owner", "editor", "viewer"):
+        roles = {p["id"]: p["role"] for p in client.get(f"{V1}/projects", headers=team.headers[role]).json()}
+        assert roles[team.ids["project_id"]] == role
     created = client.post(f"{V1}/projects", headers=headers, json={"name": "New project"})
     assert created.status_code == 201
     project_id = created.json()["id"]

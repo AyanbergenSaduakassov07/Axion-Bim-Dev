@@ -51,7 +51,7 @@ from axiom.api.schemas import (
     JobOut,
     ModelOut,
     NameIn,
-    ProjectOut,
+    ProjectRoleOut,
     QueryRefusal,
     RevisionOut,
     RevisionSummary,
@@ -99,12 +99,14 @@ def _engine(request: Request) -> Engine:
 Db = Annotated[Engine, Depends(_engine)]
 
 
-@router.get("/projects", response_model=list[ProjectOut], dependencies=[require("authenticated")])
+@router.get("/projects", response_model=list[ProjectRoleOut], dependencies=[require("authenticated")])
 def list_projects(request: Request, user: CurrentUser) -> list[dict]:
     return visible_projects(request, user)
 
 
-@router.post("/projects", response_model=ProjectOut, status_code=201, dependencies=[require("authenticated")])
+@router.post(
+    "/projects", response_model=ProjectRoleOut, status_code=201, dependencies=[require("authenticated")]
+)
 def create_project(request: Request, body: NameIn, user: CurrentUser) -> dict:
     return create_project_for_user(request, body.name, user)
 

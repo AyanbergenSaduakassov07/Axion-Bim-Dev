@@ -974,6 +974,7 @@
         "type": "object"
       },
       "ConceptBriefIn": {
+        "additionalProperties": false,
         "description": "One-storey rectangular envelope brief (P19/R7). Ranges mirror axiom.concept.ConceptBriefV1.",
         "properties": {
           "length_m": {
@@ -2812,7 +2813,7 @@
         "title": "Predicate",
         "type": "object"
       },
-      "ProjectOut": {
+      "ProjectRoleOut": {
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -2826,14 +2827,24 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor",
+              "owner"
+            ],
+            "title": "Role",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
-          "created_at"
+          "created_at",
+          "role"
         ],
-        "title": "ProjectOut",
+        "title": "ProjectRoleOut",
         "type": "object"
       },
       "PropertyValue": {
@@ -5977,7 +5988,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ProjectOut"
+                    "$ref": "#/components/schemas/ProjectRoleOut"
                   },
                   "title": "Response List Projects Api V1 Projects Get",
                   "type": "array"
@@ -6025,7 +6036,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectOut"
+                  "$ref": "#/components/schemas/ProjectRoleOut"
                 }
               }
             },

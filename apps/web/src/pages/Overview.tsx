@@ -58,9 +58,11 @@ export function Overview() {
           )}
         </Q>
       </Panel>
-      <Panel title={t("New concept model")}>
-        <ConceptForm projectId={projectId} onCreated={(id) => setParams({ model: String(id) })} />
-      </Panel>
+      {project != null && project.role !== "viewer" && (
+        <Panel title={t("New concept model")}>
+          <ConceptForm projectId={projectId} onCreated={(id) => setParams({ model: String(id) })} />
+        </Panel>
+      )}
       {modelId != null && <ModelOverview modelId={modelId} />}
       <IdsLibrary projectId={projectId} />
       <GatePolicyPanel projectId={projectId} />

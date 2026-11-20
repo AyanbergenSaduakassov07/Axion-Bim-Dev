@@ -99,9 +99,11 @@ def visible_projects(request: Request, user: User | None) -> list[dict]:
     engine = request.app.state.engine
     rows = browse.list_projects(engine)
     if user is None:
-        return rows
+        return [{**row, "role": "owner"} for row in rows]
     visible_ids = set(auth.member_project_ids(engine, user.id))
-    return [row for row in rows if row["id"] in visible_ids]
+    return [
+        {**row, "role": auth.role_in(engine, user.id, row["id"])} for row in rows if row["id"] in visible_ids
+    ]
 
 
 def create_project_for_user(request: Request, name: str, user: User | None) -> dict:
@@ -113,4 +115,4 @@ def create_project_for_user(request: Request, name: str, user: User | None) -> d
             project_id = project_repo.insert_project(conn, name)
             auth_repo.set_member(conn, project_id, user.id, "owner")
     request.state.project_id = project_id
-    return next(row for row in browse.list_projects(engine) if row["id"] == project_id)
+    return next({**row, "role": "owner"} for row in browse.list_projects(engine) if row["id"] == project_id)

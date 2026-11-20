@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
+from axiom.auth import Role
 from axiom.concept import ConceptBriefV1
 from axiom.vocab import FieldPath
 
@@ -46,6 +47,10 @@ class ProjectOut(BaseModel):
     created_at: datetime
 
 
+class ProjectRoleOut(ProjectOut):
+    role: Role  # the caller's role here; "owner" with auth off. The web hides write forms for viewers.
+
+
 class ModelOut(ProjectOut):
     project_id: int
     concept: bool = False  # generated concept model: never certified (P19/R7, L16)
@@ -53,6 +58,9 @@ class ModelOut(ProjectOut):
 
 class ConceptBriefIn(BaseModel):
     """One-storey rectangular envelope brief (P19/R7). Ranges mirror axiom.concept.ConceptBriefV1."""
+
+    # strict: no bool/str coercion into dimensions; forbid: an unknown field (storeys) is refused, not ignored
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
     name: str = Field(min_length=1, max_length=80)
     length_m: float = Field(ge=2.0, le=100.0)

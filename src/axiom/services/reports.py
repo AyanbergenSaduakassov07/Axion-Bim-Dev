@@ -10,6 +10,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import issues as issue_repo
+from axiom.repo import projects as project_repo
 from axiom.report import FORMAT_VERSION, render  # noqa: F401  (render re-exported for callers)
 from axiom.services import gate
 from axiom.services.issues import EDITABLE
@@ -71,8 +72,7 @@ def _findings(conn: Connection, audit_run_id: int, revision_id: int) -> list[dic
 
 
 def _is_concept(conn: Connection, revision_id: int) -> bool:
-    model = repo.get_model(conn, repo.get_revision(conn, revision_id).model_id)
-    return model.concept_manifest_json is not None
+    return project_repo.is_concept_revision(conn, revision_id)
 
 
 def _revision(conn: Connection, revision_id: int) -> dict:

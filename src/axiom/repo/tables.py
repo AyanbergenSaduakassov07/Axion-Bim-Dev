@@ -63,7 +63,8 @@ models = Table(
     _id(),
     _fk("project_id", "projects"),
     Column("name", String, nullable=False),
-    Column("concept_manifest_json", JSON),  # set only for generated concept models (P19/R7, L16)
+    # SQL NULL unless the model is a generated concept (P19/R7, L16)
+    Column("concept_manifest_json", JSON(none_as_null=True)),
     _created(),
     UniqueConstraint("project_id", "name"),
 )

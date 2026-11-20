@@ -10,6 +10,7 @@ from axiom.certificate import digest, verify
 from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import certificates as cert_repo
+from axiom.repo import projects as project_repo
 from axiom.services import gate
 
 
@@ -56,9 +57,8 @@ class ConceptNotCertifiable(Exception):
 def issue(engine: Engine, audit_run_id: int, issued_by: str) -> dict:
     with engine.begin() as conn:
         audit = _audit(conn, audit_run_id)
-        model = repo.get_model(conn, repo.get_revision(conn, audit.revision_id).model_id)
-        if model.concept_manifest_json is not None:
-            raise ConceptNotCertifiable(f"model {model.name!r} is a concept model and cannot be certified")
+        if project_repo.is_concept_revision(conn, audit.revision_id):
+            raise ConceptNotCertifiable("this revision is a generated concept model and cannot be certified")
         payload = _payload(conn, audit, issued_by)
         cid = cert_repo.insert_certificate(conn, audit_run_id, payload, digest(payload))
         return next(_out(r) for r in cert_repo.list_for_audit(conn, audit_run_id) if r.id == cid)

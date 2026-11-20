@@ -1788,8 +1788,8 @@ export interface components {
             /** Value */
             value?: string | number | boolean | null;
         };
-        /** ProjectOut */
-        ProjectOut: {
+        /** ProjectRoleOut */
+        ProjectRoleOut: {
             /**
              * Created At
              * Format: date-time
@@ -1799,6 +1799,11 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "viewer" | "editor" | "owner";
         };
         /** PropertyValue */
         PropertyValue: {
@@ -3641,7 +3646,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectOut"][];
+                    "application/json": components["schemas"]["ProjectRoleOut"][];
                 };
             };
             /** @description A valid bearer token is required. */
@@ -3680,7 +3685,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectOut"];
+                    "application/json": components["schemas"]["ProjectRoleOut"];
                 };
             };
             /** @description A valid bearer token is required. */

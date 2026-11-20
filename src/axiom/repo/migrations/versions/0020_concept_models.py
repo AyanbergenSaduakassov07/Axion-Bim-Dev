@@ -14,4 +14,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Dropping manifests would make existing concept models certifiable after a re-upgrade (L16).
+    concepts = (
+        op.get_bind()
+        .exec_driver_sql(
+            "SELECT count(*) FROM models WHERE coalesce(concept_manifest_json, 'null') != 'null'"
+        )
+        .scalar_one()
+    )
+    if concepts:
+        raise RuntimeError(f"refusing to downgrade: {concepts} concept model(s) would lose their label")
     op.drop_column("models", "concept_manifest_json")

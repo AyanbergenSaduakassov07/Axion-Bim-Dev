@@ -1,11 +1,14 @@
 """P19/R7 C2: concept-model intake through the API."""
 
+import io
+import zipfile
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from axiom.concept import ASSUMPTIONS
+from axiom.services import concepts, uploads
 from tests.test_api import V1, _wait
 from tests.test_api import client as shared_client
 
@@ -73,6 +76,9 @@ def test_name_conflicts_are_409(client: TestClient) -> None:
         {"name": "   "},
         {"name": "x" * 81},
         {"length_m": 2, "wall_thickness_m": 1.0},  # interior 0
+        {"wall_thickness_m": True},  # no bool coercion
+        {"length_m": "8"},  # no string coercion
+        {"storeys": 2},  # unknown field refused, not ignored
     ],
 )
 def test_invalid_brief_is_422(client: TestClient, change: dict) -> None:
@@ -94,6 +100,12 @@ def test_concept_model_is_never_certified(client: TestClient) -> None:
     assert "Только концепция — не для строительства." in ru
     report = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "json"}).json()
     assert report["audit"]["concept"] is True
+    csv_text = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "csv"}).text
+    rows = csv_text.splitlines()
+    assert rows[0].endswith(",concept") and all(r.endswith(",True") for r in rows[1:])
+    bcf = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "bcf"}).content
+    with zipfile.ZipFile(io.BytesIO(bcf)) as z:
+        assert any("Concept only" in z.read(n).decode() for n in z.namelist() if n.endswith(".bcfp"))
     r = client.post(f"{V1}/audits/{audit_id}/certificates", json={"issued_by": "Reviewer"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "concept_not_certifiable"
 
@@ -137,3 +149,62 @@ def _approve_apply(client: TestClient, proposed) -> dict:
 def test_web_form_lists_every_generator_assumption() -> None:
     form = (Path(__file__).parents[1] / "apps/web/src/pages/ConceptForm.tsx").read_text()
     assert [a for a in ASSUMPTIONS if f'"{a}"' not in form] == []
+
+
+def test_name_is_trimmed_before_length_and_lookup(client: TestClient) -> None:
+    pid = _project(client)
+    long = _create(client, pid, {**BRIEF, "name": "x" * 80 + " "})
+    assert long.status_code == 202, long.text
+    first = _create(client, pid)
+    assert _create(client, pid, {**BRIEF, "name": "  Pavilion "}).json() == first.json()
+
+
+def test_rejected_intake_leaves_nothing_behind(client: TestClient, monkeypatch) -> None:
+    pid = _project(client)
+    real = uploads._check_quota
+
+    def full(*args, **kwargs):
+        raise ValueError("project quota exceeded")
+
+    monkeypatch.setattr(uploads, "_check_quota", full)
+    assert _create(client, pid).status_code == 400
+    assert client.get(f"{V1}/projects/{pid}/models").json() == []
+    monkeypatch.setattr(uploads, "_check_quota", real)
+    retried = _create(client, pid)
+    assert retried.status_code == 202, retried.text  # the name was not left reserved
+    assert _wait(client, retried.json()["job_id"])["status"] == "done"
+
+
+def test_concurrent_identical_brief_replays_instead_of_500(client: TestClient, monkeypatch) -> None:
+    pid = _project(client)
+    winner = _create(client, pid).json()
+    real, calls = concepts._existing, []
+
+    def lost_race(*args):
+        calls.append(1)  # first lookup runs before the other request committed
+        return None if len(calls) == 1 else real(*args)
+
+    monkeypatch.setattr(concepts, "_existing", lost_race)
+    assert _create(client, pid).json() == winner
+    calls.clear()
+    changed = _create(client, pid, {**BRIEF, "length_m": 9})
+    assert changed.status_code == 409
+
+
+def test_generated_file_uploaded_elsewhere_stays_concept(client: TestClient) -> None:
+    pid = _project(client)
+    rev = _wait(client, _create(client, pid).json()["job_id"])["result"]["revision_id"]
+    data = client.get(f"{V1}/revisions/{rev}/file").content
+    plain = client.post(f"{V1}/projects/{pid}/models", json={"name": "Uploaded"}).json()
+    up = client.post(f"{V1}/models/{plain['id']}/revisions", files={"file": ("copy.ifc", data)})
+    audit_id = _wait(client, up.json()["job_id"])["result"]["audit_run_id"]
+    report = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "json"}).json()
+    assert report["audit"]["concept"] is True
+    r = client.post(f"{V1}/audits/{audit_id}/certificates", json={"issued_by": "Reviewer"})
+    assert r.status_code == 409
+
+
+def test_projects_report_the_caller_role(client: TestClient) -> None:
+    created = client.post(f"{V1}/projects", json={"name": "Roles"}).json()
+    assert created["role"] == "owner"  # auth off: the local user owns everything
+    assert {p["role"] for p in client.get(f"{V1}/projects").json()} == {"owner"}

@@ -21,6 +21,20 @@ def model_by_name(conn: Connection, project_id: int, name: str) -> Row | None:
     ).first()
 
 
+def is_concept_revision(conn: Connection, revision_id: int) -> bool:
+    """A revision is concept when its model is, or when the same file bytes live in a concept model."""
+    rev = revisions.alias("rev")
+    same_file = revisions.alias("same_file")
+    hit = conn.execute(
+        select(same_file.c.id)
+        .select_from(rev.join(same_file, same_file.c.file_sha256 == rev.c.file_sha256))
+        .join(models, models.c.id == same_file.c.model_id)
+        .where(rev.c.id == revision_id, models.c.concept_manifest_json.is_not(None))
+        .limit(1)
+    ).first()
+    return hit is not None
+
+
 def set_concept_manifest(conn: Connection, model_id: int, manifest: dict) -> None:
     conn.execute(update(models).where(models.c.id == model_id).values(concept_manifest_json=manifest))
 
