@@ -28,8 +28,8 @@ This document records the intentional design boundaries, known trade-offs, and o
 
 - **Representation Inspection:**
   Geometry verification focuses on presence of representation (`GEO-001`), axis placement (`SPA-001`), storey containment (`SPA-002`), and bounding-box / boundary-representation volume extraction via IfcOpenShell.
-- **Hard Clashes Only, Between Models:**
-  Clash runs (P18) find hard clashes deeper than a tolerance (default 10 mm) between the latest revisions of different models in one project, in IFC world coordinates. No clearance (soft) clashes, no in-model clashes, no clash grouping or status tracking. Models whose georeferencing differs are not compared. The engine can miss coincident solids, and penetration depth depends on tessellation (`benchmarks/RESULTS-clash.md`).
+- **Hard and Clearance Clashes, Between Models:**
+  Clash runs (P18) find hard clashes deeper than a tolerance (default 10 mm) between the latest revisions of different models in one project, in IFC world coordinates. Clearance runs (P18b) report every cross-model pair closer than a clearance of up to 500 mm, including touching and intersecting pairs at gap 0. No in-model clashes, no clash grouping or status tracking. Models whose georeferencing differs are not compared. The engine can miss coincident solids, and penetration depth depends on tessellation (`benchmarks/RESULTS-clash.md`).
 - **Quantity Methods:**
   Quantities are distinguished between:
   - `qto`: Summed directly from explicit IFC quantity sets (`Qto_*`).

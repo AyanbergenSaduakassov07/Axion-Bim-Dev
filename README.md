@@ -178,7 +178,7 @@ uv run python benchmarks/run.py --local <folder-of-ifc-files>   # benchmark your
 
 Axiom is local-first: by default it runs single-user without authentication, so keep it on a trusted network or
 start it with `AXIOM_AUTH=on` and bearer tokens for a team. Revision matching relies on GlobalId, so a re-export that
-renews ids shows as removed plus added. Clash detection covers hard clashes between models only. The tool does no
+renews ids shows as removed plus added. Clash detection covers hard clashes and clearance checks (up to 500 mm) between models only. The tool does no
 structural capacity checks and no code-compliance calculations. Read the
 [limitations](docs/limitations.md) before using results on a project.
 

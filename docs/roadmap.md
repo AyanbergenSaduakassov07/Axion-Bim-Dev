@@ -28,8 +28,8 @@ Stages express dependencies, not dates. R1–R3 form the first product release p
 |---|---|
 | MHI is not structural safety or code compliance | Preserve its meaning; R6 adds explicit, bounded engineering checks |
 | GlobalId-only revision matching | R1 measures ID stability; later add confidence-scored candidate matching with human confirmation |
-| Limited geometry; hard clashes between models only (P18) | R4 next: clearance checks, clash grouping and status, federated viewer |
-| No model edits or BCF import | R3 creates revisioned edits; R1 verifies outbound BCF; inbound sync is a later scoped feature |
+| Limited geometry; hard and clearance clashes between models only (P18, P18b) | R4 next: clash grouping and status, federated viewer |
+| Edits limited to properties and classification (P17); no BCF import | R3 widens edit operations on demand; R1 verifies outbound BCF; inbound sync is a later scoped feature |
 | Token auth, backup, quotas on one SQLite server (P18, D-57) | R5 next: SSO/password login, shared database and queue when measured load needs them |
 | Copilot quality and privacy unproven | R2 typed tools, local-only default, consent controls and language evaluation |
 | Limited independent user and model evidence | R1 and later gates require outside users, independent IFCs and documented failures |
