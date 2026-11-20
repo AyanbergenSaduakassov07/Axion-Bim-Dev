@@ -32,39 +32,50 @@ database, no revision, no files_dir, no routes, no migration.
 # src/axiom/edit/operations.py  — pydantic, frozen, extra="forbid"
 class SetProperty(_Op):
     kind: Literal["set_property"]
-    step_id: int                       # the one target element (el.id())
-    global_id: str                     # must equal the element's GlobalId (PreconditionError otherwise)
-    pset: str                          # e.g. "Pset_ColumnCommon"
-    name: str                          # e.g. "FireRating"
-    value: str | float                 # new NominalValue (bool/enum deferred)
-    expected: str | float | None       # precondition: current value; None = currently absent/unset
+    step_id: int  # the one target element (el.id())
+    global_id: str  # must equal the element's GlobalId (PreconditionError otherwise)
+    pset: str  # e.g. "Pset_ColumnCommon"
+    name: str  # e.g. "FireRating"
+    value: str | float  # new NominalValue (bool/enum deferred)
+    expected: str | float | None  # precondition: current value; None = currently absent/unset
+
 
 class SetClassification(_Op):
     kind: Literal["set_classification"]
     step_id: int
     global_id: str
-    system: str                        # IfcClassification.Name, e.g. "Uniclass 2015"
-    identification: str                # IfcClassificationReference.Identification
+    system: str  # IfcClassification.Name, e.g. "Uniclass 2015"
+    identification: str  # IfcClassificationReference.Identification
     name: str | None = None
     expected_identification: str | None  # precondition on the existing ref in `system`; None = none yet
 
-Operation = SetProperty | SetClassification   # discriminated on `kind`
+
+Operation = SetProperty | SetClassification  # discriminated on `kind`
 ```
 
 ```python
 # src/axiom/edit/writer.py
 @dataclass(frozen=True)
 class FieldDiff:
-    step_id: int; global_id: str
-    path: str                 # "property:Pset_ColumnCommon.FireRating" | "classification:Uniclass 2015"
-    before: Scalar; after: Scalar     # Scalar from axiom.extract.snapshot
+    step_id: int
+    global_id: str
+    path: str  # "property:Pset_ColumnCommon.FireRating" | "classification:Uniclass 2015"
+    before: Scalar
+    after: Scalar  # Scalar from axiom.extract.snapshot
+
 
 @dataclass(frozen=True)
 class EditResult:
-    new_bytes: bytes; diff: FieldDiff; schema_name: str
+    new_bytes: bytes
+    diff: FieldDiff
+    schema_name: str
 
-class PreconditionError(ValueError): ...   # element absent, or expected value != current value
-class UnsupportedEdit(ValueError): ...      # non-IFC4, or shape the first slice does not support
+
+class PreconditionError(ValueError): ...  # element absent, or expected value != current value
+
+
+class UnsupportedEdit(ValueError): ...  # non-IFC4, or shape the first slice does not support
+
 
 def preview(source: bytes, op: Operation) -> FieldDiff: ...
 def apply(source: bytes, op: Operation) -> EditResult: ...
