@@ -506,5 +506,5 @@ export const ru: Record<string, string> = {
   "One storey with a rectangular footprint.": "Один этаж, прямоугольный план.",
   "No openings or roof.": "Без проёмов и кровли.",
   "Material not specified.": "Материал не задан.",
-  "Slab sits below floor level (top of slab at 0.0 m).": "Плита ниже уровня пола (верх плиты на отметке 0,0 м).",
+  "Slab sits below floor level (top of slab at 0.0 m).": "Плита расположена ниже уровня пола (верх плиты на отметке 0,000).",
 };

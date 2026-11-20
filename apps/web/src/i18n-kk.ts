@@ -479,5 +479,5 @@ export const kk: Record<string, string> = {
   "One storey with a rectangular footprint.": "Бір қабат, тікбұрышты жоспар.",
   "No openings or roof.": "Ойықтар мен шатыр жоқ.",
   "Material not specified.": "Материал көрсетілмеген.",
-  "Slab sits below floor level (top of slab at 0.0 m).": "Плита еден деңгейінен төмен (плитаның үсті 0,0 м белгісінде).",
+  "Slab sits below floor level (top of slab at 0.0 m).": "Плита еден деңгейінен төмен орналасқан (плитаның үсті 0,000 белгісінде).",
 };

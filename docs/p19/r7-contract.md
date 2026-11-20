@@ -104,3 +104,16 @@ Integrated 2026-11-21 on private main.
 - Full gate: ruff check + format check clean; pytest 667 passed, 1 skipped, 1 xfailed; web typecheck, 30 unit
   tests, build; Playwright 17/17 (auth-off and auth-on).
 - Open owner gates: Revit open/edit of a generated wall; ru/kk native review of the concept strings.
+
+### Proxy checks by the lead (2026-11-21, not a substitute for the owner gates)
+
+- FreeCAD 1.1.4 (NativeIFC, headless) opened the 8 × 6 m concept: Site, Building, Level 0, Slab, 4 walls; Wall S a
+  valid solid 8000 × 200 × 3000 mm, 4.80 m³. Moved Wall S +1.000 m in x and renamed it; saved file kept all
+  GlobalIds and the edit. Re-uploaded to Axiom: pipeline done, 5 elements incl. "Wall S edited"; label
+  `concept=false` as designed (edited bytes no longer match a generated file).
+- BCF 3.0 and 2.1 exports (with triage, history comments, Revit element id, concept label on/off) validate with
+  zero errors against the official buildingSMART BCF-XML XSDs (`release_3_0`, `release_2_1`). Schemas are
+  © buildingSMART, so they are not vendored; re-run by fetching them from github.com/buildingSMART/BCF-XML.
+- ru/kk: elevation wording aligned with the existing "Storey levels" terms (отметка / белгі 0,000). Native
+  review still open.
+- Still open for the owner: Revit open/edit, external-app BCF import, native ru/kk review.
