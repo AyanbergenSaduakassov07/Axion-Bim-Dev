@@ -62,7 +62,7 @@ def _extract(ifc: ifcopenshell.file, beam: ifcopenshell.entity_instance) -> Beam
     if axis is None and body is None:
         raise _Unavailable("no supported Axis or Body representation")
     if axis is not None and body is not None:
-        _check_agreement(axis, body)
+        _check_agreement(axis, body, scale)
     source: Literal["axis", "body_extrusion"] = "axis" if axis is not None else "body_extrusion"
     points = axis or body
     assert points is not None  # one of them is set, checked above
@@ -111,14 +111,16 @@ def _body_points(bodies: list[ifcopenshell.entity_instance]) -> tuple[np.ndarray
     return start, end
 
 
-def _check_agreement(axis: tuple[np.ndarray, np.ndarray], body: tuple[np.ndarray, np.ndarray]) -> None:
+def _check_agreement(
+    axis: tuple[np.ndarray, np.ndarray], body: tuple[np.ndarray, np.ndarray], scale: float
+) -> None:
     a_dir, b_dir = (p[1] - p[0] for p in (axis, body))
     b_len = np.linalg.norm(b_dir)
     b_unit = b_dir / b_len
     if np.linalg.norm(np.cross(a_dir / np.linalg.norm(a_dir), b_unit)) > PARALLEL:
         raise _Unavailable("the Axis and Body directions disagree")
-    stations = sorted(float(np.dot(p - body[0], b_unit)) for p in axis)
-    if abs(stations[0]) > AGREE_M or abs(stations[1] - b_len) > AGREE_M:
+    stations = sorted(float(np.dot(p - body[0], b_unit)) for p in axis)  # model units
+    if abs(stations[0]) * scale > AGREE_M or abs(stations[1] - b_len) * scale > AGREE_M:
         raise _Unavailable("the Axis and Body end stations disagree")
 
 

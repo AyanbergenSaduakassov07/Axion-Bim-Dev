@@ -22,6 +22,7 @@ V1 = "/api/v1"
 IDS = Path(__file__).resolve().parents[1] / "examples/ids/structural-basic.ids"
 GLOBAL = {"list_projects", "create_project", "upload_ids", "list_vocab_packs", "copilot_status"}
 WRITE = {
+    "request_analysis_run",
     "create_model",
     "create_concept_model",
     "update_issues",
@@ -144,6 +145,7 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
         "project_query": {"pack": "synthetic@1.0.0", "revision_id": rev, "term": "wall"},
         "copilot_query": {"project_id": pid, "question": "walls?"},
         "request_clash_run": {"tolerance_m": 0.01},
+        "request_analysis_run": {"beam_global_id": "0" * 22},
     }
     if name in {"upload_revision", "upload_ids", "add_project_ids"}:
         return {"files": {"file": (IDS.name, IDS.read_bytes())}}

@@ -37,6 +37,8 @@ export type Coordination = S["Coordination"];
 export type ClashRun = S["ClashRunOut"];
 export type ClashResult = S["ClashResultOut"];
 export type ClashResultPage = S["ClashResultPage"];
+export type AnalysisRun = S["AnalysisRunOut"];
+export type AnalysisRunIn = S["AnalysisRunIn"];
 
 export type ComparisonSummary = {
   changes: Record<string, number>;

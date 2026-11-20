@@ -10,7 +10,7 @@ from axiom.conformance import validate_file
 from axiom.jobs.runner import GENERIC_ERROR, JobFailed
 from axiom.repo.db import get_engine
 from axiom.schema_check import TIMEOUT_S, conformance_record
-from axiom.services import audits, clash, comparisons, revisions
+from axiom.services import analysis, audits, clash, comparisons, revisions
 
 log = logging.getLogger(__name__)
 
@@ -68,3 +68,7 @@ def clash_check(payload: dict, settings: Settings) -> dict:
         clearance_m=payload.get("clearance_m"),
     )
     return {"clash_run_id": run_id}
+
+
+def beam_analysis(payload: dict, settings: Settings) -> dict:
+    return {"analysis_run_id": analysis.run(get_engine(settings.db_url), settings.files_dir, payload)}

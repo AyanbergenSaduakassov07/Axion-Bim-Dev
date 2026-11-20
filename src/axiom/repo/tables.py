@@ -433,3 +433,23 @@ clash_results = Table(
     Column("y", Float, nullable=False),
     Column("z", Float, nullable=False),
 )
+
+analysis_runs = Table(  # P19 R6: one bounded beam analysis, pinned to a revision and its IFC bytes
+    "analysis_runs",
+    metadata,
+    _id(),
+    _fk("revision_id", "revisions"),
+    _created(),
+    Column("actor", Text, nullable=False),
+    Column("ifc_sha256", String(64), nullable=False),
+    Column("beam_global_id", String(22), nullable=False),
+    Column("beam_step_id", Integer),
+    Column("method_version", Text, nullable=False),
+    Column("inputs_json", JSON, nullable=False),
+    Column("geometry_json", JSON(none_as_null=True)),
+    Column("outcome", Text, nullable=False),
+    Column("missing_json", JSON, nullable=False),
+    Column("reason", Text),
+    Column("result_json", JSON(none_as_null=True)),
+    CheckConstraint("outcome IN ('done', 'insufficient_data', 'rejected')", name="ck_analysis_runs_outcome"),
+)

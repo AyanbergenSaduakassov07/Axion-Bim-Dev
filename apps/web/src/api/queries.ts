@@ -2,7 +2,7 @@ import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { api, postForm, postJson, putJson, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
-import type { ClashResultPage, ClashRun, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
+import type { AnalysisRun, AnalysisRunIn, ClashResultPage, ClashRun, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
@@ -267,3 +267,9 @@ export const useRunClash = (projectId: number) =>
     mutationFn: (body: { tolerance_m?: number; mode?: "hard" | "clearance"; clearance_m?: number }) =>
       postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, body),
   });
+
+export const useAnalysisRuns = (revisionId: number) =>
+  useQuery({ queryKey: ["analysis-runs", revisionId], queryFn: () => api<AnalysisRun[]>(`/revisions/${revisionId}/analysis-runs`) });
+
+export const useRunAnalysis = (revisionId: number) =>
+  useMutation({ mutationFn: (body: AnalysisRunIn) => postJson<{ job_id: number }>(`/revisions/${revisionId}/analysis-runs`, body) });
