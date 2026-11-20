@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from axiom import __version__
+from axiom.api.clash import router as clash_router
 from axiom.api.edits import router as edits_router
 from axiom.api.routes import router
 from axiom.config import DEFAULT_HOSTS, Settings, load_settings
@@ -65,6 +66,7 @@ def create_app(
     _install_audit_log(app)
     app.include_router(router, prefix="/api/v1")
     app.include_router(edits_router, prefix="/api/v1")
+    app.include_router(clash_router, prefix="/api/v1")
     return app
 
 

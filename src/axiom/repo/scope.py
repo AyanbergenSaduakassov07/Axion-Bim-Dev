@@ -5,9 +5,20 @@ from typing import Literal
 from sqlalchemy import Connection, Engine, select
 
 from axiom.repo import jobs
-from axiom.repo.tables import audit_runs, comparisons, edit_actions, models, project_ids, projects, revisions
+from axiom.repo.tables import (
+    audit_runs,
+    clash_runs,
+    comparisons,
+    edit_actions,
+    models,
+    project_ids,
+    projects,
+    revisions,
+)
 
-ScopeKind = Literal["project", "model", "revision", "audit", "comparison", "edit", "job", "ids_entry"]
+ScopeKind = Literal[
+    "project", "model", "revision", "audit", "comparison", "edit", "job", "ids_entry", "clash_run"
+]
 
 _REVISION_MODEL = revisions.join(models)
 _MODEL_PROJECT = select(models.c.project_id)
@@ -24,6 +35,7 @@ _PROJECT_SELECTORS = {
     ),
     "edit": (edit_actions, _MODEL_PROJECT.select_from(edit_actions.join(models))),
     "ids_entry": (project_ids, select(project_ids.c.project_id)),
+    "clash_run": (clash_runs, select(clash_runs.c.project_id)),
 }
 
 
@@ -50,6 +62,8 @@ def _job_project(conn: Connection, resource_id: int) -> int:
         payload = job.payload_json
         if job.kind == "pipeline":
             return _project_of(conn, "model", payload.get("model_id"))
+        if job.kind == "clash":
+            return _project_of(conn, "project", payload.get("project_id"))
         if job.kind == "compare":
             head = _project_of(conn, "revision", payload.get("head_revision_id"))
             if head == _project_of(conn, "revision", payload.get("base_revision_id")):

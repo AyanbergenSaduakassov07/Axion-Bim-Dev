@@ -10,7 +10,7 @@ from axiom.conformance import validate_file
 from axiom.jobs.runner import GENERIC_ERROR, JobFailed
 from axiom.repo.db import get_engine
 from axiom.schema_check import TIMEOUT_S, conformance_record
-from axiom.services import audits, comparisons, revisions
+from axiom.services import audits, clash, comparisons, revisions
 
 log = logging.getLogger(__name__)
 
@@ -55,3 +55,9 @@ def compare(payload: dict, settings: Settings) -> dict:
     engine = get_engine(settings.db_url)
     r = comparisons.compare(engine, payload["base_revision_id"], payload["head_revision_id"])
     return {"comparison_id": r.comparison_id}
+
+
+def clash_check(payload: dict, settings: Settings) -> dict:
+    engine = get_engine(settings.db_url)
+    run_id = clash.run(engine, payload["project_id"], settings.files_dir, payload["tolerance_m"])
+    return {"clash_run_id": run_id}

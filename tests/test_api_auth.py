@@ -30,6 +30,7 @@ WRITE = {
     "rename_project_ids",
     "delete_project_ids",
     "request_comparison",
+    "request_clash_run",
     "propose_edit",
     "reject_edit",
 }
@@ -94,6 +95,12 @@ def team(tmp_path, ifc_path):
                     project_id=project, name="IDS", ids_hash="0" * 64, is_default=True
                 )
             ).inserted_primary_key[0]
+            clash_run = conn.execute(
+                tables.clash_runs.insert().values(
+                    project_id=project, tolerance_m=0.01, status="done", revision_ids=[rev],
+                    engine="ifcopenshell-tree", duration_s=0.0,
+                )
+            ).inserted_primary_key[0]  # fmt: skip
         ids = {
             "project_id": project,
             "model_id": model,
@@ -104,6 +111,7 @@ def team(tmp_path, ifc_path):
             "action_id": action.id,
             "job_id": app.state.enqueue("pipeline", {"model_id": model}),
             "entry_id": entry,
+            "run_id": clash_run,
             "identity_key": "0" * 40,
             "global_id": operation.global_id,
         }
@@ -126,6 +134,7 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
         "set_revision_stage": {"stage": "design"},
         "project_query": {"pack": "synthetic@1.0.0", "revision_id": rev, "term": "wall"},
         "copilot_query": {"project_id": pid, "question": "walls?"},
+        "request_clash_run": {"tolerance_m": 0.01},
     }
     if name in {"upload_revision", "upload_ids", "add_project_ids"}:
         return {"files": {"file": (IDS.name, IDS.read_bytes())}}
@@ -251,7 +260,7 @@ def test_secondary_revision_cannot_cross_project_boundary(team):
     )
 
 
-def test_jobs_resolve_pipeline_and_comparison_project(team):
+def test_jobs_resolve_pipeline_comparison_and_clash_project(team):
     client = team.client
     rev = team.ids["revision_id"]
     result = client.post(
@@ -260,7 +269,11 @@ def test_jobs_resolve_pipeline_and_comparison_project(team):
         json={"base_revision_id": rev, "head_revision_id": rev},
     )
     assert result.status_code == 202
-    for job_id in (team.ids["job_id"], result.json()["job_id"]):
+    clash_job = client.post(
+        f"{V1}/projects/{team.ids['project_id']}/clash-runs", headers=team.headers["editor"], json={}
+    )
+    assert clash_job.status_code == 202
+    for job_id in (team.ids["job_id"], result.json()["job_id"], clash_job.json()["job_id"]):
         path = f"{V1}/jobs/{job_id}"
         assert client.get(path, headers=team.headers["viewer"]).status_code == 200
         assert client.get(path, headers=team.headers["outsider"]).status_code == 404
