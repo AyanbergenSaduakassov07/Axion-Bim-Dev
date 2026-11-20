@@ -8,8 +8,10 @@ from datetime import date
 from pathlib import Path
 
 import typer
+from sqlalchemy import Engine
 
 from axiom import __version__
+from axiom.auth import Role
 from axiom.config import load_settings
 from axiom.digest import to_markdown
 from axiom.extract import extract, profile
@@ -17,10 +19,13 @@ from axiom.findings import CheckStatus
 from axiom.repo.db import get_engine, migrate
 from axiom.score import MhiResult
 from axiom.services import audits, browse, comparisons, digest, projects, quantities, reports, revisions
+from axiom.services import auth as auth_service
 from axiom.services import gate as gate_service
 from axiom.services.comparisons import ComparisonResult
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+user_app = typer.Typer(no_args_is_help=True, help="Manage users, API tokens and project access.")
+app.add_typer(user_app, name="user")
 STATUSES = [s.value for s in CheckStatus]
 ExistingFile = typer.Argument(..., exists=True, dir_okay=False, readable=True)
 GeometryOption = typer.Option(False, "--geometry", help="Also compute volumes from geometry (slower).")
@@ -35,6 +40,64 @@ def _root(verbose: bool = typer.Option(False, "--verbose", "-v")) -> None:
     logging.basicConfig(
         level=logging.INFO if verbose else logging.WARNING, format="%(levelname)s %(message)s"
     )
+
+
+def _user_engine() -> Engine:
+    engine = get_engine(load_settings().db_url)
+    migrate(engine)
+    return engine
+
+
+def _user_id(engine: Engine, name: str) -> int:
+    user_id = auth_service.user_id_for_name(engine, name)
+    if user_id is None:
+        raise typer.BadParameter("User not found", param_hint="NAME")
+    return user_id
+
+
+def _project_id(engine: Engine, name: str) -> int:
+    project_id = auth_service.project_id_for_name(engine, name)
+    if project_id is None:
+        raise typer.BadParameter("Project not found", param_hint="PROJECT")
+    return project_id
+
+
+@user_app.command("add")
+def user_add(name: str) -> None:
+    """Create a user and print their ID."""
+    engine = _user_engine()
+    try:
+        typer.echo(auth_service.create_user(engine, name))
+    except ValueError as error:
+        raise typer.BadParameter(str(error), param_hint="NAME") from error
+
+
+@user_app.command("token")
+def user_token(name: str, label: str | None = typer.Option(None, "--label")) -> None:
+    """Issue a bearer token and print it once."""
+    engine = _user_engine()
+    typer.echo(auth_service.issue_token(engine, _user_id(engine, name), label))
+
+
+@user_app.command("revoke")
+def user_revoke(token_id: int) -> None:
+    """Revoke an API token by ID."""
+    auth_service.revoke_token(_user_engine(), token_id)
+
+
+@user_app.command("member")
+def user_member(project: str, name: str, role: Role) -> None:
+    """Set a user's role in a named project."""
+    engine = _user_engine()
+    auth_service.set_member(engine, _project_id(engine, project), _user_id(engine, name), role)
+
+
+@user_app.command("log")
+def user_log(project: str | None = typer.Option(None, "--project")) -> None:
+    """Print recent audit entries as JSON."""
+    engine = _user_engine()
+    project_id = _project_id(engine, project) if project is not None else None
+    typer.echo(json.dumps(auth_service.list_audit_log(engine, project_id), default=str, indent=2))
 
 
 @app.command()

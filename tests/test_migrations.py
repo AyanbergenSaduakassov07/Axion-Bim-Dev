@@ -18,6 +18,31 @@ def test_migrations_match_table_definitions(tmp_path):
         assert compare_metadata(MigrationContext.configure(conn), metadata) == []
 
 
+def test_auth_migration_round_trips_without_removing_projects(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'auth.db'}")
+    config = alembic_config(engine)
+    auth_tables = {"users", "api_tokens", "project_members", "audit_log"}
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0016")
+        conn.execute(projects.insert().values(name="Existing project"))
+        before = set(inspect(conn).get_table_names())
+
+    for revision, expected in [
+        ("0017", before | auth_tables),
+        ("0016", before),
+        ("0017", before | auth_tables),
+    ]:
+        with engine.begin() as conn:
+            config.attributes["connection"] = conn
+            if revision == "0016":
+                command.downgrade(config, revision)
+            else:
+                command.upgrade(config, revision)
+            assert set(inspect(conn).get_table_names()) == expected
+            assert conn.execute(select(projects.c.name)).scalar_one() == "Existing project"
+
+
 def test_revisions_unique_names_preserve_existing_rows(tmp_path: Path) -> None:
     engine = get_engine(f"sqlite:///{tmp_path / 'm.db'}")
     config = alembic_config(engine)
