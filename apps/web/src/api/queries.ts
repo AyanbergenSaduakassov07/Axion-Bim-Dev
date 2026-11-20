@@ -2,7 +2,7 @@ import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { api, postForm, postJson, putJson, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
-import type { CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
+import type { ClashResultPage, ClashRun, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
@@ -251,3 +251,16 @@ export function useEditMutations(modelId: number) {
     undo: useMutation({ mutationFn: (a: EditAction) => step(`/edits/${a.id}/undo`), onSuccess: refresh }),
   };
 }
+
+export const useClashRuns = (projectId: number) =>
+  useQuery({ queryKey: ["clash-runs", projectId], queryFn: () => api<ClashRun[]>(`/projects/${projectId}/clash-runs`) });
+
+export const useClashResults = (runId: number | undefined, limit: number) =>
+  useQuery({
+    queryKey: ["clash-results", runId, limit],
+    queryFn: () => api<ClashResultPage>(`/clash-runs/${runId}/results?limit=${limit}`),
+    enabled: runId != null,
+  });
+
+export const useRunClash = (projectId: number) =>
+  useMutation({ mutationFn: (toleranceM: number) => postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, { tolerance_m: toleranceM }) });

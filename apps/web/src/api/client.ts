@@ -34,6 +34,9 @@ export type Gate = S["GateOut"];
 export type IdsDiff = S["IdsDiff"];
 export type GatePolicy = S["GatePolicyIO"];
 export type Coordination = S["Coordination"];
+export type ClashRun = S["ClashRunOut"];
+export type ClashResult = S["ClashResultOut"];
+export type ClashResultPage = S["ClashResultPage"];
 
 export type ComparisonSummary = {
   changes: Record<string, number>;
@@ -108,20 +111,81 @@ export class ApiError extends Error {
 }
 
 const BASE = "/api/v1";
+const TOKEN_KEY = "axiom.token";
 
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+/** Bearer token for auth-on servers (P18 R5); per tab, so closing the tab signs out. Auth-off servers need none. */
+let token: string | null = (() => {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null; // storage blocked: the token then lives only in memory
+  }
+})();
+let signInNeeded = false;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+
+export const auth = {
+  subscribe(l: () => void) {
+    listeners.add(l);
+    return () => void listeners.delete(l);
+  },
+  token: () => token,
+  signInNeeded: () => signInNeeded,
+  setToken(next: string | null) {
+    token = next?.trim() || null;
+    signInNeeded = false;
+    try {
+      if (token) sessionStorage.setItem(TOKEN_KEY, token);
+      else sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // not persisted; still used for this page
+    }
+    notify();
+  },
+};
+
+/** Fetch an API URL with the bearer header; a 401 asks the shell to show the sign-in screen. */
+export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  if (token) headers.set("authorization", `Bearer ${token}`);
   let res: Response;
   try {
-    res = await fetch(BASE + path, init);
+    res = await fetch(url, { ...init, headers });
   } catch {
     throw new ApiError(0, "network", "The Axiom API is not reachable. Is `axiom serve` running?");
   }
-  const body = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = body?.error ?? {};
-    throw new ApiError(res.status, err.code ?? `http_${res.status}`, err.message ?? res.statusText, err);
+  if (res.status === 401 && !signInNeeded) {
+    signInNeeded = true;
+    notify();
   }
-  return body as T;
+  return res;
+}
+
+async function fail(res: Response): Promise<never> {
+  const body = await res.json().catch(() => null);
+  const err = body?.error ?? {};
+  throw new ApiError(res.status, err.code ?? `http_${res.status}`, err.message ?? res.statusText, err);
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await authFetch(BASE + path, init);
+  if (!res.ok) return fail(res);
+  return (await res.json().catch(() => null)) as T;
+}
+
+/** Downloads go through fetch so they carry the bearer header (a plain link or form cannot). */
+export async function download(path: string, init?: RequestInit, openInTab = false): Promise<void> {
+  const res = await authFetch(BASE + path, init);
+  if (!res.ok) return fail(res);
+  const url = URL.createObjectURL(await res.blob());
+  if (openInTab) window.open(url, "_blank", "noopener");
+  else {
+    const name = /filename="?([^";]+)"?/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "";
+    const a = Object.assign(document.createElement("a"), { href: url, download: name });
+    a.click();
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60_000); // the new tab or save dialog needs it a moment longer
 }
 
 export const postJson = <T>(path: string, data: unknown) =>

@@ -3,6 +3,7 @@ import * as OBC from "@thatopen/components";
 import * as FRAGS from "@thatopen/fragments";
 import * as THREE from "three";
 import { getCached, putCached } from "./cache";
+import { authFetch } from "../api/client";
 
 export type FocusResult = "ok" | "no_geometry" | "not_found";
 export type LoadStats = { ms: number; cached: boolean; bytes: number };
@@ -71,7 +72,7 @@ function convert(bytes: ArrayBuffer, onProgress?: (p: number) => void): Promise<
 }
 
 async function fetchBytes(url: string): Promise<ArrayBuffer> {
-  const r = await fetch(url);
+  const r = await authFetch(url);
   if (!r.ok) throw new Error(`Could not download the model file (HTTP ${r.status}).`);
   return r.arrayBuffer();
 }

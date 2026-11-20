@@ -3,10 +3,16 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "tests" / "fixtures"))
+ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT / "tests" / "fixtures"))
+sys.path.insert(0, str(ROOT))
+from clash_factory import build_corpus  # noqa: E402
 from factory import build_fixture  # noqa: E402
 
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 for name in ("rev1", "rev2", "rev3"):
     build_fixture(name, out)
+structure, mep, _ = build_corpus()
+structure.write(str(out / "clash-structure.ifc"))
+mep.write(str(out / "clash-mep.ifc"))

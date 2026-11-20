@@ -6,6 +6,7 @@ import { btn, btnPrimary, bytes, date, fmt, Panel, Q, Severity, SEVERITIES } fro
 import { CopilotPanel } from "../copilot/CopilotPanel";
 import { NameForm } from "./Projects";
 import { Dashboard } from "./Dashboard";
+import { ClashPanel } from "./Clash";
 import { CoordinationPanel } from "./Coordination";
 import { decisionLabel, GatePolicyPanel, TONE } from "./Gate";
 import { IdsLibrary } from "./IdsLibrary";
@@ -24,6 +25,7 @@ export function Overview() {
       <h1 className="text-lg font-semibold">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
       <Dashboard projectId={projectId} />
       <CoordinationPanel projectId={projectId} />
+      <ClashPanel projectId={projectId} />
       <Panel
         title={t("Models")}
         actions={
