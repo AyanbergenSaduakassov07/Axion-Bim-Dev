@@ -1,26 +1,33 @@
-"""Read-only copilot tools over the existing services (P12, D-22).
+"""Copilot tools over the existing services (P12, D-22 and P17).
 
-The project comes from the session (`Scope`), never from the model: every revision id the model passes
-is checked against it. Tool output is plain JSON; `render_result` wraps it as untrusted data.
+Tools are read-only except `propose_edit`, which only records a proposal. No tool approves,
+applies or undoes edits. The session (`Scope`) supplies the project for revision and model checks.
+Tool output is plain JSON; `render_result` wraps it as untrusted data.
 
-Element detail exposes only the GlobalId, IFC class, name and storey GlobalId. Governed queries
+Element detail exposes the STEP id, GlobalId, IFC class, name and storey GlobalId. Governed queries
 expose selected values, excluding the IFC description. Findings expose identifiers and status,
 and comparisons expose changed paths, without raw findings text, evidence or before/after values.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, get_args
 
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Engine
 
+from axiom.edit import writer
+from axiom.edit.operations import Operation
 from axiom.quantities import GROUPS
 from axiom.query import ReadQuery, execute
 from axiom.query.models import AggregateFn, FilterOp
-from axiom.services import browse, quantities
+from axiom.repo import edits as edit_repo
+from axiom.services import browse, edits, quantities
 from axiom.vocab import builtin_packs, get_pack
 
 MAX_LIMIT = 50
@@ -41,6 +48,7 @@ class ToolError(Exception):
 class Scope:
     engine: Engine
     project_id: int
+    files_dir: Path | None = None
 
 
 def _schema(props: dict[str, dict]) -> dict:
@@ -52,11 +60,34 @@ _LIMIT = {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT}
 _OFFSET = {"type": "integer", "minimum": 0}
 _STRING = {"type": "string"}
 _FIELD_IDS = {"type": "array", "items": _STRING}
-_ELEMENT_BRIEF = ("global_id", "ifc_class", "name", "storey_global_id")
+_ELEMENT_BRIEF = ("step_id", "global_id", "ifc_class", "name", "storey_global_id")
+_OP = TypeAdapter(Operation)
 
 
 def _opt(desc: str, enum: list[str] | None = None) -> dict:
     return {"type": ["string", "null"], "description": desc} | ({"enum": [*enum, None]} if enum else {})
+
+
+_EDIT_ARGS = {
+    "model_id": {"type": "integer", "description": "Model id from project_summary."},
+    "kind": {"type": "string", "enum": ["set_property", "set_classification"]},
+    "step_id": {"type": "integer"},
+    "global_id": _STRING,
+    "pset": _opt("Property set for set_property, or null."),
+    "name": _opt("Property name for set_property, or optional reference name for set_classification."),
+    "value": {
+        "type": ["string", "number", "null"],
+        "description": "New property value, or null for classification.",
+    },
+    "expected": {
+        "type": ["string", "number", "null"],
+        "description": "Current property value. Use null for an absent value or for classification.",
+    },
+    "system": _opt("Classification system for set_classification, or null."),
+    "identification": _opt("New classification reference code for set_classification, or null."),
+    "expected_identification": _opt("Current classification reference code, or null if absent or unused."),
+}
+_EDIT_TARGET_HINT = "Get step_id and global_id from element_detail or query_elements on the model head first."
 
 
 def _require_revision(scope: Scope, revision_id: int) -> dict:
@@ -126,7 +157,7 @@ def element_detail(scope: Scope, a: dict) -> dict:
         element = browse.get_element(scope.engine, a["revision_id"], a["global_id"])
     except LookupError as e:
         raise ToolError(str(e)) from e
-    return {key: getattr(element, key) for key in _ELEMENT_BRIEF}
+    return element.model_dump(include=set(_ELEMENT_BRIEF))
 
 
 def typed_query(scope: Scope, args: dict) -> dict:
@@ -262,6 +293,69 @@ def quantity_report(scope: Scope, a: dict) -> dict:
     }
 
 
+def _edit_target(scope: Scope, args: dict) -> tuple[Path, int, Operation]:
+    files_dir = scope.files_dir
+    if files_dir is None:
+        raise ToolError("edits are not available in this session")
+    model_id = args["model_id"]
+    if type(model_id) is not int:
+        raise ToolError("model_id must be an integer")
+    try:
+        model = browse.get_model(scope.engine, model_id)
+    except LookupError as e:
+        raise ToolError(str(e)) from e
+    if model["project_id"] != scope.project_id:
+        raise ToolError(f"model {model_id} not found in this project")
+
+    fields = ("kind", "step_id", "global_id", "name")
+    if args.get("kind") == "set_property":
+        fields += ("pset", "value", "expected")
+    else:
+        fields += ("system", "identification", "expected_identification")
+    try:
+        op = _OP.validate_python({field: args[field] for field in fields if field in args})
+    except ValidationError as e:
+        raise ToolError("invalid edit operation") from e
+    return files_dir, model_id, op
+
+
+def preview_edit(scope: Scope, args: dict) -> dict:
+    files_dir, model_id, op = _edit_target(scope, args)
+    with scope.engine.connect() as conn:
+        head = edit_repo.head_revision(conn, model_id)
+    if head is None:
+        raise ToolError(f"model {model_id} has no revisions")
+    try:
+        source = (files_dir / f"{head.file_sha256}.ifc").read_bytes()
+    except OSError as e:
+        raise ToolError("stored model file could not be read") from e
+    if hashlib.sha256(source).hexdigest() != head.file_sha256:
+        raise ToolError("stored model file does not match its hash")
+    return {
+        "model_id": model_id,
+        "base_revision_id": head.id,
+        "preview": asdict(writer.preview(source, op)),
+    }
+
+
+def propose_edit(scope: Scope, args: dict) -> dict:
+    files_dir, model_id, op = _edit_target(scope, args)
+    try:
+        action = edits.propose(scope.engine, files_dir, model_id, op, proposed_by="copilot")
+    except KeyError as e:
+        raise ToolError(f"model {model_id} has no revisions") from e
+    except OSError as e:
+        raise ToolError("stored model file could not be read") from e
+    return {
+        "action_id": action.id,
+        "state": action.state,
+        "base_revision_id": action.base_revision_id,
+        "preview": action.preview,
+        "preview_digest": action.preview_digest,
+        "note": "A person must approve this in Axiom before it is applied.",
+    }
+
+
 ToolFn = Callable[[Scope, dict], dict]
 
 
@@ -286,7 +380,7 @@ _IMPLS: dict[str, tuple[ToolFn, str, dict]] = {
     ),
     "query_elements": (
         query_elements,
-        "List elements of a revision, filtered by IFC class (e.g. IfcColumn) "
+        "List elements of a revision with STEP ids and GlobalIds, filtered by IFC class (e.g. IfcColumn) "
         "and/or a case-insensitive name/GlobalId search. Paginated.",
         {
             "revision_id": _REV,
@@ -298,7 +392,8 @@ _IMPLS: dict[str, tuple[ToolFn, str, dict]] = {
     ),
     "element_detail": (
         element_detail,
-        "Identify one element by GlobalId, IFC class, name and storey. Use typed_query for mapped values.",
+        "Identify one element by GlobalId and return its STEP id, IFC class, name and storey. "
+        "Use typed_query for mapped values.",
         {"revision_id": _REV, "global_id": {"type": "string"}},
     ),
     "typed_query": (
@@ -383,6 +478,18 @@ _IMPLS: dict[str, tuple[ToolFn, str, dict]] = {
         "Quantity totals of a revision grouped by class, storey, material or "
         "classification, with unit, method and elements missing the quantity.",
         {"revision_id": _REV, "by": {"type": "string", "enum": list(GROUPS)}},
+    ),
+    "preview_edit": (
+        preview_edit,
+        "Show the before and after values of one edit on the current model head. Call before propose_edit. "
+        + _EDIT_TARGET_HINT,
+        _EDIT_ARGS,
+    ),
+    "propose_edit": (
+        propose_edit,
+        "Record one edit proposal for a person to approve in Axiom. Call preview_edit successfully first. "
+        + _EDIT_TARGET_HINT,
+        _EDIT_ARGS,
     ),
 }
 TOOLS: list[dict[str, Any]] = [
