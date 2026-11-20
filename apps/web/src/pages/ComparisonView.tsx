@@ -1,8 +1,8 @@
 import { ChevronDown, Download, Layers, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import type { Change, Comparison, FindingEvent, RevisionSummary } from "../api/client";
+import { download, type Change, type Comparison, type FindingEvent, type RevisionSummary } from "../api/client";
 import { useChanges, useEvents } from "../api/queries";
-import { btn, fmt, Panel, Q, Severity, tokenColor } from "../ui";
+import { btn, ErrorState, fmt, Panel, Q, Severity, tokenColor } from "../ui";
 import { useFocus, Viewport, type Viewer } from "../viewer/Viewport";
 import { Waterfall } from "./Waterfall";
 import { backendLang, tokenLabel, useT } from "../i18n";
@@ -299,15 +299,17 @@ function PropertyChanges({ changes, onPick }: { changes: Change[]; onPick: (g: s
 /** Report downloads for an audit, with the comparison it heads when given. */
 export function ReportExport({ auditId, comparisonId }: { auditId: number | null; comparisonId?: number }) {
   const { t, lang } = useT();
+  const [error, setError] = useState<Error | null>(null);
   if (auditId == null) return null;
   const query = (fmt: string) => `format=${fmt}&lang=${backendLang(lang)}${comparisonId == null ? "" : `&comparison_id=${comparisonId}`}`;
-  // plain form POSTs: the browser handles download / new tab, no blob plumbing
   const form = (fmt: string, label: string) => (
-    <form method="post" action={`/api/v1/audits/${auditId}/reports?${query(fmt)}`} target={fmt === "html" ? "_blank" : undefined}>
-      <button className="w-full cursor-pointer px-3 py-1.5 text-left hover:bg-raised" type="submit">
-        {label}
-      </button>
-    </form>
+    <button
+      className="w-full cursor-pointer px-3 py-1.5 text-left hover:bg-raised"
+      type="button"
+      onClick={() => download(`/audits/${auditId}/reports?${query(fmt)}`, { method: "POST" }, fmt === "html").catch((e: Error) => setError(e))}
+    >
+      {label}
+    </button>
   );
   return (
     <details className="relative text-sm">
@@ -320,6 +322,7 @@ export function ReportExport({ auditId, comparisonId }: { auditId: number | null
         {form("bcf", t("BCF 3.0 issues (Revit, Solibri, BIMcollab)"))}
         {form("bcf21", t("BCF 2.1 for Revit add-ins and Autodesk Construction Cloud"))}
         {form("json", "JSON")}
+        {error && <div className="px-3 py-1.5"><ErrorState error={error} /></div>}
       </div>
     </details>
   );

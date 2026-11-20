@@ -11,6 +11,9 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, NavLink, Outlet } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { auth, type ApiError } from "./api/client";
 import { useRevision } from "./api/queries";
 import { LANGS, locale, tokenLabel, useT } from "./i18n";
 import { STATUS } from "./status";
@@ -101,7 +104,7 @@ export function ErrorState({ error, retry }: { error: Error; retry?: () => void 
     <div role="alert" className="flex items-start gap-2 text-sm">
       <CircleX size={16} className="mt-0.5 shrink-0 text-sev-critical" aria-hidden />
       <div className="space-y-2">
-        <p>{error.message}</p>
+        <p>{(error as ApiError).status === 403 ? t("Your role in this project does not allow this.") : error.message}</p>
         {retry && (
           <button className={btn} onClick={retry}>
             <RotateCw size={14} aria-hidden /> {t("Retry")}
@@ -134,8 +137,36 @@ export function Q<T>({
   return e ? <Empty>{e}</Empty> : <>{children(q.data)}</>;
 }
 
+/** Shown when the API answers 401: the server runs with AXIOM_AUTH on and this tab has no valid token. */
+function SignIn() {
+  const { t } = useT();
+  const qc = useQueryClient();
+  const [value, setValue] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    auth.setToken(value);
+    qc.invalidateQueries();
+  };
+  return (
+    <form onSubmit={submit} className="mx-auto mt-16 max-w-md space-y-3 text-sm">
+      <h1 className="text-base font-semibold">{t("Sign in")}</h1>
+      <p className="text-muted">{t("This server requires an access token. Ask the project owner to run `axiom user token NAME` for you.")}</p>
+      <label className="block space-y-1">
+        <span>{t("Access token")}</span>
+        <input className={`${input} w-full`} type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} placeholder="axm_…" required />
+      </label>
+      {auth.token() && <p className="text-sev-high">{t("The token was not accepted. Check it and try again.")}</p>}
+      <button className={btnPrimary} type="submit">
+        {t("Sign in")}
+      </button>
+    </form>
+  );
+}
+
 export function Shell() {
   const { t, lang, setLang } = useT();
+  const token = useSyncExternalStore(auth.subscribe, auth.token);
+  const signInNeeded = useSyncExternalStore(auth.subscribe, auth.signInNeeded);
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
@@ -150,7 +181,12 @@ export function Shell() {
             {t("Projects")}
           </Link>
         </nav>
-        <div role="group" aria-label={t("Language")} className="ml-auto flex text-xs">
+        {token && (
+          <button className="ml-auto cursor-pointer text-xs text-muted hover:text-fg" onClick={() => auth.setToken(null)}>
+            {t("Sign out")}
+          </button>
+        )}
+        <div role="group" aria-label={t("Language")} className={`${token ? "" : "ml-auto "}flex text-xs`}>
           {LANGS.map((l) => (
             <button
               key={l}
@@ -164,7 +200,7 @@ export function Shell() {
         </div>
       </header>
       <main id="main" className="flex-1 p-4">
-        <Outlet />
+        {signInNeeded ? <SignIn /> : <Outlet />}
       </main>
     </div>
   );

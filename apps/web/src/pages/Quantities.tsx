@@ -1,5 +1,5 @@
 import { useParams, useSearchParams } from "react-router";
-import type { Quantities as Q_, QuantityDelta } from "../api/client";
+import { download, type Quantities as Q_, type QuantityDelta } from "../api/client";
 import { decisionLabel } from "./Gate";
 import { useQuantities, useRevision, useRevisions } from "../api/queries";
 import { btn, fmt, input, Panel, Q, RevisionNav } from "../ui";
@@ -53,9 +53,9 @@ export function Quantities() {
                 </select>
               </label>
             )}
-            <a className={btn} href={`/api/v1/revisions/${revisionId}/quantities?by=${by}&format=csv${prev ? `&against=${prev.id}` : ""}`} download>
+            <button className={btn} onClick={() => download(`/revisions/${revisionId}/quantities?by=${by}&format=csv${prev ? `&against=${prev.id}` : ""}`)}>
               {t("Export CSV (Excel)")}
-            </a>
+            </button>
           </div>
         }
       />
