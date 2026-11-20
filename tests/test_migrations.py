@@ -1,8 +1,14 @@
+from pathlib import Path
+
+import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from sqlalchemy import inspect, select
+from sqlalchemy.exc import IntegrityError
 
-from axiom.repo.db import get_engine, migrate
-from axiom.repo.tables import metadata
+from axiom.repo.db import alembic_config, get_engine, migrate
+from axiom.repo.tables import comparisons, metadata, models, projects, revisions
 
 
 def test_migrations_match_table_definitions(tmp_path):
@@ -10,3 +16,52 @@ def test_migrations_match_table_definitions(tmp_path):
     migrate(engine)
     with engine.connect() as conn:
         assert compare_metadata(MigrationContext.configure(conn), metadata) == []
+
+
+def test_revisions_unique_names_preserve_existing_rows(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    config = alembic_config(engine)
+    revision_data = {
+        "model_id": 9,
+        "file_size": 123,
+        "schema_name": "IFC4",
+        "length_scale": 1.0,
+        "status": "accepted",
+        "metadata_json": {"source": "test"},
+        "stage": "design",
+    }
+    tables = (projects, models, revisions, comparisons)
+    queries = [select(table).order_by(table.c.id) for table in tables]
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0015")
+        conn.execute(projects.insert().values(id=7, name="Project"))
+        conn.execute(models.insert().values(id=9, project_id=7, name="Model"))
+        conn.execute(
+            revisions.insert(),
+            [
+                dict(revision_data, id=101, seq=1, file_sha256="a" * 64),
+                dict(revision_data, id=207, seq=2, file_sha256="b" * 64),
+            ],
+        )
+        conn.execute(
+            comparisons.insert().values(
+                id=30, base_revision_id=101, head_revision_id=207, identity_unstable=False, summary_json={}
+            )
+        )
+        before = [conn.execute(query).all() for query in queries]
+
+    migrate(engine)
+
+    with engine.begin() as conn:
+        assert [conn.execute(query).all() for query in queries] == before
+        assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
+        assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+        constraints = inspect(conn).get_unique_constraints("revisions")
+        assert {tuple(key["column_names"]): key["name"] for key in constraints} == {
+            ("model_id", "file_sha256"): "uq_revisions_model_id_file_sha256",
+            ("model_id", "seq"): "uq_revisions_model_id_seq",
+        }
+        for seq, sha, column in [(3, "a" * 64, "file_sha256"), (1, "c" * 64, "seq")]:
+            with pytest.raises(IntegrityError, match=rf"revisions\.model_id, revisions\.{column}"):
+                conn.execute(revisions.insert().values(**revision_data, seq=seq, file_sha256=sha))
