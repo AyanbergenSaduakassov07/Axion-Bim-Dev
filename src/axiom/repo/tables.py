@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from sqlalchemy import (
+    CHAR,
     JSON,
     Boolean,
+    CheckConstraint,
     Column,
     Date,
     DateTime,
@@ -346,4 +348,50 @@ edit_actions = Table(  # P17 controlled edits; rows are never deleted, undo is a
     Column("error_code", String),
     Column("error_detail", Text),
     _created(),
+)
+
+users = Table(
+    "users",
+    metadata,
+    _id(),
+    Column("name", Text, nullable=False, unique=True),
+    _created(),
+    Column("disabled_at", DateTime(timezone=True)),
+    CheckConstraint("length(name) BETWEEN 1 AND 80", name="ck_users_name_length"),
+)
+
+api_tokens = Table(
+    "api_tokens",
+    metadata,
+    _id(),
+    _fk("user_id", "users"),
+    Column("token_sha256", CHAR(64), nullable=False, unique=True),
+    Column("label", Text),
+    _created(),
+    Column("last_used_at", DateTime(timezone=True)),
+    Column("revoked_at", DateTime(timezone=True)),
+)
+
+project_members = Table(
+    "project_members",
+    metadata,
+    Column("project_id", Integer, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True),
+    Column("role", Text, nullable=False),
+    _created(),
+    CheckConstraint("role IN ('viewer', 'editor', 'owner')", name="ck_project_members_role"),
+)
+
+audit_log = Table(
+    "audit_log",
+    metadata,
+    _id(),
+    Column("at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    Column("user_id", Integer, ForeignKey("users.id")),
+    Column("method", Text, nullable=False),
+    Column("path", Text, nullable=False),
+    Column("project_id", Integer),  # retain the original project ID after a project is deleted
+    Column("status", Integer, nullable=False),
+    Column("action", Text),
+    Column("detail", Text),
 )
