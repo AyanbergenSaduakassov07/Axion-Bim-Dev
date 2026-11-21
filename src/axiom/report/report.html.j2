@@ -37,6 +37,7 @@
     {% elif x.code == "ids_not_evaluated" %}{{ _("No client requirement (IDS) was checked against this model, so the delivery cannot be accepted.") }}
     {% elif x.code == "score_not_evaluated" %}{{ _("The MHI was not computed, so the delivery cannot be accepted.") }}
     {% elif x.code == "coverage_below_minimum" %}{{ _("Only {coverage}% of checks reached a verdict (minimum {minimum}%), so the delivery cannot be accepted.", coverage="%.0f" | format(x.coverage), minimum="%.0f" | format(x.minimum)) }}
+    {% elif x.code == "schema_report_only" %}{{ _("{n} IFC schema where-rule findings from the exporter are reported but do not block at this stage.", n=x.n) }}
     {% elif x.code == "open_findings" %}{{ _("{n} findings remain open.", n=x.n) }}
     {% elif x.code == "waived" %}{{ _("{n} findings were accepted as they are by the reviewer.", n=x.n) }}
     {% elif x.code == "required_checks_incomplete" %}{{ _("{n} required checks are unresolved: {rules}.", n=x.n, rules=x.rule_ids | join(", ")) }}

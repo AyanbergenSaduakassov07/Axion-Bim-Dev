@@ -103,3 +103,22 @@ def test_validator_error_or_missing_input_is_never_accepted(unresolved):
 def test_report_only_never_counts_a_check_without_a_verdict():
     g = _decide([("critical", "error", "k1"), ("critical", "not_evaluated", "k2")], report_only={"k1", "k2"})
     assert not any(r["code"] == "schema_report_only" for r in g["reasons"])
+
+
+@pytest.mark.parametrize(("exc", "layer"), [(AssertionError, "express_rules"), (TypeError, "express_error")])
+def test_crashed_express_rule_is_never_report_only(monkeypatch, exc, layer):
+    from ifcopenshell.express import rule_executor  # noqa: PLC0415
+
+    from axiom import conformance  # noqa: PLC0415
+
+    monkeypatch.setattr(rule_executor, "error", rule_executor.error)
+    conformance._tag_rule_crashes()
+    try:
+        raise exc("boom")
+    except exc:
+        message = str(rule_executor.error("IfcWall.WR1", "a > 0", "boom"))
+    found = conformance._assertion({"type": "entity_rule", "message": message})
+    assert found["layer"] == layer
+    assert is_report_only_schema("IFC-SCHEMA", "schema:IfcWall.WR1", {"layer": found["layer"]}) is (
+        layer == "express_rules"
+    )

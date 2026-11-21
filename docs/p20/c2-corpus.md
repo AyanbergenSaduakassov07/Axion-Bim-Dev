@@ -48,6 +48,14 @@ blocking findings reject as well. Displayed MHI and `min_score` are unchanged.
 
 ## Open items
 
+- **Codex review (2026-11-21), fixed:** an EXPRESS rule that raises anything other than an assertion is now tagged
+  `express_error` and never relaxed (it blocks as before C2). The HTML report now renders `schema_report_only`.
+- **Q3 (owner):** a reviewer waiver (`accepted`) still removes a duplicate-GlobalId (UR1) finding from blocking, as
+  for every other finding since waivers existed. L2 only exempts UR1 from the stage relaxation. Lead recommendation:
+  keep waivers uniform.
+- Quality page MHI badge "Blocked by critical findings" counts report-only critical findings; it describes the MHI,
+  not the gate. Follow-up wording change, not C2.
+
 - **Q1 (owner):** should schema-layer inverse and cardinality findings also be report-only at concept and design?
   Invalid GlobalIds and UR1 would stay blocking in any case, since they break issue tracking and BCF.
 - **Defect (follow-up):** the conformance parser names GlobalId base64 violations `schema:On instance:`. The fix is
