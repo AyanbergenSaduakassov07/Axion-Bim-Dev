@@ -79,8 +79,9 @@ function footprint(scene: THREE.Scene) {
 export type StoryState = { findings: number; mhi: number | null; elements: number };
 
 export function mountStory(canvas: HTMLCanvasElement, onState: (s: StoryState) => void) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // MSAA is wasted on retina screens; cap DPR so a 5K display doesn't render 4x the pixels
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0b0c0f, 120, 240);
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 400);
@@ -107,12 +108,12 @@ export function mountStory(canvas: HTMLCanvasElement, onState: (s: StoryState) =
     camera.setViewOffset(w, h, narrow() ? 0 : -w * .17, narrow() ? h * .2 : 0, w, h);
     camera.updateProjectionMatrix();
   };
-  new ResizeObserver(resize).observe(canvas);
+  let last = -1, lastP = -1;
+  new ResizeObserver(() => { resize(); if (lastP >= 0) render(lastP); }).observe(canvas);
   resize();
 
-  let last = -1;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function render(p: number, time: number) {
+  function render(p: number) {
+    lastP = p;
     fp.geo.setDrawRange(0, Math.ceil(fp.n * smooth(p / .16)));
     let findings = 0, shown = 0;
     for (const e of els) {
@@ -128,7 +129,7 @@ export function mountStory(canvas: HTMLCanvasElement, onState: (s: StoryState) =
     }
     const mhi = p < .42 ? null : MHI_FROM + (MHI_TO - MHI_FROM) * smooth((p - .62) / .16);
     // camera: orbit + dolly; pull out for the certificate
-    const ang = -0.9 + p * 1.5 + (reduce ? 0 : Math.sin(time * .00012) * .04);
+    const ang = -0.9 + p * 1.5;
     const r = (narrow() ? 135 : 58) + 22 * smooth((p - .8) / .2);
     const y = 18 + 14 * smooth((p - .8) / .2) + 6 * (1 - smooth(p / .3));
     camera.position.set(Math.sin(ang) * r, y, Math.cos(ang) * r);

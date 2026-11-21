@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Axiom BIM · Every model, proven. IFC model checking, IDS validation and BIM acceptance</title>
-<meta name="description" content="Axiom turns a written brief into an IFC model, checks every element against your IDS rules, compares revisions and signs each acceptance with replayable evidence. Built for Kazakhstan's BIM mandate.">
+<title>Axiom BIM · Every model, proven. Prompt to BIM, IFC checking and digital twin</title>
+<meta name="description" content="One construction platform for the whole life of a building model: prompt to BIM, CAD to BIM, IDS checking, revision compare, signed acceptance and a digital twin you can trust. Built for Kazakhstan's BIM mandate.">
 <link rel="canonical" href="https://axiombim.com/">
 <meta name="theme-color" content="#0B0C0F">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="/src/styles.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"SoftwareApplication","name":"Axiom BIM","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://axiombim.com/","description":"IFC model checking, IDS validation, clash detection, revision comparison and signed BIM acceptance, plus brief-to-model concept generation.","inLanguage":["en","ru","kk"]},
+{"@type":"SoftwareApplication","name":"Axiom BIM","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://axiombim.com/","description":"Construction platform for building models: prompt to BIM generation, IFC model checking, IDS validation, clash detection, revision comparison, signed BIM acceptance and digital twin handover.","inLanguage":["en","ru","kk"]},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Does Axiom replace Revit or Archicad?","acceptedAnswer":{"@type":"Answer","text":"No. Keep authoring where you author. Axiom generates concept models in IFC and checks whatever your team exports, from any tool."}},
 {"@type":"Question","name":"Is a generated model ready for construction?","acceptedAnswer":{"@type":"Answer","text":"No, and Axiom labels it so. Generated models are concept-stage. Structural design and sign-off stay with licensed engineers."}},
@@ -46,13 +46,14 @@
       <span>axiom</span>
     </a>
     <ul class="links">
-      <li><a href="#story">Product</a></li>
-      <li><a href="#why">Why Axiom</a></li>
+      <li><a href="#platform">Platform</a></li>
+      <li><a href="#story">How it works</a></li>
+      <li><a href="#agents">Agents</a></li>
       <li><a href="#kazakhstan">Kazakhstan</a></li>
-      <li><a href="#twin">Digital twin</a></li>
-      <li><a href="#faq">FAQ</a></li>
+      <li><a href="#roadmap">Roadmap</a></li>
     </ul>
     <span class="live" title="Rules current with Order No. 114"><i></i>Order 114 ready</span>
+    <span class="langs" aria-label="Language"><a href="/" hreflang="en" lang="en" data-l="en">EN</a><a href="/ru/" hreflang="ru" lang="ru" data-l="ru">RU</a><a href="/kk/" hreflang="kk" lang="kk" data-l="kk">KK</a></span>
     <a class="btn btn-primary btn-sm" href="#pilot">Book a pilot</a>
   </nav>
 </header>
@@ -63,7 +64,7 @@
   <div class="hero-copy">
     <p class="eyebrow fade">IFC4 · IDS 1.0 · BCF 3.0 · Kazakhstan Order No. 114</p>
     <h1>Every model, proven.</h1>
-    <p class="lede fade">Axiom turns a written brief into a building model, checks every element against the rules you're paid to meet, and signs each revision with evidence a reviewer can replay. Hand over a model you can defend.</p>
+    <p class="lede fade">One construction platform for the whole life of a building model. Describe it in words, check every element against the rules you're paid to meet, sign each revision with evidence a reviewer can replay, then run the building on a twin that stays true.</p>
     <div class="ctas fade">
       <a class="btn btn-primary" href="#pilot">Book a pilot</a>
       <a class="btn btn-glass" href="#story">Watch a model get checked <span aria-hidden="true">↓</span></a>
@@ -92,8 +93,36 @@
   </ul>
 </section>
 
+<section class="section platform" id="platform">
+  <p class="idx">§01 · One platform</p>
+  <h2 data-reveal>One model, from the first sentence to the last sensor.</h2>
+  <p class="sub" data-reveal>Most construction software owns a single stage. Axiom carries the same verified model through all four, so nothing gets retyped, re-exported or quietly lost between them.</p>
+  <ol class="engines">
+    <li class="engine glass-light" data-reveal>
+      <svg viewBox="0 0 160 96" aria-hidden="true"><path class="draw" d="M14 20h56M14 32h40M14 44h48"/><path class="draw c" d="M96 40l26-14 26 14v30l-26 14-26-14z M96 40l26 14 26-14 M122 54v30"/></svg>
+      <span class="mono">01 · Create</span><b>Prompt to BIM</b>
+      <p>Describe the building in plain words. Get typed, propertied IFC4 that opens in Revit, Archicad or anything else that reads IFC.</p>
+    </li>
+    <li class="engine glass-light" data-reveal>
+      <svg viewBox="0 0 160 96" aria-hidden="true"><path class="draw" d="M12 30h52v44H12z M12 52h26v22 M38 30v12"/><path class="draw c" d="M96 44l26-14 26 14v26l-26 14-26-14z M96 44l26 14 26-14 M122 58v26 M109 51v26"/></svg>
+      <span class="mono">02 · Convert <span class="soon">Soon</span></span><b>CAD to BIM</b>
+      <p>Feed it the DWG, DXF or scanned PDF plans you already have. Walls, slabs, doors and rooms come back as a real model. Most existing buildings only exist on 2D drawings.<sup><a href="#s12">12</a></sup></p>
+    </li>
+    <li class="engine glass-light" data-reveal>
+      <svg viewBox="0 0 160 96" aria-hidden="true"><path class="draw" d="M80 10l40 16v24c0 20-18 32-40 38-22-6-40-18-40-38V26z"/><path class="draw c" d="M62 50l12 11 24-24"/></svg>
+      <span class="mono">03 · Prove</span><b>Check, compare, certify</b>
+      <p>Every element against your IDS rules, every revision diffed, every acceptance signed with a file hash a reviewer can replay.</p>
+    </li>
+    <li class="engine glass-light" data-reveal>
+      <svg viewBox="0 0 160 96" aria-hidden="true"><path class="draw" d="M58 86V34l22-12 22 12v52z M66 44h8M86 44h8M66 58h8M86 58h8M66 72h8M86 72h8"/><path class="draw c" d="M112 30a14 14 0 0 1 0 20 M120 22a26 26 0 0 1 0 36 M48 30a14 14 0 0 0 0 20 M40 22a26 26 0 0 0 0 36"/></svg>
+      <span class="mono">04 · Operate <span class="soon">Soon</span></span><b>Digital twin</b>
+      <p>Hand over a model whose element IDs never drift, then attach sensors and work orders to the elements they belong to.</p>
+    </li>
+  </ol>
+</section>
+
 <section class="section problem" id="problem">
-  <p class="idx">§01 · The cost of a wrong number</p>
+  <p class="idx">§02 · The cost of a wrong number</p>
   <h2 data-reveal>Construction loses $625 billion a year to rework. Plenty of it starts as a bad number in a model.</h2>
   <div class="cols">
     <p data-reveal>Nobody pours the wrong slab on purpose. It happens because a value in a model was stale, mislabelled or never checked, and three teams trusted it anyway. FMI's research with Autodesk puts bad data behind 14% of all rework: $88.69 billion in 2020. A contractor turning over $1 billion carries about $7.1 million of it.<sup><a href="#s1">1</a></sup></p>
@@ -112,7 +141,7 @@
     <canvas aria-hidden="true"></canvas>
     <img class="story-fallback" src="/img/real-schependomlaan-3d.png" alt="A real IFC model of a residential building rendered in Axiom" loading="lazy" width="1200" height="942">
     <div class="story-hud">
-      <p class="idx light">§02 · How it works</p>
+      <p class="idx light">§03 · How it works</p>
       <ol class="chapters">
         <li class="chapter" data-from="0" data-to="0.2">
           <p class="ch-n"><span>01</span> / 05 · Describe</p>
@@ -163,7 +192,7 @@
 </section>
 
 <section class="section why" id="why">
-  <p class="idx">§03 · Why Axiom</p>
+  <p class="idx">§04 · Why Axiom</p>
   <h2 data-reveal>Desktop checkers made sense in 2005.</h2>
   <p class="sub" data-reveal>They still sell by the seat, run on one machine and end in a screenshot. Axiom runs where the model already lives, and it remembers every revision.</p>
   <div class="table-wrap glass-light" data-reveal>
@@ -183,8 +212,36 @@
   </div>
 </section>
 
+<section class="agents" id="agents">
+  <div class="agents-in">
+    <p class="idx light">§05 · Axiom for agents <span class="soon dark">Soon</span></p>
+    <h2 data-reveal>Build a building from your coding agent.</h2>
+    <p class="sub" data-reveal>Axiom comes as an MCP server. Add it to Claude Code, Cursor, Codex or VS Code, and your agent can generate, check, fix and certify a model in the same chat where it writes your code. Every call runs through the same validator and leaves the same evidence as a human click.</p>
+    <div class="agent-stage">
+      <div class="term glass-dark" role="img" aria-label="Example agent session that builds and certifies a school model">
+        <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span class="mono">agent · axiom mcp</span></div>
+        <p class="term-cmd"><span>$</span> claude mcp add --transport http axiom https://mcp.axiombim.com</p>
+        <ol class="term-log">
+          <li class="you">› Build a 6-storey school for 600 pupils on this plot. Use Kazakh rules, then check it.</li>
+          <li><code>axiom.convert_cad</code> site_plan.dwg <em>plot 82 × 46 m</em></li>
+          <li><code>axiom.generate_model</code> storeys=6 use=school <em>1,284 elements</em></li>
+          <li class="warn"><code>axiom.check_ids</code> rules=KZ ITZ v2 <em>9 findings</em></li>
+          <li><code>axiom.fix</code> findings=9 <em>9 resolved, 0 new</em></li>
+          <li><code>axiom.compare</code> rev 1 → rev 2 <em>MHI 84.0 → 97.2</em></li>
+          <li class="done"><code>axiom.certify</code> rev 2 <em>signed · sha256 4c1e…07b2</em></li>
+        </ol>
+      </div>
+      <svg class="iso" viewBox="0 0 420 440" aria-hidden="true"></svg>
+    </div>
+    <ul class="tools" aria-label="Tools the agent can call">
+      <li>generate_model</li><li>convert_cad</li><li>check_ids</li><li>clash</li><li>fix</li><li>compare</li><li>certify</li><li>query</li><li>export_bcf</li><li>twin_attach</li>
+    </ul>
+    <p class="fine" data-reveal>Works with any client that speaks the Model Context Protocol. Changes are validator-gated and reversible: an agent can propose an edit, never slip one in.</p>
+  </div>
+</section>
+
 <section class="section kz" id="kazakhstan">
-  <p class="idx">§04 · Kazakhstan</p>
+  <p class="idx">§06 · Kazakhstan</p>
   <h2 data-reveal>Kazakhstan wrote BIM into law. The deadlines are real.</h2>
   <p class="sub" data-reveal>Order No. 114 of the Ministry of Industry and Construction, signed on 19 March 2026, lists the objects that must be designed with information modelling.<sup><a href="#s6">6</a></sup> State expertise already reviews IFC. The first wave started on 1 August 2026.</p>
   <div class="kz-grid">
@@ -203,7 +260,7 @@
 </section>
 
 <section class="section spend" id="spend">
-  <p class="idx">§05 · What 3D already costs</p>
+  <p class="idx">§07 · What 3D already costs</p>
   <h2 data-reveal>You already pay for the model. You just don't pay to check it.</h2>
   <ul class="spend-grid">
     <li data-reveal><b>$3-10</b><span>per m² to model a building in BIM, from published outsourcing rate cards</span></li>
@@ -216,7 +273,7 @@
 
 <section class="section twin" id="twin">
   <div class="twin-bg" aria-hidden="true"></div>
-  <p class="idx light">§06 · Digital twin</p>
+  <p class="idx light">§08 · Digital twin <span class="soon dark">Soon</span></p>
   <h2 data-reveal>A digital twin is only as true as its data.</h2>
   <div class="cols">
     <p data-reveal>Owners spend most of a building's lifetime cost after handover. Around 80% goes to operations and maintenance, the figure both Siemens and Autodesk use. Yet handover is exactly where information gets lost: the as-built model shows up late, half-populated, and nobody can say which revision it is.</p>
@@ -238,7 +295,7 @@
 </section>
 
 <section class="section notes" id="notes">
-  <p class="idx">§07 · Field notes</p>
+  <p class="idx">§09 · Field notes</p>
   <h2 data-reveal>Things we found in real models.</h2>
   <ul class="notes-grid">
     <li data-reveal><b>×10⁹</b><p>Revit exported wall volumes in mm³ under a declared m³ unit. Every quantity takeoff was off by a factor of a billion. First audit, first finding.</p></li>
@@ -252,7 +309,7 @@
 </section>
 
 <section class="section bento-sec" id="product">
-  <p class="idx">§08 · The platform</p>
+  <p class="idx">§10 · The platform</p>
   <h2 data-reveal>One loop, start to handover.</h2>
   <ul class="bento">
     <li class="card big"><span class="mono">Generate</span><b>Brief in, IFC4 out.</b><p>Storeys, cores and façades, typed and propertied, ready to open anywhere.</p><img src="/img/real-schependomlaan-3d.png" width="1200" height="942" loading="lazy" alt="3D view of a real IFC building model in Axiom"></li>
@@ -266,15 +323,32 @@
   </ul>
 </section>
 
+<section class="section roadmap" id="roadmap">
+  <p class="idx">§11 · Roadmap</p>
+  <h2 data-reveal>What's live, what's next, and where it ends up.</h2>
+  <p class="sub" data-reveal>We ship in order of trust. First prove the model, then help make it, then keep it alive for decades. Anything marked soon is being built right now.</p>
+  <div class="lanes">
+    <div class="lane now" data-reveal><h3><i></i>Live</h3><ul>
+      <li>IFC audit and IDS checks</li><li>Clash detection, grouped</li><li>Revision compare and health index</li><li>Signed acceptance certificate</li><li>BCF 3.0 round trip</li><li>Copilot that cites the element</li><li>Validator-gated edits</li><li>Concept generation, one storey</li><li>Bounded beam check</li><li>Reports in EN, RU and KK</li>
+    </ul></div>
+    <div class="lane next" data-reveal><h3><i></i>Next</h3><ul>
+      <li>Multi-storey generation</li><li>CAD to BIM from DWG, DXF and PDF</li><li>MCP server for coding agents</li><li>Edits by prompt, reviewed before apply</li><li>State expertise package</li><li>Self-hosted deployment</li><li>CI gate for models</li>
+    </ul></div>
+    <div class="lane later" data-reveal><h3><i></i>Later</h3><ul>
+      <li>Digital twin on verified IDs</li><li>Live sensor and work order feed</li><li>Generative layout options</li><li>Portfolio health across projects</li><li>Point cloud to BIM</li>
+    </ul></div>
+  </div>
+</section>
+
 <div class="marquee" aria-label="Supported standards and tools">
   <div class="track">
-    <span>IFC2X3</span><span>IFC4</span><span>IFC4X3</span><span>IDS 1.0</span><span>BCF 3.0</span><span>Revit</span><span>Archicad</span><span>Tekla</span><span>Autodesk Construction Cloud</span><span>BIMcollab</span><span>Solibri</span><span>EN · RU · KK</span>
-    <span aria-hidden="true">IFC2X3</span><span aria-hidden="true">IFC4</span><span aria-hidden="true">IFC4X3</span><span aria-hidden="true">IDS 1.0</span><span aria-hidden="true">BCF 3.0</span><span aria-hidden="true">Revit</span><span aria-hidden="true">Archicad</span><span aria-hidden="true">Tekla</span><span aria-hidden="true">Autodesk Construction Cloud</span><span aria-hidden="true">BIMcollab</span><span aria-hidden="true">Solibri</span><span aria-hidden="true">EN · RU · KK</span>
+    <span>IFC2X3</span><span>IFC4</span><span>IFC4X3</span><span>IDS 1.0</span><span>BCF 3.0</span><span>Revit</span><span>Archicad</span><span>Tekla</span><span>Autodesk Construction Cloud</span><span>BIMcollab</span><span>Solibri</span><span>DWG</span><span>DXF</span><span>MCP</span><span>EN · RU · KK</span>
+    <span aria-hidden="true">IFC2X3</span><span aria-hidden="true">IFC4</span><span aria-hidden="true">IFC4X3</span><span aria-hidden="true">IDS 1.0</span><span aria-hidden="true">BCF 3.0</span><span aria-hidden="true">Revit</span><span aria-hidden="true">Archicad</span><span aria-hidden="true">Tekla</span><span aria-hidden="true">Autodesk Construction Cloud</span><span aria-hidden="true">BIMcollab</span><span aria-hidden="true">Solibri</span><span aria-hidden="true">DWG</span><span aria-hidden="true">DXF</span><span aria-hidden="true">MCP</span><span aria-hidden="true">EN · RU · KK</span>
   </div>
 </div>
 
 <section class="section faq" id="faq">
-  <p class="idx">§09 · Questions</p>
+  <p class="idx">§12 · Questions</p>
   <h2 data-reveal>Straight answers.</h2>
   <div class="faq-list">
     <details><summary>Does Axiom replace Revit or Archicad?</summary><p>No. Keep authoring where you author. Axiom generates concept models in IFC and checks whatever your team exports, from any tool.</p></details>
@@ -282,6 +356,8 @@
     <details><summary>What exactly does the certificate prove?</summary><p>That a specific file (by hash) passed a specific rule set (by version) on a specific date, with every waiver listed. It's evidence for a reviewer. It is not a structural guarantee.</p></details>
     <details><summary>Does it work for Gosexpertiza submissions?</summary><p>Axiom checks against your customer's information requirements, reports in Kazakh and Russian, and exports the IFC and BCF the state review flow accepts.</p></details>
     <details><summary>Where does our data live?</summary><p>In your project, under your access rules. Public-sector clients can run Axiom on their own servers.</p></details>
+    <details><summary>Can our AI agent use Axiom?</summary><p>Soon. Axiom is coming as an MCP server, so Claude Code, Cursor, Codex and other MCP clients can generate, check and certify models through the same validator your team uses.</p></details>
+    <details><summary>Can it turn our old CAD drawings into BIM?</summary><p>That's next on the roadmap. Upload DWG, DXF or PDF plans and get walls, slabs, openings and rooms back as IFC, checked like any other model.</p></details>
     <details><summary>How long does a pilot take?</summary><p>Two weeks. Send one real model and the rules you're judged by. We'll show you what's wrong with it.</p></details>
   </div>
 </section>
@@ -309,13 +385,14 @@
     <li id="s9">Shakhnovich et al., BIM adoption in Kazakhstan, Cardiff University ORCA (2026).</li>
     <li id="s10">NBS, cost of a clash detected on site.</li>
     <li id="s11">MarketsandMarkets, <a href="https://www.marketsandmarkets.com/Market-Reports/digital-twin-market-225269522.html" rel="noopener">Digital Twin Market</a>, 47.9% CAGR 2025 to 2030.</li>
+    <li id="s12">MDPI <a href="https://www.mdpi.com/2071-1050/12/17/6713" rel="noopener">Sustainability 12(17), 6713</a> (2020) and Pan et al., Hong Kong Polytechnic University: 2D drawings are the only documentation for most existing buildings.</li>
   </ol>
 </section>
 </main>
 
 <footer class="footer">
   <a class="brand" href="#top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 28 9.5v13L16 29.5 4 22.5v-13z" fill="currentColor"/><path d="M16 2.5 28 9.5 16 16.5 4 9.5z" fill="#2E5BFF"/><path d="m9.5 17.8 4.2 3.6 9-9.2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>axiom</span></a>
-  <p>The proof layer for building models.</p>
+  <p>The construction platform where every model is proven.</p>
   <p class="mono">© 2026 Axiom BIM · EN · RU · KK</p>
 </footer>
 <script type="module" src="/src/main.ts"></script>

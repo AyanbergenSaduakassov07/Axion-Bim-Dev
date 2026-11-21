@@ -1,22 +1,31 @@
 import { animate, stagger, splitText, onScroll, svg, createAnimatable, utils } from 'animejs';
 import type { StoryState } from './story';
+import { agents } from './agents';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
-const fmt = (v: number, dec: number) => v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const LOCALE = document.documentElement.lang === 'en' ? 'en-US' : document.documentElement.lang;
+const fmt = (v: number, dec: number) => v.toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
 // Liquid-glass refraction: only Chromium supports url() filters in backdrop-filter.
 const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands ?? [];
 if (brands.some(b => b.brand === 'Chromium')) document.documentElement.classList.add('lg-refract');
 
 // Nav state + pointer-tracked specular highlight on glass.
-const darks = [...document.querySelectorAll<HTMLElement>('.story, .twin')];
-addEventListener('scroll', () => {
+const darks = [...document.querySelectorAll<HTMLElement>('.story, .twin, .agents')];
+let navQueued = false;
+const navState = () => {
+  navQueued = false;
   const root = document.documentElement;
   root.classList.toggle('scrolled', scrollY > 40);
   // nav flips to dark glass while a dark section sits under it
   root.classList.toggle('nav-dark', darks.some(d => { const r = d.getBoundingClientRect(); return r.top < 40 && r.bottom > 40; }));
-}, { passive: true });
+};
+addEventListener('scroll', () => { if (!navQueued) { navQueued = true; requestAnimationFrame(navState); } }, { passive: true });
+
+// Pause infinite CSS animations (aurora, chips, marquee) while they are off-screen.
+const pauser = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('off', !e.isIntersecting)));
+document.querySelectorAll('.hero, .cta, .marquee').forEach(el => pauser.observe(el));
 document.addEventListener('pointermove', e => {
   const el = (e.target as Element).closest<HTMLElement>('.glass, .glass-light, .glass-dark');
   if (!el) return;
@@ -43,13 +52,18 @@ function intro() {
 
 function reveals() {
   utils.$('[data-reveal]').forEach(el => animate(el, {
-    opacity: [0, 1], y: [32, 0], filter: ['blur(8px)', 'blur(0px)'], duration: 1000, ease: 'out(3)',
+    opacity: [0, 1], y: [24, 0], duration: 800, ease: 'out(3)',
     autoplay: onScroll({ target: el, enter: 'bottom-=60 top', sync: 'play', repeat: false }),
   }));
   animate('.bento .card', {
     opacity: [0, 1], y: [40, 0], scale: [.96, 1], duration: 900, ease: 'out(4)', delay: stagger(70),
     autoplay: onScroll({ target: '.bento', enter: 'bottom-=80 top', sync: 'play', repeat: false }),
   });
+  // Engine illustrations draw themselves once.
+  utils.$('.engine').forEach(el => animate(svg.createDrawable(el.querySelectorAll('.draw')), {
+    draw: ['0 0', '0 1'], duration: 1400, ease: 'inOut(3)', delay: stagger(250, { start: 200 }),
+    autoplay: onScroll({ target: el, enter: 'bottom-=60 top', sync: 'play', repeat: false }),
+  }));
   // Lifecycle rail draws itself as you scroll past it.
   animate(svg.createDrawable('.rail-line'), { draw: ['0 0', '0 1'], ease: 'linear', autoplay: onScroll({ target: '.rail', enter: 'bottom top', leave: 'center top', sync: true }) });
   animate('.rail-steps li', { opacity: [.25, 1], y: [10, 0], ease: 'linear', delay: stagger(120), autoplay: onScroll({ target: '.rail', enter: 'bottom top', leave: 'center top', sync: true }) });
@@ -80,10 +94,10 @@ function story() {
 
   const onState = (s: StoryState) => {
     if (mFind) { mFind.textContent = String(s.findings); mFind.classList.toggle('bad', s.findings > 0); }
-    if (mMhi) { mMhi.textContent = s.mhi === null ? '·' : s.mhi.toFixed(1); mMhi.classList.toggle('good', (s.mhi ?? 0) > 95); }
+    if (mMhi) { mMhi.textContent = s.mhi === null ? '·' : fmt(s.mhi, 1); mMhi.classList.toggle('good', (s.mhi ?? 0) > 95); }
     if (mEl) mEl.textContent = String(s.elements);
   };
-  let render: ((p: number, t: number) => void) | null = null;
+  let render: ((p: number) => void) | null = null;
   // three.js loads only when the story approaches the viewport
   const lazy = new IntersectionObserver(([e]) => {
     if (!e.isIntersecting) return;
@@ -103,12 +117,13 @@ function story() {
   const pin = root.querySelector<HTMLElement>('.story-pin');
   pin?.addEventListener('pointermove', e => { pin.style.setProperty('--sx', `${e.clientX}px`); pin.style.setProperty('--sy', `${e.clientY}px`); }, { passive: true });
 
-  let lastP = -1;
-  const tick = (t: number) => {
+  let lastP = -1, drawnP = -1;
+  const tick = () => {
     requestAnimationFrame(tick);
     if (!visible) return;
     const p = progress();
-    render?.(p, t);
+    // WebGL draws only when scroll progress changes (resizes redraw inside story.ts)
+    if (render && p !== drawnP) { render(p); drawnP = p; }
     if (p === lastP) return;
     lastP = p;
     chapters.forEach((c, i) => {
@@ -129,4 +144,5 @@ if (!reduce) {
   reveals();
   counters();
 }
+agents(reduce);
 story();

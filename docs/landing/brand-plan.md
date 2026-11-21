@@ -21,10 +21,11 @@ Data per site: hero copy, type, palette, CTA, glass use, video/canvas. Raw data 
 
 ## Positioning
 
-- **Category:** the proof layer for building models.
+- **Category:** one construction platform for the whole life of a building model: Create (prompt to BIM), Convert (CAD to BIM), Prove (check, compare, certify), Operate (digital twin). Proof stays the core and the differentiator.
 - **Promise:** every model, proven.
 - **Proof points (only real numbers from benchmarks/):** 23 real revisions with 758 API steps and 0 failures; a 65 MB model audited in 30 s; 12,242 clashes in 112 s; MHI 81.1 → 96.9 on a real revision pair.
-- **Never claim:** structural safety or design. The page is written as the finished product (owner brief, 2026-11-21); roadmap items on it: multi-storey generation, per-project pricing, self-hosting, Qportal packaging, copilot citations, live twin feed.
+- **Never claim:** structural safety or design. The page is written as the finished product (owner brief, 2026-11-21); roadmap items on it: multi-storey generation, per-project pricing, self-hosting, Qportal packaging, copilot citations, live twin feed, CAD to BIM (DWG/DXF/PDF), MCP server for coding agents, prompt edits, CI gate, generative layouts, portfolio health, point cloud to BIM.
+- **Soon tags (owner, 2026-11-21):** anything not built carries a "Soon" pill (RU «Скоро», KK «Жақында»): CAD to BIM card, digital twin card and §08, the agents section §05, FAQ answers on agents and CAD. The §11 roadmap lists Live / Next / Later explicitly.
 
 ## Voice
 
@@ -66,13 +67,24 @@ The proof cube: an isometric cube outline whose front face holds a check mark, t
 
 ## Page structure
 
-1. Glass nav, then the hero: "Every model, proven." on aurora, with the real Quality Center screenshot in a glass frame.
-2. **Scroll story** (dark, pinned 3D, chapters `01` to `05`): Describe → Generate → Check → Compare → Certify. A procedural building assembles, walls are flagged red, then turn mint, the MHI counts 81.1 → 96.9, and a certificate seals it.
-3. Proof band: the real benchmark numbers.
-4. Bento grid of capabilities (glass cards).
-5. Digital twin: "A twin is only as true as its data." Versioned, verified, traceable, plus the lifecycle rail from concept to as-built.
-6. Field notes (research): real defects found in real models.
-7. Standards strip, FAQ, closing CTA, footer.
+1. Glass nav (Platform, How it works, Agents, Kazakhstan, Roadmap, EN/RU/KK switcher), then the hero: "Every model, proven." with the platform lede and the real Quality Center screenshot.
+2. Proof band: the real benchmark numbers.
+3. §01 One platform: four engine cards (Create, Convert Soon, Prove, Operate Soon), line icons draw on scroll.
+4. §02 The cost of a wrong number (FMI, NIST, McKinsey stats).
+5. §03 Scroll story (dark, pinned 3D): Describe → Generate → Check → Compare → Certify.
+6. §04 Why Axiom: comparison table against desktop checkers.
+7. §05 Axiom for agents (dark, Soon): `claude mcp add` terminal, an agent log that converts CAD, generates, checks, fixes, compares and certifies, beside an isometric school that builds floor by floor in a loop (anime.js timeline, plays only on screen).
+8. §06 Kazakhstan (Order 114 timeline), §07 What 3D already costs, §08 Digital twin (Soon), §09 Field notes, §10 Bento.
+9. §11 Roadmap: Live / Next / Later lanes.
+10. Standards marquee, §12 FAQ, closing CTA, sources, footer.
+
+## Languages
+
+EN at `/`, RU at `/ru/`, KK at `/kk/`. One source page: `apps/landing/i18n.ts` holds `[en, ru, kk]` fragments; the build plugin in `vite.config.ts` swaps them, sets `lang`, canonical, og:url, hreflang alternates and the switcher's `aria-current`, and fails the build on a stale key, a dash or a broken quote. Dev server serves EN only; check RU/KK with `npm run build && npm run preview`. KK copy needs native review before launch.
+
+## Audit and performance (2026-11-21)
+
+Fixed: blur-in reveals removed (expensive and soft text), grain blend mode removed, infinite CSS animations pause off-screen, nav scroll handler rAF-throttled, WebGL renders only when scroll progress changes, no MSAA and DPR cap 1.75 on retina, camera sway removed. At 4x CPU throttle the sections scroll went from 56 fps with 12/1060 janky frames to 60 fps with 0/1075. Design: platform section centred, a dark agents section breaks the long light run, certificate moved off the model (left on desktop, bottom on phones), roadmap lane class no longer collides with the hero `.live` chip.
 
 ## SEO
 
@@ -80,7 +92,7 @@ Static, crawlable HTML (vanilla TS + Vite, no client-rendered copy). Title, meta
 
 ## Open owner inputs
 
-Production domain (canonical, OG URLs), contact address for "Request a pilot", and the ru/kk versions.
+Production domain (canonical, OG URLs, `mcp.axiombim.com` in the agents terminal), contact address for "Book a pilot" (placeholder `pilot@axiombim.com`), and a native Kazakh review of `i18n.ts`.
 
 ## Content and proof (sources in the page footer)
 

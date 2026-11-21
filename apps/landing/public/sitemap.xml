@@ -1,2 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://axiombim.com/</loc><changefreq>weekly</changefreq></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://axiombim.com/</loc><xhtml:link rel="alternate" hreflang="ru" href="https://axiombim.com/ru/"/><xhtml:link rel="alternate" hreflang="kk" href="https://axiombim.com/kk/"/></url>
+  <url><loc>https://axiombim.com/ru/</loc><xhtml:link rel="alternate" hreflang="en" href="https://axiombim.com/"/><xhtml:link rel="alternate" hreflang="kk" href="https://axiombim.com/kk/"/></url>
+  <url><loc>https://axiombim.com/kk/</loc><xhtml:link rel="alternate" hreflang="en" href="https://axiombim.com/"/><xhtml:link rel="alternate" hreflang="ru" href="https://axiombim.com/ru/"/></url>
+</urlset>
