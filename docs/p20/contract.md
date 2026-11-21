@@ -122,3 +122,14 @@ private `origin` only.
 | C1a | Codex | agent/p20-codex-c1-clash-triage | merged e5ddf7d; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs) |
 | C1b | Claude | agent/p20-claude-c1-clash-web | next |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
+
+## Deferred (paused 2026-11-21)
+
+1. C1b clash web (Claude): freeze its API slice here first, then build.
+2. Owner questions Q1–Q3 in [c2-corpus.md](c2-corpus.md).
+3. Follow-ups (small, Codex-able):
+   - conformance `_assertion` names base64 GlobalId violations `schema:On instance:` (fix changes those keys once);
+   - Quality page MHI badge wording counts report-only criticals;
+   - clash `groups()` loads every row per call (SQL aggregation if slow);
+   - `services/clash.run` resolves pairs outside the job try.
+4. Next contract rows: C3 beam inputs from IFC, C5 georef offsets (Codex); C4 viewer after.
