@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <url><loc>https://axiombim.com/</loc><xhtml:link rel="alternate" hreflang="ru" href="https://axiombim.com/ru/"/><xhtml:link rel="alternate" hreflang="kk" href="https://axiombim.com/kk/"/></url>
-  <url><loc>https://axiombim.com/ru/</loc><xhtml:link rel="alternate" hreflang="en" href="https://axiombim.com/"/><xhtml:link rel="alternate" hreflang="kk" href="https://axiombim.com/kk/"/></url>
-  <url><loc>https://axiombim.com/kk/</loc><xhtml:link rel="alternate" hreflang="en" href="https://axiombim.com/"/><xhtml:link rel="alternate" hreflang="ru" href="https://axiombim.com/ru/"/></url>
+  <url><loc>https://axiomlabs.pages.dev/</loc><xhtml:link rel="alternate" hreflang="ru" href="https://axiomlabs.pages.dev/ru/"/><xhtml:link rel="alternate" hreflang="kk" href="https://axiomlabs.pages.dev/kk/"/></url>
+  <url><loc>https://axiomlabs.pages.dev/ru/</loc><xhtml:link rel="alternate" hreflang="en" href="https://axiomlabs.pages.dev/"/><xhtml:link rel="alternate" hreflang="kk" href="https://axiomlabs.pages.dev/kk/"/></url>
+  <url><loc>https://axiomlabs.pages.dev/kk/</loc><xhtml:link rel="alternate" hreflang="en" href="https://axiomlabs.pages.dev/"/><xhtml:link rel="alternate" hreflang="ru" href="https://axiomlabs.pages.dev/ru/"/></url>
 </urlset>

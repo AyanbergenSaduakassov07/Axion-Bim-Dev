@@ -1,0 +1,8 @@
+name = "axiomlabs"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "axiom-pilots"
+database_id = "c4f02ddc-5b1c-4ddf-bcce-7bfabfd4c214"

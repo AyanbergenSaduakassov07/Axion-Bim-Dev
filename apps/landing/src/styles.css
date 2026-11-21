@@ -435,3 +435,19 @@ details p { margin: 0 0 24px; color: var(--mist); max-width: 720px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- logo wordmark + pilot form ---------- */
+.idot { position: relative; display: inline-block; }
+.idot::before { content: ""; position: absolute; left: 50%; top: -.02em; width: .25em; height: .25em; transform: translateX(-50%) rotate(45deg) scaleY(.82); background: var(--cobalt); border-radius: .03em; }
+.nav-dark .mark { --mark-on: #0b0c0f; }
+.pilot-form { display: grid; gap: 12px; max-width: 560px; margin: 0 auto; text-align: left; }
+.pf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pilot-form label { display: grid; gap: 6px; font: 500 13px/1.2 var(--body); color: #3a3a3c; }
+.pilot-form input, .pilot-form textarea { font: 400 16px/1.4 var(--body); color: var(--ink); padding: 12px 14px; border: 0; border-radius: 14px; background: rgba(255,255,255,.7); box-shadow: inset 0 0 0 1px rgba(29,29,31,.12); resize: vertical; }
+.pilot-form input:focus-visible, .pilot-form textarea:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 1px; }
+.pilot-form .btn { justify-self: center; margin-top: 8px; border: 0; cursor: pointer; }
+.pilot-form .btn:disabled { opacity: .6; cursor: progress; }
+.pf-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.pilot-form .pf-msg { margin: 4px 0 0; text-align: center; font-size: 15px; }
+.pilot-form .pf-ok { color: #0f8a5f; } .pilot-form .pf-err { color: #d1291b; }
+@media (max-width: 600px) { .pf-row { grid-template-columns: 1fr; } }

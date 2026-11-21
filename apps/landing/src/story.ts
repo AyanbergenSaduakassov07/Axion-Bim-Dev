@@ -81,7 +81,7 @@ export type StoryState = { findings: number; mhi: number | null; elements: numbe
 export function mountStory(canvas: HTMLCanvasElement, onState: (s: StoryState) => void) {
   // MSAA is wasted on retina screens; cap DPR so a 5K display doesn't render 4x the pixels
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0b0c0f, 120, 240);
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 400);

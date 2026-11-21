@@ -146,3 +146,30 @@ if (!reduce) {
 }
 agents(reduce);
 story();
+
+// Pilot form posts to the Pages Function; without JS it still submits and gets a redirect.
+function pilotForm() {
+  const form = $<HTMLFormElement>('.pilot-form');
+  if (!form) return;
+  const ok = form.querySelector<HTMLElement>('.pf-ok')!, err = form.querySelector<HTMLElement>('.pf-err')!;
+  const btn = form.querySelector<HTMLButtonElement>('button')!;
+  const show = (good: boolean) => { ok.hidden = !good; err.hidden = good; };
+  const q = new URLSearchParams(location.search).get('pilot');
+  if (q) show(q === 'ok');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const data = new FormData(form);
+    data.set('lang', document.documentElement.lang);
+    btn.disabled = true;
+    try {
+      const r = await fetch(form.action, { method: 'POST', body: data, headers: { accept: 'application/json' } });
+      show(r.ok);
+      if (r.ok) form.reset();
+    } catch {
+      show(false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+pilotForm();

@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import rows from './i18n';
 
-const SITE = 'https://axiombim.com';
+const SITE = 'https://axiomlabs.pages.dev';
 const LANGS = ['en', 'ru', 'kk'] as const;
 type Lang = (typeof LANGS)[number];
 const path = (l: Lang) => (l === 'en' ? '/' : `/${l}/`);
