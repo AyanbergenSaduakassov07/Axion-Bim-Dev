@@ -1,0 +1,132 @@
+import { animate, stagger, splitText, onScroll, svg, createAnimatable, utils } from 'animejs';
+import type { StoryState } from './story';
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
+const fmt = (v: number, dec: number) => v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+// Liquid-glass refraction: only Chromium supports url() filters in backdrop-filter.
+const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands ?? [];
+if (brands.some(b => b.brand === 'Chromium')) document.documentElement.classList.add('lg-refract');
+
+// Nav state + pointer-tracked specular highlight on glass.
+const darks = [...document.querySelectorAll<HTMLElement>('.story, .twin')];
+addEventListener('scroll', () => {
+  const root = document.documentElement;
+  root.classList.toggle('scrolled', scrollY > 40);
+  // nav flips to dark glass while a dark section sits under it
+  root.classList.toggle('nav-dark', darks.some(d => { const r = d.getBoundingClientRect(); return r.top < 40 && r.bottom > 40; }));
+}, { passive: true });
+document.addEventListener('pointermove', e => {
+  const el = (e.target as Element).closest<HTMLElement>('.glass, .glass-light, .glass-dark');
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  el.style.setProperty('--my', `${e.clientY - r.top}px`);
+}, { passive: true });
+
+function intro() {
+  const { chars } = splitText('.hero h1', { chars: { wrap: 'clip' } });
+  animate(chars, { y: ['110%', '0%'], rotate: [6, 0], duration: 1100, ease: 'out(4)', delay: stagger(24, { start: 120 }) });
+  animate('.hero .fade', { opacity: [0, 1], y: [18, 0], filter: ['blur(10px)', 'blur(0px)'], duration: 1000, ease: 'out(3)', delay: stagger(110, { start: 520 }) });
+  animate('.hero .chip', { scale: [.6, 1], opacity: [0, 1], duration: 900, ease: 'outElastic(1, .7)', delay: stagger(140, { start: 1300 }) });
+
+  const frame = $('.hero-frame');
+  if (frame && matchMedia('(pointer: fine)').matches) {
+    const tilt = createAnimatable(frame, { rotateX: 700, rotateY: 700, ease: 'out(3)' });
+    addEventListener('pointermove', e => {
+      tilt.rotateY((e.clientX / innerWidth - .5) * 7);
+      tilt.rotateX(-(e.clientY / innerHeight - .5) * 5);
+    }, { passive: true });
+  }
+}
+
+function reveals() {
+  utils.$('[data-reveal]').forEach(el => animate(el, {
+    opacity: [0, 1], y: [32, 0], filter: ['blur(8px)', 'blur(0px)'], duration: 1000, ease: 'out(3)',
+    autoplay: onScroll({ target: el, enter: 'bottom-=60 top', sync: 'play', repeat: false }),
+  }));
+  animate('.bento .card', {
+    opacity: [0, 1], y: [40, 0], scale: [.96, 1], duration: 900, ease: 'out(4)', delay: stagger(70),
+    autoplay: onScroll({ target: '.bento', enter: 'bottom-=80 top', sync: 'play', repeat: false }),
+  });
+  // Lifecycle rail draws itself as you scroll past it.
+  animate(svg.createDrawable('.rail-line'), { draw: ['0 0', '0 1'], ease: 'linear', autoplay: onScroll({ target: '.rail', enter: 'bottom top', leave: 'center top', sync: true }) });
+  animate('.rail-steps li', { opacity: [.25, 1], y: [10, 0], ease: 'linear', delay: stagger(120), autoplay: onScroll({ target: '.rail', enter: 'bottom top', leave: 'center top', sync: true }) });
+}
+
+function counters() {
+  utils.$('[data-count]').forEach(el => {
+    const to = Number(el.dataset.count), from = Number(el.dataset.from ?? 0), dec = Number(el.dataset.dec ?? 0);
+    const suffix = el.dataset.suffix ?? '';
+    const o = { v: from };
+    el.textContent = fmt(from, dec) + suffix;
+    animate(o, {
+      v: to, duration: 1800, ease: 'out(4)',
+      onUpdate: () => { el.textContent = fmt(o.v, dec) + suffix; },
+      autoplay: onScroll({ target: el, enter: 'bottom-=40 top', sync: 'play', repeat: false }),
+    });
+  });
+}
+
+function story() {
+  const root = $('.story'), canvas = $<HTMLCanvasElement>('.story canvas');
+  if (!root || !canvas) return;
+  const chapters = [...root.querySelectorAll<HTMLElement>('.chapter')];
+  const dots = [...root.querySelectorAll('.dots li')];
+  const typed = $('.typed'), cert = $('.cert');
+  const mFind = $('.m-find'), mMhi = $('.m-mhi'), mEl = $('.m-el');
+  const text = typed?.dataset.text ?? '';
+
+  const onState = (s: StoryState) => {
+    if (mFind) { mFind.textContent = String(s.findings); mFind.classList.toggle('bad', s.findings > 0); }
+    if (mMhi) { mMhi.textContent = s.mhi === null ? '·' : s.mhi.toFixed(1); mMhi.classList.toggle('good', (s.mhi ?? 0) > 95); }
+    if (mEl) mEl.textContent = String(s.elements);
+  };
+  let render: ((p: number, t: number) => void) | null = null;
+  // three.js loads only when the story approaches the viewport
+  const lazy = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    lazy.disconnect();
+    import('./story')
+      .then(m => { render = m.mountStory(canvas, onState); })
+      .catch(() => document.documentElement.classList.add('no-webgl'));
+  }, { rootMargin: '100% 0px' });
+  lazy.observe(root);
+
+  const progress = () => {
+    const r = root.getBoundingClientRect();
+    return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+  };
+  let visible = false;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(root);
+  const pin = root.querySelector<HTMLElement>('.story-pin');
+  pin?.addEventListener('pointermove', e => { pin.style.setProperty('--sx', `${e.clientX}px`); pin.style.setProperty('--sy', `${e.clientY}px`); }, { passive: true });
+
+  let lastP = -1;
+  const tick = (t: number) => {
+    requestAnimationFrame(tick);
+    if (!visible) return;
+    const p = progress();
+    render?.(p, t);
+    if (p === lastP) return;
+    lastP = p;
+    chapters.forEach((c, i) => {
+      const on = p >= Number(c.dataset.from) && p < Number(c.dataset.to);
+      c.classList.toggle('on', on);
+      dots[i]?.classList.toggle('on', on);
+    });
+    if (typed) typed.textContent = text.slice(0, Math.round(text.length * Math.min(1, p / .15)));
+    cert?.classList.toggle('on', p > .86);
+    pin?.classList.toggle('cert-on', p > .86);
+  };
+  requestAnimationFrame(tick);
+}
+
+if (!reduce) {
+  document.documentElement.classList.add('js-anim');
+  intro();
+  reveals();
+  counters();
+}
+story();

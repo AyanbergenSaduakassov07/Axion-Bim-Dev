@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://axiombim.com/sitemap.xml
