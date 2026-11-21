@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Connection, Row, func, insert, select
+from sqlalchemy import Connection, Row, case, func, insert, select
+from sqlalchemy.dialects.sqlite import insert as upsert
 
-from axiom.repo.tables import clash_results, clash_runs, models, revisions
+from axiom.repo.tables import clash_results, clash_runs, clash_statuses, models, revisions
 
 _RESULT_COUNT = (
     select(func.count())
@@ -30,22 +31,87 @@ def get_run(conn: Connection, run_id: int) -> Row | None:
     return conn.execute(select(clash_runs, _RESULT_COUNT).where(clash_runs.c.id == run_id)).first()
 
 
-def list_results(conn: Connection, run_id: int, offset: int, limit: int | None) -> list[Row]:
+def model_ids_with_revisions(conn: Connection, project_id: int) -> list[int]:
+    query = select(models.c.id).join(revisions).where(models.c.project_id == project_id).distinct()
+    return list(conn.scalars(query))
+
+
+def previous_run_id(conn: Connection, run: dict) -> int | None:
+    runs = clash_runs.c
+    return conn.scalar(
+        select(func.max(runs.id)).where(
+            runs.project_id == run["project_id"],
+            runs.mode == run["mode"],
+            runs.status == "done",
+            runs.id < run["id"],
+        )
+    )
+
+
+def _result_status(run: dict, previous_id: int | None):
+    statuses = clash_statuses.c
+    approved = (
+        select(statuses.clash_key)
+        .where(statuses.project_id == run["project_id"], statuses.clash_key == clash_results.c.clash_key)
+        .exists()
+    )
+    previous = clash_results.alias("previous")
+    active = (
+        select(previous.c.id)
+        .where(previous.c.run_id == previous_id, previous.c.clash_key == clash_results.c.clash_key)
+        .exists()
+        if previous_id is not None
+        else False
+    )
+    return case((approved, "approved"), (active, "active"), else_="new")
+
+
+def list_results(
+    conn: Connection, run: dict, offset: int = 0, limit: int | None = None, status: str | None = None
+) -> tuple[list[Row], int]:
     a_rev, b_rev = revisions.alias("a_rev"), revisions.alias("b_rev")
     a_model, b_model = models.alias("a_model"), models.alias("b_model")
+    state = _result_status(run, previous_run_id(conn, run))
+    filters = (clash_results.c.run_id == run["id"],)
+    total = run["result_count"]
+    if status is not None:
+        filters += (state == status,)
+        total = conn.execute(select(func.count()).where(*filters)).scalar_one()
     query = (
-        select(clash_results, a_model.c.name.label("a_model"), b_model.c.name.label("b_model"))
+        select(
+            clash_results,
+            a_model.c.name.label("a_model"),
+            b_model.c.name.label("b_model"),
+            state.label("status"),
+        )
         .join(a_rev, a_rev.c.id == clash_results.c.a_revision_id)
         .join(a_model, a_model.c.id == a_rev.c.model_id)
         .join(b_rev, b_rev.c.id == clash_results.c.b_revision_id)
         .join(b_model, b_model.c.id == b_rev.c.model_id)
-        .where(clash_results.c.run_id == run_id)
+        .where(*filters)
         .order_by(clash_results.c.depth_m.desc(), clash_results.c.id)
         .offset(offset)
         .limit(limit)
     )
-    return conn.execute(query).all()
+    return conn.execute(query).all(), total
 
 
-def count_results(conn: Connection, run_id: int) -> int:
-    return conn.execute(select(func.count()).where(clash_results.c.run_id == run_id)).scalar_one()
+def comparison_rows(conn: Connection, run_id: int) -> list[Row]:
+    c = clash_results.c
+    return conn.execute(
+        select(c.clash_key, c.a_global_id, c.b_global_id, c.a_ifc_class, c.b_ifc_class)
+        .where(c.run_id == run_id)
+        .order_by(c.clash_key, c.id)
+    ).all()
+
+
+def set_status(
+    conn: Connection, project_id: int, clash_key: str, status: str | None, user_id: int | None
+) -> None:
+    c = clash_statuses.c
+    if status is None:
+        conn.execute(clash_statuses.delete().where(c.project_id == project_id, c.clash_key == clash_key))
+        return
+    values = {"status": status, "updated_by": user_id, "updated_at": func.now()}
+    stmt = upsert(clash_statuses).values(project_id=project_id, clash_key=clash_key, **values)
+    conn.execute(stmt.on_conflict_do_update(index_elements=[c.project_id, c.clash_key], set_=values))

@@ -5,17 +5,22 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationInfo, ValidatorFunctionWrapHandler, field_validator
 
-from axiom.api.auth import AUTH_RESPONSES, BearerRoute, require
+from axiom.api.auth import AUTH_RESPONSES, BearerRoute, CurrentUser, require
 from axiom.api.routes import MAX_PAGE, Accepted, Db
 from axiom.clash import MAX_CLEARANCE_M, check_clearance
 from axiom.repo.scope import project_of
 from axiom.services import clash
 
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
+
+
+class ClashIgnoreRule(BaseModel):
+    a_class: str
+    b_class: str
 
 
 class ClashRunIn(BaseModel):
@@ -26,6 +31,8 @@ class ClashRunIn(BaseModel):
         validate_default=True,
         description=f"Required in clearance mode, in (0, {MAX_CLEARANCE_M}] metres.",
     )
+    model_pairs: list[tuple[int, int]] | None = None
+    ignore_rules: list[ClashIgnoreRule] | None = None
 
     @field_validator("clearance_m", mode="wrap")
     @classmethod
@@ -35,6 +42,13 @@ class ClashRunIn(BaseModel):
         if info.data.get("mode") == "clearance":
             return check_clearance(handler(value))
         return None
+
+
+class SkippedClashShape(BaseModel):
+    revision_id: int
+    global_id: str
+    ifc_class: str
+    reason: str
 
 
 class ClashRunOut(BaseModel):
@@ -47,21 +61,33 @@ class ClashRunOut(BaseModel):
     status: Literal["done", "not_evaluated", "error"]
     reason: str | None
     revision_ids: list[int]
+    model_pairs: list[tuple[int, int]]
+    ignore_rules: list[ClashIgnoreRule]
+    ignored_count: int
+    skipped_count: int
+    skipped: list[SkippedClashShape]
     engine: str
     duration_s: float
     result_count: int
 
 
-class ClashResultOut(BaseModel):
+class ClashIdentity(BaseModel):
+    clash_key: str
+    a_global_id: str
+    a_ifc_class: str
+    b_global_id: str
+    b_ifc_class: str
+
+
+class ClashResultOut(ClashIdentity):
     id: int
     a_revision_id: int
     a_model: str
-    a_global_id: str
-    a_ifc_class: str
+    a_storey: str | None
     b_revision_id: int
     b_model: str
-    b_global_id: str
-    b_ifc_class: str
+    b_storey: str | None
+    status: clash.ClashStatus
     depth_m: float
     distance_m: float | None
     x: float
@@ -76,6 +102,40 @@ class ClashResultPage(BaseModel):
     items: list[ClashResultOut]
 
 
+class ClashStatusCounts(BaseModel):
+    new: int
+    active: int
+    approved: int
+
+
+class ClashGroup(BaseModel):
+    key: str
+    label: str
+    count: int
+    max_depth_m: float
+    statuses: ClashStatusCounts
+
+
+class ClashGroupPage(BaseModel):
+    by: clash.GroupBy
+    total_groups: int
+    items: list[ClashGroup]
+
+
+class ClashComparison(BaseModel):
+    run_id: int
+    against_run_id: int | None
+    new: int
+    active: int
+    resolved: int
+    resolved_items: list[ClashIdentity]
+
+
+class ClashStatusIn(BaseModel):
+    clash_key: str
+    status: Literal["approved"] | None
+
+
 @router.post(
     "/projects/{project_id}/clash-runs",
     response_model=Accepted,
@@ -84,9 +144,12 @@ class ClashResultPage(BaseModel):
 )
 def request_clash_run(request: Request, db: Db, project_id: int, body: ClashRunIn) -> dict:
     project_of(db, "project", project_id)  # 404 also when auth is off
-    payload = {"project_id": project_id, "tolerance_m": body.tolerance_m}
-    if body.mode == "clearance":
-        payload.update(mode=body.mode, clearance_m=body.clearance_m)
+    if body.model_pairs is not None:
+        try:
+            clash.validate_model_pairs(db, project_id, body.model_pairs)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+    payload = {"project_id": project_id, **body.model_dump(mode="json")}
     return {"job_id": request.app.state.enqueue("clash", payload)}
 
 
@@ -119,8 +182,52 @@ def list_clash_results(
     run_id: int,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
+    *,
+    status: clash.ClashStatus | None = None,
+    group_by: clash.GroupBy | None = None,
+    group: str | None = None,
 ) -> dict:
-    return clash.results(db, run_id, offset=offset, limit=limit)
+    return clash.results(
+        db, run_id, offset=offset, limit=limit, status=status, group_by=group_by, group=group
+    )
+
+
+@router.get(
+    "/clash-runs/{run_id}/groups",
+    response_model=ClashGroupPage,
+    dependencies=[require("read", ("clash_run", "run_id"))],
+)
+def list_clash_groups(
+    db: Db,
+    run_id: int,
+    by: clash.GroupBy,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
+) -> dict:
+    return clash.groups(db, run_id, by, offset=offset, limit=limit)
+
+
+@router.get(
+    "/clash-runs/{run_id}/compare",
+    response_model=ClashComparison,
+    dependencies=[require("read", ("clash_run", "run_id"))],
+)
+def compare_clash_runs(db: Db, run_id: int, against: int | None = None) -> dict:
+    try:
+        return clash.compare(db, run_id, against)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.put(
+    "/projects/{project_id}/clash-status",
+    status_code=204,
+    dependencies=[require("write", ("project", "project_id"))],
+)
+def set_clash_status(db: Db, project_id: int, body: ClashStatusIn, user: CurrentUser) -> Response:
+    project_of(db, "project", project_id)
+    clash.set_status(db, project_id, body.clash_key, body.status, user.id if user else None)
+    return Response(status_code=204)
 
 
 @router.get(

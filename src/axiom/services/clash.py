@@ -9,14 +9,19 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from functools import partial
 from itertools import combinations
 from pathlib import Path
 from typing import Literal
 
 import ifcopenshell
+from ifcopenshell.util.element import get_container
 from sqlalchemy import Engine
 
-from axiom.clash import Clearance, check_clearance, clash_clearance, clash_tree
+from axiom.clash import Clash, Clearance, check_clearance, clash_clearance, clash_tree
+from axiom.coordination import ModelFacts, check
 from axiom.jobs.runner import GENERIC_ERROR
 from axiom.repo import browse as browse_repo
 from axiom.repo import clash as repo
@@ -28,6 +33,14 @@ ENGINE = "ifcopenshell-tree"
 CLEARANCE_ENGINE = "ifcopenshell-tree-clearance"
 DEFAULT_TOLERANCE_M = 0.010
 MAX_TOLERANCE_M = 0.5
+MAX_SKIPPED = 200
+MAX_RESOLVED = 500
+DEFAULT_IGNORE_RULES = (
+    {"a_class": "IfcCovering", "b_class": "*"},
+    {"a_class": "IfcFurnishingElement", "b_class": "*"},
+)
+GroupBy = Literal["element", "storey", "class_pair"]
+ClashStatus = Literal["new", "active", "approved"]
 
 
 def project_of_model(engine: Engine, model_id: int) -> int:
@@ -43,6 +56,43 @@ def check_tolerance(tolerance_m: float) -> None:
         raise ValueError(f"clash tolerance must be between 0 and {MAX_TOLERANCE_M} m")
 
 
+def _resolve_pairs(model_ids: Iterable[int], pairs: list[tuple[int, int]] | None) -> list[tuple[int, int]]:
+    ids = set(model_ids)
+    if pairs is None:
+        return list(combinations(sorted(ids), 2))
+    if not pairs:  # an empty run would become the "previous" run and reset every status to new
+        raise ValueError("model_pairs must name at least one pair; omit it to check every pair")
+    resolved = set()
+    for a, b in pairs:
+        if a == b or a not in ids or b not in ids:
+            raise ValueError("each pair must name two distinct project models with revisions")
+        resolved.add((min(a, b), max(a, b)))
+    return sorted(resolved)
+
+
+def validate_model_pairs(engine: Engine, project_id: int, pairs: list[tuple[int, int]]) -> None:
+    with engine.connect() as conn:
+        _resolve_pairs(repo.model_ids_with_revisions(conn, project_id), pairs)
+
+
+def _georef_mismatch(coordination: dict, pairs: list[tuple[int, int]], all_pairs: bool) -> bool:
+    georef = next(c for c in coordination["checks"] if c["check"] == "georeferencing")
+    if georef["status"] != "fail":
+        return False
+    if all_pairs:
+        return True
+    facts = {
+        m["model_id"]: ModelFacts(m["name"], None, georef["actual"].get(m["name"]), ())
+        for m in coordination["models"]
+    }
+    return any(
+        c["status"] == "fail"
+        for a, b in pairs
+        for c in check([facts[a], facts[b]])
+        if c["check"] == "georeferencing"
+    )
+
+
 def run(
     engine: Engine,
     project_id: int,
@@ -51,22 +101,36 @@ def run(
     *,
     mode: Literal["hard", "clearance"] = "hard",
     clearance_m: float | None = None,
+    model_pairs: list[tuple[int, int]] | None = None,
+    ignore_rules: list[dict[str, str]] | None = None,
 ) -> int:
     """Run the check and store it. Returns the clash run id."""
     check_tolerance(tolerance_m)
     clearance_m = check_clearance(clearance_m) if mode == "clearance" else None
     started = time.perf_counter()
     coordination = project_coordination(engine, project_id)
-    latest = [(m["revision_id"], m["name"]) for m in coordination["models"] if m["revision_id"]]
-    georef = next(c for c in coordination["checks"] if c["check"] == "georeferencing")
-    status, reason, results = "done", None, []
-    if len(latest) < 2:
+    latest = {m["model_id"]: m["revision_id"] for m in coordination["models"] if m["revision_id"]}
+    pairs = _resolve_pairs(latest, model_pairs)
+    revision_ids = (
+        latest if model_pairs is None else {m: latest[m] for m in sorted({m for p in pairs for m in p})}
+    )
+    rules = list(DEFAULT_IGNORE_RULES) if ignore_rules is None else ignore_rules
+    status, reason, results, ignored, skipped = "done", None, [], 0, []
+    if model_pairs is None and len(latest) < 2:
         status, reason = "not_evaluated", "needs the latest revision of at least two models"
-    elif georef["status"] == "fail":
+    elif _georef_mismatch(coordination, pairs, model_pairs is None):
         status, reason = "not_evaluated", "the models' georeferencing differs"
     else:
         try:
-            results = _clash(engine, [rev for rev, _ in latest], files_dir, tolerance_m, clearance_m)
+            results, ignored, skipped = _clash(
+                engine,
+                files_dir,
+                revision_ids,
+                pairs,
+                tolerance_m=tolerance_m,
+                clearance_m=clearance_m,
+                rules=rules,
+            )
         except Exception:
             log.exception("clash run failed for project %s", project_id)
             status, reason = "error", GENERIC_ERROR
@@ -77,7 +141,12 @@ def run(
         "clearance_m": clearance_m,
         "status": status,
         "reason": reason,
-        "revision_ids": [rev for rev, _ in latest],
+        "revision_ids": list(revision_ids.values()),
+        "model_pairs": pairs if status == "done" else [],
+        "ignore_rules": rules,
+        "ignored_count": ignored,
+        "skipped_count": len(skipped),
+        "skipped": skipped[:MAX_SKIPPED],
         "engine": CLEARANCE_ENGINE if mode == "clearance" else ENGINE,
         "duration_s": time.perf_counter() - started,
     }
@@ -85,35 +154,88 @@ def run(
         return repo.insert_run(conn, values, results)
 
 
+def _ignored(rules: list[dict[str, str]], a: str, b: str) -> bool:
+    return any(
+        rule["a_class"] in (left, "*") and rule["b_class"] in (right, "*")
+        for rule in rules
+        for left, right in ((a, b), (b, a))
+    )
+
+
+def _storey_name(element: ifcopenshell.entity_instance) -> str | None:
+    storey = get_container(element, ifc_class="IfcBuildingStorey")
+    return storey.Name if storey is not None else None
+
+
+def _result_values(
+    hit: Clash | Clearance,
+    models: tuple[int, int],
+    revision_ids: dict[int, int],
+    a: ifcopenshell.entity_instance,
+    b: ifcopenshell.entity_instance,
+) -> dict:
+    a_model, b_model = models
+    x, y, z = hit.point
+    return {
+        "a_revision_id": revision_ids[a_model],
+        "a_global_id": hit.a,
+        "a_ifc_class": a.is_a(),
+        "a_storey": _storey_name(a),
+        "b_revision_id": revision_ids[b_model],
+        "b_global_id": hit.b,
+        "b_ifc_class": b.is_a(),
+        "b_storey": _storey_name(b),
+        "clash_key": f"{a_model}:{hit.a}|{b_model}:{hit.b}",
+        "depth_m": 0.0 if isinstance(hit, Clearance) else hit.depth_m,
+        "distance_m": hit.distance_m if isinstance(hit, Clearance) else None,
+        "x": x,
+        "y": y,
+        "z": z,
+    }
+
+
 def _clash(
-    engine: Engine, revision_ids: list[int], files_dir: Path, tolerance_m: float, clearance_m: float | None
-) -> list[dict]:
+    engine: Engine,
+    files_dir: Path,
+    revision_ids: dict[int, int],
+    pairs: list[tuple[int, int]],
+    *,
+    tolerance_m: float,
+    clearance_m: float | None,
+    rules: list[dict[str, str]],
+) -> tuple[list[dict], int, list[dict]]:
+    detect, threshold_m = (clash_tree, tolerance_m) if clearance_m is None else (clash_clearance, clearance_m)
     with engine.connect() as conn:
-        shas = [browse_repo.get_revision(conn, rev).file_sha256 for rev in revision_ids]
-    files = [ifcopenshell.open(str(files_dir / f"{sha}.ifc")) for sha in shas]
-    classes = [{e.GlobalId: e.is_a() for e in f.by_type("IfcElement")} for f in files]
-    check, threshold_m = (clash_tree, tolerance_m) if clearance_m is None else (clash_clearance, clearance_m)
-    results = []
-    for i, j in combinations(range(len(files)), 2):
-        for hit in check(files[i], files[j], threshold_m):
-            a, b = (hit.a, hit.b) if hit.a in classes[i] and hit.b in classes[j] else (hit.b, hit.a)
-            x, y, z = hit.point
-            results.append(
-                {
-                    "a_revision_id": revision_ids[i],
-                    "a_global_id": a,
-                    "a_ifc_class": classes[i][a],
-                    "b_revision_id": revision_ids[j],
-                    "b_global_id": b,
-                    "b_ifc_class": classes[j][b],
-                    "depth_m": 0.0 if isinstance(hit, Clearance) else hit.depth_m,
-                    "distance_m": hit.distance_m if isinstance(hit, Clearance) else None,
-                    "x": x,
-                    "y": y,
-                    "z": z,
-                }
-            )
-    return results
+        shas = {model: browse_repo.get_revision(conn, rev).file_sha256 for model, rev in revision_ids.items()}
+    files = {model: ifcopenshell.open(str(files_dir / f"{sha}.ifc")) for model, sha in shas.items()}
+    results, ignored, skipped = [], 0, {}
+
+    def record_skip(rev: int, element: ifcopenshell.entity_instance, reason: str) -> None:
+        skipped[(rev, element.GlobalId)] = {
+            "revision_id": rev,
+            "global_id": element.GlobalId,
+            "ifc_class": element.is_a(),
+            "reason": reason,
+        }
+
+    for a_model, b_model in pairs:
+        a_file, b_file = files[a_model], files[b_model]
+        a_rev, b_rev = revision_ids[a_model], revision_ids[b_model]
+        hits = detect(
+            a_file,
+            b_file,
+            threshold_m,
+            preserve_sides=True,
+            on_skip_a=partial(record_skip, a_rev),
+            on_skip_b=partial(record_skip, b_rev),
+        )
+        for hit in hits:
+            a, b = a_file.by_guid(hit.a), b_file.by_guid(hit.b)
+            if _ignored(rules, a.is_a(), b.is_a()):
+                ignored += 1
+                continue
+            results.append(_result_values(hit, (a_model, b_model), revision_ids, a, b))
+    return results, ignored, list(skipped.values())
 
 
 def list_runs(engine: Engine, project_id: int) -> list[dict]:
@@ -129,17 +251,103 @@ def get_run(engine: Engine, run_id: int) -> dict:
     return row._asdict()
 
 
-def results(engine: Engine, run_id: int, *, offset: int, limit: int) -> dict:
-    get_run(engine, run_id)
+def _grouped(items: list[dict], by: GroupBy) -> dict[str, list[dict]]:
+    appearances = (
+        Counter(gid for row in items for gid in {row["a_global_id"], row["b_global_id"]})
+        if by == "element"
+        else Counter()
+    )
+    buckets = defaultdict(list)
+    for row in items:
+        if by == "element":
+            key = min((row["a_global_id"], row["b_global_id"]), key=lambda gid: (-appearances[gid], gid))
+        elif by == "storey":
+            key = row["a_storey"] or row["b_storey"] or "(no storey)"
+        else:
+            key = "|".join(sorted((row["a_ifc_class"], row["b_ifc_class"])))
+        buckets[key].append(row)
+    return buckets
+
+
+def results(
+    engine: Engine,
+    run_id: int,
+    *,
+    offset: int,
+    limit: int,
+    status: ClashStatus | None = None,
+    group_by: GroupBy | None = None,
+    group: str | None = None,
+) -> dict:
+    run = get_run(engine, run_id)
+    if (group_by is None) != (group is None):
+        raise ValueError("group_by and group must be supplied together")
     with engine.connect() as conn:
-        items = [r._asdict() for r in repo.list_results(conn, run_id, offset, limit)]
-        total = repo.count_results(conn, run_id)
+        if group_by is None:
+            rows, total = repo.list_results(conn, run, offset, limit, status)
+            items = [r._asdict() for r in rows]
+        else:
+            rows, _ = repo.list_results(conn, run)
+            bucket = _grouped([r._asdict() for r in rows], group_by).get(group, [])
+            filtered = [r for r in bucket if status is None or r["status"] == status]
+            total = len(filtered)
+            items = filtered[offset : offset + limit]
     return {"total": total, "offset": offset, "limit": limit, "items": items}
+
+
+def groups(engine: Engine, run_id: int, by: GroupBy, *, offset: int, limit: int) -> dict:
+    run = get_run(engine, run_id)
+    with engine.connect() as conn:
+        rows, _ = repo.list_results(conn, run)
+    buckets = _grouped([r._asdict() for r in rows], by)
+    items = []
+    for key in sorted(buckets, key=lambda k: (-len(buckets[k]), k))[offset : offset + limit]:
+        bucket = buckets[key]
+        states = Counter(r["status"] for r in bucket)
+        items.append(
+            {
+                "key": key,
+                "label": key,
+                "count": len(bucket),
+                "max_depth_m": max(r["depth_m"] for r in bucket),
+                "statuses": {state: states[state] for state in ("new", "active", "approved")},
+            }
+        )
+    return {"by": by, "total_groups": len(buckets), "items": items}
+
+
+def compare(engine: Engine, run_id: int, against: int | None) -> dict:
+    run = get_run(engine, run_id)
+    if against is not None and get_run(engine, against)["project_id"] != run["project_id"]:
+        raise ValueError("comparison run must belong to the same project")
+    with engine.connect() as conn:
+        against_id = repo.previous_run_id(conn, run) if against is None else against
+        current = {r.clash_key for r in repo.comparison_rows(conn, run_id)}
+        previous = (
+            {r.clash_key: r for r in repo.comparison_rows(conn, against_id)} if against_id is not None else {}
+        )
+    resolved = sorted(previous.keys() - current)
+    return {
+        "run_id": run_id,
+        "against_run_id": against_id,
+        "new": len(current - previous.keys()),
+        "active": len(current & previous.keys()),
+        "resolved": len(resolved),
+        "resolved_items": [previous[k]._asdict() for k in resolved[:MAX_RESOLVED]],
+    }
+
+
+def set_status(
+    engine: Engine, project_id: int, clash_key: str, status: Literal["approved"] | None, user_id: int | None
+) -> None:
+    with engine.begin() as conn:
+        repo.set_status(conn, project_id, clash_key, status, user_id)
 
 
 def bcf(engine: Engine, run_id: int) -> bytes:
     run_row = get_run(engine, run_id)
     with engine.connect() as conn:
-        items = [r._asdict() for r in repo.list_results(conn, run_id, 0, None)]
+        rows, _ = repo.list_results(conn, run_row)
+        items = [r._asdict() for r in rows]
         project = browse_repo.get_project(conn, run_row["project_id"])
     return clash_to_bcf(project.name, run_row, items)

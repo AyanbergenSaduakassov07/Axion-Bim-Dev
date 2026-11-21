@@ -10,6 +10,7 @@ from math import isclose
 import ifcopenshell
 import ifcopenshell.geom
 import numpy as np
+from ifcopenshell.ifcopenshell_wrapper import clash as TreeClash
 from ifcopenshell.ifcopenshell_wrapper import triangulation_element
 from ifcopenshell.util.representation import get_representations_iter
 from ifcopenshell.util.shape import get_vertices
@@ -33,11 +34,14 @@ class Clearance:
 
 
 Engine = Callable[[ifcopenshell.file, ifcopenshell.file, float], list[Clash]]
+OnSkip = Callable[[ifcopenshell.entity_instance, str], None]
 MAX_CLEARANCE_M = 0.5
 log = logging.getLogger(__name__)
 
 
-def _meshes(model: ifcopenshell.file) -> Iterator[tuple[ifcopenshell.entity_instance, triangulation_element]]:
+def _meshes(
+    model: ifcopenshell.file, on_skip: OnSkip | None = None
+) -> Iterator[tuple[ifcopenshell.entity_instance, triangulation_element]]:
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", True)
     kernel = ifcopenshell.geom.kernel(settings, model)
@@ -60,8 +64,10 @@ def _meshes(model: ifcopenshell.file) -> Iterator[tuple[ifcopenshell.entity_inst
         except (
             RuntimeError
         ) as e:  # one bad shape (real exports: curve-only GeometricSet) must not sink the run
-            # shortcut: skipped elements are logged, not stored on the run; surface a count if users need it
-            log.warning("clash: skipped %s %s: %s", element.is_a(), element.GlobalId, str(e)[:200])
+            reason = str(e)[:200]
+            log.warning("clash: skipped %s %s: %s", element.is_a(), element.GlobalId, reason)
+            if on_skip is not None:
+                on_skip(element, reason)
             continue
         yield element, shape
 
@@ -86,28 +92,44 @@ def _unique_clashes(hits: Iterable[Clash]) -> list[Clash]:
 
 
 def _tree_elements(
-    tree: ifcopenshell.geom.tree, model: ifcopenshell.file
+    tree: ifcopenshell.geom.tree, model: ifcopenshell.file, on_skip: OnSkip | None
 ) -> list[ifcopenshell.entity_instance]:
     elements = []
-    for element, mesh in _meshes(model):
+    for element, mesh in _meshes(model, on_skip):
         tree.add_element(mesh)
         elements.append(element)
     return elements
 
 
-def clash_tree(a: ifcopenshell.file, b: ifcopenshell.file, tolerance_m: float) -> list[Clash]:
+def _hit_guids(hit: TreeClash, left: ifcopenshell.file, preserve_sides: bool) -> tuple[str, str]:
+    a, b = hit.a.get_argument(0), hit.b.get_argument(0)
+    if preserve_sides:
+        # The BVH may reverse the operands, and GlobalIds can repeat across models.
+        return (a, b) if hit.a.file == left else (b, a)
+    return (a, b) if a <= b else (b, a)
+
+
+def clash_tree(
+    a: ifcopenshell.file,
+    b: ifcopenshell.file,
+    tolerance_m: float,
+    *,
+    preserve_sides: bool = False,
+    on_skip_a: OnSkip | None = None,
+    on_skip_b: OnSkip | None = None,
+) -> list[Clash]:
     """Measure protrusion or pierce depth with IfcOpenShell's triangle BVH."""
     _check_tolerance(tolerance_m)
     tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
-    left = _tree_elements(tree, a)
-    right = left if a is b else _tree_elements(tree, b)
+    left = _tree_elements(tree, a, on_skip_a)
+    right = left if a is b else _tree_elements(tree, b, on_skip_b)
     if not left or not right:
         return []
     hits = []
     for hit in tree.clash_intersection_many(left, right, tolerance=tolerance_m, check_all=True):
         if (a is b and hit.a.id() == hit.b.id()) or not _over_tolerance(hit.distance, tolerance_m):
             continue
-        first, second = sorted((hit.a.get_argument(0), hit.b.get_argument(0)))
+        first, second = _hit_guids(hit, a, preserve_sides)
         x, y, z = hit.p1
         hits.append(Clash(first, second, hit.distance, (x, y, z)))
     return _unique_clashes(hits)
@@ -119,12 +141,20 @@ def check_clearance(clearance_m: float | None) -> float:
     return clearance_m
 
 
-def clash_clearance(a: ifcopenshell.file, b: ifcopenshell.file, clearance_m: float) -> list[Clearance]:
+def clash_clearance(
+    a: ifcopenshell.file,
+    b: ifcopenshell.file,
+    clearance_m: float,
+    *,
+    preserve_sides: bool = False,
+    on_skip_a: OnSkip | None = None,
+    on_skip_b: OnSkip | None = None,
+) -> list[Clearance]:
     """Measure gaps between bodies, with zero for touching or overlapping bodies."""
     check_clearance(clearance_m)
     tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
-    left = _tree_elements(tree, a)
-    right = left if a is b else _tree_elements(tree, b)
+    left = _tree_elements(tree, a, on_skip_a)
+    right = left if a is b else _tree_elements(tree, b, on_skip_b)
     if not left or not right:
         return []
 
@@ -142,7 +172,7 @@ def clash_clearance(a: ifcopenshell.file, b: ifcopenshell.file, clearance_m: flo
             distance = 0.0 if contact else hit.distance
             if not 0 <= distance < clearance_m:
                 continue
-            first, second = sorted((hit.a.get_argument(0), hit.b.get_argument(0)))
+            first, second = _hit_guids(hit, a, preserve_sides)
             x, y, z = hit.p1
             point = (x, y, z)
             key = (first, second)
