@@ -119,6 +119,6 @@ private `origin` only.
 
 | Task | Owner | Branch | State |
 |---|---|---|---|
-| C1a | Codex | agent/p20-codex-c1-clash-triage | started |
-| C1b | Claude | agent/p20-claude-c1-clash-web | waiting on C1a |
-| C2 | Claude | agent/p20-claude-c2-gate | started |
+| C1a | Codex | agent/p20-codex-c1-clash-triage | merged e5ddf7d; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs) |
+| C1b | Claude | agent/p20-claude-c1-clash-web | next |
+| C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
