@@ -410,6 +410,11 @@ clash_runs = Table(  # P18 R4: one hard-clash check over the latest revision of 
     Column("status", Text, nullable=False),
     Column("reason", Text),
     Column("revision_ids", JSON, nullable=False),
+    Column("model_pairs", JSON, nullable=False, server_default="[]"),
+    Column("ignore_rules", JSON, nullable=False, server_default="[]"),
+    Column("ignored_count", Integer, nullable=False, server_default="0"),
+    Column("skipped_count", Integer, nullable=False, server_default="0"),
+    Column("skipped", JSON, nullable=False, server_default="[]"),
     Column("engine", Text, nullable=False),
     Column("duration_s", Float, nullable=False),
     CheckConstraint("status IN ('done', 'not_evaluated', 'error')", name="ck_clash_runs_status"),
@@ -427,11 +432,26 @@ clash_results = Table(
     Column("b_revision_id", Integer, ForeignKey("revisions.id", ondelete="CASCADE"), nullable=False),
     Column("b_global_id", String(22), nullable=False),
     Column("b_ifc_class", Text, nullable=False),
+    Column("clash_key", Text, nullable=False, server_default=""),
+    Column("a_storey", Text),
+    Column("b_storey", Text),
     Column("depth_m", Float, nullable=False),
     Column("distance_m", Float),  # clearance runs only
     Column("x", Float, nullable=False),
     Column("y", Float, nullable=False),
     Column("z", Float, nullable=False),
+    Index("ix_clash_results_run_id_clash_key", "run_id", "clash_key"),
+)
+
+clash_statuses = Table(
+    "clash_statuses",
+    metadata,
+    Column("project_id", Integer, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True),
+    Column("clash_key", Text, primary_key=True),
+    Column("status", Text, nullable=False),
+    Column("updated_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    Column("updated_by", Integer, ForeignKey("users.id", ondelete="SET NULL")),
+    CheckConstraint("status = 'approved'", name="ck_clash_statuses_status"),
 )
 
 analysis_runs = Table(  # P19 R6: one bounded beam analysis, pinned to a revision and its IFC bytes

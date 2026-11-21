@@ -814,6 +814,168 @@
         "title": "CitationOut",
         "type": "object"
       },
+      "ClashComparison": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "against_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Against Run Id"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "resolved": {
+            "title": "Resolved",
+            "type": "integer"
+          },
+          "resolved_items": {
+            "items": {
+              "$ref": "#/components/schemas/ClashIdentity"
+            },
+            "title": "Resolved Items",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "against_run_id",
+          "new",
+          "active",
+          "resolved",
+          "resolved_items"
+        ],
+        "title": "ClashComparison",
+        "type": "object"
+      },
+      "ClashGroup": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_depth_m": {
+            "title": "Max Depth M",
+            "type": "number"
+          },
+          "statuses": {
+            "$ref": "#/components/schemas/ClashStatusCounts"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "max_depth_m",
+          "statuses"
+        ],
+        "title": "ClashGroup",
+        "type": "object"
+      },
+      "ClashGroupPage": {
+        "properties": {
+          "by": {
+            "enum": [
+              "element",
+              "storey",
+              "class_pair"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClashGroup"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_groups": {
+            "title": "Total Groups",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by",
+          "total_groups",
+          "items"
+        ],
+        "title": "ClashGroupPage",
+        "type": "object"
+      },
+      "ClashIdentity": {
+        "properties": {
+          "a_global_id": {
+            "title": "A Global Id",
+            "type": "string"
+          },
+          "a_ifc_class": {
+            "title": "A Ifc Class",
+            "type": "string"
+          },
+          "b_global_id": {
+            "title": "B Global Id",
+            "type": "string"
+          },
+          "b_ifc_class": {
+            "title": "B Ifc Class",
+            "type": "string"
+          },
+          "clash_key": {
+            "title": "Clash Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clash_key",
+          "a_global_id",
+          "a_ifc_class",
+          "b_global_id",
+          "b_ifc_class"
+        ],
+        "title": "ClashIdentity",
+        "type": "object"
+      },
+      "ClashIgnoreRule": {
+        "properties": {
+          "a_class": {
+            "title": "A Class",
+            "type": "string"
+          },
+          "b_class": {
+            "title": "B Class",
+            "type": "string"
+          }
+        },
+        "required": [
+          "a_class",
+          "b_class"
+        ],
+        "title": "ClashIgnoreRule",
+        "type": "object"
+      },
       "ClashResultOut": {
         "properties": {
           "a_global_id": {
@@ -832,6 +994,17 @@
             "title": "A Revision Id",
             "type": "integer"
           },
+          "a_storey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Storey"
+          },
           "b_global_id": {
             "title": "B Global Id",
             "type": "string"
@@ -847,6 +1020,21 @@
           "b_revision_id": {
             "title": "B Revision Id",
             "type": "integer"
+          },
+          "b_storey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Storey"
+          },
+          "clash_key": {
+            "title": "Clash Key",
+            "type": "string"
           },
           "depth_m": {
             "title": "Depth M",
@@ -867,6 +1055,15 @@
             "title": "Id",
             "type": "integer"
           },
+          "status": {
+            "enum": [
+              "new",
+              "active",
+              "approved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
           "x": {
             "title": "X",
             "type": "number"
@@ -881,15 +1078,19 @@
           }
         },
         "required": [
+          "clash_key",
+          "a_global_id",
+          "a_ifc_class",
+          "b_global_id",
+          "b_ifc_class",
           "id",
           "a_revision_id",
           "a_model",
-          "a_global_id",
-          "a_ifc_class",
+          "a_storey",
           "b_revision_id",
           "b_model",
-          "b_global_id",
-          "b_ifc_class",
+          "b_storey",
+          "status",
           "depth_m",
           "distance_m",
           "x",
@@ -944,6 +1145,20 @@
             "description": "Required in clearance mode, in (0, 0.5] metres.",
             "title": "Clearance M"
           },
+          "ignore_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClashIgnoreRule"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignore Rules"
+          },
           "mode": {
             "default": "hard",
             "enum": [
@@ -952,6 +1167,30 @@
             ],
             "title": "Mode",
             "type": "string"
+          },
+          "model_pairs": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Pairs"
           },
           "tolerance_m": {
             "default": 0.01,
@@ -994,6 +1233,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "ignore_rules": {
+            "items": {
+              "$ref": "#/components/schemas/ClashIgnoreRule"
+            },
+            "title": "Ignore Rules",
+            "type": "array"
+          },
+          "ignored_count": {
+            "title": "Ignored Count",
+            "type": "integer"
+          },
           "mode": {
             "enum": [
               "hard",
@@ -1001,6 +1251,23 @@
             ],
             "title": "Mode",
             "type": "string"
+          },
+          "model_pairs": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Model Pairs",
+            "type": "array"
           },
           "project_id": {
             "title": "Project Id",
@@ -1028,6 +1295,17 @@
             "title": "Revision Ids",
             "type": "array"
           },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedClashShape"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "skipped_count": {
+            "title": "Skipped Count",
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "done",
@@ -1052,11 +1330,65 @@
           "status",
           "reason",
           "revision_ids",
+          "model_pairs",
+          "ignore_rules",
+          "ignored_count",
+          "skipped_count",
+          "skipped",
           "engine",
           "duration_s",
           "result_count"
         ],
         "title": "ClashRunOut",
+        "type": "object"
+      },
+      "ClashStatusCounts": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "new",
+          "active",
+          "approved"
+        ],
+        "title": "ClashStatusCounts",
+        "type": "object"
+      },
+      "ClashStatusIn": {
+        "properties": {
+          "clash_key": {
+            "title": "Clash Key",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "approved",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "clash_key",
+          "status"
+        ],
+        "title": "ClashStatusIn",
         "type": "object"
       },
       "ClassificationRef": {
@@ -3884,6 +4216,34 @@
         "title": "Severity",
         "type": "string"
       },
+      "SkippedClashShape": {
+        "properties": {
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "ifc_class": {
+            "title": "Ifc Class",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision_id",
+          "global_id",
+          "ifc_class",
+          "reason"
+        ],
+        "title": "SkippedClashShape",
+        "type": "object"
+      },
       "SpatialNodeOut": {
         "properties": {
           "elevation_m": {
@@ -5077,6 +5437,175 @@
         "summary": "Export Clash Bcf"
       }
     },
+    "/api/v1/clash-runs/{run_id}/compare": {
+      "get": {
+        "operationId": "compare_clash_runs_api_v1_clash_runs__run_id__compare_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "against",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Against"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClashComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Compare Clash Runs"
+      }
+    },
+    "/api/v1/clash-runs/{run_id}/groups": {
+      "get": {
+        "operationId": "list_clash_groups_api_v1_clash_runs__run_id__groups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "by",
+            "required": true,
+            "schema": {
+              "enum": [
+                "element",
+                "storey",
+                "class_pair"
+              ],
+              "title": "By",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClashGroupPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Clash Groups"
+      }
+    },
     "/api/v1/clash-runs/{run_id}/results": {
       "get": {
         "operationId": "list_clash_results_api_v1_clash_runs__run_id__results_get",
@@ -5111,6 +5640,64 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "active",
+                    "approved"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "element",
+                    "storey",
+                    "class_pair"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
             }
           }
         ],
@@ -6658,6 +7245,67 @@
           }
         ],
         "summary": "Request Clash Run"
+      }
+    },
+    "/api/v1/projects/{project_id}/clash-status": {
+      "put": {
+        "operationId": "set_clash_status_api_v1_projects__project_id__clash_status_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClashStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Clash Status"
       }
     },
     "/api/v1/projects/{project_id}/concept-models": {

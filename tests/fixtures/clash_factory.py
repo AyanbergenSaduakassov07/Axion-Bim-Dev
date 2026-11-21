@@ -189,3 +189,25 @@ def build_grid(cells: int) -> ifcopenshell.file:
             model, body, "IfcBeam", f"grid-{index}-b", section, origin=(x + 0.7, y + 0.1, 0.2), depth=1.0
         )
     return model
+
+
+def add_curve_body(model: ifcopenshell.file) -> str:
+    context = next(
+        c for c in model.by_type("IfcGeometricRepresentationContext") if c.ContextIdentifier == "Body"
+    )
+    points = [model.create_entity("IfcCartesianPoint", p) for p in ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))]
+    curve = model.create_entity("IfcPolyline", points)
+    body = model.create_entity(
+        "IfcShapeRepresentation",
+        context,
+        "Body",
+        "GeometricSet",
+        [model.create_entity("IfcGeometricSet", [curve])],
+    )
+    proxy = model.create_entity(
+        "IfcBuildingElementProxy",
+        stable_guid("clash-curve-body"),
+        ObjectPlacement=model.by_type("IfcLocalPlacement")[0],
+        Representation=model.create_entity("IfcProductDefinitionShape", Representations=[body]),
+    )
+    return proxy.GlobalId

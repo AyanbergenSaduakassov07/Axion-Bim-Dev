@@ -184,6 +184,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clash-runs/{run_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare Clash Runs */
+        get: operations["compare_clash_runs_api_v1_clash_runs__run_id__compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clash-runs/{run_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Clash Groups */
+        get: operations["list_clash_groups_api_v1_clash_runs__run_id__groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clash-runs/{run_id}/results": {
         parameters: {
             query?: never;
@@ -543,6 +577,23 @@ export interface paths {
         put?: never;
         /** Request Clash Run */
         post: operations["request_clash_run_api_v1_projects__project_id__clash_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/clash-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Clash Status */
+        put: operations["set_clash_status_api_v1_projects__project_id__clash_status_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1218,6 +1269,65 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** ClashComparison */
+        ClashComparison: {
+            /** Active */
+            active: number;
+            /** Against Run Id */
+            against_run_id: number | null;
+            /** New */
+            new: number;
+            /** Resolved */
+            resolved: number;
+            /** Resolved Items */
+            resolved_items: components["schemas"]["ClashIdentity"][];
+            /** Run Id */
+            run_id: number;
+        };
+        /** ClashGroup */
+        ClashGroup: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Max Depth M */
+            max_depth_m: number;
+            statuses: components["schemas"]["ClashStatusCounts"];
+        };
+        /** ClashGroupPage */
+        ClashGroupPage: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "element" | "storey" | "class_pair";
+            /** Items */
+            items: components["schemas"]["ClashGroup"][];
+            /** Total Groups */
+            total_groups: number;
+        };
+        /** ClashIdentity */
+        ClashIdentity: {
+            /** A Global Id */
+            a_global_id: string;
+            /** A Ifc Class */
+            a_ifc_class: string;
+            /** B Global Id */
+            b_global_id: string;
+            /** B Ifc Class */
+            b_ifc_class: string;
+            /** Clash Key */
+            clash_key: string;
+        };
+        /** ClashIgnoreRule */
+        ClashIgnoreRule: {
+            /** A Class */
+            a_class: string;
+            /** B Class */
+            b_class: string;
+        };
         /** ClashResultOut */
         ClashResultOut: {
             /** A Global Id */
@@ -1228,6 +1338,8 @@ export interface components {
             a_model: string;
             /** A Revision Id */
             a_revision_id: number;
+            /** A Storey */
+            a_storey: string | null;
             /** B Global Id */
             b_global_id: string;
             /** B Ifc Class */
@@ -1236,12 +1348,21 @@ export interface components {
             b_model: string;
             /** B Revision Id */
             b_revision_id: number;
+            /** B Storey */
+            b_storey: string | null;
+            /** Clash Key */
+            clash_key: string;
             /** Depth M */
             depth_m: number;
             /** Distance M */
             distance_m: number | null;
             /** Id */
             id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "active" | "approved";
             /** X */
             x: number;
             /** Y */
@@ -1267,12 +1388,19 @@ export interface components {
              * @description Required in clearance mode, in (0, 0.5] metres.
              */
             clearance_m?: number | null;
+            /** Ignore Rules */
+            ignore_rules?: components["schemas"]["ClashIgnoreRule"][] | null;
             /**
              * Mode
              * @default hard
              * @enum {string}
              */
             mode: "hard" | "clearance";
+            /** Model Pairs */
+            model_pairs?: [
+                number,
+                number
+            ][] | null;
             /**
              * Tolerance M
              * @default 0.01
@@ -1294,11 +1422,20 @@ export interface components {
             engine: string;
             /** Id */
             id: number;
+            /** Ignore Rules */
+            ignore_rules: components["schemas"]["ClashIgnoreRule"][];
+            /** Ignored Count */
+            ignored_count: number;
             /**
              * Mode
              * @enum {string}
              */
             mode: "hard" | "clearance";
+            /** Model Pairs */
+            model_pairs: [
+                number,
+                number
+            ][];
             /** Project Id */
             project_id: number;
             /** Reason */
@@ -1307,6 +1444,10 @@ export interface components {
             result_count: number;
             /** Revision Ids */
             revision_ids: number[];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedClashShape"][];
+            /** Skipped Count */
+            skipped_count: number;
             /**
              * Status
              * @enum {string}
@@ -1314,6 +1455,22 @@ export interface components {
             status: "done" | "not_evaluated" | "error";
             /** Tolerance M */
             tolerance_m: number;
+        };
+        /** ClashStatusCounts */
+        ClashStatusCounts: {
+            /** Active */
+            active: number;
+            /** Approved */
+            approved: number;
+            /** New */
+            new: number;
+        };
+        /** ClashStatusIn */
+        ClashStatusIn: {
+            /** Clash Key */
+            clash_key: string;
+            /** Status */
+            status: "approved" | null;
         };
         /** ClassificationRef */
         ClassificationRef: {
@@ -2205,6 +2362,17 @@ export interface components {
          * @enum {string}
          */
         Severity: "critical" | "high" | "medium" | "low" | "info";
+        /** SkippedClashShape */
+        SkippedClashShape: {
+            /** Global Id */
+            global_id: string;
+            /** Ifc Class */
+            ifc_class: string;
+            /** Reason */
+            reason: string;
+            /** Revision Id */
+            revision_id: number;
+        };
         /** SpatialNodeOut */
         SpatialNodeOut: {
             /** Elevation M */
@@ -2863,11 +3031,112 @@ export interface operations {
             };
         };
     };
+    compare_clash_runs_api_v1_clash_runs__run_id__compare_get: {
+        parameters: {
+            query?: {
+                against?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClashComparison"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_clash_groups_api_v1_clash_runs__run_id__groups_get: {
+        parameters: {
+            query: {
+                by: "element" | "storey" | "class_pair";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClashGroupPage"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_clash_results_api_v1_clash_runs__run_id__results_get: {
         parameters: {
             query?: {
                 offset?: number;
                 limit?: number;
+                status?: ("new" | "active" | "approved") | null;
+                group_by?: ("element" | "storey" | "class_pair") | null;
+                group?: string | null;
             };
             header?: never;
             path: {
@@ -4042,6 +4311,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Accepted"];
                 };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_clash_status_api_v1_projects__project_id__clash_status_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClashStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A valid bearer token is required. */
             401: {
