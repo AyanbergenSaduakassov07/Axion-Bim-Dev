@@ -48,6 +48,8 @@ export const kk: Record<string, string> = {
   "Required checks complete": "Міндетті тексерулер аяқталды",
   "Unresolved rules: {rules}": "Нәтижесі анықталмаған ережелер: {rules}",
   "Legacy audit — rerun required": "Бұрынғы тексеру — қайта іске қосу қажет",
+  "{n} IFC schema where-rule findings from the exporter are reported but do not block at this stage.": "Экспорттаушының IFC схемасының WHERE ережелері бойынша ескертулер: {n}. Бұл кезеңде олар көрсетіледі, бірақ қабылдауды бұғаттамайды.",
+  "Exporter schema where-rule findings block until the stage is set; at concept or design they are reported only.": "Экспорттаушының IFC схемасының WHERE ережелері бойынша ескертулер кезең көрсетілмейінше қабылдауды бұғаттайды; «Эскиздік жоба» және «Жоба» кезеңдерінде олар тек көрсетіледі.",
   "{n} required checks are unresolved: {rules}.": "Нәтижесі анықталмаған міндетті тексерулер: {n}; ережелер: {rules}.",
   "Missing inputs": "Жетіспейтін кіріс деректер",
   "Evidence manifest SHA-256": "Дәлелдер манифесінің SHA-256 мәні",

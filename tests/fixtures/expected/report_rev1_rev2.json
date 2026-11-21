@@ -326,6 +326,7 @@
       "require_ids": true
     },
     "reasons": [],
+    "schema_blocks": true,
     "stage": null
   },
   "mhi": {

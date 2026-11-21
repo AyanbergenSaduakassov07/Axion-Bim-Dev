@@ -163,6 +163,8 @@ RU: dict[str, str] = {
         "MHI не рассчитан, поэтому выдача не может быть принята.",
     "{n} findings remain open.": "Открытых замечаний: {n}.",
     "{n} findings were accepted as they are by the reviewer.": "Принято проверяющим без исправления: {n}.",
+    "{n} IFC schema where-rule findings from the exporter are reported but do not block at this stage.":
+        "Замечаний по правилам WHERE схемы IFC от экспортёра: {n}. На этой стадии они отображаются, но не блокируют приёмку.",
     "Gate policy: minimum MHI {minimum}; blocking severity {severity}; requirements file required: {ids}.":
         "Правила приёмки: минимальный MHI {minimum}; блокирующая важность «{severity}»; файл требований "
         "обязателен: {ids}.",
@@ -219,6 +221,7 @@ KK: dict[str, str] = {
     "fail": "өтпеді",
     "warning": "ескерту",
     "not applicable": "қолданылмайды",
+    "{n} IFC schema where-rule findings from the exporter are reported but do not block at this stage.": "Экспорттаушының IFC схемасының WHERE ережелері бойынша ескертулер: {n}. Бұл кезеңде олар көрсетіледі, бірақ қабылдауды бұғаттамайды.",
 }
 
 

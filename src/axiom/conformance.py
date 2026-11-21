@@ -27,6 +27,8 @@ from axiom.jobs.runner import _execute, _limit_memory
 
 ADAPTER = "ifcopenshell.validate"
 SCHEMA_LAYER = "schema"  # header, types, cardinalities, inverses, IfcRoot.UR1, GlobalId encoding
+EXPRESS_ERROR_LAYER = "express_error"  # an EXPRESS rule raised before reaching a verdict; never relaxed
+_CRASH = "EXPRESS rule did not finish: "
 EXPRESS_LAYER = "express_rules"  # where rules, global rules, simple type rules (EXPRESS functions)
 NOT_CHECKED = ("strict_step_syntax", "buildingsmart_normative_rules", "industry_practice")
 MAX_ASSERTIONS = 500
@@ -142,6 +144,7 @@ def _worker(payload: dict, _settings: Settings) -> dict:
     started = time.perf_counter()
     schema = _header_schema(path)
     logger = ifcopenshell.validate.json_logger()
+    _tag_rule_crashes()
     ifcopenshell.validate.validate(path, logger, express_rules=payload["express_rules"])
     messages = [str(s.get("message", "")) for s in logger.statements]
     unsupported = next((m for m in messages if m.startswith(_UNSUPPORTED)), None)
@@ -162,6 +165,28 @@ def _header_schema(path: str) -> str | None:
         return None
 
 
+def _tag_rule_crashes() -> None:
+    """IfcOpenShell logs any exception in a rule like a violation; mark the non-assertion ones."""
+    from ifcopenshell.express import rule_executor  # noqa: PLC0415
+
+    base = getattr(rule_executor.error, "base", rule_executor.error)
+
+    def tagged(name, definition, violation, *rest):
+        exc = sys.exc_info()[0]  # called inside the executor's except block
+        if exc is not None and not issubclass(exc, AssertionError):
+            violation = f"{_CRASH}{exc.__name__}: {violation}"
+        return base(name, definition, violation, *rest)
+
+    tagged.base = base
+    rule_executor.error = tagged
+
+
+def _layer(s: Mapping, message: str) -> str:
+    if s.get("type", "schema") == "schema":
+        return SCHEMA_LAYER
+    return EXPRESS_ERROR_LAYER if _CRASH in message else EXPRESS_LAYER
+
+
 def _assertion(s: Mapping) -> dict:
     inst = s.get("instance")
     is_inst = isinstance(inst, ifcopenshell.entity_instance)
@@ -172,7 +197,7 @@ def _assertion(s: Mapping) -> dict:
     fallback = instance.group(1) if instance else (message.splitlines() or [""])[0]
     return {
         "rule": rule.group(1) if rule else str(s.get("attribute") or fallback),
-        "layer": SCHEMA_LAYER if s.get("type", "schema") == "schema" else EXPRESS_LAYER,
+        "layer": _layer(s, message),
         "step_id": inst.id() if is_inst else None,
         "global_id": gid if isinstance(gid, str) else None,  # a broken file can hold any value here
         "message": message[:MAX_MESSAGE],

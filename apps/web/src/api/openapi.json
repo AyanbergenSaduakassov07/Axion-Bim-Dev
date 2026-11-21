@@ -2340,6 +2340,11 @@
             "title": "Reasons",
             "type": "array"
           },
+          "schema_blocks": {
+            "default": true,
+            "title": "Schema Blocks",
+            "type": "boolean"
+          },
           "stage": {
             "anyOf": [
               {

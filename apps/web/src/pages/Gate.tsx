@@ -63,6 +63,7 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
           ))}
         </ul>
       )}
+      {!g.stage && g.schema_blocks && <p className="mt-2 text-xs text-muted">{t("Exporter schema where-rule findings block until the stage is set; at concept or design they are reported only.")}</p>}
       <Certificate auditId={auditId} />
     </div>
   );

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import ifcopenshell
 
-from axiom.conformance import ConformanceResult, validate_file
+from axiom.conformance import EXPRESS_ERROR_LAYER, ConformanceResult, validate_file
 from axiom.extract.snapshot import Element, Snapshot
 from axiom.findings import CheckStatus
 from axiom.rules.engine import AuditOutput, CheckResult, ModelContext, Rule, RuleMeta, Scope, run_rules
@@ -113,7 +113,7 @@ def _results(r: ConformanceResult) -> Iterable[tuple[None, CheckResult]]:
                 message=f"IFC schema: {key} violated by {len(found)} instance(s)",
                 evidence={
                     "global_id": gid,
-                    "layer": found[0].layer,
+                    "layer": next((a.layer for a in found if a.layer == EXPRESS_ERROR_LAYER), found[0].layer),
                     "instances": len(found),
                     "step_ids": [a.step_id for a in found[:MAX_EXAMPLES]],
                     "examples": [a.message for a in found[:MAX_EXAMPLES]],

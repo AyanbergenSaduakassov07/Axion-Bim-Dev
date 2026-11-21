@@ -13,7 +13,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
-from axiom.score.gate import GatePolicy, decide, ids_evaluated
+from axiom.score.gate import GatePolicy, decide, ids_evaluated, is_report_only_schema, schema_blocks
 
 WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this finding as it is"
 
@@ -27,12 +27,20 @@ def _effective(conn: Connection, project, stage: str | None) -> GatePolicy:
     return _policy((stage and project_repo.stage_policy(conn, project.id, stage)) or project)
 
 
+def _report_only(findings, stage: str | None) -> set[str]:
+    """Where-rule findings that do not block at this stage (P20 L2); an unset stage relaxes nothing."""
+    if schema_blocks(stage):
+        return set()
+    return {f.identity_key for f in findings if is_report_only_schema(f.rule_id, f.issue_key, f.evidence)}
+
+
 def for_audit(conn: Connection, audit) -> dict:
     rev = repo.get_revision(conn, audit.revision_id)
     model = repo.get_model(conn, rev.model_id)
     policy = _effective(conn, repo.get_project(conn, model.project_id), rev.stage)
     waived = {i.identity_key for i in issue_repo.list_issues(conn, model.id) if i.state == WAIVED_STATE}
-    findings = [(f.severity, f.status, f.identity_key) for f in audit_repo.load_findings(conn, audit.id)]
+    stored = audit_repo.load_findings(conn, audit.id)
+    findings = [(f.severity, f.status, f.identity_key) for f in stored]
     summary = audit_repo.load_audit_summary(conn, audit.id)
     ids_checked = audit.ids_hash is not None and ids_evaluated(summary["counts"])
     mhi = summary["mhi"]
@@ -44,8 +52,14 @@ def for_audit(conn: Connection, audit) -> dict:
         coverage=mhi["coverage"],
         policy=policy,
         completeness=summary["completeness"],
+        report_only=_report_only(stored, rev.stage),
     )
-    return {**result, "policy": asdict(policy), "stage": rev.stage}
+    return {
+        **result,
+        "policy": asdict(policy),
+        "stage": rev.stage,
+        "schema_blocks": schema_blocks(rev.stage),
+    }
 
 
 def audit_gate(engine: Engine, audit_run_id: int) -> dict:

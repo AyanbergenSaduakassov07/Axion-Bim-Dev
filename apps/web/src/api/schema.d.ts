@@ -1699,6 +1699,11 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Schema Blocks
+             * @default true
+             */
+            schema_blocks: boolean;
             /** Stage */
             stage?: ("concept" | "design" | "working" | "as_built") | null;
         };
