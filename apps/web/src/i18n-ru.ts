@@ -47,6 +47,8 @@ export const ru: Record<string, string> = {
   "Required checks complete": "Обязательные проверки завершены",
   "Unresolved rules: {rules}": "Правила без результата: {rules}",
   "Legacy audit — rerun required": "Старая проверка — требуется повторный запуск",
+  "{n} IFC schema where-rule findings from the exporter are reported but do not block at this stage.": "Замечаний по правилам WHERE схемы IFC от экспортёра: {n}. На этой стадии они отображаются, но не блокируют приёмку.",
+  "Exporter schema where-rule findings block until the stage is set; at concept or design they are reported only.": "Замечания по правилам WHERE схемы IFC от экспортёра блокируют приёмку, пока стадия не задана; на стадиях «Эскизный проект» и «Проект» они только отображаются.",
   "{n} required checks are unresolved: {rules}.": "Обязательных проверок без результата: {n}; правила: {rules}.",
   "Missing inputs": "Недостающие входные данные",
   "Evidence manifest SHA-256": "SHA-256 манифеста свидетельств",

@@ -19,6 +19,9 @@ _RANK = {s.value: i for i, s in enumerate(Severity)}  # critical = 0
 VERDICTS = ("pass", "fail", "warning")
 # shortcut: one global floor, not per project; move into GatePolicy (migration) when a BEP needs another
 MIN_COVERAGE = 80.0  # % of checks that reached a verdict (MHI coverage)
+SCHEMA_RELAXED_STAGES = ("concept", "design")  # owner decision P20/C2 (L2); unset stage stays strict
+WHERE_RULE_LAYER = "express_rules"
+ALWAYS_BLOCKING_SCHEMA = ("schema:IfcRoot.UR1",)  # duplicate GlobalIds break identity at any stage
 
 
 @dataclass(frozen=True)
@@ -37,22 +40,26 @@ def decide(
     coverage: float | None,
     policy: GatePolicy,
     completeness: dict | None,
+    report_only: set[str] = frozenset(),
 ) -> dict:
     """`findings` are (severity, status, identity_key); `waived` are keys the reviewer took as they are.
     `completeness` is the audit's frozen rule completeness (P15); None = legacy audit, rerun required.
-    A waiver covers a raised finding only, never a check that did not reach a verdict."""
+    A waiver covers a raised finding only, never a check that did not reach a verdict.
+    `report_only` keys are reported and counted but never block (P20/C2)."""
     raised = [f for f in findings if f[1] in OPEN_STATUSES]
     open_ = [f for f in raised if f[2] not in waived]
     limit = _RANK[policy.block_severity]
-    blocking = sum(1 for sev, status, _ in open_ if status == "fail" and _RANK[sev] <= limit)
+    blocking = sum(
+        1 for sev, status, key in open_ if status == "fail" and _RANK[sev] <= limit and key not in report_only
+    )
+    relaxed = sum(1 for _, status, key in open_ if status == "fail" and key in report_only)
     below = score is not None and score < policy.min_score
     unchecked = policy.require_ids and not ids_checked
     thin = coverage is None or coverage < MIN_COVERAGE
     unresolved = None if completeness is None else completeness["unresolved_rule_ids"]
 
-    reasons: list[dict] = []
-    if blocking:
-        reasons.append({"code": "blocking_findings", "n": blocking})
+    counted = (("blocking_findings", blocking), ("schema_report_only", relaxed))
+    reasons: list[dict] = [{"code": code, "n": n} for code, n in counted if n]
     if below:
         reasons.append({"code": "score_below_minimum", "score": score, "minimum": policy.min_score})
     if unchecked:
@@ -82,3 +89,17 @@ def decide(
 def ids_evaluated(counts: dict[str, dict[str, int]]) -> bool:
     """True when at least one IDS specification reached a verdict; all not_applicable is not a check."""
     return any(c.get(s, 0) for rule, c in counts.items() if rule.startswith("IDS:") for s in VERDICTS)
+
+
+def schema_blocks(stage: str | None) -> bool:
+    """Whether exporter where-rule findings block at this delivery stage."""
+    return stage not in SCHEMA_RELAXED_STAGES
+
+
+def is_report_only_schema(rule_id: str, issue_key: str, evidence: dict) -> bool:
+    """An IFC-SCHEMA where-rule violation that a relaxed stage reports without blocking."""
+    return (
+        rule_id == "IFC-SCHEMA"
+        and evidence.get("layer") == WHERE_RULE_LAYER
+        and issue_key not in ALWAYS_BLOCKING_SCHEMA
+    )
