@@ -102,6 +102,10 @@ Owned paths: `src/axiom/score/gate.py`, `src/axiom/services/gate.py`, `tests/tes
 - Gate page shows the new reason and, when stage is unset, a hint that concept/design relax schema where-rules.
 - Corpus rerun on `demo/real/`: table of every revision, decision before → after and the reason codes that
   changed, in `docs/p20/c2-corpus.md`.
+- MHI floor evidence (lead amendment 2026-11-21): `c2-corpus.md` states, per concept/design revision, whether
+  `score_below_minimum` alone still rejects after L2. The displayed MHI and `min_score` stay unchanged. If the
+  floor still rejects early-stage vendor exports, record it as an open lead question (options: stage-specific
+  `min_score` defaults via the existing stage policy, or accept the rejection) for the owner; do not change it.
 - Tests: concept/design + where-rule fail → not blocking; working/as_built/unset → blocking; UR1 and schema-layer
   fail always block; validator error/not_evaluated still never `accepted`.
 
