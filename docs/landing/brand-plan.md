@@ -73,7 +73,7 @@ The proof cube: an isometric cube outline whose front face holds a check mark, t
 4. §02 The cost of a wrong number (FMI, NIST, McKinsey stats).
 5. §03 Scroll story (dark, pinned 3D): Describe → Generate → Check → Compare → Certify.
 6. §04 Why Axiom: comparison table against desktop checkers.
-7. §05 Axiom for agents (dark, Soon): `claude mcp add` terminal, an agent log that converts CAD, generates, checks, fixes, compares and certifies, beside an isometric school that builds floor by floor in a loop (anime.js timeline, plays only on screen).
+7. §05 Axiom for agents (dark, Soon): a Claude Desktop recreation (Settings, Connectors, Add custom connector, the Search and tools toggle, the one-time "Allow always" prompt) then a chat whose Axiom tool calls convert CAD, generates, checks, fixes, compares and certifies, beside an isometric school that builds floor by floor in a loop (anime.js timeline, plays only on screen).
 8. §06 Kazakhstan (Order 114 timeline), §07 What 3D already costs, §08 Digital twin (Soon), §09 Field notes, §10 Bento.
 9. §11 Roadmap: Live / Next / Later lanes.
 10. Standards marquee, §12 FAQ, closing CTA, sources, footer.
@@ -92,7 +92,7 @@ Static, crawlable HTML (vanilla TS + Vite, no client-rendered copy). Title, meta
 
 ## Open owner inputs
 
-Production domain (canonical, OG URLs, `mcp.axiombim.com` in the agents terminal), contact address for "Book a pilot" (placeholder `pilot@axiombim.com`), and a native Kazakh review of `i18n.ts`.
+Production domain (canonical, OG URLs, `mcp.axiombim.com` in the agents connector dialog), contact address for "Book a pilot" (placeholder `pilot@axiombim.com`), and a native Kazakh review of `i18n.ts`.
 
 ## Content and proof (sources in the page footer)
 

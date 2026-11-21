@@ -215,21 +215,61 @@
 <section class="agents" id="agents">
   <div class="agents-in">
     <p class="idx light">§05 · Axiom for agents <span class="soon dark">Soon</span></p>
-    <h2 data-reveal>Build a building from your coding agent.</h2>
-    <p class="sub" data-reveal>Axiom comes as an MCP server. Add it to Claude Code, Cursor, Codex or VS Code, and your agent can generate, check, fix and certify a model in the same chat where it writes your code. Every call runs through the same validator and leaves the same evidence as a human click.</p>
+    <h2 data-reveal>Build a building from your AI agent.</h2>
+    <p class="sub" data-reveal>Axiom comes as an MCP connector. Switch it on in the Claude or Codex desktop app, Cursor or VS Code, and your agent can generate, check, fix and certify a model right in the chat. Every call runs through the same validator and leaves the same evidence as a human click.</p>
     <div class="agent-stage">
-      <div class="term glass-dark" role="img" aria-label="Example agent session that builds and certifies a school model">
-        <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span class="mono">agent · axiom mcp</span></div>
-        <p class="term-cmd"><span>$</span> claude mcp add --transport http axiom https://mcp.axiombim.com</p>
-        <ol class="term-log">
-          <li class="you">› Build a 6-storey school for 600 pupils on this plot. Use Kazakh rules, then check it.</li>
-          <li><code>axiom.convert_cad</code> site_plan.dwg <em>plot 82 × 46 m</em></li>
-          <li><code>axiom.generate_model</code> storeys=6 use=school <em>1,284 elements</em></li>
-          <li class="warn"><code>axiom.check_ids</code> rules=KZ ITZ v2 <em>9 findings</em></li>
-          <li><code>axiom.fix</code> findings=9 <em>9 resolved, 0 new</em></li>
-          <li><code>axiom.compare</code> rev 1 → rev 2 <em>MHI 84.0 → 97.2</em></li>
-          <li class="done"><code>axiom.certify</code> rev 2 <em>signed · sha256 4c1e…07b2</em></li>
-        </ol>
+      <div class="cd" role="img" aria-label="Example agent session that builds and certifies a school model">
+        <div class="cd-bar" aria-hidden="true"><i></i><i></i><i></i><span class="cd-title">Claude</span></div>
+        <div class="cd-main">
+          <aside class="cd-side" aria-hidden="true">
+            <span class="cd-new">+ New chat</span>
+            <span>Chats</span><span>Projects</span><span>Artifacts</span>
+            <span class="cd-me"><b>A</b>Settings</span>
+          </aside>
+          <div class="cd-a" aria-hidden="true">
+            <p class="cd-crumb">Settings</p>
+            <div class="cd-set">
+              <nav><span>General</span><span>Account</span><span>Privacy</span><span class="on">Connectors</span></nav>
+              <div class="cd-pane">
+                <p class="cd-h">Connectors</p>
+                <p class="cd-p">Allow Claude to reference other apps and services for more context.</p>
+                <div class="cd-row"><span class="ci">G</span>Google Drive<span class="cd-btn ghost">Connect</span></div>
+                <div class="cd-row"><span class="ci">G</span>GitHub<span class="cd-btn ghost">Connect</span></div>
+                <div class="cd-row cd-axiom"><span class="ci ax">A</span>Axiom BIM<span class="cd-tag">Custom</span><span class="cd-btn ghost c1">Connect</span><span class="cd-btn ok c2">Connected</span></div>
+                <span class="cd-btn add">Add custom connector</span>
+              </div>
+            </div>
+            <div class="cd-dlg">
+              <p class="cd-h">Add custom connector <span class="cd-beta">BETA</span></p>
+              <label>Name</label><div class="cd-field"><span class="type t1">Axiom BIM</span></div>
+              <label>Remote MCP server URL</label><div class="cd-field"><span class="type t2">https://mcp.axiombim.com</span></div>
+              <p class="cd-adv">› Advanced settings</p>
+              <div class="cd-act"><span class="cd-btn ghost">Cancel</span><span class="cd-btn pri">Add</span></div>
+            </div>
+          </div>
+          <div class="cd-b">
+            <ol class="chat-log">
+            <li class="you">Build a 6-storey school for 600 pupils on this plot. Use Kazakh rules, then check it.<span class="att">site_plan.dwg</span></li>
+            <li class="tool"><span class="ti" aria-hidden="true"></span><code>convert_cad</code><span class="from">Axiom BIM</span><em>plot 82 × 46 m</em></li>
+            <li class="tool"><span class="ti" aria-hidden="true"></span><code>generate_model</code><span class="from">Axiom BIM</span><em>1,284 elements</em></li>
+            <li class="tool warn"><span class="ti" aria-hidden="true"></span><code>check_ids</code><span class="from">Axiom BIM</span><em>9 findings</em></li>
+            <li class="tool"><span class="ti" aria-hidden="true"></span><code>fix</code><span class="from">Axiom BIM</span><em>9 resolved, 0 new</em></li>
+            <li class="tool"><span class="ti" aria-hidden="true"></span><code>compare</code><span class="from">Axiom BIM</span><em>MHI 84.0 → 97.2</em></li>
+            <li class="tool done"><span class="ti" aria-hidden="true"></span><code>certify</code><span class="from">Axiom BIM</span><em>signed · sha256 4c1e…07b2</em></li>
+            <li class="reply">Done. The school is modelled, checked against KZ ITZ v2 and signed at revision 2. Health 97.2, no open findings.<span class="open">Open in Axiom ↗</span></li>
+            </ol>
+            <div class="cd-perm" aria-hidden="true">
+              <p><b>Claude wants to use</b> generate_model <b>from Axiom BIM</b></p>
+              <div class="cd-act"><span class="cd-btn pri always">Allow always</span><span class="cd-btn ghost">Allow once</span><span class="cd-btn ghost">Deny</span></div>
+            </div>
+            <div class="cd-menu" aria-hidden="true">
+              <p class="mono">Search and tools</p>
+              <div class="conn"><span class="ci">W</span>Web search<s></s></div>
+              <div class="conn on"><span class="ci ax">A</span>Axiom BIM<s></s></div>
+            </div>
+            <div class="cd-input" aria-hidden="true"><span class="cd-ph">Reply to Claude…</span><span class="cd-ic">+</span><span class="cd-ic cd-tools"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5h7M13 5h1M2 11h1M7 11h7"/><circle cx="11" cy="5" r="2"/><circle cx="5" cy="11" r="2"/></svg></span><span class="cd-ax"><b></b>Axiom BIM</span><span class="cd-send">↑</span></div>
+          </div>
+        </div>
       </div>
       <svg class="iso" viewBox="0 0 420 440" aria-hidden="true"></svg>
     </div>
