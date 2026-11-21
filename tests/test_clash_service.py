@@ -608,3 +608,9 @@ def test_triage_migration_round_trips_existing_clashes(setup) -> None:
         for r in page["items"]
     )
     assert all(r["a_storey"] is None and r["b_storey"] is None for r in page["items"])
+
+
+def test_empty_model_pairs_is_rejected_not_stored_as_an_empty_run(setup) -> None:
+    project = setup[2]
+    with _triage_client(setup) as client:
+        assert client.post(f"{V1}/projects/{project}/clash-runs", json={"model_pairs": []}).status_code == 422

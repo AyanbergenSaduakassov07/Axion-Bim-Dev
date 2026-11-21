@@ -60,6 +60,8 @@ def _resolve_pairs(model_ids: Iterable[int], pairs: list[tuple[int, int]] | None
     ids = set(model_ids)
     if pairs is None:
         return list(combinations(sorted(ids), 2))
+    if not pairs:  # an empty run would become the "previous" run and reset every status to new
+        raise ValueError("model_pairs must name at least one pair; omit it to check every pair")
     resolved = set()
     for a, b in pairs:
         if a == b or a not in ids or b not in ids:
