@@ -174,7 +174,7 @@ Acceptance: unit tests with known offsets (incl. rotation and a lat/long pair wi
 existing coordination tests untouched; ruff + pytest green; openapi + schema.d.ts regenerated if the shape is
 typed; web typecheck/unit/build green.
 
-## C4 — viewer (DRAFT, lead review)
+## C4 — viewer (Codex, `agent/p20-codex-c4-viewer`, worktree `../axiom-bim-dev-p20-c4`)
 
 Goal: let a coordinator inspect the latest project revisions together in an on-demand 3D view opened from
 the Clash panel on the project Overview. A clash result opens the two revisions recorded on that result
@@ -182,7 +182,7 @@ and highlights both elements. The viewer provides one adjustable axis-aligned se
 and fits the full extent of long models. Preserve existing single-revision viewer behavior and Mac
 trackpad navigation.
 
-Owned paths for the proposed worker: `apps/web/src/viewer/*`, `apps/web/src/pages/Clash.tsx`,
+Owned paths: `apps/web/src/viewer/*`, `apps/web/src/pages/Clash.tsx`,
 `apps/web/src/pages/clash/*` (3D entry and panel only), viewer strings in `apps/web/src/i18n-ru.ts` and
 `apps/web/src/i18n-kk.ts`, and new `apps/web/e2e/viewer.spec.ts`.
 
@@ -195,7 +195,7 @@ Frozen API slice (existing read endpoints):
 - `GET /revisions/{revision_id}` provides `file_sha256`. Load geometry through
   `GET /revisions/{revision_id}/file` with the existing authenticated viewer fetch path.
 
-Acceptance (proposed Playwright tests to write in `viewer.spec.ts`):
+Acceptance (Playwright tests in `viewer.spec.ts`):
 
 - `federates project revisions in one scene` — show all six Schependomlaan revisions in one scene and
   inspect a known aligned feature across two disciplines to check that relative IFC placements are preserved.
@@ -214,15 +214,17 @@ dolly on a Mac. Web typecheck, unit tests and build pass. Keep corpus IFCs out o
 Non-goals: measure tool, editing or saving section boxes, cross-CRS reprojection or manual alignment, clash
 recomputation, backend or API changes.
 
-Open questions for the lead:
+Lead decisions (2026-11-22):
 
-1. Confirm the Clash panel as the only entry point for this slice and the two recorded revisions as the
-   scene when opening a result.
-2. Confirm whether to mirror D-58 for the latest-revision scene: block federation on incompatible
-   IfcMapConversions and show a warning for differing IfcSite references. The viewer uses a shared IFC
-   frame without applying C5's reported offsets as transforms.
-3. Confirm how the lead's Schependomlaan and Chesapeake Playwright runs get their local corpus paths and
-   whether the corpus gate needs a load-time or memory budget.
+1. The Clash panel on the project Overview is the only entry point for this slice, and opening a clash
+   result uses the two revision IDs recorded on that result.
+2. Mirror D-58. The latest-revision scene is blocked when the coordination georeferencing verdict is
+   `fail` (incompatible IfcMapConversions) and shows the coordination `warning` (differing or missing
+   IfcSite reference) without blocking. The viewer does not apply C5's reported offsets as transforms.
+3. Corpus specs are opt-in: they read `AXIOM_CORPUS_DIR` and `test.skip` when it is unset. When it is
+   set it names a directory holding the Schependomlaan and Chesapeake IFCs, copied or linked from
+   `demo/real/models` outside Git. Corpus specs keep the default 60 s per-test timeout and add no
+   separate load-time or memory budget; synthetic-fixture specs always run.
 
 ## Integration
 
@@ -239,6 +241,7 @@ private `origin` only.
 | F1 | Codex | agent/p20-codex-f1-followups | merged adb7ff8 (Claude reviewed); pytest 765 passed |
 | C3 | Codex | agent/p20-codex-c3-beam-inputs | done bf518bd, gates green; awaiting engineer gate (tolerance/axis offsets) + lead review before merge |
 | C5 | Codex | agent/p20-codex-c5-georef | merged; lead fix: offsets own field; Revit ARC/STR baseline is 25.85 km after the fractional-arcsecond parsing fix |
+| C4 | Codex | agent/p20-codex-c4-viewer | contract frozen 2026-11-22; not started |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
 
 ## Deferred (paused 2026-11-21)
