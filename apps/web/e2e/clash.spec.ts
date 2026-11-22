@@ -42,6 +42,7 @@ test("P18: run a clash check across two models, page results, download BCF, open
   await page.getByRole("button", { name: "Run clash check" }).click();
   await expect(page.getByText("No hard clashes deeper than the tolerance.")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByLabel("Run").locator("option")).toHaveCount(2);
+  await expect(page.getByTestId("clash-compare")).toHaveText(/^Comparison unavailable: run #\d+ used different settings\.$/);
 
   // P18b clearance: everything closer than 50 mm (deep, shallow, touching, gap, contained, near; far is 100 mm)
   await page.getByLabel("Check").selectOption("clearance");
@@ -112,4 +113,12 @@ test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", a
   await expect(page.getByText("1 hidden by ignore rules")).toBeVisible({ timeout: 60_000 });
   await expect(results.locator("tbody tr")).toHaveCount(1);
   await expect(results).not.toContainText("IfcPipeSegment");
+  await expect(page.getByTestId("clash-compare")).toHaveText(/^Comparison unavailable: run #\d+ used different settings\.$/);
+
+  // Swap the selected pair while keeping the same pair count, tolerance and ignore rules.
+  await pairs.getByLabel("MEP × Copy").check();
+  await pairs.getByLabel("Structure × MEP").uncheck();
+  await page.getByRole("button", { name: "Run clash check" }).click();
+  await expect(page.getByLabel("Run").locator("option")).toHaveCount(4, { timeout: 60_000 });
+  await expect(page.getByTestId("clash-compare")).toHaveText(/^Comparison unavailable: run #\d+ used different settings\.$/);
 });
