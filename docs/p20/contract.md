@@ -156,6 +156,11 @@ generated IFC beam with profile + material runs with no user I/E; user override 
 `e_pa` missing; ruff + pytest green; openapi + schema.d.ts regenerated; web typecheck/unit/build green (lead runs
 Playwright).
 
+Lead review (2026-11-22): owner approved the section and material formulas; provenance stays response-only, so the
+offered self-weight is shown as `ifc` and the applied load is stored as a user load without a request flag. Lead fix
+after review: a material property with no property unit and no matching project unit is no longer assumed SI; an
+ambiguous magnitude stays missing.
+
 ## C5 — georeference offsets (Codex, `agent/p20-codex-c5-georef`, worktree `../axiom-bim-dev-p20-c5`)
 
 Owned paths: `src/axiom/extract/extractor.py` (`_georef` only), `src/axiom/coordination.py`,
@@ -239,7 +244,7 @@ private `origin` only.
 | C1a | Codex | agent/p20-codex-c1-clash-triage | merged e5ddf7d; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs) |
 | C1b | Claude | agent/p20-claude-c1-clash-web | merged ca73e3e; Codex review (8 findings) fixed in cef7679; Playwright 20/20 |
 | F1 | Codex | agent/p20-codex-f1-followups | merged adb7ff8 (Claude reviewed); pytest 765 passed |
-| C3 | Codex | agent/p20-codex-c3-beam-inputs | done bf518bd, gates green; awaiting engineer gate (tolerance/axis offsets) + lead review before merge |
+| C3 | Codex | agent/p20-codex-c3-beam-inputs | merged c8c2455; lead fix 3bfac25 (undeclared material units stay missing); pytest 796, web unit 33, Playwright 20/20 |
 | C5 | Codex | agent/p20-codex-c5-georef | merged; lead fix: offsets own field; Revit ARC/STR baseline is 25.85 km after the fractional-arcsecond parsing fix |
 | C4 | Codex | agent/p20-codex-c4-viewer | contract frozen 2026-11-22; not started |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
