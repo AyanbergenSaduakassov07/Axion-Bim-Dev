@@ -135,9 +135,47 @@ Owned paths: `src/axiom/score/gate.py`, `src/axiom/services/gate.py`, `tests/tes
 - Tests: concept/design + where-rule fail → not blocking; working/as_built/unset → blocking; UR1 and schema-layer
   fail always block; validator error/not_evaluated still never `accepted`.
 
+## C3 — beam inputs from IFC (Codex, `agent/p20-codex-c3-beam-inputs`, worktree `../axiom-bim-dev-p20-c3`)
+
+Owned paths: new `src/axiom/beam_inputs.py`, `src/axiom/services/analysis.py`, `src/axiom/api/analysis.py` (response
+fields only), `apps/web/src/pages/Analysis.tsx` + its ru/kk strings, `tests/test_beam_inputs.py`,
+`tests/test_api_analysis.py`, `tests/test_beam_analysis.py` (new tests only), generated API files. Migration `0023` only if a new column is unavoidable
+(prefer the existing JSON columns).
+1. Derive `i_m4` (strong axis), `a_m2`, `e_pa` and self-weight `udl_n_per_m` from the beam's IFC when present:
+   `IfcIShapeProfileDef` (OverallWidth, OverallDepth, WebThickness, FlangeThickness; fillets ignored, say so),
+   `IfcRectangleProfileDef`, `IfcCircleProfileDef`/`IfcCircleHollowProfileDef`; material from the associated
+   `IfcMaterial` / profile set, E from `Pset_MaterialMechanical.YoungModulus`, density from
+   `Pset_MaterialCommon.MassDensity`. Lengths through the file's unit scale.
+2. Anything the user supplies wins. Each used input carries its source: `user` or `ifc` (+ the IFC entity / pset it
+   came from) in the run's stored JSON and the API response. A value that cannot be derived stays missing:
+   `insufficient_data` behaviour is unchanged and a missing input never passes.
+3. Self-weight is offered as a separate load only when the user confirms it (`idealization_confirmed` rules stay).
+4. Non-goals (owner/engineer gate): axis-vs-body offset tolerance, ULS utilisation, load combinations, code references.
+Acceptance: known-answer tests for each profile type (I/rect/circle/hollow, hand-calculated I and A, ≤0.1 %); a
+generated IFC beam with profile + material runs with no user I/E; user override wins; missing material keeps
+`e_pa` missing; ruff + pytest green; openapi + schema.d.ts regenerated; web typecheck/unit/build green (lead runs
+Playwright).
+
+## C5 — georeference offsets (Codex, `agent/p20-codex-c5-georef`, worktree `../axiom-bim-dev-p20-c5`)
+
+Owned paths: `src/axiom/extract/extractor.py` (`_georef` only), `src/axiom/coordination.py`,
+`apps/web/src/pages/Coordination.tsx` + its ru/kk strings, `tests/test_coordination*.py`, `tests/test_extract*.py`
+(new tests only), generated API files.
+1. `_georef` also records the map rotation in degrees (from `XAxisAbscissa`/`XAxisOrdinate`, null when absent) and
+   the IfcSite reference elevation when present. Existing keys keep their meaning.
+2. The georeferencing check's `actual` gains `offsets`: for each model against the first model (by name order) that
+   has the same kind of georeference — `dE_m`, `dN_m`, `dH_m`, `horizontal_m`, `rotation_deg` for map conversions;
+   great-circle `horizontal_m` for IfcSite lat/long; null when not comparable (different kinds or a missing
+   georef). Pass/warning/fail rules unchanged.
+3. Coordination page shows the offsets next to each model, in m (cm below 1 m) and degrees, so 290 km and 2 cm read
+   differently.
+Acceptance: unit tests with known offsets (incl. rotation and a lat/long pair with a hand-computed distance);
+existing coordination tests untouched; ruff + pytest green; openapi + schema.d.ts regenerated if the shape is
+typed; web typecheck/unit/build green.
+
 ## Integration
 
-Order: C2 (small, owner-approved) → C1a → C1b. Wave 2: F1 and C1b in parallel (disjoint paths), F1 merges first. Each: worker report → other agent reviews read-only (Codex reviews
+Order: C2 (small, owner-approved) → C1a → C1b. Wave 2: F1 and C1b in parallel (disjoint paths), F1 merges first. Wave 3: C3 and C5 in parallel (disjoint), merged after wave 2; C4 viewer after C5. Each: worker report → other agent reviews read-only (Codex reviews
 C2, Claude reviews C1a) → lead merges, reruns full backend + web checks, updates this file's status → push
 private `origin` only.
 
@@ -148,6 +186,8 @@ private `origin` only.
 | C1a | Codex | agent/p20-codex-c1-clash-triage | merged e5ddf7d; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs) |
 | C1b | Claude | agent/p20-claude-c1-clash-web | in progress (wave 2, 2026-11-22) |
 | F1 | Codex | agent/p20-codex-f1-followups | in progress (wave 2, 2026-11-22) |
+| C3 | Codex | agent/p20-codex-c3-beam-inputs | in progress (wave 3, 2026-11-22) |
+| C5 | Codex | agent/p20-codex-c5-georef | in progress (wave 3, 2026-11-22) |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
 
 ## Deferred (paused 2026-11-21)
