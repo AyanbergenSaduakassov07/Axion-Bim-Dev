@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Coordination } from "../api/client";
 import { useCoordination } from "../api/queries";
-import { useT, type T } from "../i18n";
+import { locale, useT, type T } from "../i18n";
 import { input, Panel, Status } from "../ui";
 import { decisionLabel, STAGES, stageLabel, TONE } from "./Gate";
 
@@ -17,8 +17,42 @@ const round = (x: unknown, digits: number) => (typeof x === "number" ? String(Nu
 function value(v: unknown): string {
   if (v == null) return "—";
   if (Array.isArray(v)) return v.map((e) => `${round(e, 3)} m`).join(", ") || "—"; // storey levels to the mm
-  if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${k} ${round(x, 6)}`).join(", "); // ~0.1 m
+  if (typeof v === "object") return Object.entries(v).filter(([k]) => k !== "map_unit_scale")
+    .map(([k, x]) => `${k} ${round(x, 6)}`).join(", "); // ~0.1 m
   return String(v);
+}
+
+const OFFSET_LABELS = [
+  ["dE_m", "East offset"],
+  ["dN_m", "North offset"],
+  ["dH_m", "Height offset"],
+  ["horizontal_m", "Horizontal offset"],
+  ["rotation_deg", "Rotation offset"],
+] as const;
+
+function offsetValue(t: T, offset: unknown): string {
+  if (!offset || typeof offset !== "object") return "—";
+  const values = offset as Record<string, unknown>;
+  const format = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 2 });
+  return OFFSET_LABELS.flatMap(([key, label]) => {
+    const n = values[key];
+    if (typeof n !== "number" || !Number.isFinite(n)) return [];
+    const inCentimetres = Math.abs(n) < 1;
+    const measurement = key === "rotation_deg"
+      ? `${format(n)}°`
+      : t(inCentimetres ? "{value} cm" : "{value} m", { value: format(inCentimetres ? n * 100 : n) });
+    return [`${t(label)} ${measurement}`];
+  }).join(" · ") || "—";
+}
+
+function CheckValues({ check, t }: { check: Coordination["checks"][number]; t: T }) {
+  const offsets = check.offsets;
+  return Object.entries(check.actual).map(([model, v]) => (
+    <div key={model}>
+      {model}: {value(v)}
+      {offsets && <div className="text-xs">{t("Georeference offsets")} · {offsetValue(t, offsets[model])}</div>}
+    </div>
+  ));
 }
 
 /** Project-level decision over every model's latest delivery and cross-model consistency (D-39). */
@@ -60,11 +94,7 @@ export function CoordinationPanel({ projectId }: { projectId: number }) {
                   <Status value={c.status} />
                 </td>
                 <td className="py-1 text-muted">
-                  {Object.entries(c.actual).map(([model, v]) => (
-                    <div key={model}>
-                      {model}: {value(v)}
-                    </div>
-                  ))}
+                  <CheckValues check={c} t={t} />
                 </td>
               </tr>
             ))}

@@ -409,6 +409,8 @@ class CoordinationCheck(BaseModel):
     check: Literal["length_unit", "georeferencing", "storey_elevations"]
     status: Literal["pass", "fail", "warning", "not_evaluated"]
     actual: dict[str, Any]  # model name -> value found (storeys: the levels no other model has)
+    # georeferencing only: model name -> offset from the first comparable model by name
+    offsets: dict[str, dict[str, float | None] | None] | None = None
 
 
 class Coordination(BaseModel):
