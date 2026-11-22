@@ -37,6 +37,11 @@ export type Coordination = S["Coordination"];
 export type ClashRun = S["ClashRunOut"];
 export type ClashResult = S["ClashResultOut"];
 export type ClashResultPage = S["ClashResultPage"];
+export type ClashGroupPage = S["ClashGroupPage"];
+export type ClashComparison = S["ClashComparison"];
+export type ClashIgnoreRule = S["ClashIgnoreRule"];
+export type ClashStatus = ClashResult["status"];
+export type ClashGroupBy = ClashGroupPage["by"];
 export type AnalysisRun = S["AnalysisRunOut"];
 export type AnalysisRunIn = S["AnalysisRunIn"];
 

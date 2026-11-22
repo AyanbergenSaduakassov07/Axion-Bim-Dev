@@ -2,7 +2,7 @@ import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { api, postForm, postJson, putJson, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
-import type { AnalysisRun, AnalysisRunIn, ClashResultPage, ClashRun, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
+import type { AnalysisRun, AnalysisRunIn, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
@@ -255,17 +255,45 @@ export function useEditMutations(modelId: number) {
 export const useClashRuns = (projectId: number) =>
   useQuery({ queryKey: ["clash-runs", projectId], queryFn: () => api<ClashRun[]>(`/projects/${projectId}/clash-runs`) });
 
-export const useClashResults = (runId: number | undefined, limit: number) =>
+export type ClashFilter = { status?: ClashStatus; group_by?: ClashGroupBy; group?: string };
+
+export const useClashResults = (runId: number | undefined, limit: number, filter: ClashFilter = {}, offset = 0) =>
   useQuery({
-    queryKey: ["clash-results", runId, limit],
-    queryFn: () => api<ClashResultPage>(`/clash-runs/${runId}/results?limit=${limit}`),
+    queryKey: ["clash-results", runId, limit, offset, filter],
+    queryFn: () => {
+      const q = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      for (const [k, v] of Object.entries(filter)) if (v != null) q.set(k, v);
+      return api<ClashResultPage>(`/clash-runs/${runId}/results?${q}`);
+    },
     enabled: runId != null,
   });
 
+export const useClashGroups = (runId: number, by: ClashGroupBy, limit: number, offset = 0) =>
+  useQuery({
+    queryKey: ["clash-groups", runId, by, limit, offset],
+    queryFn: () => api<ClashGroupPage>(`/clash-runs/${runId}/groups?by=${by}&limit=${limit}&offset=${offset}`),
+  });
+
+export const useClashCompare = (runId: number) =>
+  useQuery({ queryKey: ["clash-compare", runId], queryFn: () => api<ClashComparison>(`/clash-runs/${runId}/compare`) });
+
+export function useSetClashStatus(projectId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { clash_key: string; status: "approved" | null }) => putJson<null>(`/projects/${projectId}/clash-status`, body),
+    onSuccess: () => Promise.all(["clash-results", "clash-groups"].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  });
+}
+
 export const useRunClash = (projectId: number) =>
   useMutation({
-    mutationFn: (body: { tolerance_m?: number; mode?: "hard" | "clearance"; clearance_m?: number }) =>
-      postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, body),
+    mutationFn: (body: {
+      tolerance_m?: number;
+      mode?: "hard" | "clearance";
+      clearance_m?: number;
+      model_pairs?: [number, number][] | null;
+      ignore_rules?: ClashIgnoreRule[];
+    }) => postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, body),
   });
 
 export const useAnalysisRuns = (revisionId: number) =>

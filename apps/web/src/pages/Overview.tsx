@@ -26,7 +26,7 @@ export function Overview() {
       <h1 className="text-lg font-semibold">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
       <Dashboard projectId={projectId} />
       <CoordinationPanel projectId={projectId} />
-      <ClashPanel projectId={projectId} />
+      <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
       <Panel
         title={t("Models")}
         actions={

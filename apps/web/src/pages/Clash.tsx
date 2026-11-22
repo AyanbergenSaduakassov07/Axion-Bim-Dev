@@ -1,87 +1,95 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
-import { download, type ClashResult } from "../api/client";
-import { useClashResults, useClashRuns, useJob, useRunClash } from "../api/queries";
+import { download, type ClashIgnoreRule } from "../api/client";
+import { useClashRuns, useCoordination, useJob, useRunClash } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, Status } from "../ui";
+import { Triage } from "./clash/Triage";
 
-const PAGE = 200;
 const MAX_TOLERANCE_MM = 500; // backend limit 0.5 m
-
-/** Each element links to its own model's viewer, focused on it: the viewer shows one model at a time. */
-function ElementLink({ revisionId, model, globalId }: { revisionId: number; model: string; globalId: string }) {
-  return (
-    <Link className="font-mono text-xs hover:underline" to={`/revisions/${revisionId}/explorer?focus=${encodeURIComponent(globalId)}`}>
-      {model} · {globalId}
-    </Link>
-  );
-}
+// shortcut: mirrors the backend L4 defaults (services/clash.DEFAULT_IGNORE_RULES); expose them via the API if they start to change
+const DEFAULT_IGNORE_RULES: ClashIgnoreRule[] = [
+  { a_class: "IfcCovering", b_class: "*" },
+  { a_class: "IfcFurnishingElement", b_class: "*" },
+];
 
 type Mode = "hard" | "clearance";
+type Pair = [number, number];
+type Model = { id: number; name: string };
+const pairKey = ([a, b]: Pair) => `${a}-${b}`;
 
-function ResultRow({ r, mode }: { r: ClashResult; mode: Mode }) {
+/** Every cross-model pair, checked by default; sends null (all pairs) while all stay checked. */
+function PairPicker({ models, off, setOff }: { models: Model[]; off: Set<string>; setOff: (s: Set<string>) => void }) {
+  const { t } = useT();
+  const pairs = allPairs(models);
+  if (pairs.length < 2) return null;
+  const toggle = (k: string) => {
+    const next = new Set(off);
+    if (!next.delete(k)) next.add(k);
+    setOff(next);
+  };
   return (
-    <tr className="border-t border-line align-top">
-      <td className="py-1 pr-3">
-        {r.a_ifc_class} × {r.b_ifc_class}
-      </td>
-      <td className="py-1 pr-3 text-right tabular-nums">{mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}</td>
-      <td className="space-y-0.5 py-1">
-        <div>
-          <ElementLink revisionId={r.a_revision_id} model={r.a_model} globalId={r.a_global_id} />
-        </div>
-        <div>
-          <ElementLink revisionId={r.b_revision_id} model={r.b_model} globalId={r.b_global_id} />
-        </div>
-      </td>
-    </tr>
+    <fieldset className="space-y-1 text-xs text-muted" data-testid="clash-pairs">
+      <legend>{t("Model pairs")}</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {pairs.map(({ pair, label }) => (
+          <label key={pairKey(pair)} className="flex items-center gap-1 text-fg">
+            <input type="checkbox" checked={!off.has(pairKey(pair))} onChange={() => toggle(pairKey(pair))} />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
-function Results({ runId, mode }: { runId: number; mode: Mode }) {
+function IgnoreRules({ rules, setRules }: { rules: ClashIgnoreRule[]; setRules: (r: ClashIgnoreRule[]) => void }) {
   const { t } = useT();
-  const [limit, setLimit] = useState(PAGE);
-  const q = useClashResults(runId, limit);
-  if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
-  if (!q.data) return null;
-  if (q.data.total === 0)
-    return (
-      <p className="text-muted">
-        {mode === "clearance" ? t("No elements closer than the clearance.") : t("No hard clashes deeper than the tolerance.")}
-      </p>
-    );
+  const [a, setA] = useState("");
+  const [b, setB] = useState("*");
+  const add = () => {
+    if (!a.trim() || !b.trim()) return;
+    setRules([...rules, { a_class: a.trim(), b_class: b.trim() }]);
+    setA("");
+    setB("*");
+  };
   return (
-    <div className="space-y-2">
-      <table className="w-full text-left" data-testid="clash-results">
-        <thead className="text-xs text-muted">
-          <tr>
-            <th className="py-1 pr-3 font-normal">{t("Classes")}</th>
-            <th className="py-1 pr-3 text-right font-normal">{mode === "clearance" ? t("Gap, mm") : t("Depth, mm")}</th>
-            <th className="py-1 font-normal">{t("Elements")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {q.data.items.map((r) => (
-            <ResultRow key={r.id} r={r} mode={mode} />
-          ))}
-        </tbody>
-      </table>
-      {q.data.items.length < q.data.total && (
-        <button className={btn} onClick={() => setLimit((l) => l + PAGE)}>
-          {t("Show more ({shown} of {total})", { shown: q.data.items.length, total: q.data.total })}
+    <fieldset className="space-y-1 text-xs text-muted" data-testid="clash-ignore">
+      <legend>{t("Ignore rules")}</legend>
+      <div className="flex flex-wrap items-center gap-2">
+        {rules.length === 0 && <span>{t("None: every class pair is checked.")}</span>}
+        {rules.map((r, i) => (
+          <span key={`${r.a_class}|${r.b_class}|${i}`} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-fg">
+            {r.a_class} × {r.b_class === "*" ? t("any class") : r.b_class}
+            <button type="button" aria-label={t("Remove ignore rule")} className="text-muted hover:text-fg" onClick={() => setRules(rules.filter((_, j) => j !== i))}>
+              ×
+            </button>
+          </span>
+        ))}
+        <input className={`${input} w-40 text-fg`} placeholder="IfcCovering" aria-label={t("Ignored class")} value={a} onChange={(e) => setA(e.target.value)} />
+        <span>×</span>
+        <input className={`${input} w-40 text-fg`} aria-label={t("Against class (* = any)")} value={b} onChange={(e) => setB(e.target.value)} />
+        <button type="button" className={btn} onClick={add}>
+          {t("Add rule")}
         </button>
-      )}
-    </div>
+        <button type="button" className="text-muted hover:text-fg hover:underline" onClick={() => setRules(DEFAULT_IGNORE_RULES)}>
+          {t("Restore defaults")}
+        </button>
+      </div>
+    </fieldset>
   );
 }
 
 /** Hard or clearance clashes between the latest revisions of the project's models (P18 R4). */
-export function ClashPanel({ projectId }: { projectId: number }) {
+export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrite: boolean }) {
   const { t } = useT();
   const qc = useQueryClient();
   const runs = useClashRuns(projectId);
+  // only models with a revision can be paired; the API rejects the others with 422
+  const models: Model[] = (useCoordination(projectId).data?.models ?? []).filter((m) => m.revision_id != null).map((m) => ({ id: m.model_id, name: m.name }));
+  const [pairsOff, setPairsOff] = useState<Set<string>>(new Set());
+  const [rules, setRules] = useState<ClashIgnoreRule[]>(DEFAULT_IGNORE_RULES);
   const start = useRunClash(projectId);
   const [mode, setMode] = useState<Mode>("hard");
   const [toleranceMm, setToleranceMm] = useState(10);
@@ -103,10 +111,12 @@ export function ClashPanel({ projectId }: { projectId: number }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     // clearance runs omit the hidden hard-mode tolerance so the API default applies
-    const body = mode === "clearance" ? { mode, clearance_m: clearanceMm / 1000 } : { tolerance_m: toleranceMm / 1000 };
+    const base = mode === "clearance" ? { mode, clearance_m: clearanceMm / 1000 } : { tolerance_m: toleranceMm / 1000 };
+    const body = { ...base, model_pairs: pairsOff.size ? selectedPairs(models, pairsOff) : null, ignore_rules: rules };
     start.mutate(body, { onSuccess: (r) => setJobId(r.job_id) });
   };
   const busy = start.isPending || jobId != null;
+  const noPairs = pairsOff.size > 0 && selectedPairs(models, pairsOff).length === 0;
 
   return (
     <Panel title={t("Clash detection")}>
@@ -148,7 +158,7 @@ export function ClashPanel({ projectId }: { projectId: number }) {
               />
             </label>
           )}
-          <button className={btnPrimary} type="submit" disabled={busy}>
+          <button className={btnPrimary} type="submit" disabled={busy || noPairs}>
             {busy ? t("Checking clashes…") : t("Run clash check")}
           </button>
           {runs.data && runs.data.length > 0 && (
@@ -169,6 +179,8 @@ export function ClashPanel({ projectId }: { projectId: number }) {
             </button>
           )}
         </form>
+        <PairPicker models={models} off={pairsOff} setOff={setPairsOff} />
+        <IgnoreRules rules={rules} setRules={setRules} />
         {start.isError && <ErrorState error={start.error} />}
         {job?.status === "error" && <p className="text-sev-critical">{job.error_message ?? t("The clash check failed.")}</p>}
         {runs.isError && <ErrorState error={runs.error} retry={() => runs.refetch()} />}
@@ -182,15 +194,22 @@ export function ClashPanel({ projectId }: { projectId: number }) {
                   : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) })}
               </span>
               <span>{fmt(run.duration_s, 2)} s</span>
+              <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
               {run.reason && <span>{run.reason}</span>}
             </p>
-            {run.status === "done" && <Results runId={run.id} mode={run.mode} />}
+            {run.status === "done" && <Triage key={run.id} run={run} canWrite={canWrite} />}
           </div>
         )}
         <p className="text-xs text-muted">
-          {t("Checks the latest revision of every model against the other models. Elements of the same model are not compared.")}
+          {t("Checks the latest revision of each selected model pair. Elements of the same model are not compared.")}
         </p>
       </div>
     </Panel>
   );
 }
+
+function allPairs(models: Model[]): { pair: Pair; label: string }[] {
+  return models.flatMap((m, i) => models.slice(i + 1).map((n) => ({ pair: [m.id, n.id] as Pair, label: `${m.name} × ${n.name}` })));
+}
+
+const selectedPairs = (models: Model[], off: Set<string>): Pair[] => allPairs(models).map((p) => p.pair).filter((p) => !off.has(pairKey(p)));
