@@ -82,11 +82,37 @@ Acceptance (Codex runs, lead re-runs):
 - Lead gate (real corpus): Schependomlaan with design-vs-subcontractor pairs excluded and L4 defaults →
   `groups?by=element` total < 2,000.
 
-## C1b — clash triage web (Claude, after C1a merges, `agent/p20-claude-c1-clash-web`)
+## C1b — clash triage web (Claude, `agent/p20-claude-c1-clash-web`, worktree `../axiom-bim-dev-p20-c1b`)
 
-`apps/web/src/pages/Clash.tsx`, `apps/web/src/api/queries.ts`, i18n en/ru/kk: pair picker, ignore-rule list (defaults
-shown), group-by switch with drill-down, status badge + approve, comparison counts, skipped-shape count with ids.
-Playwright on the fixture project. Frozen separately once C1a's API is merged.
+Owned paths: `apps/web/src/pages/Clash.tsx` (may split into `apps/web/src/pages/clash/*`), `apps/web/src/api/queries.ts`
+(clash hooks only), `apps/web/src/i18n-ru.ts`, `apps/web/src/i18n-kk.ts`, `apps/web/src/pages/Quality.tsx` (MHI badge
+wording only, follow-up F2), Playwright specs for the clash page.
+
+Frozen API slice (merged in C1a; C1b changes no backend code):
+- `POST /projects/{id}/clash-runs` with `model_pairs` (null = all pairs) and `ignore_rules` (null = L4 defaults, `[]` = none).
+- `GET /projects/{id}/clash-runs`, `GET /clash-runs/{id}` → `ClashRunOut` (`model_pairs`, `ignore_rules`,
+  `ignored_count`, `skipped_count`, `skipped[]`).
+- `GET /clash-runs/{id}/groups?by=element|storey|class_pair&offset&limit` → `ClashGroupPage`.
+- `GET /clash-runs/{id}/results?offset&limit&status&group_by&group` → `ClashResultPage` (items carry `status`).
+- `GET /clash-runs/{id}/compare[?against=]` → `ClashComparison`.
+- `PUT /projects/{id}/clash-status` `{clash_key, status: "approved" | null}` → 204.
+
+UI: pair picker (all pairs default), ignore-rule list showing the L4 defaults (add/remove, "none"), group-by switch with
+drill-down into a group's results, status badge per result + approve/clear, comparison counts new/active/resolved,
+skipped-shape count with ids. en/ru/kk strings. Playwright on the fixture project: run with one pair, group switch,
+drill-down, approve persists after reload.
+
+## F1 — small backend follow-ups (Codex, `agent/p20-codex-f1-followups`, worktree `../axiom-bim-dev-p20-f1`)
+
+Owned paths: `src/axiom/conformance.py`, `src/axiom/services/clash.py` (`run` only), `tests/test_conformance*.py`,
+`tests/test_clash*.py` (new tests only; existing known-answer tests untouched).
+1. Conformance `_assertion` names some violations whose message starts with a base64 GlobalId line `schema:On instance:`
+   instead of the violated rule/attribute. Name them by the rule/attribute as for the other messages. This changes
+   those identity keys once; the commit message says so.
+2. `services/clash.run` calls `_resolve_pairs` outside the job's try, so a model that loses its revision while the job
+   is queued fails without a stored run. Store a `not_evaluated` run with a reason instead; the API's synchronous 422
+   validation is unchanged.
+Acceptance: a failing test first for each; `uv run ruff check . && uv run ruff format --check . && uv run pytest -q` green.
 
 ## C2 — gate calibration (Claude, `agent/p20-claude-c2-gate`, worktree `../axiom-bim-dev-p20-c2`)
 
@@ -111,7 +137,7 @@ Owned paths: `src/axiom/score/gate.py`, `src/axiom/services/gate.py`, `tests/tes
 
 ## Integration
 
-Order: C2 (small, owner-approved) → C1a → C1b. Each: worker report → other agent reviews read-only (Codex reviews
+Order: C2 (small, owner-approved) → C1a → C1b. Wave 2: F1 and C1b in parallel (disjoint paths), F1 merges first. Each: worker report → other agent reviews read-only (Codex reviews
 C2, Claude reviews C1a) → lead merges, reruns full backend + web checks, updates this file's status → push
 private `origin` only.
 
@@ -120,7 +146,8 @@ private `origin` only.
 | Task | Owner | Branch | State |
 |---|---|---|---|
 | C1a | Codex | agent/p20-codex-c1-clash-triage | merged e5ddf7d; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs) |
-| C1b | Claude | agent/p20-claude-c1-clash-web | next |
+| C1b | Claude | agent/p20-claude-c1-clash-web | in progress (wave 2, 2026-11-22) |
+| F1 | Codex | agent/p20-codex-f1-followups | in progress (wave 2, 2026-11-22) |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
 
 ## Deferred (paused 2026-11-21)
