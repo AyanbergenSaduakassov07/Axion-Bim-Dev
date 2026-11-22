@@ -1590,6 +1590,12 @@ export interface components {
              * @enum {string}
              */
             check: "length_unit" | "georeferencing" | "storey_elevations";
+            /** Offsets */
+            offsets?: {
+                [key: string]: {
+                    [key: string]: number | null;
+                } | null;
+            } | null;
             /**
              * Status
              * @enum {string}

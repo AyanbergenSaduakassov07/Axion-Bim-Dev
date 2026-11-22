@@ -44,7 +44,7 @@ def test_map_offsets_use_name_order_metres_and_shortest_signed_rotation() -> Non
 
     assert result["status"] == "fail"
     assert result["actual"]["ARCH"] == base.georef
-    offsets = result["actual"]["offsets"]
+    offsets = result["offsets"]
     assert offsets["ARCH"] == {
         "dE_m": 0.0,
         "dN_m": 0.0,
@@ -74,7 +74,7 @@ def test_site_offsets_follow_great_circle_across_the_antimeridian() -> None:
     )
 
     assert result["status"] == "warning"
-    assert result["actual"]["offsets"] == {
+    assert result["offsets"] == {
         "ARCH": {"horizontal_m": 0.0},
         "STR": {"horizontal_m": pytest.approx(111195.080, abs=0.001)},
         "A": None,
@@ -86,7 +86,7 @@ def test_offsets_are_null_without_comparable_coordinates() -> None:
     incomplete = ModelFacts("Incomplete", "METRE", {"eastings": 1.0}, ())
     result = _georef(_map("Map", 1.0, 2.0, 3.0, None), _site("Site", 1.0, 2.0), incomplete)
 
-    assert result["actual"]["offsets"] == {"Incomplete": None, "Map": None, "Site": None}
+    assert result["offsets"] == {"Incomplete": None, "Map": None, "Site": None}
 
 
 def test_map_offsets_are_null_across_different_coordinate_systems() -> None:
@@ -96,7 +96,7 @@ def test_map_offsets_are_null_across_different_coordinate_systems() -> None:
     result = _georef(first, second)
 
     assert result["status"] == "fail"
-    assert result["actual"]["offsets"] == {"A": None, "B": None}
+    assert result["offsets"] == {"A": None, "B": None}
 
 
 def test_added_metadata_preserves_georeference_verdict_for_legacy_snapshots() -> None:
@@ -111,7 +111,7 @@ def test_added_metadata_preserves_georeference_verdict_for_legacy_snapshots() ->
     result = _georef(new, old)
 
     assert result["status"] == "pass"
-    assert result["actual"]["offsets"]["B"]["rotation_deg"] is None
+    assert result["offsets"]["B"]["rotation_deg"] is None
 
 
 def test_model_named_offsets_keeps_georeference_used_by_clash_checks() -> None:
@@ -121,6 +121,7 @@ def test_model_named_offsets_keeps_georeference_used_by_clash_checks() -> None:
 
     assert result["status"] == "fail"
     assert result["actual"]["offsets"] == model.georef
+    assert result["offsets"]["STR"]["horizontal_m"] == 0.0  # "STR" sorts first, so it is the base
 
 
 def test_coordination_api_returns_offsets_from_uploaded_sites(
@@ -145,7 +146,7 @@ def test_coordination_api_returns_offsets_from_uploaded_sites(
     georef = next(c for c in response.json()["checks"] if c["check"] == "georeferencing")
     assert georef["status"] == "warning"
     assert georef["actual"]["STR"]["ref_elevation"] == 12.0
-    assert georef["actual"]["offsets"] == {
+    assert georef["offsets"] == {
         "ARCH": {"horizontal_m": 0.0},
         "STR": {"horizontal_m": pytest.approx(111195.080, abs=0.001)},
     }

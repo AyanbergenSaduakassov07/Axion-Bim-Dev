@@ -30,14 +30,6 @@ const OFFSET_LABELS = [
   ["rotation_deg", "Rotation offset"],
 ] as const;
 
-function offsetsByModel(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  // A model can itself be named "offsets"; its raw georeference contains scalars.
-  return Object.values(value).every((v) => v === null || typeof v === "object")
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function offsetValue(t: T, offset: unknown): string {
   if (!offset || typeof offset !== "object") return "—";
   const values = offset as Record<string, unknown>;
@@ -54,8 +46,8 @@ function offsetValue(t: T, offset: unknown): string {
 }
 
 function CheckValues({ check, t }: { check: Coordination["checks"][number]; t: T }) {
-  const offsets = check.check === "georeferencing" ? offsetsByModel(check.actual.offsets) : null;
-  return Object.entries(check.actual).filter(([model]) => !offsets || model !== "offsets").map(([model, v]) => (
+  const offsets = check.offsets;
+  return Object.entries(check.actual).map(([model, v]) => (
     <div key={model}>
       {model}: {value(v)}
       {offsets && <div className="text-xs">{t("Georeference offsets")} · {offsetValue(t, offsets[model])}</div>}

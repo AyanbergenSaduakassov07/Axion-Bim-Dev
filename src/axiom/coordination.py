@@ -58,10 +58,7 @@ def _georef(models: list[ModelFacts]) -> dict:
         conversions = {repr(v) for v in result["actual"].values() if v is not None and "eastings" in v}
         status = "fail" if len(conversions) > 1 else "warning"
     actual = {m.name: m.georef for m in models}
-    # shortcut: preserve the model's evidence on a key collision until actual has a model namespace.
-    if "offsets" not in actual:
-        actual = {**actual, "offsets": _georef_offsets(actual)}
-    return _result("georeferencing", status, actual)
+    return {**_result("georeferencing", status, actual), "offsets": _georef_offsets(actual)}
 
 
 def _verdict_georef(model: ModelFacts) -> dict | None:
