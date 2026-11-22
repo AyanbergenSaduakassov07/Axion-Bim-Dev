@@ -1046,6 +1046,13 @@ export interface components {
             id: number;
             /** Ifc Sha256 */
             ifc_sha256: string;
+            /**
+             * Input Sources
+             * @description Sources by effective input field path.
+             */
+            input_sources: {
+                [key: string]: components["schemas"]["InputSourceOut"];
+            };
             /** Inputs Json */
             inputs_json: {
                 [key: string]: unknown;
@@ -1064,6 +1071,8 @@ export interface components {
             result_json: components["schemas"]["BeamResultOut"] | null;
             /** Revision Id */
             revision_id: number;
+            /** @description IFC self-weight offered as a separate load. */
+            self_weight: components["schemas"]["SelfWeightOut"] | null;
             /** Warning */
             warning: string;
         };
@@ -1939,6 +1948,18 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** InputSourceOut */
+        InputSourceOut: {
+            /** Evidence */
+            evidence?: string | null;
+            /** Note */
+            note?: "fillets_ignored" | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "ifc";
+        };
         /** IssueEvent */
         IssueEvent: {
             /**
@@ -2327,6 +2348,12 @@ export interface components {
             active: number;
             /** Rule Id */
             rule_id: string;
+        };
+        /** SelfWeightOut */
+        SelfWeightOut: {
+            source: components["schemas"]["InputSourceOut"];
+            /** Udl N Per M */
+            udl_n_per_m: number;
         };
         /** SetClassification */
         SetClassification: {
