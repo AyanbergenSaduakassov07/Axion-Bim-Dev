@@ -197,7 +197,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
               <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
               {run.reason && <span>{run.reason}</span>}
             </p>
-            {run.status === "done" && <Triage key={run.id} run={run} canWrite={canWrite} />}
+            {run.status === "done" && <Triage key={run.id} run={run} runs={runs.data ?? []} canWrite={canWrite} />}
           </div>
         )}
         <p className="text-xs text-muted">

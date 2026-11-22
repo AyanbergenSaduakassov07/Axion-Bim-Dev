@@ -554,6 +554,8 @@ export const ru: Record<string, string> = {
   "Clashes": "Коллизии",
   "Max depth, mm": "Макс. глубина, мм",
   "New / active / approved": "Новые / активные / одобренные",
+  "Comparison unavailable: settings for run #{id} could not be verified.": "Сравнение недоступно: не удалось проверить настройки запуска #{id}.",
+  "Comparison unavailable: run #{id} used different settings.": "Сравнение недоступно: запуск #{id} выполнен с другими настройками.",
   "Since run #{id}: {new} new, {active} still active, {resolved} resolved": "С запуска #{id}: новых {new}, активных {active}, устранено {resolved}",
   "{n} elements skipped: no usable shape": "Пропущено элементов без пригодной геометрии: {n}",
   "{n} hidden by ignore rules": "Скрыто правилами исключения: {n}",

@@ -527,6 +527,8 @@ export const kk: Record<string, string> = {
   "Clashes": "Коллизиялар",
   "Max depth, mm": "Ең үлкен тереңдік, мм",
   "New / active / approved": "Жаңа / белсенді / мақұлданған",
+  "Comparison unavailable: settings for run #{id} could not be verified.": "Салыстыру қолжетімсіз: #{id} іске қосу параметрлерін тексеру мүмкін болмады.",
+  "Comparison unavailable: run #{id} used different settings.": "Салыстыру қолжетімсіз: #{id} іске қосуында басқа параметрлер қолданылған.",
   "Since run #{id}: {new} new, {active} still active, {resolved} resolved": "#{id} іске қосудан бері: жаңа {new}, белсенді {active}, шешілген {resolved}",
   "{n} elements skipped: no usable shape": "Жарамды пішіні жоқ өткізілген элементтер: {n}",
   "{n} hidden by ignore rules": "Елемеу ережелерімен жасырылған: {n}",

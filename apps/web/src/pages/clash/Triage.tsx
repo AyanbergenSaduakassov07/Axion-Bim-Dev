@@ -170,15 +170,34 @@ function Groups({ run, by, open, returnTo }: { run: ClashRun; by: ClashGroupBy; 
   );
 }
 
-function Comparison({ runId }: { runId: number }) {
+function unorderedPairsKey(pairs: readonly (readonly (string | number)[])[]): string {
+  const keys = pairs.map((pair) => JSON.stringify([...pair].sort()));
+  return JSON.stringify([...new Set(keys)].sort());
+}
+
+function sameRunSettings(a: ClashRun, b: ClashRun): boolean {
+  return a.mode === b.mode && a.engine === b.engine &&
+    (a.mode === "hard" ? a.tolerance_m === b.tolerance_m : a.clearance_m === b.clearance_m) &&
+    unorderedPairsKey(a.model_pairs) === unorderedPairsKey(b.model_pairs) &&
+    unorderedPairsKey(a.ignore_rules.map(({ a_class, b_class }) => [a_class, b_class])) ===
+      unorderedPairsKey(b.ignore_rules.map(({ a_class, b_class }) => [a_class, b_class]));
+}
+
+function Comparison({ run, runs }: { run: ClashRun; runs: readonly ClashRun[] }) {
   const { t } = useT();
-  const q = useClashCompare(runId);
+  const q = useClashCompare(run.id);
   if (!q.data) return null;
-  if (q.data.against_run_id == null) return <span data-testid="clash-compare">{t("First run: {new} clashes, all first seen", { new: q.data.new })}</span>;
+  const id = q.data.against_run_id;
+  if (id == null) return <span data-testid="clash-compare">{t("First run: {new} clashes, all first seen", { new: q.data.new })}</span>;
+  const previous = runs.find((candidate) => candidate.id === id);
+  if (!previous || !previous.model_pairs.length || !run.model_pairs.length)
+    return <span data-testid="clash-compare">{t("Comparison unavailable: settings for run #{id} could not be verified.", { id })}</span>;
+  if (!sameRunSettings(run, previous))
+    return <span data-testid="clash-compare">{t("Comparison unavailable: run #{id} used different settings.", { id })}</span>;
   return (
     <span data-testid="clash-compare">
       {t("Since run #{id}: {new} new, {active} still active, {resolved} resolved", {
-        id: q.data.against_run_id,
+        id,
         new: q.data.new,
         active: q.data.active,
         resolved: q.data.resolved,
@@ -211,7 +230,7 @@ function RunRules({ run }: { run: ClashRun }) {
 }
 
 /** Triage of one finished run: group, drill down, approve (P20 C1b). */
-export function Triage({ run, canWrite }: { run: ClashRun; canWrite: boolean }) {
+export function Triage({ run, runs, canWrite }: { run: ClashRun; runs: readonly ClashRun[]; canWrite: boolean }) {
   const { t } = useT();
   const [view, setView] = useState<View>("none");
   const [group, setGroup] = useState<{ key: string; label: string }>();
@@ -242,7 +261,7 @@ export function Triage({ run, canWrite }: { run: ClashRun; canWrite: boolean }) 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-        <Comparison runId={run.id} />
+        <Comparison run={run} runs={runs} />
         {run.ignored_count > 0 && <span>{t("{n} hidden by ignore rules", { n: run.ignored_count })}</span>}
         <RunRules run={run} />
       </div>
