@@ -184,8 +184,8 @@ private `origin` only.
 | Task | Owner | Branch | State |
 |---|---|---|---|
 | C1a | Codex | agent/p20-codex-c1-clash-triage | merged e5ddf7d; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs) |
-| C1b | Claude | agent/p20-claude-c1-clash-web | in progress (wave 2, 2026-11-22) |
-| F1 | Codex | agent/p20-codex-f1-followups | in progress (wave 2, 2026-11-22) |
+| C1b | Claude | agent/p20-claude-c1-clash-web | merged ca73e3e; Codex review (8 findings) fixed in cef7679; Playwright 20/20 |
+| F1 | Codex | agent/p20-codex-f1-followups | merged adb7ff8 (Claude reviewed); pytest 765 passed |
 | C3 | Codex | agent/p20-codex-c3-beam-inputs | in progress (wave 3, 2026-11-22) |
 | C5 | Codex | agent/p20-codex-c5-georef | in progress (wave 3, 2026-11-22) |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
