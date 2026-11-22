@@ -186,8 +186,8 @@ private `origin` only.
 | C1a | Codex | agent/p20-codex-c1-clash-triage | merged e5ddf7d; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs) |
 | C1b | Claude | agent/p20-claude-c1-clash-web | merged ca73e3e; Codex review (8 findings) fixed in cef7679; Playwright 20/20 |
 | F1 | Codex | agent/p20-codex-f1-followups | merged adb7ff8 (Claude reviewed); pytest 765 passed |
-| C3 | Codex | agent/p20-codex-c3-beam-inputs | in progress (wave 3, 2026-11-22) |
-| C5 | Codex | agent/p20-codex-c5-georef | in progress (wave 3, 2026-11-22) |
+| C3 | Codex | agent/p20-codex-c3-beam-inputs | done bf518bd, gates green; awaiting engineer gate (tolerance/axis offsets) + lead review before merge |
+| C5 | Codex | agent/p20-codex-c5-georef | merged; lead fix: offsets own field; fractional-arcsecond bug fixed, Revit ARC/STR baseline is 25.85 km (was ~290 km from the bug) |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
 
 ## Deferred (paused 2026-11-21)
