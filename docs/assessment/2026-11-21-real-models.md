@@ -91,3 +91,8 @@ internal critique, not an external review; the qualified-engineer gate (R6) is s
 - Trackpad navigation: fixed in this change.
 - Everything else became stage P20 "Real-model hardening" in [docs/roadmap.md](../roadmap.md), with an execution
   prompt in [prompts/P20-real-model-hardening.md](../../prompts/P20-real-model-hardening.md).
+
+## Correction 2026-11-22
+
+The Revit ARC/STR IfcSite reference locations are 25.85 km apart. The earlier distance in item 4 came
+from the fractional-arcsecond parsing bug fixed in C5.
