@@ -99,9 +99,10 @@ After a phase passes and its private-main push succeeds, prepare the next phase 
 
 P16–P18 are done; P19 has its R7 and R6 first slices (see `prompts/INDEX.md`). The 2026-11-21 real-model run
 (`benchmarks/RESULTS-enterprise.md`) and its assessment (`docs/assessment/2026-11-21-real-models.md`) set P20.
-First wave is merged on private main: C1a clash triage backend (Codex, `e5ddf7d`) and the owner-approved C2 gate
-calibration (Claude, `2c51395`). **Next is C1b clash triage web (Claude, `agent/p20-claude-c1-clash-web`)** —
-scope frozen in `docs/p20/contract.md` §C1b. After it: freeze and assign C3 beam inputs and C5 georeference
-offsets to Codex, then C4 viewer; C6 real-corpus regression runs before every release. C2's owner questions
-Q1–Q3 (`docs/p20/c2-corpus.md`) are open owner decisions, not a C1b blocker. R8 stays unstarted until an asset
-owner exists.
+Wave 1 is merged on private main: C1a clash triage backend (Codex, `e5ddf7d`) and the owner-approved C2 gate
+calibration (Claude, `2c51395`). **Wave 2 is in progress** (`docs/p20/contract.md` §C1b, §F1): F1 small backend
+follow-ups (Codex, `agent/p20-codex-f1-followups`) and C1b clash triage web (Claude,
+`agent/p20-claude-c1-clash-web`) run in parallel on disjoint paths, and **F1 merges first**. After Wave 2: freeze
+and assign C3 beam inputs and C5 georeference offsets to Codex, then C4 viewer; C6 real-corpus regression runs
+before every release. C2's owner questions Q1–Q3 (`docs/p20/c2-corpus.md`) are open owner decisions, not a C1b
+blocker. R8 stays unstarted until an asset owner exists.

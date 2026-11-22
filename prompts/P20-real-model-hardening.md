@@ -16,7 +16,9 @@ data in [benchmarks/RESULTS-enterprise.md](../benchmarks/RESULTS-enterprise.md).
 
 Order: C1 and C2 first (P0), then C3 and C5, then C4. C6 runs before every release. Do not commit IFC files.
 
-Status (2026-11-22): C2 merged (`2c51395`), C1a clash-triage backend merged (`e5ddf7d`). C1 is not complete — C1b
-clash web is next, scope frozen in [docs/p20/contract.md](../docs/p20/contract.md) §C1b. C2's owner questions
-Q1–Q3 are open in [docs/p20/c2-corpus.md](../docs/p20/c2-corpus.md). C3/C5 freeze as Codex rows after C1b; C4
-viewer after; C6 before release.
+Status (2026-11-22): wave 1 merged — C2 (`2c51395`) and C1a clash-triage backend (`e5ddf7d`). C1 is not complete.
+**Wave 2 in progress:** F1 Codex backend follow-ups (`agent/p20-codex-f1-followups`) and C1b clash web
+(`agent/p20-claude-c1-clash-web`) in parallel on disjoint paths, F1 merges first; scopes in
+[docs/p20/contract.md](../docs/p20/contract.md) §C1b, §F1. C2's owner questions Q1–Q3 are open in
+[docs/p20/c2-corpus.md](../docs/p20/c2-corpus.md). C3/C5 freeze as Codex rows after Wave 2; C4 viewer after; C6
+before release.
