@@ -76,13 +76,14 @@ test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", a
   const results = page.getByTestId("clash-results");
   await expect(results.locator("tbody tr")).toHaveCount(2, { timeout: 60_000 });
   await expect(page.getByTestId("clash-run")).toContainText("Model pairs: 1");
-  await expect(page.getByText("First run: every clash is new.")).toBeVisible();
-  await expect(results.getByText("New", { exact: true })).toHaveCount(2);
+  await expect(page.getByTestId("clash-compare")).toHaveText("First run: 2 clashes, all first seen");
+  await expect(page.getByTestId("clash-run-rules")).toContainText("IfcCovering × any class");
+  await expect(results.getByText("First seen", { exact: true })).toHaveCount(2);
 
   await results.getByRole("button", { name: "Approve" }).first().click();
-  await expect(results.getByText("Approved", { exact: true })).toHaveCount(1);
+  await expect(results.getByText("Approved clash", { exact: true })).toHaveCount(1);
   await page.reload();
-  await expect(results.getByText("Approved", { exact: true })).toHaveCount(1, { timeout: 30_000 });
+  await expect(results.getByText("Approved clash", { exact: true })).toHaveCount(1, { timeout: 30_000 });
 
   await page.getByLabel("Group by").selectOption("class_pair");
   const groups = page.getByTestId("clash-groups");
@@ -100,7 +101,7 @@ test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", a
   await page.getByRole("button", { name: "Run clash check" }).click();
   await expect(page.getByTestId("clash-compare")).toContainText("0 new, 2 still active, 0 resolved", { timeout: 60_000 });
   await page.getByLabel("Group by").selectOption("none");
-  await expect(results.getByText("Approved", { exact: true })).toHaveCount(1);
+  await expect(results.getByText("Approved clash", { exact: true })).toHaveCount(1);
 
   // an ignore rule, written in the reverse orientation, hides the beam × pipe clash
   const ignore = page.getByTestId("clash-ignore");

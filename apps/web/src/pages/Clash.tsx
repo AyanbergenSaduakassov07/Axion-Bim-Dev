@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { download, type ClashIgnoreRule, type Model } from "../api/client";
-import { useClashRuns, useJob, useModels, useRunClash } from "../api/queries";
+import { download, type ClashIgnoreRule } from "../api/client";
+import { useClashRuns, useCoordination, useJob, useRunClash } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, Status } from "../ui";
 import { Triage } from "./clash/Triage";
@@ -16,6 +16,7 @@ const DEFAULT_IGNORE_RULES: ClashIgnoreRule[] = [
 
 type Mode = "hard" | "clearance";
 type Pair = [number, number];
+type Model = { id: number; name: string };
 const pairKey = ([a, b]: Pair) => `${a}-${b}`;
 
 /** Every cross-model pair, checked by default; sends null (all pairs) while all stay checked. */
@@ -81,11 +82,12 @@ function IgnoreRules({ rules, setRules }: { rules: ClashIgnoreRule[]; setRules: 
 }
 
 /** Hard or clearance clashes between the latest revisions of the project's models (P18 R4). */
-export function ClashPanel({ projectId }: { projectId: number }) {
+export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrite: boolean }) {
   const { t } = useT();
   const qc = useQueryClient();
   const runs = useClashRuns(projectId);
-  const models = useModels(projectId).data ?? [];
+  // only models with a revision can be paired; the API rejects the others with 422
+  const models: Model[] = (useCoordination(projectId).data?.models ?? []).filter((m) => m.revision_id != null).map((m) => ({ id: m.model_id, name: m.name }));
   const [pairsOff, setPairsOff] = useState<Set<string>>(new Set());
   const [rules, setRules] = useState<ClashIgnoreRule[]>(DEFAULT_IGNORE_RULES);
   const start = useRunClash(projectId);
@@ -195,7 +197,7 @@ export function ClashPanel({ projectId }: { projectId: number }) {
               <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
               {run.reason && <span>{run.reason}</span>}
             </p>
-            {run.status === "done" && <Triage key={run.id} run={run} />}
+            {run.status === "done" && <Triage key={run.id} run={run} canWrite={canWrite} />}
           </div>
         )}
         <p className="text-xs text-muted">

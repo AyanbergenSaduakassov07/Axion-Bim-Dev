@@ -257,21 +257,21 @@ export const useClashRuns = (projectId: number) =>
 
 export type ClashFilter = { status?: ClashStatus; group_by?: ClashGroupBy; group?: string };
 
-export const useClashResults = (runId: number | undefined, limit: number, filter: ClashFilter = {}) =>
+export const useClashResults = (runId: number | undefined, limit: number, filter: ClashFilter = {}, offset = 0) =>
   useQuery({
-    queryKey: ["clash-results", runId, limit, filter],
+    queryKey: ["clash-results", runId, limit, offset, filter],
     queryFn: () => {
-      const q = new URLSearchParams({ limit: String(limit) });
+      const q = new URLSearchParams({ limit: String(limit), offset: String(offset) });
       for (const [k, v] of Object.entries(filter)) if (v != null) q.set(k, v);
       return api<ClashResultPage>(`/clash-runs/${runId}/results?${q}`);
     },
     enabled: runId != null,
   });
 
-export const useClashGroups = (runId: number, by: ClashGroupBy, limit: number) =>
+export const useClashGroups = (runId: number, by: ClashGroupBy, limit: number, offset = 0) =>
   useQuery({
-    queryKey: ["clash-groups", runId, by, limit],
-    queryFn: () => api<ClashGroupPage>(`/clash-runs/${runId}/groups?by=${by}&limit=${limit}`),
+    queryKey: ["clash-groups", runId, by, limit, offset],
+    queryFn: () => api<ClashGroupPage>(`/clash-runs/${runId}/groups?by=${by}&limit=${limit}&offset=${offset}`),
   });
 
 export const useClashCompare = (runId: number) =>
