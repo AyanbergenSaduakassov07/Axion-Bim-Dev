@@ -176,6 +176,14 @@
             "title": "Ifc Sha256",
             "type": "string"
           },
+          "input_sources": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/InputSourceOut"
+            },
+            "description": "Sources by effective input field path.",
+            "title": "Input Sources",
+            "type": "object"
+          },
           "inputs_json": {
             "additionalProperties": true,
             "title": "Inputs Json",
@@ -226,6 +234,17 @@
             "title": "Revision Id",
             "type": "integer"
           },
+          "self_weight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelfWeightOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IFC self-weight offered as a separate load."
+          },
           "warning": {
             "title": "Warning",
             "type": "string"
@@ -241,6 +260,8 @@
           "beam_step_id",
           "method_version",
           "inputs_json",
+          "input_sources",
+          "self_weight",
           "geometry_json",
           "outcome",
           "missing_json",
@@ -2885,6 +2906,46 @@
         "title": "IdsSpecRef",
         "type": "object"
       },
+      "InputSourceOut": {
+        "properties": {
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "const": "fillets_ignored",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "enum": [
+              "user",
+              "ifc"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "InputSourceOut",
+        "type": "object"
+      },
       "IssueEvent": {
         "properties": {
           "at": {
@@ -4088,6 +4149,23 @@
           "active"
         ],
         "title": "RuleLoad",
+        "type": "object"
+      },
+      "SelfWeightOut": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/InputSourceOut"
+          },
+          "udl_n_per_m": {
+            "title": "Udl N Per M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "udl_n_per_m",
+          "source"
+        ],
+        "title": "SelfWeightOut",
         "type": "object"
       },
       "SetClassification": {

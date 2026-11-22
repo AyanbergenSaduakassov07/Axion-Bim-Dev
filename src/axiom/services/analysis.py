@@ -1,8 +1,8 @@
 """Bounded beam analysis on one IfcBeam of an immutable revision (P19/R6, L17-L22).
 
-Only the axis and span come from the IFC; every engineering input is explicit. Missing inputs are stored
-as `insufficient_data` with their field paths. Results are kept apart from audits, MHI and certificates
-and always carry NOT_FOR_DESIGN until an engineer qualifies the method.
+The IFC can supply the span, section and material. Loads and the support idealization are explicit.
+Missing inputs are stored as `insufficient_data` with their field paths. Results are kept apart from
+audits, MHI and certificates and always carry NOT_FOR_DESIGN until an engineer qualifies the method.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import ifcopenshell
 from sqlalchemy import Engine
 
 from axiom.beam_analysis import METHOD_VERSION, BeamInputError, Load, solve_beam
+from axiom.beam_inputs import IfcValue, derive_beam_inputs
 from axiom.extract.beam_span import SpanUnavailable, extract_beam_span
 from axiom.repo import analysis as repo
 from axiom.repo import browse as browse_repo
@@ -51,6 +52,41 @@ def missing_inputs(inputs: dict) -> list[str]:
     return missing
 
 
+def _ifc_source(value: IfcValue) -> dict:
+    return {"source": "ifc", "evidence": value.evidence, "note": value.note}
+
+
+def _effective_inputs(
+    inputs: dict, derived: dict[str, IfcValue], beam: ifcopenshell.entity_instance, span_source: str | None
+) -> dict:
+    sources = {
+        field: {"source": "user"}
+        for field in (*_SCALARS, "idealization_confirmed")
+        if inputs.get(field) is not None
+    }
+    sources.update(
+        {
+            f"loads[{index}].{field}": {"source": "user"}
+            for index, load in enumerate(inputs.get("loads") or ())
+            for field in ("udl_n_per_m", "factor")
+            if load.get(field) is not None
+        }
+    )
+    if span_source is not None:
+        representation = {"axis": "Axis", "body_extrusion": "Body/IfcExtrudedAreaSolid"}[span_source]
+        sources["span_m"] = {"source": "ifc", "evidence": f"IfcBeam #{beam.id()} · {representation}"}
+    values = {**inputs, "input_sources": sources}
+    for field in ("a_m2", "e_pa", "i_m4"):
+        if field != "a_m2" and inputs.get("idealization_confirmed") is not True:
+            continue  # Leave the existing missing-input list intact before support confirmation.
+        if field in derived and values.get(field) is None:
+            values[field] = derived[field].value
+            sources[field] = _ifc_source(derived[field])
+    if (weight := derived.get("self_weight")) is not None:
+        values["self_weight"] = {"udl_n_per_m": weight.value, "source": _ifc_source(weight)}
+    return values
+
+
 def run(engine: Engine, files_dir: Path, payload: dict) -> int:
     """Evaluate one request in the job child and store its terminal outcome. Returns the run id."""
     revision_id, global_id, inputs = payload["revision_id"], payload["beam_global_id"], payload["inputs"]
@@ -79,7 +115,9 @@ def _evaluate(ifc: ifcopenshell.file, global_id: str, inputs: dict) -> dict:
         return {"outcome": "rejected", "reason": "beam_not_found"}
     beam = matches[0]
     span = extract_beam_span(ifc, beam)
-    out: dict = {"beam_step_id": beam.id()}
+    span_source = None if isinstance(span, SpanUnavailable) else span.source
+    inputs = _effective_inputs(inputs, derive_beam_inputs(ifc, beam), beam, span_source)
+    out: dict = {"beam_step_id": beam.id(), "inputs_json": inputs}
     missing = missing_inputs(inputs)
     if isinstance(span, SpanUnavailable):
         missing.append("span_m")
@@ -103,7 +141,12 @@ def _evaluate(ifc: ifcopenshell.file, global_id: str, inputs: dict) -> dict:
 
 
 def _row(row) -> dict:
-    return {**row._asdict(), "warning": NOT_FOR_DESIGN}
+    return {
+        **row._asdict(),
+        "input_sources": row.inputs_json.get("input_sources", {}),
+        "self_weight": row.inputs_json.get("self_weight"),
+        "warning": NOT_FOR_DESIGN,
+    }
 
 
 def list_runs(engine: Engine, revision_id: int) -> list[dict]:

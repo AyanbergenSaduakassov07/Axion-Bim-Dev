@@ -57,6 +57,17 @@ class BeamResultOut(BaseModel):
     span_m: float
 
 
+class InputSourceOut(BaseModel):
+    source: Literal["user", "ifc"]
+    evidence: str | None = None
+    note: Literal["fillets_ignored"] | None = None
+
+
+class SelfWeightOut(BaseModel):
+    udl_n_per_m: float
+    source: InputSourceOut
+
+
 class AnalysisRunOut(BaseModel):
     id: int
     revision_id: int
@@ -67,6 +78,8 @@ class AnalysisRunOut(BaseModel):
     beam_step_id: int | None
     method_version: str
     inputs_json: dict
+    input_sources: dict[str, InputSourceOut] = Field(description="Sources by effective input field path.")
+    self_weight: SelfWeightOut | None = Field(description="IFC self-weight offered as a separate load.")
     geometry_json: BeamGeometryOut | None
     outcome: Literal["done", "insufficient_data", "rejected"]
     missing_json: list[str]
