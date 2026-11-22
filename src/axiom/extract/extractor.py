@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 from pathlib import Path
 
 import ifcopenshell
@@ -73,20 +74,41 @@ def _meta(f: ifcopenshell.file, path: Path, length_scale: float) -> RevisionMeta
 
 
 def _georef(f: ifcopenshell.file) -> dict[str, Scalar] | None:
+    sites = f.by_type("IfcSite")
+    site = next((s for s in sites if s.RefLatitude and s.RefLongitude), None)
+    elevation = (
+        site.RefElevation
+        if site
+        else next((s.RefElevation for s in sites if s.RefElevation is not None), None)
+    )
+    site_elevation = {"ref_elevation": elevation} if elevation is not None else {}
+
     if f.schema != "IFC2X3" and (conv := f.by_type("IfcMapConversion")):
         c = conv[0]
         crs = c.TargetCRS.Name if c.TargetCRS else None
+        map_unit = getattr(c.TargetCRS, "MapUnit", None)
+        x, y = c.XAxisAbscissa, c.XAxisOrdinate
+        rotation = None
+        if x is not None and y is not None and (x or y) and math.isfinite(x) and math.isfinite(y):
+            rotation = math.degrees(math.atan2(y, x))
         return {
             "crs": crs,
             "eastings": c.Eastings,
             "northings": c.Northings,
             "orthogonal_height": c.OrthogonalHeight,
             "scale": c.Scale,
+            "rotation_deg": rotation,
+            "map_unit_scale": uu.get_unit_scale(map_unit) if map_unit else uu.calculate_unit_scale(f),
+            **site_elevation,
         }
-    sites = [s for s in f.by_type("IfcSite") if s.RefLatitude and s.RefLongitude]
-    if not sites:
-        return None
-    return {"ref_latitude": _dms(sites[0].RefLatitude), "ref_longitude": _dms(sites[0].RefLongitude)}
+    if site is None:
+        return site_elevation or None
+    # The optional fourth component is in millionths of an arcsecond.
+    latitude, longitude = (
+        _dms(parts[:3]) + (parts[3] / 3_600_000_000 if len(parts) == 4 else 0.0)
+        for parts in (site.RefLatitude, site.RefLongitude)
+    )
+    return {"ref_latitude": latitude, "ref_longitude": longitude, **site_elevation}
 
 
 def _dms(parts) -> float:

@@ -6,10 +6,14 @@ A difference is reported per model. Nothing here is geometry or clash detection.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 STOREY_TOLERANCE_M = 0.01  # storeys closer than this are the same level
 DECISION_RANK = ("accepted", "accepted_with_comments", "undecided", "rejected")  # best -> worst
+EARTH_MEAN_RADIUS_M = 6_371_008.8
+MAP_AXES = ("eastings", "northings", "orthogonal_height")
+GEOREF_EVIDENCE_FIELDS = {"rotation_deg", "ref_elevation", "map_unit_scale"}
 
 
 @dataclass(frozen=True)
@@ -48,11 +52,82 @@ def _georef(models: list[ModelFacts]) -> dict:
     """Two different IfcMapConversions place the models apart: fail. Anything weaker cannot be verified, so it
     is a warning, not a pass: a model without a georeference next to one that has it, or differing IfcSite
     locations (approximate metadata, often a tool default, that does not move world coordinates)."""
-    result = _same("georeferencing", models, lambda m: m.georef)
-    if result["status"] != "fail":
-        return result
-    conversions = {repr(v) for v in result["actual"].values() if v is not None and "eastings" in v}
-    return result if len(conversions) > 1 else _result("georeferencing", "warning", result["actual"])
+    result = _same("georeferencing", models, _verdict_georef)
+    status = result["status"]
+    if status == "fail":
+        conversions = {repr(v) for v in result["actual"].values() if v is not None and "eastings" in v}
+        status = "fail" if len(conversions) > 1 else "warning"
+    actual = {m.name: m.georef for m in models}
+    # shortcut: preserve the model's evidence on a key collision until actual has a model namespace.
+    if "offsets" not in actual:
+        actual = {**actual, "offsets": _georef_offsets(actual)}
+    return _result("georeferencing", status, actual)
+
+
+def _verdict_georef(model: ModelFacts) -> dict | None:
+    return {k: v for k, v in (model.georef or {}).items() if k not in GEOREF_EVIDENCE_FIELDS} or None
+
+
+def _georef_offsets(actual: dict[str, dict | None]) -> dict[str, dict | None]:
+    groups: dict[tuple[str, str | None], list[tuple[str, dict]]] = {}
+    for name, georef in sorted(actual.items()):
+        if georef is None:
+            continue
+        if all(_finite_number(georef.get(axis)) for axis in MAP_AXES):
+            scale = georef.get("map_unit_scale", 1.0)
+            if _finite_number(scale) and scale > 0:
+                groups.setdefault(("map", georef.get("crs")), []).append((name, georef))
+        elif _valid_site(georef):
+            groups.setdefault(("site", None), []).append((name, georef))
+
+    offsets: dict[str, dict | None] = dict.fromkeys(actual)
+    for (kind, _), members in groups.items():
+        if len(members) < 2:
+            continue
+        _, base = members[0]
+        for name, georef in members:
+            offsets[name] = (
+                _map_offset(base, georef) if kind == "map" else {"horizontal_m": _site_distance(base, georef)}
+            )
+    return offsets
+
+
+def _finite_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and math.isfinite(value)
+
+
+def _map_offset(base: dict, georef: dict) -> dict:
+    # Legacy snapshots lack the target CRS unit and use the existing metre convention.
+    base_scale, scale = base.get("map_unit_scale", 1.0), georef.get("map_unit_scale", 1.0)
+    east, north, height = (georef[axis] * scale - base[axis] * base_scale for axis in MAP_AXES)
+    base_rotation, rotation = base.get("rotation_deg"), georef.get("rotation_deg")
+    delta_rotation = None
+    if _finite_number(base_rotation) and _finite_number(rotation):
+        delta_rotation = (rotation - base_rotation + 180) % 360 - 180
+    return {
+        "dE_m": east,
+        "dN_m": north,
+        "dH_m": height,
+        "horizontal_m": math.hypot(east, north),
+        "rotation_deg": delta_rotation,
+    }
+
+
+def _valid_site(georef: dict) -> bool:
+    latitude, longitude = georef.get("ref_latitude"), georef.get("ref_longitude")
+    return (
+        _finite_number(latitude)
+        and _finite_number(longitude)
+        and abs(latitude) <= 90
+        and abs(longitude) <= 180
+    )
+
+
+def _site_distance(base: dict, georef: dict) -> float:
+    lat1, lat2 = math.radians(base["ref_latitude"]), math.radians(georef["ref_latitude"])
+    dlon = math.radians(georef["ref_longitude"] - base["ref_longitude"])
+    haversine = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * EARTH_MEAN_RADIUS_M * math.asin(math.sqrt(min(1.0, haversine)))
 
 
 def _storeys(models: list[ModelFacts]) -> dict:
