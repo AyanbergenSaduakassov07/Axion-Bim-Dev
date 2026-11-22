@@ -148,7 +148,7 @@ function HealthHeader({ mhi }: { mhi: Mhi }) {
         </div>
         {mhi.blocked && (
           <div className="mt-2 inline-flex items-center gap-1 rounded border border-sev-critical px-2 py-0.5 text-xs text-sev-critical">
-            <ShieldAlert size={12} aria-hidden /> {t("Blocked by critical findings: {n}", { n: mhi.blocking.length })}
+            <ShieldAlert size={12} aria-hidden /> {t("Critical findings: {n}", { n: mhi.blocking.length })}
           </div>
         )}
         {skipped.length > 0 && <PartialScore t={t} weight={evaluatedWeight} names={skipped.map(([n]) => n)} />}

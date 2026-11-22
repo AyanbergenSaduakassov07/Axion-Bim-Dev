@@ -59,3 +59,56 @@ test("P18: run a clash check across two models, page results, download BCF, open
   await results.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/revisions\/\d+\/explorer\?focus=/);
 });
+
+test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const project = await json<{ id: number }>(request.post(`${API}/projects`, { data: { name: "Clash Triage" } }));
+  await upload(request, project.id, "Structure", "clash-structure.ifc");
+  await upload(request, project.id, "MEP", "clash-mep.ifc");
+  await upload(request, project.id, "Copy", "clash-structure.ifc");
+
+  await page.goto(`/projects/${project.id}`);
+  await expect(page.getByTestId("clash-ignore")).toContainText("IfcCovering"); // L4 defaults are shown
+  const pairs = page.getByTestId("clash-pairs");
+  await pairs.getByLabel("Structure × Copy").uncheck();
+  await pairs.getByLabel("MEP × Copy").uncheck();
+  await page.getByRole("button", { name: "Run clash check" }).click();
+  const results = page.getByTestId("clash-results");
+  await expect(results.locator("tbody tr")).toHaveCount(2, { timeout: 60_000 });
+  await expect(page.getByTestId("clash-run")).toContainText("Model pairs: 1");
+  await expect(page.getByText("First run: every clash is new.")).toBeVisible();
+  await expect(results.getByText("New", { exact: true })).toHaveCount(2);
+
+  await results.getByRole("button", { name: "Approve" }).first().click();
+  await expect(results.getByText("Approved", { exact: true })).toHaveCount(1);
+  await page.reload();
+  await expect(results.getByText("Approved", { exact: true })).toHaveCount(1, { timeout: 30_000 });
+
+  await page.getByLabel("Group by").selectOption("class_pair");
+  const groups = page.getByTestId("clash-groups");
+  await expect(groups.locator("tbody tr")).toHaveCount(2); // corpus: one clash per class pair
+  await groups.getByRole("button", { name: "IfcBeam|IfcPipeSegment" }).click();
+  await expect(page.getByTestId("clash-group")).toHaveText("IfcBeam|IfcPipeSegment");
+  await expect(results.locator("tbody tr")).toHaveCount(1);
+  await expect(results).toContainText("IfcBeam × IfcPipeSegment");
+  await page.getByRole("button", { name: "All groups" }).click();
+  await expect(groups).toBeVisible();
+
+  // same pair again (the picker resets on reload): both clashes persist, approval carries over
+  await pairs.getByLabel("Structure × Copy").uncheck();
+  await pairs.getByLabel("MEP × Copy").uncheck();
+  await page.getByRole("button", { name: "Run clash check" }).click();
+  await expect(page.getByTestId("clash-compare")).toContainText("0 new, 2 still active, 0 resolved", { timeout: 60_000 });
+  await page.getByLabel("Group by").selectOption("none");
+  await expect(results.getByText("Approved", { exact: true })).toHaveCount(1);
+
+  // an ignore rule, written in the reverse orientation, hides the beam × pipe clash
+  const ignore = page.getByTestId("clash-ignore");
+  await ignore.getByLabel("Ignored class").fill("IfcPipeSegment");
+  await ignore.getByLabel("Against class (* = any)").fill("IfcBeam");
+  await ignore.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Run clash check" }).click();
+  await expect(page.getByText("1 hidden by ignore rules")).toBeVisible({ timeout: 60_000 });
+  await expect(results.locator("tbody tr")).toHaveCount(1);
+  await expect(results).not.toContainText("IfcPipeSegment");
+});
