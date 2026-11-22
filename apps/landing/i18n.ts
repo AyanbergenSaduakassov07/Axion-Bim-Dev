@@ -277,6 +277,14 @@ const rows: Row[] = [
   [`aria-label="Sources"`, `aria-label="Источники"`, `aria-label="Дереккөздер"`],
   [`>Sources<`, `>Источники<`, `>Дереккөздер<`],
   [`The construction platform where every model is proven.`, `Строительная платформа, где каждая модель доказана.`, `Әр модель дәлелденетін құрылыс платформасы.`],
+  // pilot form
+  [`<span>Work email</span>`, `<span>Рабочая почта</span>`, `<span>Жұмыс поштасы</span>`],
+  [`<span>Your name</span>`, `<span>Ваше имя</span>`, `<span>Атыңыз</span>`],
+  [`<span>Company</span>`, `<span>Компания</span>`, `<span>Компания</span>`],
+  [`<span>What should we check?</span>`, `<span>Что проверить?</span>`, `<span>Нені тексеру керек?</span>`],
+  [`placeholder="A 12-storey residential model, Revit export, our client's IDS"`, `placeholder="Жилая модель на 12 этажей, экспорт из Revit, IDS заказчика"`, `placeholder="12 қабатты тұрғын үй моделі, Revit экспорты, тапсырыс берушінің IDS"`],
+  [`Got it. We'll reply within two working days.`, `Получили. Ответим в течение двух рабочих дней.`, `Қабылдадық. Екі жұмыс күні ішінде жауап береміз.`],
+  [`That didn't go through. Check the email address and try again.`, `Не удалось отправить. Проверьте адрес почты и попробуйте снова.`, `Жіберілмеді. Пошта мекенжайын тексеріп, қайта көріңіз.`],
 ];
 
 export default rows;

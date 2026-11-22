@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Axiom BIM · Every model, proven. Prompt to BIM, IFC checking and digital twin</title>
 <meta name="description" content="One construction platform for the whole life of a building model: prompt to BIM, CAD to BIM, IDS checking, revision compare, signed acceptance and a digital twin you can trust. Built for Kazakhstan's BIM mandate.">
-<link rel="canonical" href="https://axiombim.com/">
+<link rel="canonical" href="https://axiomlabs.pages.dev/">
 <meta name="theme-color" content="#0B0C0F">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Axiom BIM · Every model, proven.">
 <meta property="og:description" content="Brief to model, model to verdict, verdict to signed acceptance. IFC, IDS and BCF in one loop.">
-<meta property="og:url" content="https://axiombim.com/">
-<meta property="og:image" content="https://axiombim.com/img/real-quality.png">
+<meta property="og:url" content="https://axiomlabs.pages.dev/">
+<meta property="og:image" content="https://axiomlabs.pages.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +23,7 @@
 <link rel="stylesheet" href="/src/styles.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"SoftwareApplication","name":"Axiom BIM","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://axiombim.com/","description":"Construction platform for building models: prompt to BIM generation, IFC model checking, IDS validation, clash detection, revision comparison, signed BIM acceptance and digital twin handover.","inLanguage":["en","ru","kk"]},
+{"@type":"SoftwareApplication","name":"Axiom BIM","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://axiomlabs.pages.dev/","description":"Construction platform for building models: prompt to BIM generation, IFC model checking, IDS validation, clash detection, revision comparison, signed BIM acceptance and digital twin handover.","inLanguage":["en","ru","kk"]},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Does Axiom replace Revit or Archicad?","acceptedAnswer":{"@type":"Answer","text":"No. Keep authoring where you author. Axiom generates concept models in IFC and checks whatever your team exports, from any tool."}},
 {"@type":"Question","name":"Is a generated model ready for construction?","acceptedAnswer":{"@type":"Answer","text":"No, and Axiom labels it so. Generated models are concept-stage. Structural design and sign-off stay with licensed engineers."}},
@@ -28,6 +31,7 @@
 {"@type":"Question","name":"Does Axiom work for Gosexpertiza submissions in Kazakhstan?","acceptedAnswer":{"@type":"Answer","text":"Axiom checks models against the customer's information requirements, reports in Kazakh and Russian, and exports IFC and BCF for the state review flow."}}
 ]}]}
 </script>
+<script>try{if(!sessionStorage.getItem('ax_intro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('ld')}catch(e){}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -36,14 +40,16 @@
     <feGaussianBlur in="n" stdDeviation="2" result="b"/>
     <feDisplacementMap in="SourceGraphic" in2="b" scale="22" xChannelSelector="R" yChannelSelector="G"/>
   </filter>
+  <symbol id="axm" viewBox="0 0 64 64"><path d="M32 6 54.5 19 32 32 9.5 19Z" fill="#2E5BFF"/><path d="M9.5 19 32 32v26L9.5 45Z" fill="currentColor"/><path d="M32 32 54.5 19v26L32 58Z" fill="currentColor" opacity=".82"/><path d="m19.5 39.5 8.5 7 16.5-16.5" fill="none" stroke="var(--mark-on, #fff)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
+<div class="loader" aria-hidden="true"><div class="ld-in"><svg class="ld-mark" viewBox="0 0 64 64"><path class="ld-top" d="M32 6 54.5 19 32 32 9.5 19Z" fill="#2E5BFF"/><path class="ld-l" d="M9.5 19 32 32v26L9.5 45Z" fill="#0B0C0F"/><path class="ld-r" d="M32 32 54.5 19v26L32 58Z" fill="#23262F"/><path class="ld-chk" d="m19.5 39.5 8.5 7 16.5-16.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ld-word">ax<span class="idot">ı</span>om</span></div></div>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav-wrap">
   <nav class="nav glass" aria-label="Main">
     <a class="brand" href="#top" aria-label="Axiom BIM home">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 28 9.5v13L16 29.5 4 22.5v-13z" fill="currentColor"/><path d="M16 2.5 28 9.5 16 16.5 4 9.5z" fill="#2E5BFF"/><path d="m9.5 17.8 4.2 3.6 9-9.2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>axiom</span>
+      <svg class="mark" aria-hidden="true"><use href="#axm"/></svg>
+      <span>ax<span class="idot">ı</span>om</span>
     </a>
     <ul class="links">
       <li><a href="#platform">Platform</a></li>
@@ -242,7 +248,7 @@
             <div class="cd-dlg">
               <p class="cd-h">Add custom connector <span class="cd-beta">BETA</span></p>
               <label>Name</label><div class="cd-field"><span class="type t1">Axiom BIM</span></div>
-              <label>Remote MCP server URL</label><div class="cd-field"><span class="type t2">https://mcp.axiombim.com</span></div>
+              <label>Remote MCP server URL</label><div class="cd-field"><span class="type t2">https://mcp.axiom.example</span></div>
               <p class="cd-adv">› Advanced settings</p>
               <div class="cd-act"><span class="cd-btn ghost">Cancel</span><span class="cd-btn pri">Add</span></div>
             </div>
@@ -407,7 +413,18 @@
   <div class="cta-card glass">
     <h2>Send us the model you think is clean.</h2>
     <p>We'll check it against your own rules and show you what we find. Two weeks, one real project, no slide deck.</p>
-    <a class="btn btn-primary" href="mailto:pilot@axiombim.com?subject=Axiom%20pilot">Book a pilot</a>
+    <form class="pilot-form" action="/api/pilot" method="post">
+      <div class="pf-row">
+        <label><span>Work email</span><input name="email" type="email" required maxlength="200" autocomplete="email"></label>
+        <label><span>Your name</span><input name="name" maxlength="120" autocomplete="name"></label>
+      </div>
+      <label><span>Company</span><input name="company" maxlength="160" autocomplete="organization"></label>
+      <label><span>What should we check?</span><textarea name="message" rows="3" maxlength="2000" placeholder="A 12-storey residential model, Revit export, our client's IDS"></textarea></label>
+      <label class="pf-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <button class="btn btn-primary" type="submit">Book a pilot</button>
+      <p class="pf-msg pf-ok" role="status" hidden>Got it. We'll reply within two working days.</p>
+      <p class="pf-msg pf-err" role="alert" hidden>That didn't go through. Check the email address and try again.</p>
+    </form>
   </div>
 </section>
 
@@ -431,9 +448,9 @@
 </main>
 
 <footer class="footer">
-  <a class="brand" href="#top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 28 9.5v13L16 29.5 4 22.5v-13z" fill="currentColor"/><path d="M16 2.5 28 9.5 16 16.5 4 9.5z" fill="#2E5BFF"/><path d="m9.5 17.8 4.2 3.6 9-9.2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>axiom</span></a>
+  <a class="brand" href="#top"><svg class="mark" aria-hidden="true"><use href="#axm"/></svg><span>ax<span class="idot">ı</span>om</span></a>
   <p>The construction platform where every model is proven.</p>
-  <p class="mono">© 2026 Axiom BIM · EN · RU · KK</p>
+  <p class="mono">© 2026 Axiom Labs · EN · RU · KK</p>
 </footer>
 <script type="module" src="/src/main.ts"></script>
 </body>

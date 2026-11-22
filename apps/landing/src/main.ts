@@ -138,11 +138,60 @@ function story() {
   requestAnimationFrame(tick);
 }
 
+// Intro loader: CSS assembles the logo, then it flies into the nav brand and the hero starts.
+const LOADER_MS = 2300;
+function loader(done: () => void) {
+  const root = document.documentElement;
+  const el = $('.loader'), group = $('.ld-in'), brand = $('.nav .brand');
+  const finish = () => { root.classList.remove('ld'); el?.remove(); };
+  if (!root.classList.contains('ld') || !el || !group || !brand) { finish(); done(); return; }
+  try { sessionStorage.setItem('ax_intro', '1'); } catch { /* private mode: replay is fine */ }
+  // Module loaded after the CSS fallback already hid the overlay: skip the flight.
+  if (performance.now() > 4500) { finish(); done(); return; }
+  setTimeout(() => {
+    const a = group.getBoundingClientRect(), b = brand.getBoundingClientRect();
+    animate(group, {
+      x: b.left + b.width / 2 - (a.left + a.width / 2),
+      y: b.top + b.height / 2 - (a.top + a.height / 2),
+      scale: b.width / a.width, duration: 750, ease: 'inOut(4)',
+    }).then(finish);
+    animate(el, { backgroundColor: 'rgba(245,245,247,0)', duration: 600, delay: 150, ease: 'out(2)' });
+    setTimeout(done, 250);
+  }, Math.max(0, LOADER_MS - performance.now()));
+}
+
 if (!reduce) {
   document.documentElement.classList.add('js-anim');
-  intro();
+  loader(intro);
   reveals();
   counters();
 }
 agents(reduce);
 story();
+
+// Pilot form posts to the Pages Function; without JS it still submits and gets a redirect.
+function pilotForm() {
+  const form = $<HTMLFormElement>('.pilot-form');
+  if (!form) return;
+  const ok = form.querySelector<HTMLElement>('.pf-ok')!, err = form.querySelector<HTMLElement>('.pf-err')!;
+  const btn = form.querySelector<HTMLButtonElement>('button')!;
+  const show = (good: boolean) => { ok.hidden = !good; err.hidden = good; };
+  const q = new URLSearchParams(location.search).get('pilot');
+  if (q) show(q === 'ok');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const data = new FormData(form);
+    data.set('lang', document.documentElement.lang);
+    btn.disabled = true;
+    try {
+      const r = await fetch(form.action, { method: 'POST', body: data, headers: { accept: 'application/json' } });
+      show(r.ok);
+      if (r.ok) form.reset();
+    } catch {
+      show(false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+pilotForm();
