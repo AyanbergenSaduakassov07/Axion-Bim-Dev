@@ -49,7 +49,8 @@ Earlier runs on 15 public sample models (2–49 MB) took 0.9–24.5 s per model 
 A [civil-engineer walkthrough](docs/user-test.md) of the web app on the Revit ARC/STR samples found real defects
 *in the models*:
 - Revit wrote wall volumes twice, once in mm³ under a declared m³ unit: off by 10⁹.
-- The architectural and structural models are georeferenced about 290 km apart.
+- The architectural and structural models' IfcSite reference locations are 25.85 km apart. The earlier
+  figure came from the fractional-arcsecond parsing bug fixed in C5.
 
 It also found three bugs *in Axiom*, fixed the same day ([D-49](docs/DECISIONS.md)).
 
@@ -172,6 +173,12 @@ D=demo/real AXIOM_AUTH=off AXIOM_DATA_DIR=$D/data AXIOM_DB_URL=sqlite:///$D/data
 
 To rebuild it, download the public models listed there and run
 `uv run python scripts/real_models_demo.py MODELS_DIR OUT.json` against an empty API.
+
+To see corrected georeference offsets for IFCs imported before C5, upload a new export with a different
+file hash to each affected model. If you only have the original IFCs, upload them to new models in a
+separate project, or rebuild the demo against a fresh database. Wait for the upload jobs to finish,
+then open Coordination for the new deliveries. Axiom has no in-place georeference refresh: a
+byte-identical upload to the same model reuses its stored revision and coordinates.
 
 ### CLI
 

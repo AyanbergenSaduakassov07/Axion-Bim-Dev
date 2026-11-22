@@ -55,3 +55,9 @@
   "4 259".
 
 The models for this walkthrough are kept locally in the gitignored `demo/` folder; see the README's Demo section.
+
+## Correction 2026-11-22
+
+The great-circle distance between the Revit ARC and STR IfcSite reference locations in finding B is
+25.85 km. The original latitude difference and distance came from the fractional-arcsecond parsing bug
+fixed in C5.
