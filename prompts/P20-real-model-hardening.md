@@ -15,3 +15,8 @@ data in [benchmarks/RESULTS-enterprise.md](../benchmarks/RESULTS-enterprise.md).
 | C6 real-corpus regression | `scripts/real_models_demo.py` run as a manual pre-release check with a step and failure summary | 0 failed steps apart from the expected copilot 403 |
 
 Order: C1 and C2 first (P0), then C3 and C5, then C4. C6 runs before every release. Do not commit IFC files.
+
+Status (2026-11-22): C2 merged (`2c51395`), C1a clash-triage backend merged (`e5ddf7d`). C1 is not complete — C1b
+clash web is next, scope frozen in [docs/p20/contract.md](../docs/p20/contract.md) §C1b. C2's owner questions
+Q1–Q3 are open in [docs/p20/c2-corpus.md](../docs/p20/c2-corpus.md). C3/C5 freeze as Codex rows after C1b; C4
+viewer after; C6 before release.

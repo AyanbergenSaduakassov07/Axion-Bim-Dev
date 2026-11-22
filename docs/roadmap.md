@@ -45,4 +45,4 @@ The existing Axion-Bim GitHub repository stays public as the portfolio version. 
 
 ## Execution prompts
 
-P14–P18 are done and P19 has its R6 and R7 first slices; [P20](../prompts/P20-real-model-hardening.md) (real-model hardening) is next. See [prompts/INDEX.md](../prompts/INDEX.md) for status. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.
+P14–P18 are done and P19 has its R6 and R7 first slices; [P20](../prompts/P20-real-model-hardening.md) (real-model hardening) is in progress — first wave merged (C1a clash triage backend, C2 gate calibration), C1b clash web next, C3/C5/C4/C6 queued. See [prompts/INDEX.md](../prompts/INDEX.md) and the [P20 contract](p20/contract.md) for status. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.

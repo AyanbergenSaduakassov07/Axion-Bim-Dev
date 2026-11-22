@@ -82,17 +82,82 @@ Acceptance (Codex runs, lead re-runs):
 - Lead gate (real corpus): Schependomlaan with design-vs-subcontractor pairs excluded and L4 defaults →
   `groups?by=element` total < 2,000.
 
-## C1b — clash triage web (Claude, after C1a merges, `agent/p20-claude-c1-clash-web`)
+## C1b — clash triage web (Claude, `agent/p20-claude-c1-clash-web`, base private main `901be23`)
 
-`apps/web/src/pages/Clash.tsx`, `apps/web/src/api/queries.ts`, i18n en/ru/kk: pair picker, ignore-rule list (defaults
-shown), group-by switch with drill-down, status badge + approve, comparison counts, skipped-shape count with ids.
-Playwright on the fixture project. Frozen separately once C1a's API is merged.
+Frozen 2026-11-22 against the merged C1a API (`src/axiom/api/clash.py`) and the current `ClashPanel`
+(`apps/web/src/pages/Clash.tsx:81-196`). Web-only: C1a already regenerated `openapi.json` / `schema.d.ts`, so no
+backend or `gen:api` run is in scope. If a generated-type field is missing, stop and flag it to the lead rather
+than regenerate.
+
+**Owned paths (disjoint from any live worktree):**
+`apps/web/src/pages/Clash.tsx`, `apps/web/src/api/queries.ts`, `apps/web/src/api/client.ts` (add the missing type
+aliases `ClashGroupPage`, `ClashGroup`, `ClashComparison`, `ClashIdentity`, `ClashStatusIn` next to the existing
+`ClashRun`/`ClashResult`/`ClashResultPage` at `client.ts:37-39`), `apps/web/src/i18n-ru.ts`,
+`apps/web/src/i18n-kk.ts`, `apps/web/e2e/clash.spec.ts`. English strings are the inline `t("…")` keys (no `en`
+file — `i18n.tsx` uses the key as the default), so every new string needs a ru and kk entry.
+
+**Exact existing routes consumed (all merged in C1a):**
+- `POST /projects/{id}/clash-runs` — body already has `model_pairs`, `ignore_rules` (plus `tolerance_m`, `mode`,
+  `clearance_m`). Extend `useRunClash`'s body type (`queries.ts:265-269`).
+- `GET /clash-runs/{id}/results?offset&limit&status&group_by&group` — `useClashResults` (`queries.ts:258-263`)
+  sends only `limit` today; add `status`, `group_by`, `group`.
+- `GET /clash-runs/{id}/groups?by=element|storey|class_pair&offset&limit` — new `useClashGroups`.
+- `GET /clash-runs/{id}/compare?against={run_id}` (default: previous `done` run, same project and mode) — new
+  `useClashCompare`.
+- `PUT /projects/{id}/clash-status` body `{clash_key, status: "approved" | null}` — new `useSetClashStatus`;
+  invalidate `clash-results` and `clash-runs` on success.
+
+**null-vs-empty semantics (must match the backend exactly; empty `model_pairs` is a 422, `5833c45`):**
+- `model_pairs`: **omit / null = every cross-model pair** (today's default). The pair picker builds an explicit
+  `[[model_id, model_id], …]` list of the pairs the user keeps. Never send `[]` — if the user deselects every
+  pair, disable Run. A pair naming a model outside the project, the same model twice, or a model with no revision
+  is a 422 (the picker only offers valid project models, so this is a guard, not a flow).
+- `ignore_rules`: **omit / null = L4 defaults** (`IfcCovering` vs any, `IfcFurnishingElement` vs any). Show the
+  effective rules the run stored (`run.ignore_rules`) as removable chips. **`[]` disables the defaults** — send
+  `[]` only when the user explicitly clears all rules. Adding/removing sends the full current list.
+- `status` on results: filter chips `new | active | approved`; `compare` reports `new | active | resolved`
+  (`resolved` exists only as a run-to-run delta, never as a stored result status).
+
+**Permissions / read-only triage:** follow the established web pattern — **no pre-gating role query.** Read routes
+(runs, results, groups, compare) work for every project member. Write actions (Run clash, approve/clear status)
+attempt the call and surface a 403 through the shared `ErrorState`, which already renders "Your role in this
+project does not allow this." (`ui.tsx:117`). Keep the existing `<ErrorState error={start.error} />` for Run and
+add one for the status mutation. Do not add a permissions hook.
+
+**UI / hooks / locale scope (extend `ClashPanel`, do not rewrite it):**
+1. Pair picker — multi-select of the project's models → pairs; default state = all pairs (sends null).
+2. Ignore-rule list — defaults shown as chips, add a `{a_class, b_class}` rule (`"*"` = any), clear-all sends `[]`.
+3. Group-by switch (`element | storey | class_pair`) with drill-down: selecting a group filters `results` via
+   `group_by` + `group`; show `total_groups`, per-group `count`, `max_depth_m`, and the `statuses` split.
+4. Status badge (`new|active|approved`) per result and an Approve / Clear control calling `PUT clash-status`.
+5. Comparison counts — `new / active / resolved` against the previous run, with the `resolved_items` list.
+6. Skipped-shape count with ids — `run.skipped_count` and the `run.skipped[]` ids (revision_id, global_id,
+   ifc_class, reason), surfaced near the run summary line (`Clash.tsx:177-186`).
+- New hooks in `queries.ts`: `useClashGroups`, `useClashCompare`, `useSetClashStatus`; extend `useClashResults`
+  and `useRunClash`. Reuse the existing `useJob` run-completion effect (`Clash.tsx:95-101`).
+
+**Fixture browser test:** extend `apps/web/e2e/clash.spec.ts` (the two-model `clash-structure.ifc` /
+`clash-mep.ifc` fixture in `apps/web/.e2e`, loaded via `ROOT`). On that project assert: group-by switch renders a
+group with a count, a status badge approves and persists on reload, a second run yields compare counts, and the
+skipped count shows when a curve-only shape is present. The two-model fixture gives one pair, so pair-exclusion is
+only smoke-tested here; multi-model exclusion is the lead's real-corpus check, not the fixture.
+Commands (lead reruns): `npm --prefix apps/web run typecheck && npm --prefix apps/web test &&
+npm --prefix apps/web run build && npx --prefix apps/web playwright test e2e/clash.spec.ts`; i18n parity check
+`npm --prefix apps/web test -- i18n`.
+
+**Real-corpus gate (no new runtime claim here):** after the fixture Playwright is green, the lead drives
+`demo/real/` Schependomlaan in the browser, excludes the design-vs-subcontractor pairs with the picker and keeps
+L4 defaults, and confirms `groups?by=element` renders the already-measured count (C1a lead gate: 188 element
+groups / 3,058 clashes, 6 subcontractor pairs, limit 2,000). C1b claims no new numbers; it renders C1a's.
 
 ## C2 — gate calibration (Claude, `agent/p20-claude-c2-gate`, worktree `../axiom-bim-dev-p20-c2`)
 
 Owned paths: `src/axiom/score/gate.py`, `src/axiom/services/gate.py`, `tests/test_gate*.py`,
 `tests/test_completeness_gate.py`, `apps/web/src/pages/Gate.tsx`, gate reason strings in i18n en/ru/kk,
 `docs/p20/c2-corpus.md`.
+
+> **Merged `2c51395`** (private main). Spec below is the frozen record; three owner questions (Q1–Q3) stay open in
+> [c2-corpus.md](c2-corpus.md) and are independent of C1b. No further C2 code until the owner decides.
 
 - `decide(...)` takes `report_only: set[str]` (identity keys, default empty). Those findings never count as
   `blocking_findings`; they still count in `open_findings` and make the decision at best `accepted_with_comments`.
@@ -117,19 +182,59 @@ private `origin` only.
 
 ## Status
 
+C1 is **not** complete: C1a (backend) is merged, C1b (web) is the next build. C2 is merged; its three owner
+questions are open owner decisions, separate from C1b and not a blocker for it.
+
+Private-main evidence (handoff checkpoint 2026-11-21): first wave on `origin/main`, local `901be23` ==
+`origin/main`. C2 merged `2c51395`, C1a merged `e5ddf7d`, status commit `79a6e8d` pushed to `origin` only (never
+`public`). Checks green on main: pytest 763 passed / 1 skipped / 1 xfailed; ruff clean; web typecheck, unit 33/33,
+build; Playwright 19/19. C1a lead real-corpus gate passed (below). No new runtime numbers are claimed in this
+planning turn.
+
 | Task | Owner | Branch | State |
 |---|---|---|---|
-| C1a | Codex | agent/p20-codex-c1-clash-triage | merged e5ddf7d; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs) |
-| C1b | Claude | agent/p20-claude-c1-clash-web | next |
-| C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
+| C1a | Codex | agent/p20-codex-c1-clash-triage | merged `e5ddf7d`; lead gate Schependomlaan 188 element groups (3,058 clashes, 6 subcontractor pairs excluded, limit 2,000) |
+| C1b | Claude | agent/p20-claude-c1-clash-web | **next** — scope frozen above |
+| C2 | Claude | agent/p20-claude-c2-gate | merged `2c51395`; owner Q1–Q3 open in [c2-corpus.md](c2-corpus.md), separate from C1b |
 
-## Deferred (paused 2026-11-21)
+## Next-up and deferred (updated 2026-11-22)
 
-1. C1b clash web (Claude): freeze its API slice here first, then build.
-2. Owner questions Q1–Q3 in [c2-corpus.md](c2-corpus.md).
-3. Follow-ups (small, Codex-able):
-   - conformance `_assertion` names base64 GlobalId violations `schema:On instance:` (fix changes those keys once);
-   - Quality page MHI badge wording counts report-only criticals;
-   - clash `groups()` loads every row per call (SQL aggregation if slow);
-   - `services/clash.run` resolves pairs outside the job try.
-4. Next contract rows: C3 beam inputs from IFC, C5 georef offsets (Codex); C4 viewer after.
+**Immediate (Claude, lead):** build C1b from the frozen scope above — the only in-flight P20 task. Sequence per
+task: C1b → freeze C3 and C5 rows → assign C3/C5 to Codex → C4 viewer → C6 before release. Integrate serially,
+rerun full backend + web checks, push `origin` only.
+
+1. **C1b clash web (Claude).** Scope frozen above. Ready to build.
+2. **Owner questions Q1–Q3** in [c2-corpus.md](c2-corpus.md) — owner-only, not a C1b blocker. Q1 relax
+   schema-layer (inverse/cardinality) findings at concept/design; Q2 MHI floor at concept (lead: keep); Q3 waived
+   UR1 (lead: keep waivers uniform). No code until the owner decides.
+3. **Prioritized follow-ups** (small; Codex-able unless noted). Ownership / dependency / trigger:
+   - **P1 — conformance `_assertion` GlobalId naming** (`src/axiom/conformance.py`): names base64 GlobalId
+     violations `schema:On instance:`. Codex. Independent. Changes those findings' identity keys **once**, so
+     earlier triage on them goes stale — note it in the commit (like the `For instance:` fix). Do before any wider
+     triage history work depends on those keys.
+   - **P2 — Quality page MHI badge wording** (`apps/web/src/pages/Quality.tsx:149`): "Blocked by critical findings"
+     counts report-only criticals; it describes the MHI, not the gate. Wording only. Claude or Codex. Independent.
+   - **P3 — clash `groups()` / `results(group_by=)` SQL aggregation** (`src/axiom/services/clash.py`): loads every
+     row of the run per call. **Tie to measured need** — only move to SQL aggregation if C1b browser latency on the
+     Schependomlaan corpus shows it; 188 groups / 3,058 rows is small, so this is likely deferred, not done. Codex,
+     gated on a measurement from C1b.
+   - **P4 — `services/clash.run` pair resolution** (`src/axiom/services/clash.py`): `_resolve_pairs` runs outside
+     the job `try`, so a model that loses its revision while queued fails with no stored run. Codex. Independent.
+4. **C3 / C5 (Codex, after C1b).** Freeze a contract row for each before branching, one worktree per task.
+   - **C3 beam inputs from IFC (P1):** derive I, E, A and self-weight from `IfcProfileDef` / `IfcMaterial` when
+     present, source shown; user values still override. Gate (per the phase prompt): known-answer tests on HEA/IPE
+     profiles; **owner** — a qualified engineer reviews the tolerance and axis-offset handling before merge.
+   - **C5 georeference offsets (P1):** offsets in metres and degrees, base/survey points, on the coordination page.
+     Gate: Revit ARC/STR shows the known ~290 km offset.
+5. **C4 viewer (P2, after C3/C5).** Federated multi-model view, clash pair in 3D, section box, long-model fit.
+   Gate: Playwright on Schependomlaan (6 models) and Chesapeake; trackpad navigation kept (done 2026-11-21).
+6. **C6 real-corpus regression.** `scripts/real_models_demo.py` as a manual pre-release check. Gate: 0 failed
+   steps apart from the expected copilot 403. Runs before every release.
+
+**Standing evidence gates (owner-driven; unchanged, carried from INDEX.md / P19 plan — not P20 code):**
+- External-app **BCF import** pilot (P15/P18, D-54): still pending an outside BIM tool importing Axiom BCF.
+- **Revit** open/edit of a generated concept wall (P19 R7): owner acceptance pending.
+- Native **ru / kk** review (P18/P19): machine translations in `i18n-ru.ts` / `i18n-kk.ts` await a native reviewer.
+- Outside **pilot** user and independent IFCs (R1): still open.
+- **R6 engineer benchmark** (P19): a qualified engineer reviews the bounded beam check and tolerances.
+- **R8** digital twin: not started — needs a sponsor and data rights (see `docs/p19/plan.md`, grep `R8`).
