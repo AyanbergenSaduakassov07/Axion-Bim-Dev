@@ -110,14 +110,17 @@ def run(
     started = time.perf_counter()
     coordination = project_coordination(engine, project_id)
     latest = {m["model_id"]: m["revision_id"] for m in coordination["models"] if m["revision_id"]}
-    pairs = _resolve_pairs(latest, model_pairs)
+    rules = list(DEFAULT_IGNORE_RULES) if ignore_rules is None else ignore_rules
+    status, reason, results, ignored, skipped = "done", None, [], 0, []
+    try:
+        pairs = _resolve_pairs(latest, model_pairs)
+    except ValueError as exc:
+        pairs, reason = [], str(exc)
     revision_ids = (
         latest if model_pairs is None else {m: latest[m] for m in sorted({m for p in pairs for m in p})}
     )
-    rules = list(DEFAULT_IGNORE_RULES) if ignore_rules is None else ignore_rules
-    status, reason, results, ignored, skipped = "done", None, [], 0, []
-    if model_pairs is None and len(latest) < 2:
-        status, reason = "not_evaluated", "needs the latest revision of at least two models"
+    if not pairs:
+        status, reason = "not_evaluated", reason or "needs the latest revision of at least two models"
     elif _georef_mismatch(coordination, pairs, model_pairs is None):
         status, reason = "not_evaluated", "the models' georeferencing differs"
     else:

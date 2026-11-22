@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 from axiom.api import create_app
 from axiom.config import Settings
+from axiom.jobs.runner import Runner
 from axiom.repo import tables
 from axiom.repo.db import alembic_config, get_engine, migrate
 from axiom.report.bcf import NAMESPACE
@@ -614,3 +615,28 @@ def test_empty_model_pairs_is_rejected_not_stored_as_an_empty_run(setup) -> None
     project = setup[2]
     with _triage_client(setup) as client:
         assert client.post(f"{V1}/projects/{project}/clash-runs", json={"model_pairs": []}).status_code == 422
+
+
+def test_queued_clash_stores_not_evaluated_when_selected_model_loses_revision(setup) -> None:
+    engine, _, project, _, (_, mep_revision), mep, tmp_path = setup
+    structure = projects.ensure_model(engine, "Tower", "Structure")
+    url = f"{V1}/projects/{project}/clash-runs"
+    body = {"model_pairs": [[structure, mep]]}
+
+    with _triage_client(setup) as client:
+        accepted = client.post(url, json=body)
+        assert accepted.status_code == 202
+        with engine.begin() as conn:
+            conn.execute(tables.revisions.delete().where(tables.revisions.c.id == mep_revision))
+        assert client.post(url, json=body).status_code == 422
+
+        assert Runner(engine, Settings(data_dir=tmp_path, db_url=str(engine.url))).run_once()
+
+        job_id = accepted.json()["job_id"]
+        job = client.get(f"{V1}/jobs/{job_id}").json()
+        assert job["status"] == "done", job
+        run_id = job["result"]["clash_run_id"]
+        run = client.get(f"{V1}/clash-runs/{run_id}").json()
+        assert run["status"] == "not_evaluated"
+        assert run["reason"] == "each pair must name two distinct project models with revisions"
+        assert (run["revision_ids"], run["model_pairs"], run["result_count"]) == ([], [], 0)

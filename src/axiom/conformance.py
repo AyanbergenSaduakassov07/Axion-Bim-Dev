@@ -195,8 +195,11 @@ def _assertion(s: Mapping) -> dict:
     rule = _RULE.search(message)
     instance = _INSTANCE.search(message)  # fallback only: keeps existing identity keys stable
     fallback = instance.group(1) if instance else (message.splitlines() or [""])[0]
+    rule_name = rule.group(1) if rule else str(s.get("attribute") or fallback)
+    if message.startswith("On instance:\n") and "\nIfcGloballyUniqueId base64 validation:\n" in message:
+        rule_name = "GlobalId"
     return {
-        "rule": rule.group(1) if rule else str(s.get("attribute") or fallback),
+        "rule": rule_name,
         "layer": _layer(s, message),
         "step_id": inst.id() if is_inst else None,
         "global_id": gid if isinstance(gid, str) else None,  # a broken file can hold any value here

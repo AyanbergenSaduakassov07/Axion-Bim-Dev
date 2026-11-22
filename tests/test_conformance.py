@@ -1,9 +1,10 @@
 """Bounded local IFC validation (P15 Task 4): known answers for each adapter outcome."""
 
 import ifcopenshell
+import ifcopenshell.validate
 import pytest
 
-from axiom.conformance import EXPRESS_LAYER, SCHEMA_LAYER, validate_file
+from axiom.conformance import EXPRESS_LAYER, SCHEMA_LAYER, _assertion, validate_file
 
 TIMEOUT = 120.0
 
@@ -93,10 +94,26 @@ def test_error_text_carries_no_machine_path_into_the_hashed_manifest(tmp_path):
 
 def test_header_violation_is_named_by_its_entity_not_by_the_for_instance_line():
     """simplebim-edited V&L export: FILE_NAME with an empty author list (real Schependomlaan file)."""
-    from axiom.conformance import _assertion  # noqa: PLC0415
-
     message = (
         "For instance:\n    FILE_NAME('V_L.ifc','2015-03-02T15:09:57',(),(),'EDM','Exporter',$)\n      ^^"
     )
     assert _assertion({"message": message})["rule"] == "FILE_NAME"
     assert _assertion({"message": "For instance:\n    #12=IfcWall('x',$)"})["rule"] == "IfcWall"
+
+
+def test_invalid_base64_globalid_violation_is_named_by_attribute() -> None:
+    model = ifcopenshell.file(schema="IFC4")
+    wall = model.create_entity("IfcWall", GlobalId="not-base64")
+    logger = ifcopenshell.validate.json_logger()
+
+    ifcopenshell.validate.validate(model, logger, express_rules=True)
+
+    [statement] = logger.statements
+    assert statement["message"].startswith("On instance:\n")
+    assert "\nIfcGloballyUniqueId base64 validation:\n" in statement["message"]
+    assertion = _assertion(statement)
+    assert (assertion["rule"], assertion["layer"], assertion["global_id"]) == (
+        "GlobalId",
+        SCHEMA_LAYER,
+        wall.GlobalId,
+    )
