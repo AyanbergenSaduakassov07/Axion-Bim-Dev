@@ -185,6 +185,21 @@ def test_material_modulus_uses_project_pressure_unit_when_property_has_no_unit()
     assert derive_beam_inputs(model, beam)["e_pa"].value == pytest.approx(200e9)
 
 
+def test_material_values_without_a_unit_stay_missing() -> None:
+    model, beam = _beam_model()
+    material = get_material(beam)
+    _material_properties(model, material)
+    for pset in material.HasProperties:
+        for prop in pset.Properties:
+            prop.Unit = None
+
+    derived = derive_beam_inputs(model, beam)
+
+    assert "a_m2" in derived
+    assert "e_pa" not in derived
+    assert "self_weight" not in derived
+
+
 def test_missing_profile_dimension_stays_missing() -> None:
     model, beam = _beam_model()
     _swept_solid(beam).SweptArea = model.create_entity(
@@ -196,6 +211,9 @@ def test_missing_profile_dimension_stays_missing() -> None:
 
 def test_ifc2x3_extended_material_pset_supplies_modulus() -> None:
     model = ifcopenshell.file(schema="IFC2X3")
+    project = model.create_entity("IfcProject")
+    pascal = model.create_entity("IfcSIUnit", UnitType="PRESSUREUNIT", Name="PASCAL")
+    project.UnitsInContext = model.create_entity("IfcUnitAssignment", Units=[pascal])
     beam = model.create_entity("IfcBeam")
     material = model.create_entity("IfcMaterial", Name="Fixture steel")
     model.create_entity("IfcRelAssociatesMaterial", RelatedObjects=[beam], RelatingMaterial=material)

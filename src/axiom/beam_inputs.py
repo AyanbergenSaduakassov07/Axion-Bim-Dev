@@ -169,13 +169,13 @@ def _material_value(model: file, material: entity_instance, pset_name: str, name
     else:
         declared = prop.Unit or _project_unit(model, "MASSDENSITYUNIT")
         dimensions = _MASS_DENSITY
-    if declared is not None:
-        if tuple(unit.get_unit_dimensions(declared)) != dimensions:
-            return None
-        try:
-            value *= _si_scale(declared)
-        except (OverflowError, ZeroDivisionError):
-            return None
+    if declared is None or tuple(unit.get_unit_dimensions(declared)) != dimensions:
+        # Without a property or project unit the magnitude is ambiguous; leave it missing.
+        return None
+    try:
+        value *= _si_scale(declared)
+    except (OverflowError, ZeroDivisionError):
+        return None
     if _positive(value):
         return IfcValue(value, f"IfcMaterial #{material.id()} · {pset_name}.{name}")
     return None
