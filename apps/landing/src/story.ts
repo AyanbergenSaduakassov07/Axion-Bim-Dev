@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-// Procedural office block for the scroll story. p in [0,1] drives everything.
+// Procedural office block for the hero. p in [0,1] drives the build; spin adds idle orbit.
 const W = 24, D = 14, STOREYS = 4, H = 3.4;
-const FLAGGED = 14, STAY_RED = 5;
+const FLAGGED = 14, STAY_RED = 0;
 const MHI_FROM = 81.1, MHI_TO = 96.9;
 
 type El = { mesh: THREE.Mesh; t: number; flag: number }; // flag: -1 none, else order index
@@ -17,9 +17,9 @@ function box(w: number, h: number, d: number): THREE.BufferGeometry {
 }
 
 function buildModel(scene: THREE.Scene) {
-  const solid = new THREE.MeshStandardMaterial({ color: 0xe9ebf2, roughness: .65, metalness: .05 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x8aa4ff, roughness: .1, transparent: true, opacity: .28 });
-  const edgeMat = new THREE.LineBasicMaterial({ color: 0x8aa4ff, transparent: true, opacity: .35 });
+  const solid = new THREE.MeshStandardMaterial({ color: 0xD9D6CE, roughness: .8, metalness: .05 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x7C8A84, roughness: .1, transparent: true, opacity: .22 });
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x0F1110, transparent: true, opacity: .35 });
   const els: El[] = [];
   const solids: El[] = [];
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, t: number, rotY = 0) => {
@@ -71,7 +71,7 @@ function footprint(scene: THREE.Scene) {
   }
   pts.push(pts[0].clone());
   const geo = new THREE.BufferGeometry().setFromPoints(pts);
-  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x2e5bff }));
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xFF5B1F }));
   scene.add(line);
   return { geo, n: pts.length };
 }
@@ -83,20 +83,20 @@ export function mountStory(canvas: HTMLCanvasElement, onState: (s: StoryState) =
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0b0c0f, 120, 240);
+  scene.fog = new THREE.Fog(0x0F1110, 120, 240);
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 400);
-  scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x0b0c0f, 1.6));
+  scene.add(new THREE.HemisphereLight(0xF2EEE6, 0x0F1110, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.8);
   sun.position.set(25, 40, 18);
   scene.add(sun);
-  const grid = new THREE.GridHelper(120, 60, 0x2e5bff, 0x1c1f27);
+  const grid = new THREE.GridHelper(120, 60, 0x3A3E3A, 0x1F2220);
   (grid.material as THREE.Material).transparent = true;
   (grid.material as THREE.Material).opacity = .6;
   scene.add(grid);
 
   const { els, solid } = buildModel(scene);
-  const flagMat = new THREE.MeshStandardMaterial({ color: 0xff4d3d, emissive: 0xff4d3d, emissiveIntensity: .45, roughness: .5 });
-  const okMat = new THREE.MeshStandardMaterial({ color: 0x2bd9a0, emissive: 0x2bd9a0, emissiveIntensity: .35, roughness: .5 });
+  const flagMat = new THREE.MeshStandardMaterial({ color: 0xFF5B1F, emissive: 0xFF5B1F, emissiveIntensity: .45, roughness: .5 });
+  const okMat = new THREE.MeshStandardMaterial({ color: 0x9BD15A, emissive: 0x9BD15A, emissiveIntensity: .12, roughness: .5 });
   const fp = footprint(scene);
 
   const narrow = () => innerWidth < 640;
@@ -105,14 +105,16 @@ export function mountStory(canvas: HTMLCanvasElement, onState: (s: StoryState) =
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // shift the model off the text column: right on desktop, up on phones
-    camera.setViewOffset(w, h, narrow() ? 0 : -w * .17, narrow() ? h * .2 : 0, w, h);
+    camera.setViewOffset(w, h, narrow() ? 0 : -w * .26, narrow() ? h * .3 : h * .04, w, h);
     camera.updateProjectionMatrix();
   };
   let last = -1, lastP = -1;
-  new ResizeObserver(() => { resize(); if (lastP >= 0) render(lastP); }).observe(canvas);
+  new ResizeObserver(() => { resize(); if (lastP >= 0) render(lastP, lastSpin); }).observe(canvas);
   resize();
 
-  function render(p: number) {
+  let lastSpin = 0;
+  function render(p: number, spin = 0) {
+    lastSpin = spin;
     lastP = p;
     fp.geo.setDrawRange(0, Math.ceil(fp.n * smooth(p / .16)));
     let findings = 0, shown = 0;
@@ -129,8 +131,8 @@ export function mountStory(canvas: HTMLCanvasElement, onState: (s: StoryState) =
     }
     const mhi = p < .42 ? null : MHI_FROM + (MHI_TO - MHI_FROM) * smooth((p - .62) / .16);
     // camera: orbit + dolly; pull out for the certificate
-    const ang = -0.9 + p * 1.5;
-    const r = (narrow() ? 135 : 58) + 22 * smooth((p - .8) / .2);
+    const ang = -0.9 + p * 1.5 + spin;
+    const r = (narrow() ? 165 : 84) + 22 * smooth((p - .8) / .2);
     const y = 18 + 14 * smooth((p - .8) / .2) + 6 * (1 - smooth(p / .3));
     camera.position.set(Math.sin(ang) * r, y, Math.cos(ang) * r);
     camera.lookAt(0, 5.5, 0);
