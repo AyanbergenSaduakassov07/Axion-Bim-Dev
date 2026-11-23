@@ -19,7 +19,8 @@ const occ = (f: number, h: number) => Math.exp(-(((h - 13) / 3.6) ** 2)) * (.55 
 const norm = (m: Mode, f: number, h: number, j = 0) => m === 'temp' ? (temp(f, h, j) - 18) / 8 : m === 'occ' ? occ(f, h) : ISSUES[f] ? 1 : 0;
 // 22 char IFC-style GlobalId from the floor index, stable across renders.
 const GID = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
-const gid = (f: number) => Array.from({ length: 22 }, (_, i) => GID[(f * 2654435761 + i * 40503 * (f + 7)) % 64]).join('');
+const mix = (n: number) => { n = Math.imul(n ^ (n >>> 16), 0x45D9F3B); n = Math.imul(n ^ (n >>> 16), 0x45D9F3B); return (n ^ (n >>> 16)) >>> 0; };
+const gid = (f: number) => Array.from({ length: 22 }, (_, i) => GID[mix(f * 977 + i * 7919 + 1) % 64]).join('');
 
 if (import.meta.env?.DEV) {
   console.assert(ramp([0x000000, 0xFFFFFF], .5) === 0x808080, 'ramp midpoint');
