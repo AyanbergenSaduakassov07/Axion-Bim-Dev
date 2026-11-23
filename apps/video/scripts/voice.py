@@ -26,21 +26,19 @@ PAD = int(0.06 * RATE)  # keep a little air around each line
 MERGE = 12  # dips under 240 ms are breaths inside a phrase, not pauses
 
 # Written as a director's note, not a tag list: the model follows a scene better than adjectives.
-DIRECTION = """Perform the lines below as one English voice-over for Axiom, a short film following a drawing
-through a real engineering workflow.  Talk to one colleague. Sound warm, present, and genuinely
-pleased to explain what happens. Keep the diction clear and the cadence human.
+DIRECTION = """Read this like an engineer showing a colleague a project at their desk. Warm, attentive, male
+conversational delivery, close to the microphone. Speak in short, connected thoughts. Give the
+useful word in each thought a little emphasis and let the other words carry through naturally.
 
-Give each thought a distinct pitch contour. Start with light curiosity and a little lift on
-“drawing.” In the audit, land each finding cleanly and let “two hundred and ninety kilometres”
-register with a brief, restrained note of surprise. When the agent starts building, pick up the
-energy with a smile in the voice. Slow very slightly on “signed record” and “verify.” Open up
-again on “digital twin.” Finish with a warm, confident lift on “Your agent builds it” and a
-grounded, memorable landing on “Axiom proves it.” Let the pitch and timing vary naturally within
-sentences. Keep the positive energy conversational and specific.
+The first line is a quick, curious invitation. Let the size of the coordinate error surprise you.
+Pick up the pace a little when the agent starts building, then slow on the words “signed record”
+and “verify.” Give the final two sentences a real pause between them. The finish should sound like
+a colleague pleased to have shown something that works.
 
-Read only the quoted lines, in order, exactly as written, at around 165–175 words per minute
-between lines. Leave a clear two-second pause between quotes. Say CAD as “cad,” IFC as the letters
-I-F-C, and Axiom as “AK-see-um.”
+Read only the quoted script, exactly and in order. Aim for about 170 words a minute, leaving a
+clear beat between each quote and keeping the shorter lines compact. Leave natural breaths where
+they belong. Say CAD as “cad,” IFC as three letters, Codex as “KOH-deks,” and Kazakhstan as “kaz-
+uhk-STAHN.”
 
 """
 
@@ -146,7 +144,7 @@ def finish_take(pcm: bytes, lines_path: Path, out: Path) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    voice = next((a for a in sys.argv[1:] if not a.startswith("-")), "Aoede")
+    voice = next((a for a in sys.argv[1:] if not a.startswith("-")), "Sadaltager")
     lines_path = ROOT / "src/vo.json"
     out = ROOT / "public/vo" / voice
     if "--resplit" in sys.argv:  # re-cut the saved take without spending TTS quota

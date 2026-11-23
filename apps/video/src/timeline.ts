@@ -2,7 +2,7 @@ import timelines from "./timeline.json";
 import narration from "./vo.json";
 
 export const FPS = 30;
-export const VOICE = "Aoede";
+export const VOICE = "Sadaltager";
 export const FINDING_TIMES = [0.62, 2.05, 3.56, 6.08] as const;
 export const TOOL_TIMES = [2.98, 4.65, 6.15] as const;
 export const KEY_TIMES = [0.57, 0.71, 0.92, 1.03, 1.21, 1.49, 1.76, 1.9, 2.11, 2.27] as const;
