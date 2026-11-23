@@ -24,7 +24,11 @@ function Shot({ scene, duration, wipe, previous }: {
   const progress = wipe ? Math.min(1, (frame + 1) / 11) : 1;
   return (
     <>
-      {Prior && previous && progress < 1 && <Freeze frame={sceneFrames[previous] - 1}><Prior /></Freeze>}
+      {Prior && previous && progress < 1 && (
+        <AbsoluteFill style={{ isolation: "isolate" }}>
+          <Freeze frame={sceneFrames[previous] - 1}><Prior /></Freeze>
+        </AbsoluteFill>
+      )}
       <AbsoluteFill style={{ clipPath: progress < 1 ? `inset(0 ${(1 - progress) * 100}% 0 0)` : undefined }}>
         <Freeze frame={source}><Scene /></Freeze>
       </AbsoluteFill>
