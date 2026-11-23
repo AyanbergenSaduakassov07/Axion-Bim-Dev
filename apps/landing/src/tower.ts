@@ -7,6 +7,7 @@ const TOP = FLOORS * H;
 
 export type Look = 'solid' | 'xray';
 export type View = { dist: number; shiftX: number; shiftY: number; fov?: number };
+export type Layer = 'glass' | 'frame' | 'core' | 'site';
 
 const squircle = (t: number, s: number): [number, number] => {
   const c = Math.cos(t), n = Math.sin(t);
@@ -119,6 +120,8 @@ export function mountTower(canvas: HTMLCanvasElement, look: Look, view: () => Vi
   resize();
 
   const tmp = new THREE.Vector3(), centre = new THREE.Vector3(), col = new THREE.Color();
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const layers: Record<Layer, THREE.Object3D[]> = { glass: [glass], frame: [lines, slabs], core: [core], site: [grid, plot] };
   let floors = FLOORS;
   const api = {
     setFloors(n: number) {
@@ -131,9 +134,16 @@ export function mountTower(canvas: HTMLCanvasElement, look: Look, view: () => Vi
     },
     tint(i: number, hex: number | null) { glass.setColorAt(i, hex === null ? base : col.setHex(hex)); glass.instanceColor!.needsUpdate = true; },
     scan(y01: number | null) { scanRing.visible = y01 !== null; if (y01 !== null) scanRing.position.y = y01 * TOP; },
-    render(angle: number, lift = 0) {
-      const v = view();
-      camera.position.set(Math.sin(angle) * v.dist, TOP * .42 + 40 + lift, Math.cos(angle) * v.dist);
+    show(layer: Layer, on: boolean) { layers[layer].forEach(o => { o.visible = on; }); },
+    // Floor index under a css px point, or -1. Raycasts ignore visibility, so picking works with glazing off.
+    pick(x: number, y: number) {
+      ndc.set(x / canvas.clientWidth * 2 - 1, 1 - y / canvas.clientHeight * 2);
+      ray.setFromCamera(ndc, camera);
+      return ray.intersectObject(glass)[0]?.instanceId ?? -1;
+    },
+    render(angle: number, lift = 0, zoom = 1) {
+      const v = view(), d = v.dist * zoom;
+      camera.position.set(Math.sin(angle) * d, TOP * .42 + 40 + lift, Math.cos(angle) * d);
       camera.lookAt(0, TOP * .46, 0);
       renderer.render(scene, camera);
     },

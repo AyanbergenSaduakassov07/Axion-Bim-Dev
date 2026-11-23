@@ -28,16 +28,16 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="axm" viewBox="0 0 64 64"><path d="M32 6 54.5 19 32 32 9.5 19Z" fill="#FF5B1F"/><path d="M9.5 19 32 32v26L9.5 45Z" fill="currentColor"/><path d="M32 32 54.5 19v26L32 58Z" fill="currentColor" opacity=".72"/><path d="m19.5 39.5 8.5 7 16.5-16.5" fill="none" stroke="var(--mark-on, #0F1110)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="axm" viewBox="0 0 64 64"><path d="M26 8 L38 2 L60 54 L48 60 Z" fill="#FF5B1F"/><path d="M4 60 L26 8 L48 60 Z M17 60 L26 39 L35 60 Z" fill="currentColor" fill-rule="evenodd"/></symbol>
 </svg>
-<div class="loader" aria-hidden="true"><div class="ld-in"><svg class="ld-mark" viewBox="0 0 64 64"><path class="ld-top" d="M32 6 54.5 19 32 32 9.5 19Z" fill="#FF5B1F"/><path class="ld-l" d="M9.5 19 32 32v26L9.5 45Z" fill="#ECEAE4"/><path class="ld-r" d="M32 32 54.5 19v26L32 58Z" fill="#A9A7A0"/><path class="ld-chk" d="m19.5 39.5 8.5 7 16.5-16.5" fill="none" stroke="#0F1110" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ld-word">ax<span class="idot">ı</span>om</span></div></div>
+<div class="loader" aria-hidden="true"><div class="ld-in"><svg class="ld-mark" viewBox="0 0 64 64"><path class="ld-l" d="M4 60 L26 8 L48 60 Z M17 60 L26 39 L35 60 Z" fill="#ECEAE4" fill-rule="evenodd"/><path class="ld-top" d="M26 8 L38 2 L60 54 L48 60 Z" fill="#FF5B1F"/></svg><span class="ld-word wm">axiom<small>Labs</small></span></div></div>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav-wrap">
   <nav class="nav" aria-label="Main">
-    <a class="brand" href="#top" aria-label="Axiom BIM home">
+    <a class="brand" href="#top" aria-label="Axiom Labs home">
       <svg class="mark" aria-hidden="true"><use href="#axm"/></svg>
-      <span>ax<span class="idot">ı</span>om</span>
+      <span class="wm">axiom<small>Labs</small></span>
     </a>
     <ul class="links">
       <li><a href="#agents">Agents</a></li>
@@ -62,7 +62,6 @@
 <main id="main">
 <section class="hero dark" id="top">
   <canvas class="hero-3d" aria-hidden="true"></canvas>
-  <div class="sheet" aria-hidden="true"><i>A</i><i>B</i><i>C</i><i>D</i><i>E</i><i>F</i></div>
   <div class="hero-copy">
     <p class="tag fade">MCP · IFC4 · IDS 1.0 · BCF 3.0</p>
     <h1><span>Your agent builds it.</span> <span class="dim">Axiom proves it.</span></h1>
@@ -72,12 +71,35 @@
       <a class="btn btn-line" href="#agents">See it build <span aria-hidden="true">↓</span></a>
     </div>
   </div>
-  <dl class="hud fade" aria-label="Live model status">
-    <div><dt>Elements</dt><dd class="h-el">0</dd></div>
-    <div><dt>Findings</dt><dd class="h-find">0</dd></div>
-    <div><dt>Health</dt><dd class="h-mhi">81.1</dd></div>
-    <div><dt>Status</dt><dd class="h-st" data-steps="Generating|Checking|Fixing|Signed">Generating</dd></div>
-  </dl>
+  <ol class="lvls" aria-hidden="true">
+    <li data-y="105"><b>+105.00</b><span>Crown</span></li>
+    <li data-y="97"><b>+97.00</b><span>Observation deck</span></li>
+    <li data-y="83"><b>+83.00</b><span>Sphere ring beam</span></li>
+    <li data-y="64"><b>+64.00</b><span>Lift core</span></li>
+  </ol>
+  <aside class="hud fade" aria-label="Live model status">
+    <header class="hud-h"><span>Baiterek, Astana</span><span>IFC4 · LOD 400</span></header>
+    <div class="hud-cmd"><span class="h-cmd" data-steps="Levels and grids|Bored piles|Pile cap|Concrete core|Trunk columns|Ring beams|Deck and ring beam|Sphere frame|Curtain glazing|Podium and plaza|IDS check|Auto fix|Signed">Levels and grids</span><b class="h-pct">0%</b></div>
+    <dl class="hud-live">
+      <div><dt>Elements</dt><dd class="h-el">0</dd></div>
+      <div><dt>Findings</dt><dd class="h-find">0</dd></div>
+      <div><dt>Health</dt><dd class="h-mhi">81.1</dd></div>
+      <div><dt>Status</dt><dd class="h-st" data-steps="Generating|Checking|Fixing|Signed">Generating</dd></div>
+    </dl>
+    <dl class="spec">
+      <div><dt>Height</dt><dd>105.0 m</dd></div>
+      <div><dt>Sphere diameter</dt><dd>22.0 m</dd></div>
+      <div><dt>Deck level</dt><dd>+97.0 m</dd></div>
+      <div><dt>Steel</dt><dd>1 000 t</dd></div>
+      <div><dt>Wind pressure</dt><dd>0.38 kPa</dd></div>
+      <div><dt>Snow load</dt><dd>1.5 kPa</dd></div>
+      <div><dt>Top drift</dt><dd class="h-drift">H/480</dd></div>
+      <div><dt>Max utilisation</dt><dd class="h-ut">0.00</dd></div>
+      <div><dt>IDS rules</dt><dd>214</dd></div>
+      <div><dt>BCF topics</dt><dd class="h-bcf">0</dd></div>
+    </dl>
+    <div class="util" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </aside>
 </section>
 
 <div class="marquee dark" aria-label="Works with">
@@ -244,16 +266,27 @@
       <li data-floor="9" data-t="2.5" class="warn" data-type="IfcWall · core" data-gid="1hOSvn6df7F8_7GcBWlRrM" data-since="Rev 4 · moved 40 mm in rev 7"><b>Core wall · L9</b><span>Work order #118</span></li>
       <li data-floor="2" data-t="4.3" data-type="IfcUnitaryEquipment" data-gid="3cUkl32yn9qRSPvBJVyWYp" data-since="Rev 1 · 23 revisions"><b>AHU-03 · L2</b><span>Running · 62%</span></li>
     </ul>
-    <aside class="insp" aria-hidden="true">
+    <aside class="insp" aria-live="polite" data-lvl="L" data-occ="occupied" data-open="open findings" data-clear="No open findings">
       <p class="insp-h">Selected element</p>
       <dl>
         <div><dt>Type</dt><dd data-k="type">IfcSlab</dd></div>
         <div><dt>GlobalId</dt><dd data-k="gid">2O2Fr$t4X7Zf8NOew3FLOH</dd></div>
         <div><dt>Tracked since</dt><dd data-k="since">Rev 1 · 23 revisions</dd></div>
         <div><dt>Live</dt><dd data-k="val">21.4 °C</dd></div>
+        <div class="sp"><dt>24 h</dt><dd><svg class="spark" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><polyline/><circle r="2.5"/></svg></dd></div>
       </dl>
     </aside>
-    <figcaption class="twin-cap"><span>36 storeys · 4,212 elements</span><span>Live</span></figcaption>
+    <aside class="ctrl" aria-label="Twin controls">
+      <p class="insp-h">Data layer</p>
+      <div class="seg" role="radiogroup"><button type="button" role="radio" aria-checked="true" data-mode="temp" data-lo="18 °C" data-hi="26 °C">Temperature</button><button type="button" role="radio" aria-checked="false" data-mode="occ" data-lo="0%" data-hi="100%">Occupancy</button><button type="button" role="radio" aria-checked="false" data-mode="iss" data-lo="Clear" data-hi="Open">Issues</button></div>
+      <div class="legend"><i></i><span data-k="lo">18 °C</span><span data-k="hi">26 °C</span></div>
+      <label class="rng"><span>Section cut</span><output data-k="cut">L36</output><input type="range" min="1" max="36" value="36" data-k="cut"></label>
+      <label class="rng"><span>Time of day</span><output data-k="time">14:00</output><input type="range" min="0" max="23" value="14" data-k="time"></label>
+      <p class="insp-h">Layers</p>
+      <div class="tgl"><label><input type="checkbox" data-l="glass" checked><span>Glazing</span></label><label><input type="checkbox" data-l="frame" checked><span>Frame</span></label><label><input type="checkbox" data-l="core" checked><span>Core</span></label><label><input type="checkbox" data-l="site" checked><span>Site</span></label></div>
+      <button class="spin" type="button" aria-pressed="true">Auto orbit</button>
+    </aside>
+    <figcaption class="twin-cap"><span>36 storeys · 4,212 elements</span><span class="hint">Drag to orbit · Click a floor</span><span>Live</span></figcaption>
   </figure>
   <ul class="facts">
     <li data-reveal><b>Versioned</b>Every revision hashed and diffable.</li>
@@ -305,7 +338,7 @@
 
 <footer class="footer dark">
   <div class="tb">
-    <a class="brand tb-logo" href="#top"><svg class="mark" aria-hidden="true"><use href="#axm"/></svg><span>ax<span class="idot">ı</span>om</span></a>
+    <a class="brand tb-logo" href="#top"><svg class="mark" aria-hidden="true"><use href="#axm"/></svg><span class="wm">axiom<small>Labs</small></span></a>
     <div><span>Project</span>Axiom BIM</div>
     <div><span>Sheet</span>A-001</div>
     <div><span>Drawn</span>Axiom Labs · Astana</div>
