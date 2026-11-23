@@ -42,6 +42,8 @@
     <ul class="links">
       <li><a href="#agents">Agents</a></li>
       <li><a href="#drawings">Drawings</a></li>
+      <li><a href="#engine">How it works</a></li>
+      <li><a href="#proof">Proof</a></li>
       <li><a href="#twin">Twin</a></li>
     </ul>
     <span class="langs" aria-label="Language"><a href="/" hreflang="en" lang="en" data-l="en">EN</a><a href="/ru/" hreflang="ru" lang="ru" data-l="ru">RU</a><a href="/kk/" hreflang="kk" lang="kk" data-l="kk">KK</a></span>
@@ -52,6 +54,8 @@
 <nav class="rail" aria-label="Sections">
   <a href="#agents" data-sec="agents"><i></i><span>01 Build</span></a>
   <a href="#drawings" data-sec="drawings"><i></i><span>02 Audit</span></a>
+  <a href="#engine" data-sec="engine"><i></i><span>Engine</span></a>
+  <a href="#proof" data-sec="proof"><i></i><span>Proof</span></a>
   <a href="#twin" data-sec="twin"><i></i><span>03 Twin</span></a>
 </nav>
 
@@ -87,24 +91,45 @@
   <div class="head">
     <p class="tag" data-reveal><b>01</b> Agentic building <span class="pill">Early access</span></p>
     <h2 data-reveal>Build from the chat.</h2>
-    <p class="sub" data-reveal>Axiom plugs into your coding agent over MCP. It generates, checks, fixes and signs the model through the same validator your team uses.</p>
+    <p class="sub" data-reveal>Shown here in Claude Code. Axiom is an MCP server, so Codex, Cursor and any MCP client get the same tools: generate, check, fix and sign, through the validator your team already trusts.</p>
   </div>
   <div class="agent-stage">
-    <div class="term" role="img" aria-label="An agent builds, checks and signs a school model with Axiom tools">
-      <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>agent · ~/projects/school</span></div>
-      <ol class="log" aria-hidden="true">
-        <li class="you"><span class="pr">›</span> Build a 6-storey school for 600 pupils on this plot. Kazakh rules. Check it. <span class="att">site_plan.dwg</span></li>
-        <li class="tool"><code>axiom.convert_cad</code><em>plot 82 × 46 m</em></li>
-        <li class="tool"><code>axiom.generate_model</code><em>1,284 elements</em></li>
-        <li class="tool bad"><code>axiom.check_ids</code><em>9 findings</em></li>
-        <li class="tool"><code>axiom.fix</code><em>9 resolved, 0 new</em></li>
-        <li class="tool"><code>axiom.compare</code><em>health 84.0 → 97.2</em></li>
-        <li class="tool ok"><code>axiom.certify</code><em>signed · sha256 4c1e…07b2</em></li>
-        <li class="reply">Done. Checked against KZ ITZ v2 and signed at revision 2.</li>
-      </ol>
+    <div class="cc" role="img" aria-label="Claude Code builds, checks, fixes and signs a 36 storey tower with Axiom tools">
+      <div class="cc-bar" aria-hidden="true"><i></i><i></i><i></i><span>claude · ~/projects/tower</span></div>
+      <div class="cc-body" aria-hidden="true">
+        <div class="cc-welcome"><p><b>✻</b> Welcome to <strong>Claude Code</strong>!</p><p class="mu">/help for help, /status for your current setup</p><p class="mu">cwd: ~/projects/tower</p></div>
+        <ol class="cc-log">
+          <li class="cc-you"><span class="cc-pr">&gt;</span> <span class="cc-typed">Build a 36 storey office tower on this plot. Kazakh rules. Check it and sign it.</span> <u>@site_plan.dwg</u></li>
+          <li class="cc-say"><i>⏺</i> I will read the plot, generate the model, then check it with Axiom before I sign anything.</li>
+          <li class="cc-tool"><i>⏺</i> <b>axiom - convert_cad</b> <span class="mu">(MCP)(file: site_plan.dwg)</span><p>⎿&nbsp; Plot 64 × 48 m · setback 6 m</p></li>
+          <li class="cc-tool"><i>⏺</i> <b>axiom - generate_model</b> <span class="mu">(MCP)(storeys: 36, use: office)</span><p>⎿&nbsp; 36 storeys · 4,212 elements · IFC4</p></li>
+          <li class="cc-tool bad"><i>⏺</i> <b>axiom - check_ids</b> <span class="mu">(MCP)(rules: KZ ITZ v2)</span><p>⎿&nbsp; 9 findings · fire rating missing on 9 facade walls</p></li>
+          <li class="cc-tool"><i>⏺</i> <b>axiom - fix</b> <span class="mu">(MCP)(findings: all)</span><p>⎿&nbsp; 9 resolved · 0 new · revision 2</p></li>
+          <li class="cc-tool ok"><i>⏺</i> <b>axiom - certify</b> <span class="mu">(MCP)(revision: 2)</span><p>⎿&nbsp; Accepted · health 97.2 · sha256 4c1e…07b2</p></li>
+          <li class="cc-say"><i>⏺</i> Done. The tower passes KZ ITZ v2 and is signed at revision 2. BCF for the 9 fixes is in ./issues.</li>
+        </ol>
+        <p class="cc-spin"><b>✻</b> <span class="cc-verb">Generating…</span></p>
+      </div>
+      <div class="cc-input" aria-hidden="true"><span>&gt;</span><i class="cc-caret"></i></div>
+      <p class="cc-hint" aria-hidden="true"><span>? for shortcuts</span><span>axiom MCP · connected</span></p>
     </div>
-    <svg class="iso" viewBox="0 0 420 440" aria-hidden="true"></svg>
+    <figure class="agent-3d" aria-hidden="true">
+      <canvas></canvas>
+      <dl class="agent-hud">
+        <div><dt>Storeys</dt><dd><b>0/36</b></dd></div>
+        <div><dt>Findings</dt><dd><b>0</b></dd></div>
+        <div><dt>Health</dt><dd><b>·</b></dd></div>
+      </dl>
+      <span class="seal">Signed · rev 2</span>
+    </figure>
   </div>
+  <ol class="tools" data-reveal>
+    <li><code>generate_model</code>Brief or drawing to IFC4</li>
+    <li><code>check_ids</code>Your IDS and national rules</li>
+    <li><code>fix</code>Typed edits, never silent</li>
+    <li><code>compare</code>GlobalId diff per revision</li>
+    <li><code>certify</code>Hash frozen certificate</li>
+  </ol>
 </section>
 
 <section class="drawings" id="drawings">
@@ -113,48 +138,122 @@
       <p class="tag"><b>02</b> Drawing audit</p>
       <h2>Old drawings in. Proven model out.</h2>
       <ol class="steps" aria-label="Steps">
-        <li data-at="0.12"><b>Audit</b><span>Every element checked against your rules.</span></li>
-        <li data-at="0.45"><b>Revise</b><span>Each fix diffed and signed per revision.</span></li>
-        <li data-at="0.68"><b>Rebuild</b><span>DWG and PDF plans back as clean IFC4.</span></li>
+        <li data-at="0.06"><b>Audit</b><span>Every element checked against your rules.</span></li>
+        <li data-at="0.34"><b>Revise</b><span>Each fix diffed and signed per revision.</span></li>
+        <li data-at="0.5"><b>Rebuild</b><span>DWG and PDF plans back as clean IFC4.</span></li>
       </ol>
     </div>
     <figure class="plan-stage" aria-label="A floor plan is audited, revised and rebuilt into a 3D model">
       <span class="reg tl"></span><span class="reg tr"></span><span class="reg bl"></span><span class="reg br"></span>
-      <div class="plan"></div>
+      <div class="plan" data-rooms="Living|Bedroom|Kitchen|Bath|Office" data-title="Plan · Level 01 · 1:100"></div>
+      <ul class="bim-tally" aria-hidden="true"></ul>
       <p class="plan-meta"><span class="pm-rev">Rev 22</span><span class="pm-find">Findings · 0</span></p>
     </figure>
   </div>
 </section>
 
-<section class="proof" aria-label="Measured results">
-  <p class="tag" data-reveal>Measured on real projects</p>
-  <ul>
+<section class="engine dark" id="engine">
+  <div class="head">
+    <p class="tag" data-reveal>Under the hood</p>
+    <h2 data-reveal>How an IFC audit actually works.</h2>
+    <p class="sub" data-reveal>Six steps run on every upload, in a sandboxed worker with time and memory limits. A malformed 50 MB file cannot take the server down.</p>
+  </div>
+  <ol class="eng">
+    <li data-reveal>
+      <svg viewBox="0 0 260 120" aria-hidden="true"><rect class="box" x="8" y="42" width="58" height="36"/><text class="c" x="37" y="64">.ifc</text><path class="ln" d="M66 60H94M94 18V102M94 18H116M94 46H116M94 74H116M94 102H116"/><text x="122" y="22">IfcWall · 1,204</text><text x="122" y="50">IfcSlab · 36</text><text x="122" y="78">Psets · 9,880</text><text x="122" y="106">Storeys · 36</text></svg>
+      <b><i>01</i> Extract</b>
+      <p>Elements, property sets, materials, quantities, units and the spatial tree go into a versioned snapshot.</p>
+    </li>
+    <li data-reveal>
+      <svg viewBox="0 0 260 120" aria-hidden="true"><g class="ly"><path d="M40 14H240L222 36H22Z"/><text x="46" y="29">Schema + EXPRESS</text></g><g class="ly"><path d="M40 49H240L222 71H22Z"/><text x="46" y="64">IDS 1.0 · your rules</text></g><g class="ly"><path d="M40 84H240L222 106H22Z"/><text x="46" y="99">11 Axiom rules</text></g><line class="sc" x1="10" y1="6" x2="10" y2="114"/></svg>
+      <b><i>02</i> Validate</b>
+      <p>Three layers: IFC schema and EXPRESS rules, your IDS file, and 11 rules for naming, materials, storeys, geometry and volumes.</p>
+    </li>
+    <li data-reveal>
+      <ul class="st" aria-label="Possible results"><li class="p">pass</li><li class="x">fail</li><li class="w">warning</li><li>not_applicable</li><li>not_evaluated</li><li class="i">insufficient_data</li></ul>
+      <b><i>03</i> Decide</b>
+      <p>No false passes. A check missing an input says insufficient data and names the exact missing item.</p>
+    </li>
+    <li data-reveal>
+      <svg viewBox="0 0 260 120" aria-hidden="true"><g class="ring" transform="translate(64 60)"><circle r="40" stroke-dasharray="47.8 251.3" transform="rotate(-90.0)"/><circle r="40" stroke-dasharray="47.8 251.3" transform="rotate(-18.0)"/><circle r="40" stroke-dasharray="35.2 251.3" transform="rotate(54.0)"/><circle r="40" stroke-dasharray="35.2 251.3" transform="rotate(108.0)"/><circle r="40" stroke-dasharray="35.2 251.3" transform="rotate(162.0)"/><circle r="40" stroke-dasharray="10.1 251.3" transform="rotate(216.0)"/><circle class="lo" r="40" stroke-dasharray="22.6 251.3" transform="rotate(234.0)"/><text class="big" y="6">96.9</text></g><text x="132" y="24">Properties 20</text><text x="132" y="40">IDS 20</text><text x="132" y="56">Geometry 15</text><text x="132" y="72">Spatial 15</text><text x="132" y="88">Materials 15</text><text x="132" y="104">Consistency 10 · Class 5</text></svg>
+      <b><i>04</i> Score</b>
+      <p>Model Health Index over seven weighted dimensions. Checks that never ran lower coverage, never the score.</p>
+    </li>
+    <li data-reveal>
+      <svg viewBox="0 0 260 120" aria-hidden="true"><rect class="box" x="30" y="10" width="200" height="100"/><text class="ok" x="44" y="34">ACCEPTED</text><text x="44" y="56">Stage · design</text><text x="44" y="74">Required open · 0</text><text x="44" y="92">sha256 4c1e…07b2</text><g class="stamp" transform="translate(196 70)"><circle r="20"/><path d="M-8 0l5 5 11-11"/></g></svg>
+      <b><i>05</i> Gate</b>
+      <p>Per stage policy from concept to as built. A perfect score with one unresolved required check stays not decided.</p>
+    </li>
+    <li data-reveal>
+      <svg viewBox="0 0 260 120" aria-hidden="true"><rect class="box hv" x="8" y="44" width="70" height="32"/><text class="c" x="43" y="64">BCF 3.0</text><path class="ln" d="M78 60H110M110 18V102M110 18H140M110 46H140M110 74H140M110 102H140"/><text x="146" y="22">Revit</text><text x="146" y="50">Autodesk ACC</text><text x="146" y="78">BIMcollab</text><text x="146" y="106">Solibri</text></svg>
+      <b><i>06</i> Exchange</b>
+      <p>Findings leave as BCF with the GlobalId and the Revit ElementId, so each one opens on the right element.</p>
+    </li>
+  </ol>
+</section>
+
+<section class="product" id="proof">
+  <div class="head">
+    <p class="tag" data-reveal>Tested on real models</p>
+    <h2 data-reveal>23 real revisions. 758 steps. 0 failures.</h2>
+    <p class="sub" data-reveal>Every capability ran on public projects in IFC2X3, IFC4 and IFC4X3, from 0.3 to 65 MB. This is the product, not a mockup.</p>
+  </div>
+  <figure class="browser" data-reveal>
+    <div class="br-bar">
+      <span class="br-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="br-tabs" role="tablist" aria-label="Product screens">
+        <button role="tab" aria-selected="true" aria-controls="shot-0" id="tab-0">Quality</button>
+        <button role="tab" aria-selected="false" aria-controls="shot-1" id="tab-1" tabindex="-1">Revisions</button>
+        <button role="tab" aria-selected="false" aria-controls="shot-2" id="tab-2" tabindex="-1">3D viewer</button>
+      </div>
+      <span class="br-url" aria-hidden="true">app.axiom / projects</span>
+    </div>
+    <div class="br-view">
+      <div class="shot on" role="tabpanel" id="shot-0" aria-labelledby="tab-0"><img src="/img/real-quality.webp" width="1440" height="900" loading="lazy" alt="Axiom Quality Center on the Autodesk Revit sample office: health 81.1, findings with element, rule and evidence"><p>Revit sample office. Health 81.1 before fixes. Every finding names the element, the rule and the evidence.</p></div>
+      <div class="shot" role="tabpanel" id="shot-1" aria-labelledby="tab-1" hidden><img src="/img/real-revisions.webp" width="1440" height="900" loading="lazy" alt="Axiom revision comparison: 42 findings resolved and health up 15.8 points"><p>Revision 1 to 2. 42 findings resolved, health up 15.8, every change matched by GlobalId.</p></div>
+      <div class="shot" role="tabpanel" id="shot-2" aria-labelledby="tab-2" hidden><img src="/img/real-schependomlaan-3d.webp" width="1200" height="942" loading="lazy" alt="Schependomlaan housing project in Nijmegen, week 37, in the Axiom browser viewer"><p>Schependomlaan housing, Nijmegen. Design model, 4D weeks and five subcontractors, in the browser.</p></div>
+    </div>
+  </figure>
+  <div class="caught">
+    <p class="tag" data-reveal>What it caught in real models</p>
+    <ul>
+      <li data-reveal><b>×10<sup>9</sup></b><span>Revit wrote wall volumes twice, once in mm³ under a declared m³ unit.</span></li>
+      <li data-reveal><b>25.85 km</b><span>Between the site origins of the architectural and structural models of one building.</span></li>
+      <li data-reveal><b>5</b><span>Bugs found in Axiom itself on the same run. All fixed, each with a regression test.</span></li>
+    </ul>
+  </div>
+  <ul class="nums">
     <li data-reveal><span class="src">Federated IFC · 65 MB</span><b data-count="30" data-suffix=" s">30 s</b><span>full audit</span></li>
-    <li data-reveal><span class="src">Coordination</span><b data-count="12242">12,242</b><span>clashes grouped in 112 s</span></li>
+    <li data-reveal><span class="src">Coordination · 6 models</span><b data-count="12242">12,242</b><span>clashes grouped in 112 s</span></li>
     <li data-reveal><span class="src">23 revisions</span><b>0<small>/758</small></b><span>failed steps</span></li>
     <li data-reveal><span class="src">Health index</span><b data-count="96.9" data-from="81.1" data-dec="1">96.9</b><span>up from 81.1</span></li>
   </ul>
+  <p class="models" data-reveal><span>Run on</span> Schependomlaan housing · US Army ERDC clinic · Autodesk Revit samples · TU Wien · KIT · Chesapeake Bay Bridge-Tunnel, 28 km</p>
 </section>
 
 <section class="twin dark" id="twin">
   <div class="head">
     <p class="tag" data-reveal><b>03</b> Digital twin <span class="pill">Roadmap</span></p>
     <h2 data-reveal>A twin that stays true.</h2>
-    <p class="sub" data-reveal>Element IDs never drift between revisions, so sensors and work orders stay on the right wall for decades.</p>
+    <p class="sub" data-reveal>Element IDs never drift between revisions, so sensors and work orders stay on the right wall for decades, not until the next export.</p>
   </div>
   <figure class="twin-stage">
-    <img src="/img/site-dusk.jpg" width="1600" height="1067" loading="lazy" alt="A tower under construction with cranes at dusk">
-    <div class="twin-layer" aria-hidden="true">
-      <img src="/img/site-dusk.jpg" width="1600" height="1067" loading="lazy" alt="">
-      <svg class="wire" viewBox="0 0 1600 1067" preserveAspectRatio="xMidYMid slice"></svg>
-    </div>
-    <i class="scan" aria-hidden="true"></i>
+    <canvas aria-hidden="true"></canvas>
     <ul class="pins" aria-label="Example live readings">
-      <li style="--x:62%;--y:52%"><b>IfcSlab · L14</b><span>21.4 °C</span></li>
-      <li style="--x:67%;--y:70%" class="warn"><b>Core wall · L9</b><span>Work order #118</span></li>
-      <li style="--x:59%;--y:88%"><b>AHU-03 · L2</b><span>Running · 62%</span></li>
+      <li data-floor="27" data-t="0.7" data-type="IfcSlab" data-gid="2O2Fr$t4X7Zf8NOew3FLOH" data-since="Rev 1 · 23 revisions"><b>IfcSlab · L27</b><span>21.4 °C</span></li>
+      <li data-floor="9" data-t="2.5" class="warn" data-type="IfcWall · core" data-gid="1hOSvn6df7F8_7GcBWlRrM" data-since="Rev 4 · moved 40 mm in rev 7"><b>Core wall · L9</b><span>Work order #118</span></li>
+      <li data-floor="2" data-t="4.3" data-type="IfcUnitaryEquipment" data-gid="3cUkl32yn9qRSPvBJVyWYp" data-since="Rev 1 · 23 revisions"><b>AHU-03 · L2</b><span>Running · 62%</span></li>
     </ul>
-    <figcaption class="twin-cap"><span>Built</span><span>Twin</span></figcaption>
+    <aside class="insp" aria-hidden="true">
+      <p class="insp-h">Selected element</p>
+      <dl>
+        <div><dt>Type</dt><dd data-k="type">IfcSlab</dd></div>
+        <div><dt>GlobalId</dt><dd data-k="gid">2O2Fr$t4X7Zf8NOew3FLOH</dd></div>
+        <div><dt>Tracked since</dt><dd data-k="since">Rev 1 · 23 revisions</dd></div>
+        <div><dt>Live</dt><dd data-k="val">21.4 °C</dd></div>
+      </dl>
+    </aside>
+    <figcaption class="twin-cap"><span>36 storeys · 4,212 elements</span><span>Live</span></figcaption>
   </figure>
   <ul class="facts">
     <li data-reveal><b>Versioned</b>Every revision hashed and diffable.</li>
@@ -163,6 +262,15 @@
   </ul>
 </section>
 
+<section class="roles" aria-label="Who it is for">
+  <p class="tag" data-reveal>Built for whoever signs off</p>
+  <ul>
+    <li data-reveal><b>BIM managers</b><span>Audit every delivery against your IDS before it reaches the client, with the evidence attached.</span></li>
+    <li data-reveal><b>Contractors</b><span>Catch the ×10⁹ volume before it reaches the estimate. Group thousands of clashes in minutes.</span></li>
+    <li data-reveal><b>Owners and expertise</b><span>One certificate per stage, frozen by hash, checked against ITZ in Kazakh and Russian.</span></li>
+    <li data-reveal><b>AI first studios</b><span>Let agents draft models while every change passes the same gate as your engineers.</span></li>
+  </ul>
+</section>
 <section class="kz" id="kazakhstan">
   <p class="tag" data-reveal>Kazakhstan · Order No. 114<sup><a href="#s1">1</a></sup></p>
   <h2 data-reveal>BIM is now law. Axiom checks to ITZ, in Kazakh and Russian.</h2>
@@ -174,6 +282,7 @@
 </section>
 
 <section class="cta dark" id="pilot">
+  <svg class="bp" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
   <div class="cta-in">
     <p class="tag">Pilot · 2 weeks</p>
     <h2>Send us the model you think is clean.</h2>
