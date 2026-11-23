@@ -119,7 +119,7 @@ function hero() {
       if (!reduce) raf = requestAnimationFrame(frame);
     };
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf) raf = requestAnimationFrame(frame); }).observe(canvas);
-  });
+  }).catch(e => { console.error('hero', e); canvas.remove(); }); // chunk failed to load (offline, stale deploy)
 }
 
 // Drawings: sticky scrub driven by scroll progress through the tall section.
@@ -223,6 +223,7 @@ function pilotForm() {
     e.preventDefault();
     const data = new FormData(form);
     data.set('lang', document.documentElement.lang);
+    data.set('el', String(Math.round(performance.now()))); // ms since load; server drops sub-human fills
     btn.disabled = true;
     try {
       const r = await fetch(form.action, { method: 'POST', body: data, headers: { accept: 'application/json' } });
