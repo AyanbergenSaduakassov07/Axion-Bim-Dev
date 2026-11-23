@@ -5,7 +5,7 @@ const CYCLE = 3200; // ms per highlighted element in the inspector
 const HV = 0xFF5B1F, OK = 0x9BD15A;
 // cold-to-warm floor heat from graphite-green to warm grey, as packed RGB
 const heat = (v: number) => {
-  const a = [0x24, 0x33, 0x2C], b = [0x6E, 0x6A, 0x52];
+  const a = [0x1C, 0x2A, 0x23], b = [0x5E, 0x82, 0x3A];
   return a.reduce((acc, c, i) => (acc << 8) | Math.round(c + (b[i] - c) * v), 0);
 };
 
@@ -18,7 +18,7 @@ export function twin(reduce: boolean) {
   const field = (k: string) => insp.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
   const view = () => innerWidth < 760
     ? { dist: 420, shiftX: 0, shiftY: .12, fov: 30 }
-    : { dist: 420, shiftX: .12, shiftY: 0, fov: 26 };
+    : { dist: 385, shiftX: .1, shiftY: -.05, fov: 26 };
   const tower = mountTower(canvas, 'xray', view);
   let active = -1;
 

@@ -97,7 +97,7 @@ function hero() {
 function drawings() {
   const sec = $('.drawings'), stage = $('.plan-stage');
   if (!sec || !stage) return;
-  const render = mountPlan(stage);
+  const render = mountPlan(stage, reduce);
   if (reduce) { render(1); return; }
   let q = false;
   const tick = () => { q = false; const r = sec.getBoundingClientRect(); render(clamp01(-r.top / (r.height - innerHeight))); };
@@ -144,7 +144,7 @@ function blueprint() {
   const levels = Array.from({ length: 19 }, (_, i) => { const y = 780 - i * 34; return `<path d="M${1270 + i * 1.5} ${y}H${1490 - i * 1.5}"/>`; }).join('');
   const marks = [[780, '+0.000'], [508, '+28.800'], [168, '+64.800']].map(([y, t]) => `<path class="dim" d="M1500 ${y}H1560"/><text class="l" x="1566" y="${Number(y) + 4}">${t}</text>`).join('');
   const plan = Array.from({ length: 6 }, (_, k) => { const r = 110 - k * 14, a = k * 9; return `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="${r * .45}" transform="rotate(${a})"/>`; }).join('');
-  svg.innerHTML = `<path class="gr" d="${grid}"/><g transform="translate(-150 0)">${axes}<path class="tw" d="M1270 780L1300 150H1460L1490 780Z"/>${levels}${marks}<path class="dim" d="M1270 840H1490M1270 832V848M1490 832V848"/><text class="l" x="1380" y="864">64 000</text></g><g class="pl" transform="translate(330 640)">${plan}<path class="ax" d="M-160 0H160M0 -160V160"/></g><text class="l" x="200" y="820">LEVEL 27 · PLAN · 1:200</text><text class="l" x="200" y="120">A-001 · AXIOM · REV 2 · SIGNED</text>`;
+  svg.innerHTML = `<path class="gr" d="${grid}"/><g transform="translate(-150 0)">${axes}<path class="tw" d="M1270 780L1300 150H1460L1490 780Z"/>${levels}${marks}<path class="dim" d="M1270 840H1490M1270 832V848M1490 832V848"/><text class="l" x="1380" y="864">64 000</text></g><g class="pl" transform="translate(930 640)">${plan}<path class="ax" d="M-160 0H160M0 -160V160"/></g><text class="l" x="830" y="820">LEVEL 27 · PLAN · 1:200</text><text class="l" x="200" y="120">A-001 · AXIOM · REV 2 · SIGNED</text>`;
 }
 
 const LOADER_MS = 2300;

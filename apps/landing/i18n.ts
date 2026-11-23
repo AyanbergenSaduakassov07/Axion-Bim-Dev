@@ -64,6 +64,8 @@ const rows: Row[] = [
   [`<b>Rebuild</b>`, `<b>Сборка</b>`, `<b>Қайта құру</b>`],
   [`Every element checked against your rules.`, `Каждый элемент проверен по вашим правилам.`, `Әр элемент сіздің ережелеріңіз бойынша тексеріледі.`],
   [`Each fix diffed and signed per revision.`, `Каждое исправление сравнено и подписано в ревизии.`, `Әр түзету салыстырылып, ревизияда қол қойылады.`],
+  [`data-rooms="Living|Bedroom|Kitchen|Bath|Office"`, `data-rooms="Гостиная|Спальня|Кухня|Санузел|Офис"`, `data-rooms="Қонақ бөлме|Жатын бөлме|Ас үй|Жуынатын бөлме|Кеңсе"`],
+  [`data-title="Plan · Level 01 · 1:100"`, `data-title="План · Этаж 01 · 1:100"`, `data-title="Жоспар · 01 қабат · 1:100"`],
   [`DWG and PDF plans back as clean IFC4.`, `Планы DWG и PDF возвращаются чистым IFC4.`, `DWG және PDF жоспарлары таза IFC4 болып оралады.`],
   [`aria-label="A floor plan is audited, revised and rebuilt into a 3D model"`, `aria-label="План этажа проверяется, исправляется и собирается в 3D модель"`, `aria-label="Қабат жоспары тексеріліп, түзетіліп, 3D модельге құрылады"`],
   [`>Rev 22<`, `>Ред. 22<`, `>Ред. 22<`],

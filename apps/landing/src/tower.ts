@@ -77,12 +77,12 @@ export function mountTower(canvas: HTMLCanvasElement, look: Look, view: () => Vi
 
   const slabMat = new THREE.MeshStandardMaterial(xray
     ? { color: 0x1A1F1C, transparent: true, opacity: .55, roughness: .9 }
-    : { color: 0xD9D6CE, roughness: .8, metalness: .05 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: xray ? .28 : .7,
-    roughness: .15, metalness: xray ? 0 : .5, depthWrite: !xray });
+    : { color: 0xE4E1D9, roughness: .7, metalness: .05 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: xray ? .3 : .88,
+    roughness: .12, metalness: xray ? 0 : .25, depthWrite: !xray });
   const slabs = new THREE.InstancedMesh(slabGeo(R + .5, SLAB), slabMat, FLOORS);
   const glass = new THREE.InstancedMesh(slabGeo(R - .15, H - SLAB), glassMat, FLOORS);
-  const base = new THREE.Color(xray ? 0x2C3530 : 0x3C4642);
+  const base = new THREE.Color(xray ? 0x2C3530 : 0x8FA3A8);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < FLOORS; i++) {
     const k = scaleAt(i);
@@ -93,10 +93,10 @@ export function mountTower(canvas: HTMLCanvasElement, look: Look, view: () => Vi
   }
   scene.add(slabs, glass);
   const lines = new THREE.LineSegments(linesGeo(), new THREE.LineBasicMaterial({
-    color: xray ? 0x9BD15A : 0x0F1110, transparent: true, opacity: xray ? .42 : .3 }));
+    color: xray ? 0x9BD15A : 0x2A2E2B, transparent: true, opacity: xray ? .5 : .45 }));
   scene.add(lines);
   const core = new THREE.Mesh(new THREE.BoxGeometry(9, 1, 9).translate(0, .5, 0),
-    new THREE.MeshStandardMaterial({ color: xray ? 0xFF5B1F : 0x8A8C86, transparent: xray, opacity: xray ? .35 : 1 }));
+    new THREE.MeshStandardMaterial({ color: xray ? 0x9BD15A : 0x8A8C86, transparent: xray, opacity: xray ? .12 : 1 }));
   scene.add(core);
   const spire = new THREE.Mesh(new THREE.CylinderGeometry(.25, .7, 18, 8).translate(0, TOP + 9, 0), slabMat);
   scene.add(spire);
