@@ -1,72 +1,49 @@
-import { animate, stagger, splitText, onScroll, svg, createAnimatable, utils } from 'animejs';
+import { animate, stagger, splitText, onScroll, utils } from 'animejs';
 import type { StoryState } from './story';
 import { agents } from './agents';
+import { mountPlan } from './plan';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
 const LOCALE = document.documentElement.lang === 'en' ? 'en-US' : document.documentElement.lang;
 const fmt = (v: number, dec: number) => v.toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-// Liquid-glass refraction: only Chromium supports url() filters in backdrop-filter.
-const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands ?? [];
-if (brands.some(b => b.brand === 'Chromium')) document.documentElement.classList.add('lg-refract');
-
-// Nav state + pointer-tracked specular highlight on glass.
-const darks = [...document.querySelectorAll<HTMLElement>('.story, .twin, .agents')];
+// Nav background, light-section flip and the section rail, all from one rAF-throttled scroll handler.
+const navWrap = $('.nav-wrap')!, rail = $('.rail');
+const lights = [...document.querySelectorAll<HTMLElement>('.drawings, .proof, .kz')];
+const secs = [...document.querySelectorAll<HTMLAnchorElement>('.rail a')].map(a => ({ a, el: document.getElementById(a.dataset.sec!)! }));
 let navQueued = false;
-const navState = () => {
+const onScrollTick = () => {
   navQueued = false;
-  const root = document.documentElement;
-  root.classList.toggle('scrolled', scrollY > 40);
-  // nav flips to dark glass while a dark section sits under it
-  root.classList.toggle('nav-dark', darks.some(d => { const r = d.getBoundingClientRect(); return r.top < 40 && r.bottom > 40; }));
+  const over = (el: HTMLElement, y: number) => { const r = el.getBoundingClientRect(); return r.top < y && r.bottom > y; };
+  navWrap.classList.toggle('scrolled', scrollY > 40);
+  navWrap.classList.toggle('on-light', lights.some(el => over(el, 36)));
+  const mid = innerHeight / 2, cur = secs.find(s => over(s.el, mid));
+  secs.forEach(s => s.a.classList.toggle('cur', s === cur));
+  rail?.classList.toggle('on', !!cur);
+  rail?.style.setProperty('color', lights.some(el => over(el, mid)) ? 'var(--ink)' : '');
 };
-addEventListener('scroll', () => { if (!navQueued) { navQueued = true; requestAnimationFrame(navState); } }, { passive: true });
+addEventListener('scroll', () => { if (!navQueued) { navQueued = true; requestAnimationFrame(onScrollTick); } }, { passive: true });
+onScrollTick();
 
-// Pause infinite CSS animations (aurora, chips, marquee) while they are off-screen.
-const pauser = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('off', !e.isIntersecting)));
-document.querySelectorAll('.hero, .cta, .marquee').forEach(el => pauser.observe(el));
-document.addEventListener('pointermove', e => {
-  const el = (e.target as Element).closest<HTMLElement>('.glass, .glass-light, .glass-dark');
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty('--mx', `${e.clientX - r.left}px`);
-  el.style.setProperty('--my', `${e.clientY - r.top}px`);
-}, { passive: true });
+// Pause the marquee while it is off-screen.
+const pauser = new IntersectionObserver(es => es.forEach(e => ((e.target as HTMLElement).style.animationPlayState = e.isIntersecting ? 'running' : 'paused')));
+document.querySelectorAll('.track').forEach(el => pauser.observe(el));
 
 function intro() {
-  const { chars } = splitText('.hero h1', { chars: { wrap: 'clip' } });
-  animate(chars, { y: ['110%', '0%'], rotate: [6, 0], duration: 1100, ease: 'out(4)', delay: stagger(24, { start: 120 }) });
-  animate('.hero .fade', { opacity: [0, 1], y: [18, 0], filter: ['blur(10px)', 'blur(0px)'], duration: 1000, ease: 'out(3)', delay: stagger(110, { start: 520 }) });
-  animate('.hero .chip', { scale: [.6, 1], opacity: [0, 1], duration: 900, ease: 'outElastic(1, .7)', delay: stagger(140, { start: 1300 }) });
-
-  const frame = $('.hero-frame');
-  if (frame && matchMedia('(pointer: fine)').matches) {
-    const tilt = createAnimatable(frame, { rotateX: 700, rotateY: 700, ease: 'out(3)' });
-    addEventListener('pointermove', e => {
-      tilt.rotateY((e.clientX / innerWidth - .5) * 7);
-      tilt.rotateX(-(e.clientY / innerHeight - .5) * 5);
-    }, { passive: true });
-  }
+  const h1 = $('.hero h1')!;
+  const { chars } = splitText(h1, { chars: { wrap: 'clip' } });
+  h1.classList.add('split');
+  animate(chars, { y: ['110%', '0%'], duration: 1100, ease: 'out(4)', delay: stagger(18, { start: 100 }) });
+  animate('.hero .fade', { opacity: [0, 1], y: [16, 0], duration: 900, ease: 'out(3)', delay: stagger(110, { start: 600 }) });
 }
 
 function reveals() {
   utils.$('[data-reveal]').forEach(el => animate(el, {
-    opacity: [0, 1], y: [24, 0], duration: 800, ease: 'out(3)',
+    opacity: [0, 1], y: [28, 0], duration: 900, ease: 'out(3)',
     autoplay: onScroll({ target: el, enter: 'bottom-=60 top', sync: 'play', repeat: false }),
   }));
-  animate('.bento .card', {
-    opacity: [0, 1], y: [40, 0], scale: [.96, 1], duration: 900, ease: 'out(4)', delay: stagger(70),
-    autoplay: onScroll({ target: '.bento', enter: 'bottom-=80 top', sync: 'play', repeat: false }),
-  });
-  // Engine illustrations draw themselves once.
-  utils.$('.engine').forEach(el => animate(svg.createDrawable(el.querySelectorAll('.draw')), {
-    draw: ['0 0', '0 1'], duration: 1400, ease: 'inOut(3)', delay: stagger(250, { start: 200 }),
-    autoplay: onScroll({ target: el, enter: 'bottom-=60 top', sync: 'play', repeat: false }),
-  }));
-  // Lifecycle rail draws itself as you scroll past it.
-  animate(svg.createDrawable('.rail-line'), { draw: ['0 0', '0 1'], ease: 'linear', autoplay: onScroll({ target: '.rail', enter: 'bottom top', leave: 'center top', sync: true }) });
-  animate('.rail-steps li', { opacity: [.25, 1], y: [10, 0], ease: 'linear', delay: stagger(120), autoplay: onScroll({ target: '.rail', enter: 'bottom top', leave: 'center top', sync: true }) });
 }
 
 function counters() {
@@ -83,62 +60,73 @@ function counters() {
   });
 }
 
-function story() {
-  const root = $('.story'), canvas = $<HTMLCanvasElement>('.story canvas');
-  if (!root || !canvas) return;
-  const chapters = [...root.querySelectorAll<HTMLElement>('.chapter')];
-  const dots = [...root.querySelectorAll('.dots li')];
-  const typed = $('.typed'), cert = $('.cert');
-  const mFind = $('.m-find'), mMhi = $('.m-mhi'), mEl = $('.m-el');
-  const text = typed?.dataset.text ?? '';
-
+// Hero: the building assembles over BUILD_MS, gets flagged, fixed and signed, then orbits slowly.
+const BUILD_MS = 9000, SPIN = .00006;
+const HUD_STEPS: [p: number, key: string][] = [[0, 'gen'], [.42, 'chk'], [.62, 'fix'], [.8, 'ok']];
+function hero() {
+  const canvas = $<HTMLCanvasElement>('.hero-3d');
+  if (!canvas) return;
+  const el = $('.h-el')!, find = $('.h-find')!, mhi = $('.h-mhi')!, st = $('.h-st')!;
+  const labels = (st.dataset.steps ?? 'Generating|Checking|Fixing|Signed').split('|');
   const onState = (s: StoryState) => {
-    if (mFind) { mFind.textContent = String(s.findings); mFind.classList.toggle('bad', s.findings > 0); }
-    if (mMhi) { mMhi.textContent = s.mhi === null ? '·' : fmt(s.mhi, 1); mMhi.classList.toggle('good', (s.mhi ?? 0) > 95); }
-    if (mEl) mEl.textContent = String(s.elements);
+    el.textContent = fmt(s.elements, 0);
+    find.textContent = String(s.findings);
+    find.classList.toggle('bad', s.findings > 0);
+    if (s.mhi !== null) mhi.textContent = fmt(s.mhi, 1);
+    mhi.classList.toggle('ok', (s.mhi ?? 0) > 96);
   };
-  let render: ((p: number) => void) | null = null;
-  // three.js loads only when the story approaches the viewport
-  const lazy = new IntersectionObserver(([e]) => {
-    if (!e.isIntersecting) return;
-    lazy.disconnect();
-    import('./story')
-      .then(m => { render = m.mountStory(canvas, onState); })
-      .catch(() => document.documentElement.classList.add('no-webgl'));
-  }, { rootMargin: '100% 0px' });
-  lazy.observe(root);
-
-  const progress = () => {
-    const r = root.getBoundingClientRect();
-    return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
-  };
-  let visible = false;
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(root);
-  const pin = root.querySelector<HTMLElement>('.story-pin');
-  pin?.addEventListener('pointermove', e => { pin.style.setProperty('--sx', `${e.clientX}px`); pin.style.setProperty('--sy', `${e.clientY}px`); }, { passive: true });
-
-  let lastP = -1, drawnP = -1;
-  const tick = () => {
-    requestAnimationFrame(tick);
-    if (!visible) return;
-    const p = progress();
-    // WebGL draws only when scroll progress changes (resizes redraw inside story.ts)
-    if (render && p !== drawnP) { render(p); drawnP = p; }
-    if (p === lastP) return;
-    lastP = p;
-    chapters.forEach((c, i) => {
-      const on = p >= Number(c.dataset.from) && p < Number(c.dataset.to);
-      c.classList.toggle('on', on);
-      dots[i]?.classList.toggle('on', on);
-    });
-    if (typed) typed.textContent = text.slice(0, Math.round(text.length * Math.min(1, p / .15)));
-    cert?.classList.toggle('on', p > .86);
-    pin?.classList.toggle('cert-on', p > .86);
-  };
-  requestAnimationFrame(tick);
+  import('./story').then(({ mountStory }) => {
+    let render: (p: number, spin?: number) => void;
+    try { render = mountStory(canvas, onState); } catch { canvas.remove(); return; }
+    let visible = true, t0 = -1, raf = 0, step = -1;
+    const frame = (now: number) => {
+      raf = 0;
+      if (!visible) return;
+      if (t0 < 0) t0 = now;
+      const t = now - t0, p = reduce ? 1 : clamp01(t / BUILD_MS);
+      render(p, reduce ? 0 : Math.max(0, t - BUILD_MS) * SPIN);
+      const k = HUD_STEPS.filter(([at]) => p >= at).length - 1;
+      if (k !== step) { step = k; st.textContent = labels[k]; st.classList.toggle('ok', k === 3); }
+      if (!reduce) raf = requestAnimationFrame(frame);
+    };
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf) raf = requestAnimationFrame(frame); }).observe(canvas);
+  });
 }
 
-// Intro loader: CSS assembles the logo, then it flies into the nav brand and the hero starts.
+// Drawings: sticky scrub driven by scroll progress through the tall section.
+function drawings() {
+  const sec = $('.drawings'), stage = $('.plan-stage');
+  if (!sec || !stage) return;
+  const render = mountPlan(stage);
+  if (reduce) { render(1); return; }
+  let q = false;
+  const tick = () => { q = false; const r = sec.getBoundingClientRect(); render(clamp01(-r.top / (r.height - innerHeight))); };
+  addEventListener('scroll', () => { if (!q) { q = true; requestAnimationFrame(tick); } }, { passive: true });
+  tick();
+}
+
+// Twin: a wireframe layer wipes across the photo as it scrolls through the viewport.
+function twin() {
+  const stage = $('.twin-stage'), wire = $<SVGSVGElement>('.wire');
+  if (!stage || !wire) return;
+  const rows = Array.from({ length: 26 }, (_, i) => `<line class="gr" x1="0" y1="${i * 42}" x2="1600" y2="${i * 42}"/>`).join('');
+  const cols = Array.from({ length: 39 }, (_, i) => `<line class="gr" x1="${i * 42}" y1="0" x2="${i * 42}" y2="1067"/>`).join('');
+  // Tower trace in photo pixels (1600 x 1067): crown box, then the main block with a line per floor.
+  const floors = Array.from({ length: 17 }, (_, i) => `<line x1="850" y1="${640 + i * 24}" x2="1140" y2="${640 + i * 24}"/>`).join('');
+  const posts = [850, 908, 966, 1024, 1082, 1140].map(x => `<line x1="${x}" y1="640" x2="${x}" y2="1040"/>`).join('');
+  wire.innerHTML = rows + cols + `<path d="M840 470H1160V640H840Z M1105 300V470 M780 330H1240"/>` + floors + posts;
+  new IntersectionObserver(([e]) => stage.classList.toggle('live', e.isIntersecting), { threshold: .4 }).observe(stage);
+  if (reduce) return;
+  let q = false;
+  const tick = () => {
+    q = false;
+    const r = stage.getBoundingClientRect(), p = clamp01((innerHeight - r.top) / (innerHeight + r.height));
+    stage.style.setProperty('--wipe', `${(85 - p * 70).toFixed(1)}%`);
+  };
+  addEventListener('scroll', () => { if (!q) { q = true; requestAnimationFrame(tick); } }, { passive: true });
+  tick();
+}
+
 const LOADER_MS = 2300;
 function loader(done: () => void) {
   const root = document.documentElement;
@@ -155,7 +143,7 @@ function loader(done: () => void) {
       y: b.top + b.height / 2 - (a.top + a.height / 2),
       scale: b.width / a.width, duration: 750, ease: 'inOut(4)',
     }).then(finish);
-    animate(el, { backgroundColor: 'rgba(245,245,247,0)', duration: 600, delay: 150, ease: 'out(2)' });
+    animate(el, { backgroundColor: 'rgba(15,17,16,0)', duration: 600, delay: 150, ease: 'out(2)' });
     setTimeout(done, 250);
   }, Math.max(0, LOADER_MS - performance.now()));
 }
@@ -166,8 +154,10 @@ if (!reduce) {
   reveals();
   counters();
 }
+hero();
 agents(reduce);
-story();
+drawings();
+twin();
 
 // Pilot form posts to the Pages Function; without JS it still submits and gets a redirect.
 function pilotForm() {
@@ -194,4 +184,5 @@ function pilotForm() {
     }
   });
 }
+
 pilotForm();
