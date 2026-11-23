@@ -39,6 +39,7 @@ const rows: Row[] = [
   [`<dt>Max utilisation</dt>`, `<dt>Макс. загрузка</dt>`, `<dt>Макс. жүктелу</dt>`],
   [`<dt>IDS rules</dt>`, `<dt>Правила IDS</dt>`, `<dt>IDS ережелері</dt>`],
   [`<dt>BCF topics</dt>`, `<dt>Темы BCF</dt>`, `<dt>BCF тақырыптары</dt>`],
+  [`Demo run. Drift, utilisation and findings are illustrative.`, `Демо расчет. Снос, загрузка и замечания условные.`, `Демо есептеу. Ығысу, жүктелу және ескертулер шартты.`],
   [`<dt>Elements</dt>`, `<dt>Элементы</dt>`, `<dt>Элементтер</dt>`],
   [`<dt>Findings</dt>`, `<dt>Замечания</dt>`, `<dt>Ескертулер</dt>`],
   [`<dt>Health</dt>`, `<dt>Индекс</dt>`, `<dt>Индекс</dt>`],

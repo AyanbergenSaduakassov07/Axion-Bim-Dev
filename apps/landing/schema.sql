@@ -9,3 +9,5 @@ CREATE TABLE IF NOT EXISTS pilot_requests (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_pilot_ip_time ON pilot_requests (ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS idx_pilot_time ON pilot_requests (created_at);
+CREATE INDEX IF NOT EXISTS idx_pilot_email_time ON pilot_requests (email, created_at);
