@@ -1,12 +1,15 @@
-import { AbsoluteFill, Sequence } from "remotion";
+import { AbsoluteFill, Html5Audio, Sequence, staticFile } from "remotion";
 import { Agent } from "./scenes/Agent";
 import { EndCard, Montage } from "./scenes/Close";
 import { Audit, Hook } from "./scenes/Drawing";
 import { Proof } from "./scenes/Proof";
 import { Twin } from "./scenes/Twin";
 import { C } from "./lib/theme";
+import VO from "./vo.json";
 
-// Silent animatic of the 60 s master (prompts/MARKETING_VIDEO.md draft script). Seconds → frames at 30 fps.
+const VOICE = "Charon"; // public/vo/<voice>/, made by scripts/voice.py
+
+// 60 s master (prompts/MARKETING_VIDEO.md draft script). Seconds → frames at 30 fps.
 export const SCENES = [
   { from: 0, to: 3, C: Hook },
   { from: 3, to: 8, C: Audit },
@@ -24,6 +27,12 @@ export const Launch = () => (
     {SCENES.map(({ from, to, C: Scene }) => (
       <Sequence key={from} from={from * FPS} durationInFrames={(to - from) * FPS} premountFor={FPS}>
         <Scene />
+      </Sequence>
+    ))}
+    <Html5Audio src={staticFile("music.wav")} volume={0.45} />
+    {VO.map(({ id, at }) => (
+      <Sequence key={id} from={Math.round(at * FPS)} layout="none">
+        <Html5Audio src={staticFile(`vo/${VOICE}/${id}.wav`)} />
       </Sequence>
     ))}
   </AbsoluteFill>
