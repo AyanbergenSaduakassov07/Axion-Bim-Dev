@@ -11,7 +11,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 // Nav background, light-section flip and the section rail, all from one rAF-throttled scroll handler.
 const navWrap = $('.nav-wrap')!, rail = $('.rail');
-const lights = [...document.querySelectorAll<HTMLElement>('.drawings, .proof, .kz')];
+const lights = [...document.querySelectorAll<HTMLElement>('.drawings, .product, .roles, .kz')];
 const secs = [...document.querySelectorAll<HTMLAnchorElement>('.rail a')].map(a => ({ a, el: document.getElementById(a.dataset.sec!)! }));
 let navQueued = false;
 const onScrollTick = () => {
@@ -105,26 +105,46 @@ function drawings() {
   tick();
 }
 
-// Twin: a wireframe layer wipes across the photo as it scrolls through the viewport.
+// Twin: load the x-ray tower only when the section comes near.
 function twin() {
-  const stage = $('.twin-stage'), wire = $<SVGSVGElement>('.wire');
-  if (!stage || !wire) return;
-  const rows = Array.from({ length: 26 }, (_, i) => `<line class="gr" x1="0" y1="${i * 42}" x2="1600" y2="${i * 42}"/>`).join('');
-  const cols = Array.from({ length: 39 }, (_, i) => `<line class="gr" x1="${i * 42}" y1="0" x2="${i * 42}" y2="1067"/>`).join('');
-  // Tower trace in photo pixels (1600 x 1067): crown box, then the main block with a line per floor.
-  const floors = Array.from({ length: 17 }, (_, i) => `<line x1="850" y1="${640 + i * 24}" x2="1140" y2="${640 + i * 24}"/>`).join('');
-  const posts = [850, 908, 966, 1024, 1082, 1140].map(x => `<line x1="${x}" y1="640" x2="${x}" y2="1040"/>`).join('');
-  wire.innerHTML = rows + cols + `<path d="M840 470H1160V640H840Z M1105 300V470 M780 330H1240"/>` + floors + posts;
-  new IntersectionObserver(([e]) => stage.classList.toggle('live', e.isIntersecting), { threshold: .4 }).observe(stage);
-  if (reduce) return;
-  let q = false;
-  const tick = () => {
-    q = false;
-    const r = stage.getBoundingClientRect(), p = clamp01((innerHeight - r.top) / (innerHeight + r.height));
-    stage.style.setProperty('--wipe', `${(85 - p * 70).toFixed(1)}%`);
-  };
-  addEventListener('scroll', () => { if (!q) { q = true; requestAnimationFrame(tick); } }, { passive: true });
-  tick();
+  const stage = $('.twin-stage');
+  if (!stage) return;
+  const io = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    import('./twin').then(m => m.twin(reduce)).catch(() => stage.querySelector('canvas')?.remove());
+  }, { rootMargin: '600px 0px' });
+  io.observe(stage);
+}
+
+// Product screenshots: accessible tabs (arrow keys move between them).
+function tabs() {
+  const tabEls = [...document.querySelectorAll<HTMLButtonElement>('.br-tabs [role=tab]')];
+  const pick = (i: number, focus = false) => tabEls.forEach((t, k) => {
+    const on = k === i, panel = document.getElementById(t.getAttribute('aria-controls')!)!;
+    t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+    panel.hidden = !on; panel.classList.toggle('on', on);
+    if (on && focus) t.focus();
+  });
+  tabEls.forEach((t, i) => {
+    t.addEventListener('click', () => pick(i));
+    t.addEventListener('keydown', e => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) pick((i + d + tabEls.length) % tabEls.length, true);
+    });
+  });
+}
+
+// CTA background: a drawing sheet (grid, axes, tower elevation and plan) instead of a photo.
+function blueprint() {
+  const svg = $<SVGSVGElement>('.bp');
+  if (!svg) return;
+  const grid = Array.from({ length: 41 }, (_, i) => `M${i * 40} 0V900`).join('') + Array.from({ length: 23 }, (_, i) => `M0 ${i * 40}H1600`).join('');
+  const axes = 'ABCDEF'.split('').map((c, i) => { const x = 1240 + i * 56; return `<path class="ax" d="M${x} 96V820"/><circle cx="${x}" cy="80" r="14"/><text x="${x}" y="85">${c}</text>`; }).join('');
+  const levels = Array.from({ length: 19 }, (_, i) => { const y = 780 - i * 34; return `<path d="M${1270 + i * 1.5} ${y}H${1490 - i * 1.5}"/>`; }).join('');
+  const marks = [[780, '+0.000'], [508, '+28.800'], [168, '+64.800']].map(([y, t]) => `<path class="dim" d="M1500 ${y}H1560"/><text class="l" x="1566" y="${Number(y) + 4}">${t}</text>`).join('');
+  const plan = Array.from({ length: 6 }, (_, k) => { const r = 110 - k * 14, a = k * 9; return `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="${r * .45}" transform="rotate(${a})"/>`; }).join('');
+  svg.innerHTML = `<path class="gr" d="${grid}"/><g transform="translate(-150 0)">${axes}<path class="tw" d="M1270 780L1300 150H1460L1490 780Z"/>${levels}${marks}<path class="dim" d="M1270 840H1490M1270 832V848M1490 832V848"/><text class="l" x="1380" y="864">64 000</text></g><g class="pl" transform="translate(330 640)">${plan}<path class="ax" d="M-160 0H160M0 -160V160"/></g><text class="l" x="200" y="820">LEVEL 27 · PLAN · 1:200</text><text class="l" x="200" y="120">A-001 · AXIOM · REV 2 · SIGNED</text>`;
 }
 
 const LOADER_MS = 2300;
@@ -158,6 +178,8 @@ hero();
 agents(reduce);
 drawings();
 twin();
+tabs();
+blueprint();
 
 // Pilot form posts to the Pages Function; without JS it still submits and gets a redirect.
 function pilotForm() {
