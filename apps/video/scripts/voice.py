@@ -26,13 +26,21 @@ PAD = int(0.06 * RATE)  # keep a little air around each line
 MERGE = 12  # dips under 240 ms are breaths inside a phrase, not pauses
 
 # Written as a director's note, not a tag list: the model follows a scene better than adjectives.
-DIRECTION = """You are recording the voice-over for a short brand film about a tool that checks buildings.
-Speak like a real person who builds things and is quietly proud of it, talking to one listener.
-Not an announcer, not an ad read, not a narrator doing a voice. Conversational, low, relaxed, dry.
-Let sentences land; small natural breaths; no sing-song, no upward lift at line ends, no dramatic whisper.
-Leave a clear pause of about two seconds between each numbered line. Do not read the numbers.
-Read the lines as written, at about 155 words per minute between pauses. Say CAD as "cad",
-and BIM as "bim." Keep the last two short sentences in the same conversational voice.
+DIRECTION = """Perform the lines below as one English voice-over for Axiom, a short film following a drawing
+through a real engineering workflow.  Talk to one colleague. Sound warm, present, and genuinely
+pleased to explain what happens. Keep the diction clear and the cadence human.
+
+Give each thought a distinct pitch contour. Start with light curiosity and a little lift on
+“drawing.” In the audit, land each finding cleanly and let “two hundred and ninety kilometres”
+register with a brief, restrained note of surprise. When the agent starts building, pick up the
+energy with a smile in the voice. Slow very slightly on “signed record” and “verify.” Open up
+again on “digital twin.” Finish with a warm, confident lift on “Your agent builds it” and a
+grounded, memorable landing on “Axiom proves it.” Let the pitch and timing vary naturally within
+sentences. Keep the positive energy conversational and specific.
+
+Read only the quoted lines, in order, exactly as written, at around 165–175 words per minute
+between lines. Leave a clear two-second pause between quotes. Say CAD as “cad,” IFC as the letters
+I-F-C, and Axiom as “AK-see-um.”
 
 """
 
@@ -138,7 +146,7 @@ def finish_take(pcm: bytes, lines_path: Path, out: Path) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    voice = next((a for a in sys.argv[1:] if not a.startswith("-")), "Charon")
+    voice = next((a for a in sys.argv[1:] if not a.startswith("-")), "Aoede")
     lines_path = ROOT / "src/vo.json"
     out = ROOT / "public/vo" / voice
     if "--resplit" in sys.argv:  # re-cut the saved take without spending TTS quota
@@ -149,7 +157,7 @@ def main() -> None:
         if not key:
             sys.exit("GEMINI_API_KEY is not set")
         lines = json.loads(lines_path.read_text())
-        script = DIRECTION + "\n".join(f"{i + 1}. {line['text']}" for i, line in enumerate(lines))
+        script = DIRECTION + "\n".join(json.dumps(line["text"], ensure_ascii=False) for line in lines)
         try:
             pcm = synth(script, voice, key)
         except (urllib.error.URLError, KeyError) as e:
