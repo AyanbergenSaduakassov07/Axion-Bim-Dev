@@ -151,6 +151,9 @@ Or with Docker: `docker compose up --build`, then open http://localhost:3000.
 
 ### Demo
 
+Fastest path: `bun run dev` from the repo root starts the API and the web UI and opens the browser. It uses
+the real-model demo database in `demo/real/` when present. Ctrl+C stops both.
+
 The local `demo/` folder (gitignored, not part of the repository) holds the sample models and a database
 preloaded with the walkthrough project:
 

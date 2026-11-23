@@ -1,0 +1,7 @@
+{
+  "name": "axiom-bim",
+  "private": true,
+  "scripts": {
+    "dev": "bun scripts/dev.ts"
+  }
+}
