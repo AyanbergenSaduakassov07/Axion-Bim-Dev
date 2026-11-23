@@ -116,7 +116,9 @@ export function mountTower(canvas: HTMLCanvasElement, look: Look, view: () => Vi
     camera.setViewOffset(w, h, -w * v.shiftX, h * v.shiftY, w, h);
     camera.updateProjectionMatrix();
   };
-  new ResizeObserver(resize).observe(canvas);
+  // setSize clears the drawing buffer, so repaint the last frame after a resize
+  let last: [number, number, number] | null = null;
+  new ResizeObserver(() => { resize(); if (last) api.render(...last); }).observe(canvas);
   resize();
 
   const tmp = new THREE.Vector3(), centre = new THREE.Vector3(), col = new THREE.Color();
@@ -142,6 +144,7 @@ export function mountTower(canvas: HTMLCanvasElement, look: Look, view: () => Vi
       return ray.intersectObject(glass)[0]?.instanceId ?? -1;
     },
     render(angle: number, lift = 0, zoom = 1) {
+      last = [angle, lift, zoom];
       const v = view(), d = v.dist * zoom;
       camera.position.set(Math.sin(angle) * d, TOP * .42 + 40 + lift, Math.cos(angle) * d);
       camera.lookAt(0, TOP * .46, 0);

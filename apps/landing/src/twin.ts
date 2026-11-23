@@ -1,26 +1,26 @@
 // Digital twin as a small app: orbit by drag, pick a floor, switch data layers, cut the section, scrub the day.
 import { FLOORS, mountTower, type Layer } from './tower';
 
-type Mode = 'temp' | 'occ' | 'iss';
+export type Mode = 'temp' | 'occ' | 'iss';
 const HV = 0xFF5B1F, SEL = 0xECEAE4, NEUTRAL = 0x2C3530;
-const ISSUES: Record<number, number> = { 8: 2, 13: 1, 21: 3, 30: 1 }; // floor index -> open findings (pin "Core wall · L9" is index 8)
-const SCALES: Record<Mode, number[]> = { temp: [0x1B3B3F, 0x9BD15A, 0xE9C46A], occ: [0x1C2A23, 0x9BD15A], iss: [NEUTRAL, HV] };
+export const ISSUES: Record<number, number> = { 8: 2, 13: 1, 21: 3, 30: 1 }; // floor index -> open findings (pin "Core wall · L9" is index 8)
+export const SCALES: Record<Mode, number[]> = { temp: [0x1B3B3F, 0x9BD15A, 0xE9C46A], occ: [0x1C2A23, 0x9BD15A], iss: [NEUTRAL, HV] };
 const DRAG = .006, LIFT_MIN = -70, LIFT_MAX = 140, CLICK_PX = 5, SPIN = .00012;
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-function ramp(stops: number[], v: number) {
+export function ramp(stops: number[], v: number) {
   const x = Math.min(1, Math.max(0, v)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), k = x - i;
   const ch = (n: number, s: number) => (n >> s) & 255;
   return [16, 8, 0].reduce((acc, s) => acc | Math.round(ch(stops[i], s) + (ch(stops[i + 1], s) - ch(stops[i], s)) * k) << s, 0);
 }
 // Deterministic synthetic sensor data: floor f, hour h (fractional), live jitter j.
-const temp = (f: number, h: number, j = 0) => 21 + 2.6 * Math.sin((h - 9) / 24 * Math.PI * 2) + f / 35 * 1.4 + .6 * Math.sin(f * 1.7) + j;
+export const temp = (f: number, h: number, j = 0) => 21 + 2.6 * Math.sin((h - 9) / 24 * Math.PI * 2) + f / 35 * 1.4 + .6 * Math.sin(f * 1.7) + j;
 const occ = (f: number, h: number) => Math.exp(-(((h - 13) / 3.6) ** 2)) * (.55 + .45 * Math.abs(Math.sin(f * 1.3))) * (f < 2 ? .4 : 1);
 const norm = (m: Mode, f: number, h: number, j = 0) => m === 'temp' ? (temp(f, h, j) - 18) / 8 : m === 'occ' ? occ(f, h) : ISSUES[f] ? 1 : 0;
 // 22 char IFC-style GlobalId from the floor index, stable across renders.
 const GID = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
 const mix = (n: number) => { n = Math.imul(n ^ (n >>> 16), 0x45D9F3B); n = Math.imul(n ^ (n >>> 16), 0x45D9F3B); return (n ^ (n >>> 16)) >>> 0; };
-const gid = (f: number) => Array.from({ length: 22 }, (_, i) => GID[mix(f * 977 + i * 7919 + 1) % 64]).join('');
+export const gid = (f: number) => Array.from({ length: 22 }, (_, i) => GID[mix(f * 977 + i * 7919 + 1) % 64]).join('');
 
 if (import.meta.env?.DEV) {
   console.assert(ramp([0x000000, 0xFFFFFF], .5) === 0x808080, 'ramp midpoint');
