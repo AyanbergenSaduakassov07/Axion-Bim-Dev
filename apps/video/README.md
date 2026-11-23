@@ -27,8 +27,15 @@ npm run dev
 
 **Render video**
 
+From `apps/video`, run this in a standard macOS terminal with Google Chrome
+installed. A restricted runtime can abort headless Chrome even at single
+concurrency.
+
 ```console
-npx remotion render
+./node_modules/.bin/remotion render Launch "$HOME/Desktop/Axiom_Launch_60s.mp4" \
+  --codec=h264 --crf=18 --concurrency=1 --bundle-cache=false \
+  --chrome-mode=chrome-for-testing \
+  --browser-executable="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ```
 
 **Upgrade Remotion**

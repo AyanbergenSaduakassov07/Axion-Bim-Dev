@@ -1,56 +1,42 @@
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { Headline } from "../lib/Headline";
-import { PlanSvg } from "../lib/PlanSvg";
+import { CadSheet } from "../lib/CadSheet";
+import { clamp, FilmHeading, useFilmLayout } from "../lib/film";
 import { C, EASE_OUT, MONO } from "../lib/theme";
-import { planFit } from "../lib/views";
 
-// Shared sheet framing for the hook and the audit, so the cut between them is invisible.
-export const SHEET = { x: 210, y: 40, ...planFit(1500, 780) };
-const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+import { FINDING_TIMES } from "../timeline";
 
-// 0–3 s. Hook: black frame, one wall draws itself in close-up, then the camera pulls back to the whole plan.
-export const Hook = () => {
+function DrawingPlate({ audit }: { readonly audit: boolean }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  // first wall alone while close, the rest of the sheet as we pull back
-  const draw = interpolate(frame, [0.2 * fps, 1.3 * fps, 3 * fps], [0, 0.3, 1], clamp);
+  const { portrait, margin } = useFilmLayout();
+  const easing = { ...clamp, easing: Easing.bezier(...EASE_OUT) };
+  const draw = audit ? 1 : interpolate(frame, [0.15 * fps, 2.6 * fps], [0, 1], clamp);
+  const scale = audit
+    ? interpolate(frame, [0, 8.8 * fps], [1, 1.032], clamp)
+    : interpolate(frame, [0.15 * fps, 2.7 * fps], [1.9, 1], easing);
+  const scan = interpolate(frame, [0.22 * fps, 2.7 * fps], [0, 1], clamp);
+  const marks = audit ? FINDING_TIMES.map((t) => interpolate(frame, [t * fps, (t + 0.4) * fps], [0, 1], easing)) : [];
   return (
     <AbsoluteFill style={{ backgroundColor: C.bg }}>
       <div style={{
-        position: "absolute", left: SHEET.x + SHEET.left, top: SHEET.y + SHEET.top, width: 400 * SHEET.k, height: 260 * SHEET.k,
-        transformOrigin: `${50}% ${(44 / 260) * 100}%`,
-        scale: interpolate(frame, [1.1 * fps, 2.8 * fps], [3.4, 1], { ...clamp, easing: Easing.bezier(0.65, 0, 0.35, 1) }),
+        position: "absolute", left: margin, right: margin, top: portrait ? 390 : 220, height: portrait ? 990 : 670,
+        transformOrigin: "42% 31%", scale,
       }}>
-        <PlanSvg draw={draw} style={{ width: "100%", height: "100%" }} />
+        <CadSheet compact={portrait} draw={draw} marks={marks} scan={audit && scan < 1 ? scan : null} />
       </div>
-      <Headline text="Every building starts as a drawing." at={0.3 * fps} style={{ position: "absolute", left: 120, bottom: 96, width: 1400 }} />
+      <FilmHeading label={audit ? "DRAWING AUDIT / DEMO" : "A-101 / SOURCE DRAWING"} title={audit ? "What’s wrong." : "Start with the drawing."} />
+      {audit && (
+        <div style={{
+          position: "absolute", right: margin, top: portrait ? 343 : 122, color: C.hv, fontFamily: MONO,
+          fontSize: portrait ? 28 : 26, letterSpacing: ".08em",
+        }}>
+          {String(marks.filter((mark) => mark > 0.5).length).padStart(2, "0")} / 04 FINDINGS
+        </div>
+      )}
+      {audit && <AbsoluteFill style={{ backgroundColor: C.paper, opacity: interpolate(frame, [6, 8, 13], [0, 0.16, 0], clamp) }} />}
     </AbsoluteFill>
   );
-};
+}
 
-// 3–8 s. The audit: a scan sweeps the sheet, rings snap onto four real-world drawing errors.
-export const Audit = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const scan = interpolate(frame, [0, 2 * fps], [0, 1], { ...clamp, easing: Easing.bezier(0.45, 0, 0.55, 1) });
-  // a ring lands as the scan line passes its x
-  const marks = [160, 104, 279, 360].map((x) => {
-    const t = (x / 400) * 2 * fps;
-    return interpolate(frame, [t, t + 0.45 * fps], [0, 1], { ...clamp, easing: Easing.bezier(...EASE_OUT) });
-  });
-  const open = marks.filter((m) => m > 0.5).length;
-  return (
-    <AbsoluteFill style={{ backgroundColor: C.bg }}>
-      <div style={{
-        position: "absolute", left: SHEET.x + SHEET.left, top: SHEET.y + SHEET.top, width: 400 * SHEET.k, height: 260 * SHEET.k,
-        scale: interpolate(frame, [0, 5 * fps], [1, 1.06], clamp),
-      }}>
-        <PlanSvg draw={1} marks={marks} scan={frame < 2 * fps ? scan : null} style={{ width: "100%", height: "100%" }} />
-      </div>
-      <div style={{ position: "absolute", right: 120, top: 80, fontFamily: MONO, fontSize: 30, letterSpacing: "0.08em", color: open ? C.hv : C.dim }}>
-        FINDINGS · {open}
-      </div>
-      <Headline text="And most drawings are wrong." at={1.9 * fps} accent={{ "wrong.": C.hv }} style={{ position: "absolute", left: 120, bottom: 96, width: 1400 }} />
-    </AbsoluteFill>
-  );
-};
+export const Hook = () => <DrawingPlate audit={false} />;
+export const Audit = () => <DrawingPlate audit />;

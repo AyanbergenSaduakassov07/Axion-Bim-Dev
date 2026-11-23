@@ -1,6 +1,12 @@
 import { Composition } from "remotion";
-import { DURATION, FPS, Launch } from "./Launch";
+import { Launch } from "./Launch";
+import { CUTS, FPS, toFrame } from "./timeline";
 
 export const RemotionRoot = () => (
-  <Composition id="Launch" component={Launch} durationInFrames={DURATION} fps={FPS} width={1920} height={1080} />
+  <>
+    {CUTS.map(({ id, seconds, width, height }) => (
+      <Composition key={id} id={id} component={Launch} defaultProps={{ cutId: id }}
+        durationInFrames={toFrame(seconds)} fps={FPS} width={width} height={height} />
+    ))}
+  </>
 );

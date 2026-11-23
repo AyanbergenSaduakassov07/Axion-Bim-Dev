@@ -2,7 +2,7 @@
 
 Usage: uv run --with numpy python scripts/music.py
 
-Shape follows the cut: warm pad under the hook, full drop-out under "most drawings are wrong",
+Shape follows the cut: warm pad under the hook, a short drop-out over the first audit finding,
 return with a pulse when the agent starts, swell into the end card, resolve.
 """
 
@@ -43,21 +43,21 @@ level = env(
     [
         (0, 0),
         (2.5, 0.55),
-        (3.45, 0.6),
-        (3.55, 0),
-        (8.35, 0),
-        (9.5, 0.45),
-        (33, 0.55),
-        (45, 0.7),
-        (53, 0.8),
+        (3.02, 0.6),
+        (3.20, 0),
+        (6.10, 0),
+        (12.6, 0.38),
+        (36.4, 0.55),
+        (48, 0.7),
+        (54, 0.8),
         (57, 0.6),
         (60, 0),
     ]
 )
 beat = 0.5 + 0.5 * np.cos(2 * np.pi * t * BPM / 60 * 2) ** 8  # eighth-note breathing pulse
-pulse_mix = env([(0, 0), (8.4, 0), (12, 0.35), (45, 0.55), (53, 0.2), (60, 0)])
+pulse_mix = env([(0, 0), (12.6, 0), (15, 0.35), (48, 0.55), (54, 0.2), (60, 0)])
 shape = level * (1 - pulse_mix + pulse_mix * beat)
-hits = 0.5 * (hit(8.4) + hit(53.0))
+hits = 0.4 * hit(12.6)
 
 left, right = pad(0.0018) * shape + hits, pad(-0.0018) * shape + hits
 stereo = np.stack([left, right], axis=1)

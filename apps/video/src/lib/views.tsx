@@ -1,6 +1,5 @@
 import type React from "react";
 import { mountBim } from "@landing/bim3d";
-import { mountStory, type StoryState } from "@landing/story";
 import { FLOORS, mountTower, type View } from "@landing/tower";
 import { SCALES, ramp, temp } from "@landing/twin";
 import { useScene } from "./useScene";
@@ -16,12 +15,6 @@ export const planFit = (W: number, H: number, pad = 0.92) => {
 export const BimView = ({ p, W, H }: { readonly p: number; readonly W: number; readonly H: number }) => {
   const ref = useScene((c) => mountBim(c, () => planFit(W, H)), (s) => s.update(p), [p, W, H]);
   return <canvas ref={ref} width={W} height={H} style={fill} />;
-};
-
-// Baiterek hero (landing story.ts): build 0–.47, findings .5–.58, fixes .64–.8.
-export const StoryView = ({ p, spin = 0, onState }: { readonly p: number; readonly spin?: number; readonly onState: (s: StoryState) => void }) => {
-  const ref = useScene((c) => mountStory(c, onState), (s) => s.render(p, spin), [p, spin]);
-  return <canvas ref={ref} style={fill} />;
 };
 
 // Digital twin tower (landing tower.ts, x-ray look), tinted by the twin's synthetic temperature data.

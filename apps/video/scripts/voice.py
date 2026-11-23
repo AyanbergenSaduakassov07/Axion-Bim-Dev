@@ -31,6 +31,8 @@ Speak like a real person who builds things and is quietly proud of it, talking t
 Not an announcer, not an ad read, not a narrator doing a voice. Conversational, low, relaxed, dry.
 Let sentences land; small natural breaths; no sing-song, no upward lift at line ends, no dramatic whisper.
 Leave a clear pause of about two seconds between each numbered line. Do not read the numbers.
+Read the lines as written, at about 155 words per minute between pauses. Say CAD as "cad",
+and BIM as "bim." Keep the last two short sentences in the same conversational voice.
 
 """
 
@@ -122,31 +124,41 @@ def write_wav(path: Path, samples: array.array) -> float:
     return len(samples) / RATE
 
 
+def finish_take(pcm: bytes, lines_path: Path, out: Path) -> None:
+    lines = json.loads(lines_path.read_text())
+    samples = array.array("h", pcm)
+    ranges = split(pcm, [len(line["text"].split()) for line in lines])
+    updated = []
+    for line, (start, end) in zip(lines, ranges, strict=True):
+        duration = write_wav(out / f"{line['id']}.wav", samples[start:end])
+        log.info("%s %.2fs  %s", line["id"], duration, line["text"])
+        updated.append({**line, "dur": round(duration, 3)})
+    lines_path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        sys.exit("GEMINI_API_KEY is not set")
     voice = next((a for a in sys.argv[1:] if not a.startswith("-")), "Charon")
-    lines = json.loads((ROOT / "src/vo.json").read_text())
-    script = DIRECTION + "\n".join(f"{i + 1}. {line['text']}" for i, line in enumerate(lines))
+    lines_path = ROOT / "src/vo.json"
     out = ROOT / "public/vo" / voice
     if "--resplit" in sys.argv:  # re-cut the saved take without spending TTS quota
         with wave.open(str(out / "take.wav")) as w:
             pcm = w.readframes(w.getnframes())
     else:
+        key = os.environ.get("GEMINI_API_KEY")
+        if not key:
+            sys.exit("GEMINI_API_KEY is not set")
+        lines = json.loads(lines_path.read_text())
+        script = DIRECTION + "\n".join(f"{i + 1}. {line['text']}" for i, line in enumerate(lines))
         try:
             pcm = synth(script, voice, key)
         except (urllib.error.URLError, KeyError) as e:
             sys.exit(f"tts: {e}")
-    s = array.array("h", pcm)
-    write_wav(out / "take.wav", s)
+        write_wav(out / "take.wav", array.array("h", pcm))
     try:
-        ranges = split(pcm, [len(line["text"].split()) for line in lines])
+        finish_take(pcm, lines_path, out)
     except ValueError as e:
         sys.exit(f"{e}; full take kept at {out / 'take.wav'}")
-    for line, (a, b) in zip(lines, ranges, strict=True):
-        log.info("%s %.2fs  %s", line["id"], write_wav(out / f"{line['id']}.wav", s[a:b]), line["text"])
 
 
 if __name__ == "__main__":

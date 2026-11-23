@@ -12,6 +12,7 @@ Config.setRspack(true);
 Config.setVideoImageFormat("jpeg");
 Config.setOverwriteOutput(true);
 Config.setDefaultPremountInSeconds(2);
+Config.setConcurrency(1);
 // The landing's three.js scenes need a real GPU path in headless Chrome.
 Config.setChromiumOpenGlRenderer("angle");
 // The film renders the landing's own geometry (apps/landing/src). Those files import "three",
