@@ -3,56 +3,66 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createViewer, type FocusResult, type Viewer } from "./viewer";
 import { useT } from "../i18n";
 import { handleViewKey, ViewControls } from "./ViewControls";
+import { SectionControls } from "./SectionControls";
+import type { ElementRef, RevisionFile } from "./scene";
 
 export type { FocusResult, Viewer } from "./viewer";
 
 type State = { kind: "loading"; progress: number } | { kind: "ready" } | { kind: "error"; message: string };
 
-/** Mounts a viewer, loads one revision file, and hands the ready viewer to the parent. */
-export function Viewport({
-  fileUrl,
-  sha,
-  onViewer,
-  className = "",
-  overlay,
-}: {
-  fileUrl: string;
-  sha: string;
-  onViewer: (v: Viewer | null) => void;
+type Props = {
+  onViewer?: (v: Viewer | null) => void;
+  onFocus?: (result: Map<string, FocusResult>) => void;
   className?: string;
   overlay?: ReactNode;
-}) {
+} & (
+  | { fileUrl: string; sha: string; files?: never; focus?: never }
+  | { files: readonly RevisionFile[]; focus?: readonly ElementRef[]; fileUrl?: never; sha?: never }
+);
+
+/** Owns a scene from mount to disposal, with the same navigation for single and federated views. */
+export function Viewport({ fileUrl, sha, files, focus, onViewer, onFocus, className = "", overlay }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>({ kind: "loading", progress: 0 });
   const [viewer, setViewer] = useState<Viewer | null>(null);
-  const cb = useRef(onViewer);
-  cb.current = onViewer;
+  const handlers = useRef({ onViewer, onFocus });
+  handlers.current = { onViewer, onFocus };
 
   useEffect(() => {
-    const v = createViewer(el.current!);
     let live = true;
+    let mounted: Viewer | undefined;
     setState({ kind: "loading", progress: 0 });
-    v.load(fileUrl, sha, (p) => live && setState({ kind: "loading", progress: p }))
-      .then(() => {
-        if (!live) return;
-        setState({ kind: "ready" });
-        setViewer(v);
-        cb.current(v);
-      })
-      .catch((e: Error) => {
-        if (!live && String(e?.message ?? e).includes("Fragments: Model not found")) {
-          return;
-        }
-        if (live) setState({ kind: "error", message: e.message });
-      });
+
+    const initialize = async () => {
+      const v = createViewer(el.current!);
+      mounted = v;
+      const progress = (p: number) => {
+        if (live) setState({ kind: "loading", progress: p });
+      };
+      if (files) await v.loadRevisions(files, progress);
+      else await v.load(fileUrl!, sha!, progress);
+      if (!live) return;
+      const result = focus && await v.focusElements(focus);
+      if (!live) return;
+      if (result) handlers.current.onFocus?.(result);
+      setState({ kind: "ready" });
+      setViewer(v);
+      handlers.current.onViewer?.(v);
+    };
+    initialize().catch((error: unknown) => {
+      if (!live) return;
+      setState({ kind: "error", message: error instanceof Error ? error.message : String(error) });
+      mounted?.dispose();
+    });
     return () => {
       live = false;
       setViewer(null);
-      cb.current(null);
-      v.dispose();
+      handlers.current.onViewer?.(null);
+      mounted?.dispose();
     };
-  }, [fileUrl, sha]);
+  }, [fileUrl, sha, files, focus]);
 
+  const extent = files && viewer?.sectionExtent();
   const { t } = useT();
   return (
     <div className={`relative overflow-hidden rounded border border-line bg-panel ${className}`}>
@@ -77,6 +87,7 @@ export function Viewport({
       )}
       {state.kind === "ready" && overlay}
       {viewer && <ViewControls viewer={viewer} />}
+      {viewer && extent && <SectionControls viewer={viewer} extent={extent} />}
     </div>
   );
 }

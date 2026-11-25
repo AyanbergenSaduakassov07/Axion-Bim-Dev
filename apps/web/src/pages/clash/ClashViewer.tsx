@@ -1,0 +1,100 @@
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { api, type ClashResult, type RevisionSummary } from "../../api/client";
+import { useT } from "../../i18n";
+import { btn, ErrorState } from "../../ui";
+import { elementKey, type ElementRef, type RevisionFile } from "../../viewer/scene";
+import { CLASH_COLORS } from "../../viewer/viewer";
+import { Viewport, type FocusResult } from "../../viewer/Viewport";
+
+type Delivery = { revisionId: number; name: string };
+type ClashSide = Delivery & ElementRef;
+export type SceneRequest = { revisions: Delivery[]; sides?: ClashSide[]; warning?: boolean };
+
+export function clashScene(result: ClashResult): SceneRequest {
+  const sides = [
+    { revisionId: result.a_revision_id, globalId: result.a_global_id, name: result.a_model },
+    { revisionId: result.b_revision_id, globalId: result.b_global_id, name: result.b_model },
+  ];
+  const revisions = [...new Map(sides.map((side) => [side.revisionId, side])).values()];
+  return { revisions, sides };
+}
+
+const combine = (queries: UseQueryResult<RevisionSummary>[]) => ({
+  files: queries.flatMap(({ data }): RevisionFile[] => data ? [{
+    revisionId: data.id,
+    fileUrl: `/api/v1/revisions/${data.id}/file`,
+    sha: data.file_sha256,
+  }] : []),
+  error: queries.find((q) => q.isError)?.error,
+});
+
+export function ClashViewer({ scene, close }: { scene: SceneRequest; close: () => void }) {
+  const { t } = useT();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const [focused, setFocused] = useState<Map<string, FocusResult>>();
+  const { files, error } = useQueries({
+    queries: scene.revisions.map(({ revisionId }) => ({
+      queryKey: ["revision", revisionId],
+      queryFn: () => api<RevisionSummary>(`/revisions/${revisionId}`),
+    })),
+    combine,
+  });
+
+  useEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-6xl rounded border border-line bg-panel p-3 text-fg shadow-xl backdrop:bg-black/60"
+      onCancel={(e) => { e.preventDefault(); close(); }}
+    >
+      <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 id={title} className="font-semibold">{scene.sides ? t("Clash in 3D") : t("Project in 3D")}</h2>
+        <button type="button" className={btn} onClick={close} autoFocus>{t("Close 3D viewer")}</button>
+      </header>
+      {scene.warning && <p role="status" className="mb-2 text-xs text-sev-high">{t("Georeferencing warning: site references differ or are missing.")}</p>}
+      {scene.sides ? (
+        <ClashLegend sides={scene.sides} focused={focused} />
+      ) : (
+        <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          {scene.revisions.map(({ revisionId, name }) => <li key={revisionId}>{name}</li>)}
+        </ul>
+      )}
+      {error ? <ErrorState error={error} /> : files.length < scene.revisions.length ? (
+        <p role="status" className="py-8 text-center text-sm text-muted">{t("Preparing 3D model…")}</p>
+      ) : (
+        <Viewport files={files} focus={scene.sides} onFocus={setFocused} className="h-[60dvh] min-h-64" />
+      )}
+    </dialog>
+  );
+}
+
+function ClashLegend({ sides, focused }: { sides: ClashSide[]; focused?: Map<string, FocusResult> }) {
+  const { t } = useT();
+  return (
+    <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      {sides.map((side, index) => {
+        const key = elementKey(side);
+        const status = focused?.get(key);
+        const label = `${index === 0 ? "A" : "B"} · ${side.name}`;
+        return (
+          <li key={index} className="flex flex-wrap items-center gap-1">
+            <span className="size-2 rounded-full" style={{ backgroundColor: CLASH_COLORS[index] }} aria-hidden />
+            <span>{label}</span>
+            <code className="text-muted">{side.globalId}</code>
+            {status && status !== "ok" && (
+              <span role="status" className="text-sev-high">{t("{side} has no renderable geometry.", { side: label })}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
