@@ -246,7 +246,7 @@ private `origin` only.
 | F1 | Codex | agent/p20-codex-f1-followups | merged adb7ff8 (Claude reviewed); pytest 765 passed |
 | C3 | Codex | agent/p20-codex-c3-beam-inputs | merged c8c2455; lead fix 3bfac25 (undeclared material units stay missing); pytest 796, web unit 33, Playwright 20/20 |
 | C5 | Codex | agent/p20-codex-c5-georef | merged; lead fix: offsets own field; Revit ARC/STR baseline is 25.85 km after the fractional-arcsecond parsing fix |
-| C4 | Codex | agent/p20-codex-c4-viewer | contract frozen 2026-11-22; Codex running 2026-11-25 in ../axiom-bim-dev-p20-c4 (report ~/.codex/reports/p20-c4-report.md) |
+| C4 | Codex | agent/p20-codex-c4-viewer | merged 3262240 (Claude/Opus reviewed: approve; lead fixes: spec waits for camera settle and geometry load, section planes clip models only, unique clash 3D button names); web unit 36, Playwright 25/25 incl. corpus specs; Mac trackpad hand check pending |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
 
 ## Deferred (paused 2026-11-21)
@@ -258,4 +258,8 @@ private `origin` only.
    - Quality page MHI badge wording counts report-only criticals;
    - clash `groups()` loads every row per call (SQL aggregation if slow);
    - `services/clash.run` resolves pairs outside the job try.
+4. C4 follow-ups (2026-11-25 review):
+   - section box readouts show recentred scene coordinates, not IFC coordinates (`SectionControls.tsx`); relabel;
+   - the clash 3D dialog opens without showing the coordination georef verdict; decision 2 covers only the
+     latest-revision scene. Lead proposal: show `fail`/`warning` as a non-blocking note in the clash dialog.
 4. Next contract rows: C3 beam inputs from IFC, C5 georef offsets (Codex); C4 viewer after.
