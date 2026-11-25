@@ -5,11 +5,17 @@ import * as THREE from "three";
 import { getCached, putCached } from "./cache";
 import { authFetch } from "../api/client";
 import { wheelIntent } from "./trackpad";
+import { boxCorners, elementKey, fitBounds, MIN_ORBIT_DISTANCE, sectionBounds, sectionPlanes } from "./scene";
+import type { ElementRef, Extent, RevisionFile } from "./scene";
 
 export type FocusResult = "ok" | "no_geometry" | "not_found";
 export type LoadStats = { ms: number; cached: boolean; bytes: number };
 export type Viewer = {
   load(fileUrl: string, sha: string, onProgress?: (p: number) => void): Promise<LoadStats>;
+  loadRevisions(files: readonly RevisionFile[], onProgress?: (p: number) => void): Promise<LoadStats>;
+  focusElements(elements: readonly ElementRef[]): Promise<Map<string, FocusResult>>;
+  sectionExtent(): Extent | null;
+  setSection(section: Extent | null): void;
   /** Replace all highlights: one colour per group of GlobalIds. Empty map clears. */
   highlight(groups: Map<string, string[]>): Promise<void>;
   focus(globalId: string): Promise<FocusResult>;
@@ -28,14 +34,14 @@ export type Viewer = {
 };
 
 const FOCUS_COLOR = "#ffb300";
-const NEAR_FAR_RATIO = 1e5; // keeps depth precision without z-fighting on building-scale models
-const FIT_PADDING = 1.5; // single-element boxes frame too tightly without it
+export const CLASH_COLORS = [FOCUS_COLOR, "#35c9ff"] as const;
+const SINGLE_REVISION = -1;
+const CONVERSION_LANES = 3;
 const DEG = Math.PI / 180;
 // camera-controls ACTION values; it is ThatOpen's dependency, not ours
 const ACTION_TRUCK = 0b10;
 const ACTION_DOLLY = 0b10000;
 const PINCH_GAIN = 1.5; // a full pinch then walks about one room depth, not through the building
-const ROOM_PIVOT_M = 1; // infinity dolly pushes the pivot ahead once closer than this, so you walk into rooms
 
 const material = (color: string): FRAGS.MaterialDefinition => ({
   color: new THREE.Color(color),
@@ -54,10 +60,10 @@ function createWorld(el: HTMLElement) {
   world.camera = new OBC.OrthoPerspectiveCamera(components);
   components.init();
   components.get(OBC.Grids).create(world);
-  const fragments = components.get(OBC.FragmentsManager);
-  fragments.init("/fragments-worker.mjs");
+  const fragments = new FRAGS.FragmentsModels("/fragments-worker.mjs");
+  fragments.settings.autoCoordinate = false; // apply the full IFC coordination matrices in revision order
   const onCameraUpdate = () => {
-    fragments.core.update().catch(() => {});
+    fragments.update().catch(() => {});
   };
   world.camera.controls.addEventListener("update", onCameraUpdate);
   world.camera.controls.dollyToCursor = true; // wheel and pinch move toward what is under the pointer
@@ -66,11 +72,12 @@ function createWorld(el: HTMLElement) {
 }
 
 type Controls = OBC.OrthoPerspectiveCamera["controls"];
+type Camera = OBC.OrthoPerspectiveCamera["three"];
 
 /** Pinch walks toward the cursor, two-finger scroll pans, a mouse wheel dollies. Returns a remover. */
 function trackpadNavigation(dom: HTMLElement, controls: Controls): () => void {
   controls.infinityDolly = true;
-  controls.minDistance = ROOM_PIVOT_M;
+  controls.minDistance = MIN_ORBIT_DISTANCE;
   const relayed = new WeakSet<Event>();
   const onWheel = (e: WheelEvent) => {
     if (relayed.has(e)) return;
@@ -94,9 +101,13 @@ function trackpadNavigation(dom: HTMLElement, controls: Controls): () => void {
   return () => dom.removeEventListener("wheel", onWheel, { capture: true });
 }
 
-function convert(bytes: ArrayBuffer, onProgress?: (p: number) => void): Promise<Uint8Array> {
+function convert(bytes: ArrayBuffer, signal: AbortSignal, onProgress?: (p: number) => void): Promise<Uint8Array> {
+  signal.throwIfAborted();
   const worker = new Worker(new URL("./convert.worker.ts", import.meta.url), { type: "module" });
+  let abort: () => void;
   return new Promise<Uint8Array>((resolve, reject) => {
+    abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
     worker.onmessage = (e) => {
       if (e.data.progress != null) onProgress?.(e.data.progress);
       else if (e.data.done) resolve(e.data.done);
@@ -104,119 +115,229 @@ function convert(bytes: ArrayBuffer, onProgress?: (p: number) => void): Promise<
     };
     worker.onerror = (e) => reject(new Error(`IFC conversion worker crashed: ${e.message}`));
     worker.postMessage(bytes, [bytes]);
-  }).finally(() => worker.terminate());
+  }).finally(() => {
+    signal.removeEventListener("abort", abort);
+    worker.terminate();
+  });
 }
 
-async function fetchBytes(url: string): Promise<ArrayBuffer> {
-  const r = await authFetch(url);
+async function fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const r = await authFetch(url, { signal });
   if (!r.ok) throw new Error(`Could not download the model file (HTTP ${r.status}).`);
   return r.arrayBuffer();
 }
 
+type LoadedModel = {
+  model: FRAGS.FragmentsModel;
+  geometry: Set<number>;
+};
+
+async function hideSpaces(model: FRAGS.FragmentsModel) {
+  // IfcSpace volumes hide the elements inside them.
+  const byCat = await model.getItemsOfCategories([/^IFCSPACE$/i]);
+  const ids = Object.values(byCat).flat();
+  if (ids.length) await model.setVisible(ids, false);
+}
+
+async function loadRevision(
+  core: FRAGS.FragmentsModels, file: RevisionFile, camera: Camera, signal: AbortSignal, onProgress: (p: number) => void,
+) {
+  let buf = await getCached(file.sha);
+  const cached = buf != null;
+  if (!buf) {
+    buf = await convert(await fetchBytes(file.fileUrl, signal), signal, onProgress);
+    signal.throwIfAborted();
+    await putCached(file.sha, buf);
+  }
+  signal.throwIfAborted();
+  const bytes = buf.byteLength;
+  const model = await core.load(buf, { modelId: String(file.revisionId), camera });
+  signal.throwIfAborted();
+  onProgress(1);
+  return { file, model, cached, bytes };
+}
+
+async function loadFiles(
+  core: FRAGS.FragmentsModels, files: readonly RevisionFile[], camera: Camera, signal: AbortSignal, onProgress?: (p: number) => void,
+) {
+  const progress = files.map(() => 0);
+  const results: Awaited<ReturnType<typeof loadRevision>>[] = [];
+  const lanes = Math.min(files.length, CONVERSION_LANES);
+  let next = 0;
+  await Promise.all(Array.from({ length: lanes }, async () => {
+    while (next < files.length) {
+      const index = next++;
+      results[index] = await loadRevision(core, files[index], camera, signal, (p) => {
+        progress[index] = p;
+        onProgress?.(progress.reduce((sum, value) => sum + value, 0) / files.length);
+      });
+    }
+  }));
+  return results;
+}
+
 export function createViewer(el: HTMLElement): Viewer {
   const { components, world, fragments, onCameraUpdate, offWheel } = createWorld(el);
-  let disposed = false;
-  let model: FRAGS.FragmentsModel | null = null;
-  let painted = new Map<number, string>(); // localId → highlight colour, so focus can restore it
+  const abort = new AbortController();
+  const models = new Map<number, LoadedModel>();
+  const bounds = new THREE.Box3();
+  const painted = new Map<number, string>();
   let focused: { id: number; guid: string } | null = null;
+  let clashHighlights: { m: LoadedModel; id: number }[] = [];
   const listeners = new Set<(g: string | null) => void>();
+  const clipping: THREE.Plane[] = [];
+  const renderer = world.renderer!.three;
+  renderer.clippingPlanes = clipping;
+  const sectionOutline = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color(CLASH_COLORS[0]));
+  sectionOutline.visible = false;
+  world.scene.three.add(sectionOutline);
 
   const isModelNotFound = (err: unknown) =>
     String((err as Error)?.message ?? err).includes("Fragments: Model not found");
 
   const onUnhandledRejection = (event: PromiseRejectionEvent) => {
-    if (disposed && isModelNotFound(event.reason)) {
-      event.preventDefault();
-    }
+    if (abort.signal.aborted && isModelNotFound(event.reason)) event.preventDefault();
   };
   window.addEventListener("unhandledrejection", onUnhandledRejection);
 
   const need = () => {
-    if (!model) throw new Error("No model loaded.");
-    return model;
+    const m = models.get(SINGLE_REVISION);
+    if (!m) throw new Error("No model loaded.");
+    return m;
   };
   const ids = async (guids: string[]) =>
-    (await need().getLocalIdsByGuids(guids)).filter((x): x is number => x != null);
-  const render = () => fragments.core.update(true).catch(() => {});
-  // IfcSpace volumes hide the elements inside them and are not elements: the tree lists them instead
-  const hideSpaces = async () => {
-    const byCat = await need().getItemsOfCategories([/^IFCSPACE$/i]);
-    await need().setVisible(Object.values(byCat).flat(), false);
-  };
+    (await need().model.getLocalIdsByGuids(guids)).filter((x): x is number => x != null);
+  const render = () => fragments.update(true).catch(() => {});
+
+  async function mountModels(loaded: Awaited<ReturnType<typeof loadFiles>>) {
+    const first = loaded.length > 1 ? await loaded[0].model.getCoordinationMatrix() : null;
+    for (const { file, model } of loaded) {
+      // Undo web-ifc's per-file recentering, then use one shared origin for GPU precision.
+      // These are importer matrices, independent of IfcMapConversion/IfcSite checks.
+      if (first && model !== loaded[0].model) {
+        const own = await model.getCoordinationMatrix();
+        model.object.applyMatrix4(first.clone().multiply(own.clone().invert()));
+      }
+      abort.signal.throwIfAborted();
+      world.scene.three.add(model.object);
+      model.object.updateMatrixWorld(true);
+      model.useClippingPlanes(clipping);
+      await hideSpaces(model);
+      const geometry = new Set(await model.getItemsIdsWithGeometry());
+      const box = geometry.size ? await model.getMergedBox([...geometry]) : new THREE.Box3();
+      models.set(file.revisionId, { model, geometry });
+      bounds.union(box);
+    }
+  }
 
   async function restore(id: number) {
     const color = painted.get(id);
-    if (color) await need().highlight([id], material(color));
-    else await need().resetHighlight([id]);
+    if (color) await need().model.highlight([id], material(color));
+    else await need().model.resetHighlight([id]);
   }
 
-  async function fit(localIds: number[]) {
-    const box = await need().getMergedBox(localIds);
-    const sphere = box.getBoundingSphere(new THREE.Sphere());
-    sphere.radius *= FIT_PADDING;
-    // the default far plane clips km-scale infrastructure (a 25 km bridge corridor rendered as nothing)
-    const cam = world.camera.three;
-    cam.far = Math.max(cam.far, sphere.radius * 10); // grow only: focusing one element keeps the rest visible
-    cam.near = cam.far / NEAR_FAR_RATIO;
+  async function fit(box: THREE.Box3, animate = true) {
+    if (box.isEmpty() || abort.signal.aborted) return;
+    const cam = world.camera.threePersp;
+    world.camera.updateAspect();
+    const { position, target, distance, near, far } = fitBounds(box, cam.quaternion, cam.getEffectiveFOV(), cam.aspect, bounds);
+    cam.far = Math.max(cam.far, far);
+    cam.near = near;
     cam.updateProjectionMatrix();
-    // ThatOpen caps orbit distance at 300 m, so fitToSphere would stop far short of a km-scale model
-    world.camera.controls.maxDistance = Math.max(world.camera.controls.maxDistance, sphere.radius * 4);
-    await world.camera.controls.fitToSphere(sphere, true);
+    const controls = world.camera.controls;
+    controls.maxDistance = Math.max(controls.maxDistance, distance * 2);
+    const look = controls.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, animate);
+    const recenter = controls.setFocalOffset(0, 0, 0, animate);
+    if (!animate) controls.update(0);
+    await Promise.all([look, recenter]);
   }
 
   async function select(guid: string | null, id: number | null) {
     if (focused) await restore(focused.id);
     focused = guid != null && id != null ? { id, guid } : null;
-    if (focused) await need().highlight([focused.id], material(FOCUS_COLOR));
+    if (focused) await need().model.highlight([focused.id], material(FOCUS_COLOR));
     await render();
   }
 
-  const canvas = world.renderer!.three.domElement;
-  const mouse = new THREE.Vector2();
+  const canvas = renderer.domElement;
   const onClick = async (e: MouseEvent) => {
-    if (!model) return;
-    mouse.set(e.clientX, e.clientY);
-    const hit = await model.raycast({ camera: world.camera.three, mouse, dom: canvas });
-    const guid = hit ? ((await model.getGuidsByLocalIds([hit.localId]))[0] ?? null) : null;
-    await select(guid, guid ? hit!.localId : null);
-    listeners.forEach((cb) => cb(guid));
+    const m = models.get(SINGLE_REVISION);
+    if (!m) return;
+    try {
+      const hit = await m.model.raycast({ camera: world.camera.three, mouse: new THREE.Vector2(e.clientX, e.clientY), dom: canvas });
+      const guid = hit ? ((await m.model.getGuidsByLocalIds([hit.localId]))[0] ?? null) : null;
+      if (abort.signal.aborted) return;
+      await select(guid, hit?.localId ?? null);
+      listeners.forEach((cb) => cb(guid));
+    } catch (err) {
+      if (!abort.signal.aborted) console.warn("[viewer] selection failed", err);
+    }
   };
   canvas.addEventListener("click", onClick);
 
+  async function findElement(ref: ElementRef) {
+    const m = models.get(ref.revisionId);
+    if (!m) return null;
+    const [id] = await m.model.getLocalIdsByGuids([ref.globalId]);
+    return id == null ? null : { m, id };
+  }
+
+  async function load(files: readonly RevisionFile[], onProgress?: (p: number) => void): Promise<LoadStats> {
+    const t0 = performance.now();
+    const loaded = await loadFiles(fragments, files, world.camera.three, abort.signal, onProgress);
+    await mountModels(loaded);
+    await fit(bounds, false);
+    await render();
+    abort.signal.throwIfAborted();
+    const stats = {
+      ms: Math.round(performance.now() - t0),
+      cached: loaded.every((entry) => entry.cached),
+      bytes: loaded.reduce((sum, entry) => sum + entry.bytes, 0),
+    };
+    exposeTestHook(viewer, () => focused?.guid ?? null, stats, () => world.camera.controls.distance, models, canvas, world.camera.three);
+    return stats;
+  }
+
   const viewer: Viewer = {
-    async load(fileUrl, sha, onProgress) {
-      if (disposed) return { ms: 0, cached: false, bytes: 0 };
-      const t0 = performance.now();
-      let buf = await getCached(sha);
-      const cached = buf != null;
-      if (!buf) {
-        buf = await convert(await fetchBytes(fileUrl), onProgress);
-        if (disposed) return { ms: 0, cached: false, bytes: 0 };
-        await putCached(sha, buf);
-      }
-      if (disposed) return { ms: 0, cached: false, bytes: 0 };
-      const bytes = buf.byteLength;
-      try {
-        model = await fragments.core.load(buf, { modelId: sha, camera: world.camera.three });
-        if (disposed) return { ms: 0, cached, bytes };
-        world.scene.three.add(model.object);
-        await hideSpaces();
-        await fit(await model.getItemsIdsWithGeometry());
-        await render();
-      } catch (err: unknown) {
-        if (disposed && isModelNotFound(err)) {
-          return { ms: 0, cached, bytes };
+    load: (fileUrl, sha, onProgress) => load([{ revisionId: SINGLE_REVISION, fileUrl, sha }], onProgress),
+    loadRevisions: load,
+    async focusElements(elements) {
+      for (const { m, id } of clashHighlights) await m.model.resetHighlight([id]);
+      clashHighlights = [];
+      const result = new Map<string, FocusResult>();
+      const box = new THREE.Box3();
+      for (const [i, ref] of elements.entries()) {
+        const key = elementKey(ref);
+        if (result.has(key)) continue;
+        const item = await findElement(ref);
+        if (!item || !item.m.geometry.has(item.id)) {
+          result.set(key, item ? "no_geometry" : "not_found");
+          continue;
         }
-        throw err;
+        const { m, id } = item;
+        await m.model.highlight([id], material(CLASH_COLORS[i % CLASH_COLORS.length]));
+        clashHighlights.push(item);
+        box.union(await m.model.getMergedBox([id]));
+        result.set(key, "ok");
       }
-      const stats = { ms: Math.round(performance.now() - t0), cached, bytes };
-      exposeTestHook(viewer, () => focused?.guid ?? null, stats, () => world.camera.controls.distance);
-      return stats;
+      await fit(box);
+      await render();
+      return result;
+    },
+    sectionExtent() {
+      return bounds.isEmpty() ? null : { min: bounds.min.toArray(), max: bounds.max.toArray() };
+    },
+    setSection(section) {
+      if (bounds.isEmpty()) return;
+      clipping.splice(0, clipping.length, ...(section ? sectionPlanes(bounds, section) : []));
+      sectionOutline.visible = section != null;
+      if (section) sectionOutline.box.copy(sectionBounds(bounds, section));
+      void render();
     },
     async highlight(groups) {
-      const m = need();
+      const { model: m } = need();
       await m.resetHighlight();
-      painted = new Map();
+      painted.clear();
       for (const [color, guids] of groups) {
         const local = await ids(guids);
         local.forEach((id) => painted.set(id, color));
@@ -228,19 +349,20 @@ export function createViewer(el: HTMLElement): Viewer {
     async focus(guid) {
       const [id] = await ids([guid]);
       if (id == null) return "not_found";
-      if (!(await need().getItemsIdsWithGeometry()).includes(id)) {
+      const { model, geometry } = need();
+      if (!geometry.has(id)) {
         await select(null, null);
         return "no_geometry";
       }
       await select(guid, id);
-      await fit([id]);
+      await fit(await model.getMergedBox([id]));
       return "ok";
     },
     async isolate(guids) {
-      const m = need();
+      const { model: m } = need();
       if (guids == null) {
         await m.resetVisible();
-        await hideSpaces();
+        await hideSpaces(m);
       } else {
         await m.setVisible(undefined, false);
         await m.setVisible(await ids(guids), true);
@@ -248,7 +370,7 @@ export function createViewer(el: HTMLElement): Viewer {
       await render();
     },
     async setClassVisibility(ifcClass, visible) {
-      const m = need();
+      const { model: m } = need();
       const byCat = await m.getItemsOfCategories([new RegExp(`^${ifcClass}$`, "i")]);
       await m.setVisible(Object.values(byCat).flat(), visible);
       await render();
@@ -265,20 +387,27 @@ export function createViewer(el: HTMLElement): Viewer {
       await c.truck(x * c.distance, -y * c.distance, true);
     },
     async fitAll() {
-      await fit(await need().getItemsIdsWithGeometry());
+      await fit(bounds);
+      await render();
     },
     onSelect(cb) {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
     dispose() {
-      if (disposed) return;
-      disposed = true;
+      if (abort.signal.aborted) return;
+      abort.abort();
       canvas.removeEventListener("click", onClick);
       offWheel();
       world.camera.controls.removeEventListener("update", onCameraUpdate);
       listeners.clear();
-      if (import.meta.env.DEV) delete (window as unknown as Record<string, unknown>).__axiomViewer;
+      sectionOutline.removeFromParent();
+      sectionOutline.dispose();
+      const hooks = window as unknown as Record<string, { owner: Viewer } | undefined>;
+      if (import.meta.env.DEV && hooks.__axiomViewer?.owner === viewer) delete hooks.__axiomViewer;
+      void fragments.dispose().catch((err: unknown) => {
+        if (!isModelNotFound(err)) console.warn("[viewer] disposal failed", err);
+      });
       components.dispose();
       setTimeout(() => {
         window.removeEventListener("unhandledrejection", onUnhandledRejection);
@@ -294,11 +423,33 @@ function exposeTestHook(
   lastFocused: () => string | null,
   stats: LoadStats,
   distance: () => number,
+  models: Map<number, LoadedModel>,
+  canvas: HTMLCanvasElement,
+  camera: Camera,
 ) {
   if (!import.meta.env.DEV) return;
   const mem = (performance as { memory?: { usedJSHeapSize: number } }).memory;
   (window as unknown as Record<string, unknown>).__axiomViewer = {
+    owner: v,
     focus: v.focus,
+    focusElements: v.focusElements,
+    revisionIds: () => [...models.keys()],
+    async inspect({ revisionId, globalId }: ElementRef) {
+      const m = models.get(revisionId);
+      if (!m) return null;
+      const [id] = await m.model.getLocalIdsByGuids([globalId]);
+      if (id == null || !m.geometry.has(id)) return null;
+      const box = await m.model.getMergedBox([id]);
+      camera.updateMatrixWorld();
+      const center = box.getCenter(new THREE.Vector3());
+      const p = center.clone().project(camera);
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+      const mouse = new THREE.Vector2(left + (p.x + 1) * width / 2, top + (1 - p.y) * height / 2);
+      const inView = boxCorners(box).every((corner) => corner.project(camera).toArray().every((n) => Math.abs(n) < 1));
+      const hit = inView && (await m.model.raycast({ camera, mouse, dom: canvas }))?.localId === id;
+      const highlighted = (await m.model.getHighlightItemIds()).includes(id);
+      return { center: center.toArray(), inView, hit, highlighted };
+    },
     lastFocused,
     distance,
     stats,

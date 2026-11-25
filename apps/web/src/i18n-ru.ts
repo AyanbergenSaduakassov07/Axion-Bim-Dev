@@ -315,6 +315,18 @@ export const ru: Record<string, string> = {
     "Каков объём балок в последней ревизии и как он посчитан?",
 
   // 3D navigation
+  "Open project 3D": "Открыть проект в 3D",
+  "View clash in 3D": "Показать коллизию в 3D",
+  "Clash in 3D": "Коллизия в 3D",
+  "Project in 3D": "Проект в 3D",
+  "Close 3D viewer": "Закрыть 3D-просмотр",
+  "Project 3D is unavailable because the models have incompatible map conversions.": "Просмотр проекта в 3D недоступен из-за несовместимых картографических преобразований моделей.",
+  "Georeferencing warning: site references differ or are missing.": "Предупреждение о геопривязке: координаты площадок различаются или отсутствуют.",
+  "{side} has no renderable geometry.": "{side}: нет геометрии для отображения.",
+  "Section box": "Секущая рамка",
+  "Minimum {axis}": "Минимум по {axis}",
+  "Maximum {axis}": "Максимум по {axis}",
+  "Reset section box": "Сбросить секущую рамку",
   "3D navigation": "Навигация в 3D",
   "Preparing 3D model…": "Подготовка 3D-модели…",
   "3D model viewer. Arrow keys orbit, Shift+arrows pan, plus and minus zoom, F fits the model.":

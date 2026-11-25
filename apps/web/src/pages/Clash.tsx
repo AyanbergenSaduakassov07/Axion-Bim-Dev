@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { download, type ClashIgnoreRule } from "../api/client";
+import { download, type ClashIgnoreRule, type ClashResult } from "../api/client";
 import { useClashRuns, useCoordination, useJob, useRunClash } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, Status } from "../ui";
 import { Triage } from "./clash/Triage";
+import { clashScene, ClashViewer, type SceneRequest } from "./clash/ClashViewer";
 
 const MAX_TOLERANCE_MM = 500; // backend limit 0.5 m
 // shortcut: mirrors the backend L4 defaults (services/clash.DEFAULT_IGNORE_RULES); expose them via the API if they start to change
@@ -86,8 +87,20 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const { t } = useT();
   const qc = useQueryClient();
   const runs = useClashRuns(projectId);
-  // only models with a revision can be paired; the API rejects the others with 422
-  const models: Model[] = (useCoordination(projectId).data?.models ?? []).filter((m) => m.revision_id != null).map((m) => ({ id: m.model_id, name: m.name }));
+  const coordination = useCoordination(projectId).data;
+  // Only models with delivered revisions can be paired or rendered.
+  const deliveries = (coordination?.models ?? []).flatMap(({ model_id, revision_id, name }) =>
+    revision_id == null ? [] : [{ id: model_id, revisionId: revision_id, name }],
+  );
+  const models: Model[] = deliveries;
+  const georeferencing = coordination?.checks.find((check) => check.check === "georeferencing")?.status;
+  const [scene, setScene] = useState<SceneRequest>();
+  const closeScene = () => setScene(undefined);
+  const openClash = (result: ClashResult) => setScene(clashScene(result));
+  const openProject = () => setScene({
+    revisions: deliveries,
+    warning: georeferencing === "warning",
+  });
   const [pairsOff, setPairsOff] = useState<Set<string>>(new Set());
   const [rules, setRules] = useState<ClashIgnoreRule[]>(DEFAULT_IGNORE_RULES);
   const start = useRunClash(projectId);
@@ -119,8 +132,16 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const noPairs = pairsOff.size > 0 && selectedPairs(models, pairsOff).length === 0;
 
   return (
-    <Panel title={t("Clash detection")}>
+    <Panel title={t("Clash detection")} actions={
+      <button type="button" className={btn} disabled={!deliveries.length || georeferencing === "fail"} onClick={openProject}>
+        {t("Open project 3D")}
+      </button>
+    }>
       <div className="space-y-3 px-3 py-2 text-sm">
+        {georeferencing === "fail" && (
+          <p className="text-sev-high" role="status">{t("Project 3D is unavailable because the models have incompatible map conversions.")}</p>
+        )}
+        {scene && <ClashViewer scene={scene} close={closeScene} />}
         <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
           <label className="flex flex-col gap-1 text-xs text-muted">
             {t("Check")}
@@ -197,7 +218,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
               <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
               {run.reason && <span>{run.reason}</span>}
             </p>
-            {run.status === "done" && <Triage key={run.id} run={run} runs={runs.data ?? []} canWrite={canWrite} />}
+            {run.status === "done" && <Triage key={run.id} run={run} runs={runs.data ?? []} canWrite={canWrite} onOpenClash={openClash} />}
           </div>
         )}
         <p className="text-xs text-muted">

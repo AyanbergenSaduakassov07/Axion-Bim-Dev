@@ -15,8 +15,9 @@ const STATUS_CLS: Record<ClashStatus, string> = {
 
 type Mode = ClashRun["mode"];
 type View = "none" | ClashGroupBy;
+type OpenClash = (result: ClashResult) => void;
 
-/** Each element links to its own model's viewer, focused on it: the viewer shows one model at a time. */
+/** Individual elements link to their revision Explorer. */
 function ElementLink({ revisionId, model, globalId }: { revisionId: number; model: string; globalId: string }) {
   return (
     <Link className="font-mono text-xs hover:underline" to={`/revisions/${revisionId}/explorer?focus=${encodeURIComponent(globalId)}`}>
@@ -52,7 +53,9 @@ function Pager({ offset, total, setOffset }: { offset: number; total: number; se
   );
 }
 
-function ResultRow({ r, mode, projectId, canWrite }: { r: ClashResult; mode: Mode; projectId: number; canWrite: boolean }) {
+function ResultRow({ r, mode, projectId, canWrite, onOpenClash }: {
+  r: ClashResult; mode: Mode; projectId: number; canWrite: boolean; onOpenClash: OpenClash;
+}) {
   const { t } = useT();
   const set = useSetClashStatus(projectId);
   const approved = r.status === "approved";
@@ -69,6 +72,7 @@ function ResultRow({ r, mode, projectId, canWrite }: { r: ClashResult; mode: Mod
         <div>
           <ElementLink revisionId={r.b_revision_id} model={r.b_model} globalId={r.b_global_id} />
         </div>
+        <button type="button" className={btn} onClick={() => onOpenClash(r)}>{t("View clash in 3D")}</button>
       </td>
       <td className="py-1">
         <div className="flex items-center gap-2">
@@ -89,7 +93,9 @@ function ResultRow({ r, mode, projectId, canWrite }: { r: ClashResult; mode: Mod
   );
 }
 
-function Results({ run, filter, canWrite }: { run: ClashRun; filter: ClashFilter; canWrite: boolean }) {
+function Results({ run, filter, canWrite, onOpenClash }: {
+  run: ClashRun; filter: ClashFilter; canWrite: boolean; onOpenClash: OpenClash;
+}) {
   const { t } = useT();
   const [offset, setOffset] = useState(0);
   const q = useClashResults(run.id, PAGE, filter, offset);
@@ -116,7 +122,7 @@ function Results({ run, filter, canWrite }: { run: ClashRun; filter: ClashFilter
         </thead>
         <tbody>
           {q.data.items.map((r) => (
-            <ResultRow key={r.id} r={r} mode={run.mode} projectId={run.project_id} canWrite={canWrite} />
+            <ResultRow key={r.id} r={r} mode={run.mode} projectId={run.project_id} canWrite={canWrite} onOpenClash={onOpenClash} />
           ))}
         </tbody>
       </table>
@@ -230,7 +236,9 @@ function RunRules({ run }: { run: ClashRun }) {
 }
 
 /** Triage of one finished run: group, drill down, approve (P20 C1b). */
-export function Triage({ run, runs, canWrite }: { run: ClashRun; runs: readonly ClashRun[]; canWrite: boolean }) {
+export function Triage({ run, runs, canWrite, onOpenClash }: {
+  run: ClashRun; runs: readonly ClashRun[]; canWrite: boolean; onOpenClash: OpenClash;
+}) {
   const { t } = useT();
   const [view, setView] = useState<View>("none");
   const [group, setGroup] = useState<{ key: string; label: string }>();
@@ -301,7 +309,7 @@ export function Triage({ run, runs, canWrite }: { run: ClashRun; runs: readonly 
         )}
       </div>
       {listing ? (
-        <Results key={JSON.stringify(filter)} run={run} filter={filter} canWrite={canWrite} />
+        <Results key={JSON.stringify(filter)} run={run} filter={filter} canWrite={canWrite} onOpenClash={onOpenClash} />
       ) : (
         <Groups key={view} run={run} by={view} open={openGroup} returnTo={returnTo} />
       )}

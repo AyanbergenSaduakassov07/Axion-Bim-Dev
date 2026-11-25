@@ -289,6 +289,18 @@ export const kk: Record<string, string> = {
   "Which elements are missing a material?": "Қай элементтерде материал жоқ?",
   "What is the beam volume in the latest revision, and how was it computed?":
     "Соңғы ревизиядағы арқалықтардың көлемі қандай және ол қалай есептелді?",
+  "Open project 3D": "Жобаны 3D режимінде ашу",
+  "View clash in 3D": "Қақтығысты 3D режимінде көру",
+  "Clash in 3D": "3D қақтығыс көрінісі",
+  "Project in 3D": "3D жоба көрінісі",
+  "Close 3D viewer": "3D көрінісін жабу",
+  "Project 3D is unavailable because the models have incompatible map conversions.": "Модельдердің картографиялық түрлендірулері үйлеспейтіндіктен, жобаның 3D көрінісі қолжетімсіз.",
+  "Georeferencing warning: site references differ or are missing.": "Геобайланыстыру ескертуі: алаңдардың координаттары әртүрлі немесе көрсетілмеген.",
+  "{side} has no renderable geometry.": "{side}: көрсетуге болатын геометрия жоқ.",
+  "Section box": "Қию қорабы",
+  "Minimum {axis}": "{axis} бойынша минимум",
+  "Maximum {axis}": "{axis} бойынша максимум",
+  "Reset section box": "Қию қорабын қалпына келтіру",
   "3D navigation": "3D навигация",
   "Preparing 3D model…": "3D модель дайындалуда…",
   "3D model viewer. Arrow keys orbit, Shift+arrows pan, plus and minus zoom, F fits the model.":
