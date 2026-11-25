@@ -80,6 +80,18 @@ def user_token(name: str, label: str | None = typer.Option(None, "--label")) -> 
     typer.echo(auth_service.issue_token(engine, _user_id(engine, name), label))
 
 
+@user_app.command("passwd")
+def user_passwd(name: str) -> None:
+    """Set a user's password and revoke their sessions."""
+    engine = _user_engine()
+    user_id = _user_id(engine, name)
+    password = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
+    try:
+        auth_service.set_password(engine, user_id, name, password)
+    except ValueError as error:
+        raise typer.BadParameter(str(error), param_hint="password") from error
+
+
 @user_app.command("revoke")
 def user_revoke(token_id: int) -> None:
     """Revoke an API token by ID."""

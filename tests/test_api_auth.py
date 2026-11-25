@@ -20,7 +20,26 @@ from tests.test_edits_service import _op
 
 V1 = "/api/v1"
 IDS = Path(__file__).resolve().parents[1] / "examples/ids/structural-basic.ids"
-GLOBAL = {"list_projects", "create_project", "upload_ids", "list_vocab_packs", "copilot_status"}
+PUBLIC = {
+    ("POST", f"{V1}/auth/login"),
+    ("GET", f"{V1}/invites/{{code}}"),
+    ("POST", f"{V1}/invites/{{code}}/accept"),
+}
+ROUTE_TEST_PASSWORD = "a-password-for-tests"
+GLOBAL = {
+    "list_projects",
+    "create_project",
+    "upload_ids",
+    "list_vocab_packs",
+    "copilot_status",
+    "get_me",
+    "change_password",
+    "logout",
+    "list_tokens",
+    "create_token",
+    "delete_token",
+}
+GLOBAL_STATUS = {"change_password": 401, "logout": 204, "delete_token": 404}
 WRITE = {
     "request_analysis_run",
     "create_model",
@@ -43,6 +62,12 @@ APPROVE = {
     "approve_edit",
     "apply_edit",
     "undo_edit",
+    "put_member",
+    "delete_member",
+    "create_invite",
+    "list_invites",
+    "delete_invite",
+    "project_audit_log",
 }
 
 
@@ -116,6 +141,10 @@ def team(tmp_path, ifc_path):
             "run_id": clash_run,
             "identity_key": "0" * 40,
             "global_id": operation.global_id,
+            "code": "axi_" + "0" * 43,
+            "user_id": users["viewer"],
+            "invite_id": 1,
+            "id": 1,
         }
         yield AuthCase(client, headers, ids, other_project, other_rev, users, operation.model_dump())
 
@@ -146,6 +175,12 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
         "copilot_query": {"project_id": pid, "question": "walls?"},
         "request_clash_run": {"tolerance_m": 0.01},
         "request_analysis_run": {"beam_global_id": "0" * 22},
+        "login": {"name": "owner", "password": ROUTE_TEST_PASSWORD},
+        "accept_invite": {"name": "new", "password": ROUTE_TEST_PASSWORD},
+        "change_password": {"current": "wrong", "new": ROUTE_TEST_PASSWORD},
+        "create_token": {"label": "script"},
+        "put_member": {"role": "editor"},
+        "create_invite": {"role": "editor"},
     }
     if name in {"upload_revision", "upload_ids", "add_project_ids"}:
         return {"files": {"file": (IDS.name, IDS.read_bytes())}}
@@ -167,24 +202,45 @@ def _api_routes(app):
 
 def test_every_route_declares_and_enforces_authorization(team):
     app, covered = team.client.app, set()
+    public_seen = set()
+    engine, owner = app.state.engine, team.users["owner"]
+    auth.set_password(engine, owner, "owner", ROUTE_TEST_PASSWORD)
     for method, route in _api_routes(app):
-        name, path = route.endpoint.__name__, route.path.format_map(team.ids)
+        name = route.endpoint.__name__
+        ids = team.ids
+        if route.path.startswith(f"{V1}/projects/{{id}}/"):
+            ids = {**ids, "id": ids["project_id"]}
+        public = (method, route.path)
+        if public in PUBLIC and "{code}" in route.path:
+            invite = auth.create_invite(engine, ids["project_id"], "viewer", owner)
+            ids = {**ids, "code": invite["code"]}
+        path = route.path.format_map(ids)
         covered.add((route.path, method.lower()))
         args = _request_args(name, team)
         response = team.client.request(method, path, **args)
+        if public in PUBLIC:
+            public_seen.add(public)
+            assert response.status_code == 200, (method, route.path, response.text)
+            continue
         assert response.status_code == 401, (method, path, response.text)
         assert response.headers["WWW-Authenticate"] == "Bearer"
         assert response.json()["error"]["code"] == "unauthenticated"
         assert route.dependencies, (method, route.path)
-        outsider = team.client.request(method, path, headers=team.headers["outsider"], **args)
+        headers = team.headers["outsider"]
+        if name == "logout":
+            token = auth.issue_token(app.state.engine, team.users["outsider"])
+            headers = {"Authorization": f"Bearer {token}"}
+        outsider = team.client.request(method, path, headers=headers, **args)
         if name in GLOBAL:
-            assert outsider.status_code in {200, 201}, (method, path, outsider.text)
+            expected = {GLOBAL_STATUS[name]} if name in GLOBAL_STATUS else {200, 201}
+            assert outsider.status_code in expected, (method, path, outsider.text)
             continue
         assert outsider.status_code == 404, (method, path, outsider.text)
         for role in ("viewer", "editor") if name in APPROVE else ("viewer",) if name in WRITE else ():
             denied = team.client.request(method, path, headers=team.headers[role], **args)
             assert denied.status_code == 403, (method, path, denied.text)
             assert denied.json()["error"]["code"] == "forbidden"
+    assert public_seen == PUBLIC
     assert covered == {
         (path, method) for path, methods in app.openapi()["paths"].items() for method in methods
     }

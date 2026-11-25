@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    model_validator,
+)
 
 from axiom.auth import Role
 from axiom.concept import ConceptBriefV1
@@ -461,3 +469,102 @@ class IdsDiff(BaseModel):
 
 class DefaultIn(BaseModel):
     is_default: bool
+
+
+TeamTimestamp = Annotated[
+    datetime, AfterValidator(lambda value: value.replace(tzinfo=UTC) if value.tzinfo is None else value)
+]
+
+
+class CredentialsIn(BaseModel):
+    name: str
+    password: str = Field(json_schema_extra={"writeOnly": True})
+
+
+class PasswordChangeIn(BaseModel):
+    current: str = Field(json_schema_extra={"writeOnly": True})
+    new: str = Field(json_schema_extra={"writeOnly": True})
+
+
+class AccountUser(BaseModel):
+    id: int
+    name: str
+
+
+class SessionOut(BaseModel):
+    token: str
+    expires_at: TeamTimestamp
+    user: AccountUser
+
+
+class InviteAccepted(SessionOut):
+    project_id: int
+
+
+class MeOut(BaseModel):
+    id: int | None
+    name: str
+    auth: Literal["on", "off"]
+
+
+class PersonalTokenIn(BaseModel):
+    label: str
+    days: int | None = Field(default=None, strict=True, ge=1, le=365)
+
+
+class PersonalTokenCreated(BaseModel):
+    id: int
+    token: str
+    expires_at: TeamTimestamp | None
+
+
+class PersonalTokenOut(BaseModel):
+    id: int
+    label: str | None
+    kind: Literal["api", "session"]
+    created_at: TeamTimestamp
+    last_used_at: TeamTimestamp | None
+    expires_at: TeamTimestamp | None
+
+
+class MemberRoleIn(BaseModel):
+    role: Role
+
+
+class ProjectMemberOut(BaseModel):
+    user_id: int
+    name: str
+    role: Role
+    created_at: TeamTimestamp
+
+
+class InviteCreated(BaseModel):
+    id: int
+    code: str
+    expires_at: TeamTimestamp
+
+
+class InviteOut(BaseModel):
+    id: int
+    role: Role
+    created_at: TeamTimestamp
+    expires_at: TeamTimestamp
+    created_by: int | None
+
+
+class InvitePreview(BaseModel):
+    project_name: str
+    role: Role
+    expires_at: TeamTimestamp
+
+
+class ProjectAuditRow(BaseModel):
+    id: int
+    at: TeamTimestamp
+    user_id: int | None
+    method: str
+    path: str
+    project_id: int | None
+    status: int
+    action: str | None
+    detail: str | None

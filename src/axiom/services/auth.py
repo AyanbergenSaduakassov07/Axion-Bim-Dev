@@ -1,14 +1,75 @@
 """User administration, bearer authentication and security audit logging."""
 
-from sqlalchemy import Engine
+from base64 import b64encode
+from collections import OrderedDict, deque
+from datetime import UTC, datetime, timedelta
+from math import ceil
+from threading import Lock
+from time import monotonic
 
-from axiom.auth import Role, User, hash_token, new_token
+from sqlalchemy import Connection, Engine
+
+from axiom.auth import (
+    SESSION_WINDOW,
+    Role,
+    User,
+    hash_password,
+    hash_token,
+    new_invite_code,
+    new_token,
+    validate_password,
+    verify_password,
+)
 from axiom.repo import auth as repo
 from axiom.repo.projects import find_project
 
+_DUMMY_HASH = "scrypt$32768$8$1$" + b64encode(bytes(16)).decode() + "$" + b64encode(bytes(64)).decode()
+_FAILURE_WINDOW = 15 * 60
+
+
+class TeamError(ValueError):
+    def __init__(self, status: int, code: str, message: str, *, retry_after: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.retry_after = retry_after
+
+
+class SignInThrottle:
+    def __init__(self) -> None:
+        self.lock = Lock()
+        self._failures: OrderedDict[tuple[str, str], deque[float]] = OrderedDict()
+
+    def check(self, keys: tuple[tuple[str, str], tuple[str, str]]) -> None:
+        now = monotonic()
+        cutoff = now - _FAILURE_WINDOW
+        while self._failures and next(iter(self._failures.values()))[-1] <= cutoff:
+            self._failures.popitem(last=False)
+        retry_after = 0
+        for key, limit in zip(keys, (5, 20), strict=True):
+            failures = self._failures.get(key)
+            if not failures:
+                continue
+            while failures and failures[0] <= cutoff:
+                failures.popleft()
+            if len(failures) >= limit:
+                retry_after = max(retry_after, ceil(failures[0] + _FAILURE_WINDOW - now))
+        if retry_after:
+            raise TeamError(429, "too_many_attempts", "Too many sign-in attempts", retry_after=retry_after)
+
+    def fail(self, keys: tuple[tuple[str, str], tuple[str, str]]) -> None:
+        now = monotonic()
+        for key in keys:
+            self._failures.setdefault(key, deque()).append(now)
+            self._failures.move_to_end(key)
+
+
+def _valid_name(name: str) -> bool:
+    return 1 <= len(name) <= 80 and "\0" not in name and not any("\ud800" <= c <= "\udfff" for c in name)
+
 
 def create_user(engine: Engine, name: str) -> int:
-    if not 1 <= len(name) <= 80 or "\0" in name:
+    if not _valid_name(name):
         raise ValueError("User name must be 1–80 characters and contain no NUL bytes")
     with engine.begin() as conn:
         user_id = repo.create_user(conn, name)
@@ -44,14 +105,107 @@ def user_for_token(engine: Engine, token: str) -> User | None:
         return repo.user_for_token(conn, hash_token(token))
 
 
-def set_member(engine: Engine, project_id: int, user_id: int, role: Role) -> None:
+def _invalid_credentials() -> TeamError:
+    return TeamError(401, "invalid_credentials", "Invalid name or password")
+
+
+def login(engine: Engine, throttle: SignInThrottle, ip: str, name: str, password: str) -> dict:
+    # Serialize the check and failure accounting so parallel attempts cannot exceed either limit.
+    keys = (("name", name[:81]), ("ip", ip))
+    with throttle.lock:
+        throttle.check(keys)
+        with engine.connect() as conn:
+            row = repo.password_user(conn, name) if _valid_name(name) else None
+        stored_hash = row.password_hash if row else None
+        valid_password = verify_password(password, stored_hash or _DUMMY_HASH)
+        if row is not None and stored_hash and valid_password:
+            token, now = new_token(), datetime.now(UTC)
+            with engine.begin() as conn:
+                issued = repo.insert_login_session(conn, row.id, stored_hash, hash_token(token), now)
+            if issued:
+                return {"token": token, "expires_at": now + SESSION_WINDOW, "user": User(row.id, name)}
+        throttle.fail(keys)
+        raise _invalid_credentials()
+
+
+def _hash_new_password(name: str, password: str) -> str:
+    try:
+        validate_password(name, password)
+    except ValueError as error:
+        raise TeamError(422, "validation_error", str(error)) from error
+    return hash_password(password)
+
+
+def set_password(engine: Engine, user_id: int, name: str, password: str) -> None:
+    password_hash = _hash_new_password(name, password)
     with engine.begin() as conn:
-        repo.set_member(conn, project_id, user_id, role)
+        if not repo.set_password(conn, user_id, password_hash):
+            raise LookupError("User not found")
+
+
+def change_password(engine: Engine, user: User, current: str, new: str, token: str) -> None:
+    with engine.connect() as conn:
+        row = repo.password_user(conn, user.name)
+    stored_hash = row.password_hash if row else None
+    if not verify_password(current, stored_hash or _DUMMY_HASH) or not stored_hash:
+        raise _invalid_credentials()
+    replacement = _hash_new_password(user.name, new)
+    with engine.begin() as conn:
+        if not repo.set_password(
+            conn, user.id, replacement, previous_hash=stored_hash, keep_token_sha256=hash_token(token)
+        ):
+            raise _invalid_credentials()
+
+
+def logout(engine: Engine, token: str) -> None:
+    with engine.begin() as conn:
+        repo.revoke_presenting_token(conn, hash_token(token))
+
+
+def list_tokens(engine: Engine, user_id: int) -> list[dict]:
+    with engine.connect() as conn:
+        return repo.list_tokens(conn, user_id)
+
+
+def create_token(engine: Engine, user_id: int, label: str, days: int | None) -> dict:
+    token, now = new_token(), datetime.now(UTC)
+    expires_at = now + timedelta(days=days) if days is not None else None
+    with engine.begin() as conn:
+        token_id = repo.insert_token(
+            conn, user_id, hash_token(token), label, expires_at=expires_at, created_at=now
+        )
+    return {"id": token_id, "token": token, "expires_at": expires_at}
+
+
+def delete_token(engine: Engine, user_id: int, token_id: int) -> None:
+    with engine.begin() as conn:
+        if not repo.revoke_token(conn, token_id, user_id):
+            raise LookupError("Token not found")
+
+
+def _last_owner() -> TeamError:
+    return TeamError(409, "last_owner", "The project must retain an owner")
+
+
+def list_members(engine: Engine, project_id: int) -> list[dict]:
+    with engine.connect() as conn:
+        return repo.list_members(conn, project_id)
+
+
+def set_member(engine: Engine, project_id: int, user_id: int, role: Role) -> dict:
+    with engine.begin() as conn:
+        if not repo.user_exists(conn, user_id):
+            raise LookupError("User not found")
+        if not repo.set_member(conn, project_id, user_id, role):
+            raise _last_owner()
+        (member,) = repo.list_members(conn, project_id, user_id)
+        return member
 
 
 def remove_member(engine: Engine, project_id: int, user_id: int) -> None:
     with engine.begin() as conn:
-        repo.remove_member(conn, project_id, user_id)
+        if not repo.remove_member(conn, project_id, user_id):
+            raise _last_owner()
 
 
 def role_in(engine: Engine, user_id: int, project_id: int) -> Role | None:
@@ -62,6 +216,73 @@ def role_in(engine: Engine, user_id: int, project_id: int) -> Role | None:
 def member_project_ids(engine: Engine, user_id: int) -> list[int]:
     with engine.connect() as conn:
         return repo.member_project_ids(conn, user_id)
+
+
+def create_invite(engine: Engine, project_id: int, role: Role, created_by: int | None) -> dict:
+    code, now = new_invite_code(), datetime.now(UTC)
+    expires_at = now + timedelta(days=7)
+    with engine.begin() as conn:
+        invite_id = repo.create_invite(
+            conn, project_id, role, hash_token(code), created_by=created_by, now=now, expires_at=expires_at
+        )
+    return {"id": invite_id, "code": code, "expires_at": expires_at}
+
+
+def list_invites(engine: Engine, project_id: int) -> list[dict]:
+    with engine.connect() as conn:
+        return repo.list_invites(conn, project_id, datetime.now(UTC))
+
+
+def delete_invite(engine: Engine, project_id: int, invite_id: int) -> None:
+    with engine.begin() as conn:
+        repo.delete_invite(conn, project_id, invite_id, datetime.now(UTC))
+
+
+def _invite_not_found() -> TeamError:
+    return TeamError(404, "invite_not_found", "Invite not found")
+
+
+def get_invite(engine: Engine, code: str) -> dict:
+    with engine.connect() as conn:
+        row = repo.get_invite(conn, hash_token(code), datetime.now(UTC))
+    if row is None:
+        raise _invite_not_found()
+    return dict(row._mapping)
+
+
+def _invited_user(conn: Connection, name: str, password_hash: str) -> User:
+    user_id = repo.create_user(conn, name, password_hash)
+    if user_id is None:
+        raise TeamError(409, "name_taken", "User name already exists")
+    return User(user_id, name)
+
+
+def accept_invite(
+    engine: Engine, code: str, *, user: User | None, name: str = "", password: str = ""
+) -> dict:
+    password_hash = None
+    if user is None:
+        if not _valid_name(name):
+            raise TeamError(
+                422, "validation_error", "User name must be 1–80 characters and contain no NUL bytes"
+            )
+        password_hash = _hash_new_password(name, password)
+    now, token = datetime.now(UTC), new_token()
+    expires_at = now + SESSION_WINDOW
+    with engine.begin() as conn:
+        invite = repo.claim_invite(conn, hash_token(code), now)
+        if invite is None:
+            raise _invite_not_found()
+        if user is None:
+            assert password_hash is not None
+            user = _invited_user(conn, name, password_hash)
+        elif not repo.user_exists(conn, user.id, enabled=True):
+            raise _invalid_credentials()
+        repo.accept_membership(conn, invite.project_id, user.id, invite.role, invite.id)
+        repo.insert_token(
+            conn, user.id, hash_token(token), None, kind="session", expires_at=expires_at, created_at=now
+        )
+    return {"token": token, "expires_at": expires_at, "user": user, "project_id": invite.project_id}
 
 
 def record(
@@ -75,6 +296,9 @@ def record(
     action: str | None = None,
     detail: str | None = None,
 ) -> None:
+    if path.startswith("/api/v1/invites/"):
+        suffix = "/accept" if path.endswith("/accept") else ""
+        path = "/api/v1/invites/{code}" + suffix
     with engine.begin() as conn:
         repo.record(
             conn,
