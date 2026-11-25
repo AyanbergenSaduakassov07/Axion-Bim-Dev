@@ -30,6 +30,7 @@ shared database or external queue (D-57 stands until measured load needs them), 
 | A7 | A project always keeps at least one owner: removing or demoting the last owner answers 409 `last_owner`. | Prevents orphaned projects. |
 | A8 | `axiom user passwd NAME` CLI sets a password (prompted, not an argument) so existing CLI-created users and a first server admin can sign in. | Bootstrap without email. |
 | A9 | Disabling a user (existing `disabled_at`) or changing their password revokes all their session tokens. | Standard session hygiene. |
+| A10 | (Amended 2026-11-25 after Codex T1 stop) The P18 route-enumeration test in `tests/test_api_auth.py` keeps enumerating **every** route, with an explicit allowlist of exactly the three public routes (`POST /auth/login`, `GET /invites/{code}`, `POST /invites/{code}/accept`); each of those is asserted to need no token, every other route still answers 401 without one, and non-member 404 still holds for project routes. Fixture gains the new path parameters. A new route outside the allowlist without a declared action must still fail the suite. | Public routes are required by the outcome; the guard against undeclared routes stays. |
 
 ## Frozen API slice (`/api/v1`)
 
@@ -70,7 +71,7 @@ Owned paths: `src/axiom/auth.py`, `src/axiom/repo/auth.py`, `src/axiom/repo/tabl
 `src/axiom/repo/migrations/versions/0023_team_login.py`, `src/axiom/services/auth.py`, `src/axiom/api/auth.py`,
 new `src/axiom/api/team.py` (router for this slice, included from `app.py`), `src/axiom/api/app.py` (include
 router only), `src/axiom/api/schemas.py` (new models only), `src/axiom/cli.py` (`user passwd` only),
-`tests/test_auth*.py`, `tests/test_team*.py`, `apps/web/src/api/openapi.json`, `apps/web/src/api/schema.d.ts`
+`tests/test_auth*.py`, `tests/test_api_auth.py` (see amendment A10), `tests/test_team*.py`, `apps/web/src/api/openapi.json`, `apps/web/src/api/schema.d.ts`
 (regenerated only).
 
 Migration 0023 (down-revision 0022): `users.password_hash TEXT NULL`; `api_tokens.kind TEXT NOT NULL DEFAULT
