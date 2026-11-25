@@ -72,7 +72,7 @@ function ResultRow({ r, mode, projectId, canWrite, onOpenClash }: {
         <div>
           <ElementLink revisionId={r.b_revision_id} model={r.b_model} globalId={r.b_global_id} />
         </div>
-        <button type="button" className={btn} onClick={() => onOpenClash(r)}>{t("View clash in 3D")}</button>
+        <button type="button" className={btn} onClick={() => onOpenClash(r)} aria-label={`${t("View clash in 3D")}: ${r.a_global_id} / ${r.b_global_id}`}>{t("View clash in 3D")}</button>
       </td>
       <td className="py-1">
         <div className="flex items-center gap-2">

@@ -187,7 +187,7 @@ export function createViewer(el: HTMLElement): Viewer {
   const listeners = new Set<(g: string | null) => void>();
   const clipping: THREE.Plane[] = [];
   const renderer = world.renderer!.three;
-  renderer.clippingPlanes = clipping;
+  renderer.localClippingEnabled = true; // section planes go on model materials only, so the grid and box outline stay visible
   const sectionOutline = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color(CLASH_COLORS[0]));
   sectionOutline.visible = false;
   world.scene.three.add(sectionOutline);
