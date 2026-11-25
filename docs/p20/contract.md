@@ -248,6 +248,7 @@ private `origin` only.
 | C5 | Codex | agent/p20-codex-c5-georef | merged; lead fix: offsets own field; Revit ARC/STR baseline is 25.85 km after the fractional-arcsecond parsing fix |
 | C4 | Codex | agent/p20-codex-c4-viewer | merged 3262240 (Claude/Opus reviewed: approve; lead fixes: spec waits for camera settle and geometry load, section planes clip models only, unique clash 3D button names); web unit 36, Playwright 25/25 incl. corpus specs; Mac trackpad hand check pending |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
+| C6 | Claude | main (no code) | 2026-11-25 run on d3169be: 747/753 ok, same as 2026-11-21; the 6 fails are copilot 403 with egress off (intended). Clash now computes real results (Schependomlaan 10,064 all-pairs in 125 s, Clinic 3,285, European 5,929, buildingSMART 1, Revit 0 since ARC/STR are 25.85 km apart) where the baseline returned not_evaluated. New baseline demo/real/real_demo.json (gitignored) |
 
 ## Deferred (paused 2026-11-21)
 
