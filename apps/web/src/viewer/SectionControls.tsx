@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useT } from "../i18n";
 import { btn, fmt } from "../ui";
 import { FULL_SECTION, type Extent } from "./scene";
@@ -7,6 +7,7 @@ import type { Viewer } from "./viewer";
 export function SectionControls({ viewer, extent }: { viewer: Viewer; extent: Extent }) {
   const [range, setRange] = useState(FULL_SECTION);
   const { t } = useT();
+  const coordinateLabelId = useId();
   const axes = ["X", "Y", "Z"] as const;
   const adjust = (edge: keyof Extent, axis: number, value: number) => {
     const values = [...range[edge]] as Extent["min"];
@@ -23,7 +24,8 @@ export function SectionControls({ viewer, extent }: { viewer: Viewer; extent: Ex
   return (
     <details className="absolute left-2 top-2 max-h-[calc(100%-1rem)] w-44 overflow-y-auto rounded border border-line bg-raised/95 p-2 text-xs shadow">
       <summary className="cursor-pointer">{t("Section box")}</summary>
-      <div className="mt-2 space-y-2">
+      <div className="mt-2 space-y-2" role="group" aria-labelledby={coordinateLabelId}>
+        <p id={coordinateLabelId} className="text-muted">{t("Recentred scene coordinates")}</p>
         {axes.map((axis, index) => (
           <fieldset key={axis} className="space-y-1">
             <legend className="font-semibold">{axis}</legend>

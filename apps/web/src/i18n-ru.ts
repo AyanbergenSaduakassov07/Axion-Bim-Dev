@@ -324,6 +324,7 @@ export const ru: Record<string, string> = {
   "Georeferencing warning: site references differ or are missing.": "Предупреждение о геопривязке: координаты площадок различаются или отсутствуют.",
   "{side} has no renderable geometry.": "{side}: нет геометрии для отображения.",
   "Section box": "Секущая рамка",
+  "Recentred scene coordinates": "Координаты центрированной сцены",
   "Minimum {axis}": "Минимум по {axis}",
   "Maximum {axis}": "Максимум по {axis}",
   "Reset section box": "Сбросить секущую рамку",

@@ -298,6 +298,7 @@ export const kk: Record<string, string> = {
   "Georeferencing warning: site references differ or are missing.": "Геобайланыстыру ескертуі: алаңдардың координаттары әртүрлі немесе көрсетілмеген.",
   "{side} has no renderable geometry.": "{side}: көрсетуге болатын геометрия жоқ.",
   "Section box": "Қию қорабы",
+  "Recentred scene coordinates": "Ортаға келтірілген көріністің координаттары",
   "Minimum {axis}": "{axis} бойынша минимум",
   "Maximum {axis}": "{axis} бойынша максимум",
   "Reset section box": "Қию қорабын қалпына келтіру",
