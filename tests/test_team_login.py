@@ -178,6 +178,18 @@ def test_change_password_revokes_other_sessions(client: TestClient) -> None:
     assert _login(client, password=NEW_PASSWORD).status_code == 200
 
 
+def test_change_password_is_throttled_and_success_does_not_count(client: TestClient) -> None:
+    user_id, api_headers = _account(client, "owner")
+    _password(client, user_id, "owner")
+    url = f"{V1}/me/password"
+    wrong = {"current": "wrong-password-guess", "new": NEW_PASSWORD}
+    assert _login(client).status_code == 200  # a success releases its reserved attempt
+    for _ in range(5):
+        assert client.put(url, headers=api_headers, json=wrong).status_code == 401
+    blocked = client.put(url, headers=api_headers, json={"current": PASSWORD, "new": NEW_PASSWORD})
+    assert blocked.status_code == 429 and int(blocked.headers["Retry-After"]) > 0
+
+
 def test_user_passwd_cli_sets_usable_password(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     user_id, _ = _account(client, "owner")
     engine = client.app.state.engine

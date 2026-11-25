@@ -57,11 +57,25 @@ class SignInThrottle:
         if retry_after:
             raise TeamError(429, "too_many_attempts", "Too many sign-in attempts", retry_after=retry_after)
 
-    def fail(self, keys: tuple[tuple[str, str], tuple[str, str]]) -> None:
-        now = monotonic()
-        for key in keys:
-            self._failures.setdefault(key, deque()).append(now)
-            self._failures.move_to_end(key)
+    def reserve(self, keys: tuple[tuple[str, str], tuple[str, str]]) -> float:
+        """Check the limits and count this attempt as a failure up front, so parallel attempts cannot exceed
+        them while the slow password hash runs outside the lock; `release` undoes it on success."""
+        with self.lock:
+            self.check(keys)
+            now = monotonic()
+            for key in keys:
+                self._failures.setdefault(key, deque()).append(now)
+                self._failures.move_to_end(key)
+            return now
+
+    def release(self, keys: tuple[tuple[str, str], tuple[str, str]], stamp: float) -> None:
+        with self.lock:
+            for key in keys:
+                failures = self._failures.get(key)
+                if failures and stamp in failures:
+                    failures.remove(stamp)
+                    if not failures:
+                        del self._failures[key]  # check() prunes by peeking at non-empty deques
 
 
 def _valid_name(name: str) -> bool:
@@ -109,23 +123,25 @@ def _invalid_credentials() -> TeamError:
     return TeamError(401, "invalid_credentials", "Invalid name or password")
 
 
+def _keys(name: str, ip: str) -> tuple[tuple[str, str], tuple[str, str]]:
+    return (("name", name[:81]), ("ip", ip))
+
+
 def login(engine: Engine, throttle: SignInThrottle, ip: str, name: str, password: str) -> dict:
-    # Serialize the check and failure accounting so parallel attempts cannot exceed either limit.
-    keys = (("name", name[:81]), ("ip", ip))
-    with throttle.lock:
-        throttle.check(keys)
-        with engine.connect() as conn:
-            row = repo.password_user(conn, name) if _valid_name(name) else None
-        stored_hash = row.password_hash if row else None
-        valid_password = verify_password(password, stored_hash or _DUMMY_HASH)
-        if row is not None and stored_hash and valid_password:
-            token, now = new_token(), datetime.now(UTC)
-            with engine.begin() as conn:
-                issued = repo.insert_login_session(conn, row.id, stored_hash, hash_token(token), now)
-            if issued:
-                return {"token": token, "expires_at": now + SESSION_WINDOW, "user": User(row.id, name)}
-        throttle.fail(keys)
-        raise _invalid_credentials()
+    keys = _keys(name, ip)
+    stamp = throttle.reserve(keys)
+    with engine.connect() as conn:
+        row = repo.password_user(conn, name) if _valid_name(name) else None
+    stored_hash = row.password_hash if row else None
+    valid_password = verify_password(password, stored_hash or _DUMMY_HASH)
+    if row is not None and stored_hash and valid_password:
+        token, now = new_token(), datetime.now(UTC)
+        with engine.begin() as conn:
+            issued = repo.insert_login_session(conn, row.id, stored_hash, hash_token(token), now)
+        if issued:
+            throttle.release(keys, stamp)
+            return {"token": token, "expires_at": now + SESSION_WINDOW, "user": User(row.id, name)}
+    raise _invalid_credentials()
 
 
 def _hash_new_password(name: str, password: str) -> str:
@@ -143,12 +159,17 @@ def set_password(engine: Engine, user_id: int, name: str, password: str) -> None
             raise LookupError("User not found")
 
 
-def change_password(engine: Engine, user: User, current: str, new: str, token: str) -> None:
+def change_password(
+    engine: Engine, user: User, *, throttle: SignInThrottle, ip: str, current: str, new: str, token: str
+) -> None:
+    keys = _keys(user.name, ip)
+    stamp = throttle.reserve(keys)  # a stolen token must not allow unlimited guesses of the current password
     with engine.connect() as conn:
         row = repo.password_user(conn, user.name)
     stored_hash = row.password_hash if row else None
     if not verify_password(current, stored_hash or _DUMMY_HASH) or not stored_hash:
         raise _invalid_credentials()
+    throttle.release(keys, stamp)
     replacement = _hash_new_password(user.name, new)
     with engine.begin() as conn:
         if not repo.set_password(

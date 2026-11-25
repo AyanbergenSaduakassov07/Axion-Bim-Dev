@@ -77,6 +77,12 @@ class ProjectRoute(TeamRoute, BearerRoute):
     pass
 
 
+def _throttle(request: Request) -> tuple[auth.SignInThrottle, str]:
+    # shortcut: request.client is the direct peer; behind a proxy run uvicorn --proxy-headers with
+    # --forwarded-allow-ips set to the proxy address (never "*"), or every user shares one IP budget.
+    return request.app.state.sign_in_throttle, request.client.host if request.client else ""
+
+
 public = APIRouter(route_class=AuthOnlyRoute)
 account = APIRouter(
     route_class=AccountRoute, responses=AUTH_RESPONSES, dependencies=[require("authenticated")]
@@ -111,11 +117,7 @@ TeamProject = Annotated[int, Depends(_team_project)]
     },
 )
 async def login(request: Request, engine: Db, body: CredentialsIn) -> dict:
-    state = request.app.state
-    if not hasattr(state, "sign_in_throttle"):
-        state.sign_in_throttle = auth.SignInThrottle()
-    ip = request.client.host if request.client else ""
-    result = await run_in_threadpool(auth.login, engine, state.sign_in_throttle, ip, body.name, body.password)
+    result = await run_in_threadpool(auth.login, engine, *_throttle(request), body.name, body.password)
     request.state.user = result["user"]
     return result
 
@@ -159,7 +161,16 @@ def get_me(user: CurrentUser) -> MeOut:
 @account.put("/me/password", status_code=204)
 def change_password(request: Request, engine: Db, user: CurrentUser, body: PasswordChangeIn) -> None:
     assert user is not None
-    auth.change_password(engine, user, body.current, body.new, request.state.bearer_token)
+    throttle, ip = _throttle(request)
+    auth.change_password(
+        engine,
+        user,
+        throttle=throttle,
+        ip=ip,
+        current=body.current,
+        new=body.new,
+        token=request.state.bearer_token,
+    )
 
 
 @account.get("/me/tokens", response_model=list[PersonalTokenOut])

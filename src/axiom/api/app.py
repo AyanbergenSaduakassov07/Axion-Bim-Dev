@@ -60,6 +60,7 @@ def create_app(
     docs_settings = {"redoc_url": None, "swagger_ui_oauth2_redirect_url": None} if settings.auth else {}
     app = FastAPI(title="Axiom BIM", version=__version__, lifespan=lifespan, **docs_settings)
     app.state.engine, app.state.settings, app.state.kinds = engine, settings, kinds
+    app.state.sign_in_throttle = auth.SignInThrottle()
 
     def enqueue(kind: str, payload: dict) -> int:
         job_id = jobs.enqueue(engine, kind, payload, kinds=kinds)
