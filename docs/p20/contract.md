@@ -246,7 +246,7 @@ private `origin` only.
 | F1 | Codex | agent/p20-codex-f1-followups | merged adb7ff8 (Claude reviewed); pytest 765 passed |
 | C3 | Codex | agent/p20-codex-c3-beam-inputs | merged c8c2455; lead fix 3bfac25 (undeclared material units stay missing); pytest 796, web unit 33, Playwright 20/20 |
 | C5 | Codex | agent/p20-codex-c5-georef | merged; lead fix: offsets own field; Revit ARC/STR baseline is 25.85 km after the fractional-arcsecond parsing fix |
-| C4 | Codex | agent/p20-codex-c4-viewer | contract frozen 2026-11-22; not started |
+| C4 | Codex | agent/p20-codex-c4-viewer | contract frozen 2026-11-22; Codex running 2026-11-25 in ../axiom-bim-dev-p20-c4 (report ~/.codex/reports/p20-c4-report.md) |
 | C2 | Claude | agent/p20-claude-c2-gate | merged 2c51395; owner Q1-Q3 in c2-corpus.md |
 
 ## Deferred (paused 2026-11-21)
