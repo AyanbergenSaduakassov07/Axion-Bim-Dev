@@ -39,8 +39,8 @@
   8.4 × 10⁹ (mm³, although the file declares m³) and 4.52 m³. QTO-002 flags all 47 walls, and the evidence
   shows the ratio (1.9 × 10⁹). Anyone taking volumes from this file for a bill of quantities would be wrong by
   nine orders of magnitude. This is an exporter defect, not an Axiom one.
-- **B. ARC and STR are not georeferenced to the same site.** Their reference latitudes differ by 2.6°
-  (≈ 290 km). Federating these models in a coordination tool would place them apart.
+- **B. ARC and STR are not georeferenced to the same site.** Their IfcSite reference locations are
+  25.85 km apart (an earlier 290 km figure came from a fractional-arcsecond parsing bug fixed in P20 C5). Federating these models in a coordination tool would place them apart.
 - **C. The fix is visible.** r2 resolves 42 of 47 `FireRating` findings. Five walls are still missing it, so the
   architect needs one more round before the stage can be closed with no open IDS findings.
 
