@@ -31,6 +31,7 @@ shared database or external queue (D-57 stands until measured load needs them), 
 | A8 | `axiom user passwd NAME` CLI sets a password (prompted, not an argument) so existing CLI-created users and a first server admin can sign in. | Bootstrap without email. |
 | A9 | Disabling a user (existing `disabled_at`) or changing their password revokes all their session tokens. | Standard session hygiene. |
 | A10 | (Amended 2026-11-25 after Codex T1 stop) The P18 route-enumeration test in `tests/test_api_auth.py` keeps enumerating **every** route, with an explicit allowlist of exactly the three public routes (`POST /auth/login`, `GET /invites/{code}`, `POST /invites/{code}/accept`); each of those is asserted to need no token, every other route still answers 401 without one, and non-member 404 still holds for project routes. Fixture gains the new path parameters. A new route outside the allowlist without a declared action must still fail the suite. | Public routes are required by the outcome; the guard against undeclared routes stays. |
+| A11 | (Recorded at T1 review) Known limits, accepted for the single-server slice: the per-name limit lets anyone delay sign-in for a known name for up to 15 min; personal API tokens survive a password change (only sessions are revoked, so scripts keep working); the client IP is the direct peer, so behind a reverse proxy run uvicorn `--proxy-headers --forwarded-allow-ips <proxy address>` (never `*`) or every user shares one IP budget; reverse-proxy access logs must redact `/invites/{code}` paths. | Security review of 8acf05a; no blocking findings. |
 
 ## Frozen API slice (`/api/v1`)
 
@@ -124,5 +125,5 @@ Opus review; lead runs the full backend + web + Playwright gates, updates the st
 
 | Task | Owner | Branch | State |
 |---|---|---|---|
-| T1 | Codex | agent/p21-codex-auth-backend | contract frozen 2026-11-25 |
-| T2 | Claude | agent/p21-claude-auth-web | waits for T1 |
+| T1 | Codex | agent/p21-codex-auth-backend | merged 793dbeb (8acf05a + lead fixes fa4fce7 from security review: scrypt outside the throttle lock, password-change throttle); pytest 824 passed |
+| T2 | Claude | agent/p21-claude-auth-web | next; T1 merged |
