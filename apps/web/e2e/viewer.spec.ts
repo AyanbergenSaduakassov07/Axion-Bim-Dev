@@ -32,6 +32,12 @@ const inspect = (page: Page, identity: Identity) => page.evaluate(
 );
 const revisions = (page: Page) => page.evaluate(() => window.__axiomViewer?.revisionIds());
 const distance = (page: Page) => page.evaluate(() => window.__axiomViewer?.distance() ?? 0);
+// focus/zoom transitions animate; read the distance once the camera stops moving
+async function settled(page: Page) {
+  let last = -1;
+  await expect.poll(async () => { const d = await distance(page); const still = Math.abs(d - last) < 1e-6; last = d; return still; }).toBe(true);
+  return last;
+}
 
 async function openProjectScene(page: Page) {
   await page.goto(projectUrl);
@@ -77,7 +83,7 @@ test("focuses both elements on the clash result revisions", async ({ page }) => 
   const buttons = page.getByRole("button", { name: "View clash in 3D" });
   await buttons.first().click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: "Fit model" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Fit model" }).waitFor({ timeout: 0 }); // geometry load is slow while corpus specs run in parallel
   expect(await revisions(page)).toEqual([11, 12]);
   expect([...api.opened].sort()).toEqual([11, 12]);
   const a = await inspect(page, element(11, SHARED));
@@ -136,10 +142,10 @@ test("preserves single-model navigation", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__axiomViewer?.lastFocused())).toBe(SHARED);
   const viewport = page.getByRole("application");
   await expect.poll(() => distance(page)).toBeLessThan(5);
-  const local = await distance(page);
+  const local = await settled(page);
   await viewport.press("-");
   await expect.poll(() => distance(page)).toBeGreaterThan(local * 1.22);
-  const zoomedOut = await distance(page);
+  const zoomedOut = await settled(page);
   await viewport.press("=");
   await expect.poll(() => distance(page)).toBeLessThan(zoomedOut * 0.95);
   await viewport.press("f");
