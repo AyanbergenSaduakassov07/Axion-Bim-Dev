@@ -359,6 +359,7 @@ users = Table(
     Column("name", Text, nullable=False, unique=True),
     _created(),
     Column("disabled_at", DateTime(timezone=True)),
+    Column("password_hash", Text),
     CheckConstraint("length(name) BETWEEN 1 AND 80", name="ck_users_name_length"),
 )
 
@@ -372,6 +373,9 @@ api_tokens = Table(
     _created(),
     Column("last_used_at", DateTime(timezone=True)),
     Column("revoked_at", DateTime(timezone=True)),
+    Column("kind", Text, nullable=False, server_default="api"),
+    Column("expires_at", DateTime(timezone=True)),
+    CheckConstraint("kind IN ('api', 'session')", name="ck_api_tokens_kind"),
 )
 
 project_members = Table(
@@ -382,6 +386,21 @@ project_members = Table(
     Column("role", Text, nullable=False),
     _created(),
     CheckConstraint("role IN ('viewer', 'editor', 'owner')", name="ck_project_members_role"),
+)
+
+invites = Table(
+    "invites",
+    metadata,
+    _id(),
+    _fk("project_id", "projects"),
+    Column("role", Text, nullable=False),
+    Column("code_sha256", CHAR(64), nullable=False, unique=True),
+    Column("created_by", Integer, ForeignKey("users.id")),
+    _created(),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("used_at", DateTime(timezone=True)),
+    Column("used_by", Integer, ForeignKey("users.id")),
+    CheckConstraint("role IN ('viewer', 'editor', 'owner')", name="ck_invites_role"),
 )
 
 audit_log = Table(

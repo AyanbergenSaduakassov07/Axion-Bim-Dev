@@ -41,6 +41,7 @@ async def current_user(
         user = await run_in_threadpool(auth.user_for_token, request.app.state.engine, credentials.credentials)
         if user is not None:
             request.state.user = user
+            request.state.bearer_token = credentials.credentials
             return user
     raise HTTPException(401, "valid bearer token required", headers={"WWW-Authenticate": "Bearer"})
 

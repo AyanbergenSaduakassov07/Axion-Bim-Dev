@@ -18,6 +18,7 @@ from axiom.api.analysis import router as analysis_router
 from axiom.api.clash import router as clash_router
 from axiom.api.edits import router as edits_router
 from axiom.api.routes import router
+from axiom.api.team import router as team_router
 from axiom.config import DEFAULT_HOSTS, Settings, load_settings
 from axiom.edit.writer import PreconditionError, UnsupportedEdit
 from axiom.jobs import Runner
@@ -59,6 +60,7 @@ def create_app(
     docs_settings = {"redoc_url": None, "swagger_ui_oauth2_redirect_url": None} if settings.auth else {}
     app = FastAPI(title="Axiom BIM", version=__version__, lifespan=lifespan, **docs_settings)
     app.state.engine, app.state.settings, app.state.kinds = engine, settings, kinds
+    app.state.sign_in_throttle = auth.SignInThrottle()
 
     def enqueue(kind: str, payload: dict) -> int:
         job_id = jobs.enqueue(engine, kind, payload, kinds=kinds)
@@ -73,6 +75,7 @@ def create_app(
     app.include_router(edits_router, prefix="/api/v1")
     app.include_router(clash_router, prefix="/api/v1")
     app.include_router(analysis_router, prefix="/api/v1")
+    app.include_router(team_router, prefix="/api/v1")
     return app
 
 

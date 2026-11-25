@@ -94,6 +94,7 @@ def test_membership_upsert_and_removal(engine: Engine) -> None:
     service.set_member(engine, project_id, user_id, "owner")
     assert service.role_in(engine, user_id, project_id) == "owner"
     assert service.member_project_ids(engine, user_id) == [project_id]
+    service.set_member(engine, project_id, service.create_user(engine, "Second owner"), "owner")
     service.remove_member(engine, project_id, user_id)
     assert service.role_in(engine, user_id, project_id) is None
     assert service.member_project_ids(engine, user_id) == []
