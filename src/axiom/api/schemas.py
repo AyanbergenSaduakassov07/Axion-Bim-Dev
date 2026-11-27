@@ -45,6 +45,7 @@ class GateOut(BaseModel):
 
     decision: GateDecision
     reasons: list[dict[str, Any]]
+    report_only_keys: list[str]
     policy: GatePolicyIO
     stage: Stage | None = None  # whose policy was applied; None = project default
     schema_blocks: bool = True  # False at concept/design: exporter where-rule findings report only (P20/C2)

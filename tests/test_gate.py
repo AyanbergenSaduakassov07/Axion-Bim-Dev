@@ -116,3 +116,27 @@ def test_a_delivery_is_judged_by_its_stage_policy_and_falls_back_to_the_project_
     assert c.put(f"{V1}/revisions/{rid}/stage", json={"stage": "tender"}).status_code == 422
     assert c.put(f"{V1}/projects/{pid}/gate-policy", params={"stage": "x"}, json=loose).status_code == 422
     assert c.put(f"{V1}/revisions/999/stage", json={"stage": None}).status_code == 404
+
+
+def test_report_only_keys_match_open_failed_schema_findings() -> None:
+    findings = [
+        ("critical", "fail", "schema-z"),
+        ("critical", "fail", "blocking"),
+        ("critical", "fail", "schema-waived"),
+        ("critical", "warning", "schema-warning"),
+        ("critical", "pass", "schema-pass"),
+        ("critical", "fail", "schema-a"),
+    ]
+    gate = decide(
+        90.0,
+        findings,
+        waived={"schema-waived"},
+        ids_checked=True,
+        coverage=100.0,
+        policy=POLICY,
+        completeness=COMPLETE,
+        report_only={"schema-z", "schema-waived", "schema-warning", "schema-pass", "schema-a", "missing"},
+    )
+
+    assert gate["report_only_keys"] == ["schema-a", "schema-z"]
+    assert {"code": "schema_report_only", "n": len(gate["report_only_keys"])} in gate["reasons"]

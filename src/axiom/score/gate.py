@@ -52,13 +52,13 @@ def decide(
     blocking = sum(
         1 for sev, status, key in open_ if status == "fail" and _RANK[sev] <= limit and key not in report_only
     )
-    relaxed = sum(1 for _, status, key in open_ if status == "fail" and key in report_only)
+    report_only_keys = sorted(key for _, status, key in open_ if status == "fail" and key in report_only)
     below = score is not None and score < policy.min_score
     unchecked = policy.require_ids and not ids_checked
     thin = coverage is None or coverage < MIN_COVERAGE
     unresolved = None if completeness is None else completeness["unresolved_rule_ids"]
 
-    counted = (("blocking_findings", blocking), ("schema_report_only", relaxed))
+    counted = (("blocking_findings", blocking), ("schema_report_only", len(report_only_keys)))
     reasons: list[dict] = [{"code": code, "n": n} for code, n in counted if n]
     if below:
         reasons.append({"code": "score_below_minimum", "score": score, "minimum": policy.min_score})
@@ -83,7 +83,7 @@ def decide(
         decision = "undecided"
     else:
         decision = "accepted_with_comments" if raised else "accepted"  # a waiver is still a comment
-    return {"decision": decision, "reasons": reasons}
+    return {"decision": decision, "reasons": reasons, "report_only_keys": report_only_keys}
 
 
 def ids_evaluated(counts: dict[str, dict[str, int]]) -> bool:

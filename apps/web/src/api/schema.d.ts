@@ -2109,6 +2109,8 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
+            /** Report Only Keys */
+            report_only_keys: string[];
             /**
              * Schema Blocks
              * @default true

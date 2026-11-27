@@ -9,6 +9,7 @@ import { ReportExport } from "./ComparisonView";
 import { useFocus, Viewport, type FocusResult, type Viewer } from "../viewer/Viewport";
 import { FindingsTable } from "./FindingsTable";
 import { GateDecision } from "./Gate";
+import { countCriticalFindings } from "./critical-findings";
 import { reasonText } from "./gate-reasons";
 import { ruleSource } from "./rule-source";
 import { BulkIssueBar, IssueEditor } from "./IssueControls";
@@ -136,7 +137,11 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
   const dims = Object.entries(mhi.dimensions);
   const { t } = useT();
   const gate = useGate(auditId).data;
+  const criticalCount = countCriticalFindings(mhi.blocking, gate?.report_only_keys);
+  const hasCriticalFindings = criticalCount > 0;
   const reportOnly = gate?.reasons.find((r) => r.code === "schema_report_only");
+  const reportOnlyNote = gate && reportOnly ? reasonText(t, reportOnly, gate.policy, fmt) : null;
+  const badgeTone = hasCriticalFindings ? "border-sev-critical text-sev-critical" : "border-line text-muted";
   const skipped = dims.filter(([, d]) => d.score == null);
   const evaluatedWeight = dims.reduce((s, [, d]) => s + (d.score == null ? 0 : d.weight), 0);
   return (
@@ -149,12 +154,12 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
         <div className="mt-1 text-xs text-muted">
           {t("{n}% of checks ran", { n: fmt(mhi.coverage, 0) })} · {t("config {v}", { v: mhi.config_version })}
         </div>
-        {mhi.blocked && (
-          <div className="mt-2 inline-flex items-start gap-1 rounded border border-sev-critical px-2 py-0.5 text-xs text-sev-critical">
-            <TriangleAlert size={12} className="mt-0.5 shrink-0" aria-hidden />
+        {(hasCriticalFindings || reportOnlyNote) && (
+          <div className={`mt-2 inline-flex items-start gap-1 rounded border px-2 py-0.5 text-xs ${badgeTone}`}>
+            {hasCriticalFindings && <TriangleAlert size={12} className="mt-0.5 shrink-0" aria-hidden />}
             <span>
-              {t("Critical findings: {n}", { n: mhi.blocking.length })}
-              {gate && reportOnly && <span className="block">{reasonText(t, reportOnly, gate.policy, fmt)}</span>}
+              {hasCriticalFindings && t("Critical findings: {n}", { n: criticalCount })}
+              {reportOnlyNote && <span className="block">{reportOnlyNote}</span>}
             </span>
           </div>
         )}
