@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { ClashGroupBy, ClashResult, ClashRun, ClashStatus } from "../../api/client";
 import { useClashCompare, useClashGroups, useClashResults, useSetClashStatus, type ClashFilter } from "../../api/queries";
 import { useT } from "../../i18n";
-import { btn, ErrorState, fmt, input, num, row, table as tableClass, thead } from "../../ui";
+import { btn, ErrorState, fmt, input } from "../../ui";
 
 const PAGE = 100; // API caps limit at 500: page by offset, never grow the limit
 const STATUSES: ClashStatus[] = ["new", "active", "approved"];
@@ -20,7 +20,7 @@ type OpenClash = (result: ClashResult) => void;
 /** Individual elements link to their revision Explorer. */
 function ElementLink({ revisionId, model, globalId }: { revisionId: number; model: string; globalId: string }) {
   return (
-    <Link className="inline-flex min-h-8 items-center font-mono text-xs text-muted hover:text-accent hover:underline" to={`/revisions/${revisionId}/explorer?focus=${encodeURIComponent(globalId)}`}>
+    <Link className="font-mono text-xs hover:underline" to={`/revisions/${revisionId}/explorer?focus=${encodeURIComponent(globalId)}`}>
       {model} · {globalId}
     </Link>
   );
@@ -32,7 +32,7 @@ const NO_STOREY = "(no storey)"; // API group key, shown translated
 
 function StatusBadge({ value }: { value: ClashStatus }) {
   const { t } = useT();
-  return <span className={`rounded-md border bg-panel px-1.5 py-0.5 text-xs ${STATUS_CLS[value]}`}>{t(STATUS_LABEL[value])}</span>;
+  return <span className={`rounded border px-1.5 py-0.5 text-xs ${STATUS_CLS[value]}`}>{t(STATUS_LABEL[value])}</span>;
 }
 
 const groupLabel = (t: (s: string) => string, label: string) => (label === NO_STOREY ? t("No storey") : label);
@@ -45,7 +45,7 @@ function Pager({ offset, total, setOffset }: { offset: number; total: number; se
       <button className={btn} disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
         {t("Previous")}
       </button>
-      <span className="font-mono tabular-nums">{t("{from}–{to} of {total}", { from: offset + 1, to: Math.min(offset + PAGE, total), total })}</span>
+      <span>{t("{from}–{to} of {total}", { from: offset + 1, to: Math.min(offset + PAGE, total), total })}</span>
       <button className={btn} disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
         {t("Next")}
       </button>
@@ -60,11 +60,11 @@ function ResultRow({ r, mode, projectId, canWrite, onOpenClash }: {
   const set = useSetClashStatus(projectId);
   const approved = r.status === "approved";
   return (
-    <tr className={`${row} align-top`}>
+    <tr className="border-t border-line align-top">
       <td className="py-1 pr-3">
         {r.a_ifc_class} × {r.b_ifc_class}
       </td>
-      <td className={`${num} py-1 pr-3`}>{mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}</td>
+      <td className="py-1 pr-3 text-right tabular-nums">{mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}</td>
       <td className="space-y-0.5 py-1 pr-3">
         <div>
           <ElementLink revisionId={r.a_revision_id} model={r.a_model} globalId={r.a_global_id} />
@@ -75,11 +75,11 @@ function ResultRow({ r, mode, projectId, canWrite, onOpenClash }: {
         <button type="button" className={btn} onClick={() => onOpenClash(r)} aria-label={`${t("View clash in 3D")}: ${r.a_global_id} / ${r.b_global_id}`}>{t("View clash in 3D")}</button>
       </td>
       <td className="py-1">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <StatusBadge value={r.status} />
           {canWrite && (
           <button
-            className={btn}
+            className="text-xs text-muted hover:text-fg hover:underline disabled:opacity-50"
             disabled={set.isPending}
             onClick={() => set.mutate({ clash_key: r.clash_key, status: approved ? null : "approved" })}
           >
@@ -111,11 +111,11 @@ function Results({ run, filter, canWrite, onOpenClash }: {
   }
   return (
     <div className="space-y-2">
-      <table className={`${tableClass} [&_td:first-child]:pl-2 [&_th:first-child]:pl-2`} data-testid="clash-results">
-        <thead className={thead}>
+      <table className="w-full text-left" data-testid="clash-results">
+        <thead className="text-xs text-muted">
           <tr>
             <th className="py-1 pr-3 font-normal">{t("Classes")}</th>
-            <th className={`${num} py-1.5 pr-3 font-medium`}>{run.mode === "clearance" ? t("Gap, mm") : t("Depth, mm")}</th>
+            <th className="py-1 pr-3 text-right font-normal">{run.mode === "clearance" ? t("Gap, mm") : t("Depth, mm")}</th>
             <th className="py-1 pr-3 font-normal">{t("Elements")}</th>
             <th className="py-1 font-normal">{t("Status")}</th>
           </tr>
@@ -145,26 +145,26 @@ function Groups({ run, by, open, returnTo }: { run: ClashRun; by: ClashGroupBy; 
   if (q.data.total_groups === 0) return <p className="text-muted">{t("No clashes match.")}</p>;
   return (
     <div className="space-y-2">
-      <table ref={table} className={`${tableClass} [&_td:first-child]:pl-2 [&_th:first-child]:pl-2`} data-testid="clash-groups">
-        <thead className={thead}>
+      <table ref={table} className="w-full text-left" data-testid="clash-groups">
+        <thead className="text-xs text-muted">
           <tr>
             <th className="py-1 pr-3 font-normal">{t("Group")}</th>
-            <th className={`${num} py-1.5 pr-3 font-medium`}>{t("Clashes")}</th>
-            <th className={`${num} py-1.5 pr-3 font-medium`}>{t("Max depth, mm")}</th>
-            <th className={`${num} py-1.5 pr-2 font-medium`}>{t("New / active / approved")}</th>
+            <th className="py-1 pr-3 text-right font-normal">{t("Clashes")}</th>
+            <th className="py-1 pr-3 text-right font-normal">{t("Max depth, mm")}</th>
+            <th className="py-1 font-normal">{t("New / active / approved")}</th>
           </tr>
         </thead>
         <tbody>
           {q.data.items.map((g) => (
-            <tr key={g.key} className={row}>
+            <tr key={g.key} className="border-t border-line">
               <td className="py-1 pr-3">
-                <button className="min-h-8 cursor-pointer text-left text-accent hover:underline" data-key={g.key} onClick={() => open(g.key, groupLabel(t, g.label))}>
+                <button className="text-left hover:underline" data-key={g.key} onClick={() => open(g.key, groupLabel(t, g.label))}>
                   {groupLabel(t, g.label)}
                 </button>
               </td>
-              <td className={`${num} py-1 pr-3`}>{g.count}</td>
-              <td className={`${num} py-1 pr-3`}>{fmt(g.max_depth_m * 1000, 0)}</td>
-              <td className={`${num} py-1 pr-2`}>
+              <td className="py-1 pr-3 text-right tabular-nums">{g.count}</td>
+              <td className="py-1 pr-3 text-right tabular-nums">{fmt(g.max_depth_m * 1000, 0)}</td>
+              <td className="py-1 tabular-nums">
                 {g.statuses.new} / {g.statuses.active} / {g.statuses.approved}
               </td>
             </tr>
@@ -216,8 +216,8 @@ function Skipped({ run }: { run: ClashRun }) {
   const { t } = useT();
   if (run.skipped_count === 0) return null;
   return (
-    <details className="rounded-md border border-line bg-raised px-2 text-xs text-muted" data-testid="clash-skipped">
-      <summary className="min-h-8 cursor-pointer py-2 font-mono tabular-nums">{t("{n} elements skipped: no usable shape", { n: run.skipped_count })}</summary>
+    <details className="text-xs text-muted" data-testid="clash-skipped">
+      <summary className="cursor-pointer">{t("{n} elements skipped: no usable shape", { n: run.skipped_count })}</summary>
       <ul className="mt-1 space-y-0.5">
         {run.skipped.map((s) => (
           <li key={`${s.revision_id}:${s.global_id}`}>
@@ -268,7 +268,7 @@ export function Triage({ run, runs, canWrite, onOpenClash }: {
   const filter: ClashFilter = { status: status || undefined, ...(group && view !== "none" ? { group_by: view, group: group.key } : {}) };
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums text-muted">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
         <Comparison run={run} runs={runs} />
         {run.ignored_count > 0 && <span>{t("{n} hidden by ignore rules", { n: run.ignored_count })}</span>}
         <RunRules run={run} />
@@ -303,7 +303,7 @@ export function Triage({ run, runs, canWrite, onOpenClash }: {
           </button>
         )}
         {group && (
-          <span ref={heading} tabIndex={-1} className="font-mono text-sm text-muted" data-testid="clash-group">
+          <span ref={heading} tabIndex={-1} className="text-sm outline-none" data-testid="clash-group">
             {group.label}
           </span>
         )}

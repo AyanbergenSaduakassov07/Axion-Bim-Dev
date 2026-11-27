@@ -21,10 +21,10 @@ export function IssueCell({ issue }: { issue: Issue | undefined }) {
   const late = isOverdue(issue, todayIso());
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 text-xs">
-      <span className={`shrink-0 rounded-md border bg-panel px-1 ${STATE_CLS[state]}`}>{tokenLabel(t, state)}</span>
+      <span className={`shrink-0 rounded border px-1 ${STATE_CLS[state]}`}>{tokenLabel(t, state)}</span>
       {issue?.assignee && <span className="truncate text-muted">{issue.assignee}</span>}
       {issue?.due_date && (
-        <span className={`shrink-0 font-mono tabular-nums ${late ? "font-medium text-sev-critical" : "text-muted"}`} title={late ? t("Overdue") : undefined}>
+        <span className={late ? "font-medium text-sev-critical" : "text-muted"} title={late ? t("Overdue") : undefined}>
           {fmtDate(`${issue.due_date}T00:00`)}
         </span>
       )}
@@ -50,7 +50,7 @@ export function BulkIssueBar({ modelId, rows }: { modelId: number; rows: Finding
     save.mutate({ identity_keys: rows.map((r) => r.identity_key), ...changes }, { onSuccess: () => (setState(""), setAssignee(""), setDue("")) });
   };
   return (
-    <form onSubmit={(e) => (e.preventDefault(), submit())} className="flex flex-wrap items-end gap-1.5 rounded-md border border-line bg-raised px-2 py-1" aria-label={t("Bulk issue update")}>
+    <form onSubmit={(e) => (e.preventDefault(), submit())} className="flex flex-wrap items-end gap-1.5 rounded border border-dashed border-line px-1.5 pb-1 pt-0.5" aria-label={t("Bulk issue update")}>
       <label className="text-xs text-muted">
         <span className="block">{t("Set state")}</span>
         <select className={`${input} text-fg`} value={state} onChange={(e) => setState(e.target.value)}>
@@ -66,7 +66,7 @@ export function BulkIssueBar({ modelId, rows }: { modelId: number; rows: Finding
       </label>
       <label className="text-xs text-muted">
         <span className="block">{t("Due date")}</span>
-        <input type="date" className={`${input} font-mono tabular-nums text-muted`} value={due} onChange={(e) => setDue(e.target.value)} />
+        <input type="date" className={`${input} text-fg`} value={due} onChange={(e) => setDue(e.target.value)} />
       </label>
       <button type="submit" className={btnPrimary} disabled={!ready || save.isPending}>
         {t("Apply to {n}", { n: rows.length })}
@@ -83,7 +83,7 @@ export function IssueEditor({ modelId, identityKey, issue }: { modelId: number; 
   const [note, setNote] = useState(issue?.note ?? "");
   const put = (fields: Partial<IssueUpdate>) => save.mutate({ identity_keys: [identityKey], ...fields });
   return (
-    <div className="space-y-2 rounded-md border border-line bg-raised p-2" aria-label={t("Issue")}>
+    <div className="space-y-2 rounded border border-line p-2" aria-label={t("Issue")}>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-muted">
           <span className="block">{t("State")}</span>
@@ -105,14 +105,14 @@ export function IssueEditor({ modelId, identityKey, issue }: { modelId: number; 
         </label>
         <label className="text-xs text-muted">
           <span className="flex items-center gap-1"><CalendarClock size={12} aria-hidden />{t("Due date")}</span>
-          <input type="date" className={`${input} font-mono tabular-nums text-muted`} value={issue?.due_date ?? ""} onChange={(e) => put({ due_date: e.target.value || null })} />
+          <input type="date" className={`${input} text-fg`} value={issue?.due_date ?? ""} onChange={(e) => put({ due_date: e.target.value || null })} />
         </label>
       </div>
       <label className="block text-xs text-muted">
         <span className="block">{t("Note")}</span>
         <textarea className={`${input} h-16 w-full py-1 text-fg`} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <button className={btn} disabled={note === (issue?.note ?? "") || save.isPending} onClick={() => put({ note: note || null })}>
           {t("Save note")}
         </button>
@@ -135,13 +135,13 @@ function IssueHistory({ modelId, identityKey }: { modelId: number; identityKey: 
   const h = useIssueHistory(modelId, identityKey, open).data;
   const shown = (field: string, v: string | null) => (v == null || v === "" ? "—" : field === "state" ? tokenLabel(t, v) : v);
   return (
-    <details className="border-t border-line text-xs" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="min-h-8 cursor-pointer py-2 font-mono text-[11px] uppercase tracking-wide text-muted">{t("History")}</summary>
+    <details className="text-xs" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-muted">{t("History")}</summary>
       {h && h.length === 0 && <p className="py-1 text-muted">{t("No changes yet.")}</p>}
       <ol className="space-y-0.5 py-1">
         {h?.map((e, i) => (
           <li key={i} className="flex gap-2">
-            <span className="shrink-0 font-mono tabular-nums text-muted">{date(e.at)}</span>
+            <span className="shrink-0 text-muted">{date(e.at)}</span>
             <span>
               {t(e.field === "state" ? "State" : e.field === "assignee" ? "Assignee" : e.field === "due_date" ? "Due date" : "Note")}: {shown(e.field, e.old)} → {shown(e.field, e.new)}
               {e.author && <span className="text-muted"> · {e.author}</span>}

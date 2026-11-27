@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import type { Predicate, QueryResult, RevisionSummary, VocabField, VocabPack } from "../api/client";
 import { useProjectQuery, useRevision, useRevisions, useVocabPacks } from "../api/queries";
 import { useT } from "../i18n";
-import { btn, btnPrimary, Empty, ErrorState, input, num, Panel, Q, RevisionNav, row, table, thead } from "../ui";
+import { btn, btnPrimary, Empty, ErrorState, input, Panel, Q, RevisionNav } from "../ui";
 import { buildPredicate, packLabel, queryRefusal } from "./queryForm";
 
 export function Query() {
@@ -12,7 +12,7 @@ export function Query() {
   const { t } = useT();
   const [packRef, setPackRef] = useState("");
   return (
-    <div className="mx-auto max-w-7xl space-y-3 [&_h1]:text-base">
+    <div className="mx-auto max-w-7xl space-y-4">
       <RevisionNav revisionId={revisionId} title={t("Query")} />
       <Q q={revision}>{(r) => <QueryPanel key={r.id} revision={r} packRef={packRef} onPack={setPackRef} />}</Q>
     </div>
@@ -27,12 +27,12 @@ function QueryPanel({ revision, packRef, onPack }: { revision: RevisionSummary; 
   const pack = packs.data?.find((entry) => entry.ref === packRef) ?? packs.data?.[0];
   return (
     <Panel>
-      <div className="mb-3 flex flex-wrap gap-3 border-b border-line pb-3">
+      <div className="mb-4 flex flex-wrap gap-4">
         <Q q={revisions} rows={1}>
           {(rows) => (
             <label className="flex items-center gap-2 text-sm">
               {t("Revision")}
-              <select className={`${input} font-mono text-muted`} value={revision.id} onChange={(e) => navigate(`/revisions/${e.target.value}/query`)}>
+              <select className={input} value={revision.id} onChange={(e) => navigate(`/revisions/${e.target.value}/query`)}>
                 {rows.map((r) => <option key={r.id} value={r.id}>r{r.seq}</option>)}
               </select>
             </label>
@@ -96,8 +96,8 @@ function QueryForm({ pack, revision, term }: { pack: VocabPack; revision: Revisi
     limit: PAGE_SIZE, offset: 0, allow_unverified: false,
   });
   const retry = sent && (refusal || query.data?.evidence.authoritative === false) ? (
-    <label className="flex min-h-8 items-center gap-2 text-sm">
-      <input type="checkbox" className="accent-accent" checked={sent.allow_unverified} onChange={(e) => query.mutate({ ...sent, offset: 0, allow_unverified: e.target.checked })} />
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={sent.allow_unverified} onChange={(e) => query.mutate({ ...sent, offset: 0, allow_unverified: e.target.checked })} />
       {t("Include unverified (non-authoritative)")}
     </label>
   ) : null;
@@ -108,11 +108,11 @@ function QueryForm({ pack, revision, term }: { pack: VocabPack; revision: Revisi
         <fieldset disabled={query.isPending} className="space-y-3">
           {fields.length > 0 && (
             <fieldset>
-              <legend className="mb-1 font-mono text-[11px] font-medium uppercase tracking-wide text-muted">{t("Select fields")}</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-md border border-line bg-raised px-2 py-1">
+              <legend className="mb-1 text-sm font-medium">{t("Select fields")}</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
                 {fields.map((field) => (
-                  <label key={field.id} className="flex min-h-8 items-center gap-2 text-sm">
-                    <input type="checkbox" className="accent-accent" checked={selected.includes(field.id)} onChange={(e) => {
+                  <label key={field.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={selected.includes(field.id)} onChange={(e) => {
                       setSelected(e.target.checked ? [...selected, field.id] : selected.filter((id) => id !== field.id));
                       query.reset();
                     }} />
@@ -175,33 +175,33 @@ function FilterRow({ filter, fields, onChange, onRemove }: {
   if (field.value_type === "string" && !list) ops.push("contains");
   ops.push("missing", "present");
   return (
-    <div className="flex flex-wrap items-end gap-2 rounded-md border border-line bg-raised p-2 text-sm">
-      <label className="grid gap-1 text-xs text-muted">
+    <div className="flex flex-wrap items-end gap-2 text-sm">
+      <label className="grid gap-1">
         {t("Field")}
-        <select className={`${input} text-fg`} value={field.id} onChange={(e) => {
+        <select className={input} value={field.id} onChange={(e) => {
           const next = fields.find((entry) => entry.id === e.target.value);
           if (next) onChange(newFilter(filter.id, next));
         }}>
           {fields.map((entry) => <option key={entry.id} value={entry.id}>{packLabel(entry, lang)}</option>)}
         </select>
       </label>
-      <label className="grid gap-1 text-xs text-muted">
+      <label className="grid gap-1">
         {t("Operator")}
-        <select className={`${input} text-fg`} value={op} onChange={(e) => onChange({ ...filter, op: e.target.value as Predicate["op"] })}>
+        <select className={input} value={op} onChange={(e) => onChange({ ...filter, op: e.target.value as Predicate["op"] })}>
           {ops.map((operator) => <option key={operator} value={operator}>{t(OP_LABELS[operator])}</option>)}
         </select>
       </label>
       {op !== "missing" && op !== "present" && (
-        <label className="grid gap-1 text-xs text-muted">
+        <label className="grid gap-1">
           {t("Value")}
           {field.value_type === "boolean" ? (
-            <select className={`${input} text-fg`} required value={raw} onChange={(e) => onChange({ ...filter, raw: e.target.value })}>
+            <select className={input} required value={raw} onChange={(e) => onChange({ ...filter, raw: e.target.value })}>
               <option value="">—</option>
               <option value="true">{t("Yes")}</option>
               <option value="false">{t("No")}</option>
             </select>
           ) : (
-            <input className={`${input} text-fg ${field.value_type === "number" ? num : ""}`} type={field.value_type === "number" ? "number" : "text"} step="any"
+            <input className={input} type={field.value_type === "number" ? "number" : "text"} step="any"
               required={field.value_type === "number"} value={raw} onChange={(e) => onChange({ ...filter, raw: e.target.value })} />
           )}
         </label>
@@ -217,36 +217,36 @@ function QueryResults({ result, fields, selected }: { result: QueryResult; field
   const evidence = result.evidence;
   return (
     <>
-      <p aria-live="polite" className="font-mono text-xs tabular-nums text-muted">{t("{n} matching elements", { n: result.total })}</p>
+      <p aria-live="polite" className="text-sm text-muted">{t("{n} matching elements", { n: result.total })}</p>
       {result.items.length > 0 && (
-        <div className="max-h-[65dvh] overflow-auto rounded-md border border-line bg-panel">
-          <table className={`${table} [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1.5`}>
-            <thead className={thead}><tr>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm [&_td]:p-2 [&_th]:p-2">
+            <thead><tr>
               {!selected.includes("name") && <th scope="col">{t("Name")}</th>}
               <th scope="col">GlobalId</th>
-              {selected.map((id) => <th key={id} scope="col" className={fields.find((field) => field.id === id)?.value_type === "number" ? num : undefined}>{label(id)}</th>)}
+              {selected.map((id) => <th key={id} scope="col">{label(id)}</th>)}
             </tr></thead>
             <tbody>
-              {result.items.map((item, i) => <tr key={`${item.global_id}:${i}`} className={row}>
+              {result.items.map((item, i) => <tr key={`${item.global_id}:${i}`} className="border-t border-line">
                 {!selected.includes("name") && <td>{item.name ?? "—"}</td>}
-                <td><code className="text-xs text-muted">{item.global_id}</code></td>
+                <td><code>{item.global_id}</code></td>
                 {selected.map((id) => {
                   const value = item.values[id];
-                  return <td key={id} className={typeof value === "number" ? num : undefined}>{Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? t(value ? "Yes" : "No") : value ?? "—"}</td>;
+                  return <td key={id}>{Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? t(value ? "Yes" : "No") : value ?? "—"}</td>;
                 })}
               </tr>)}
             </tbody>
           </table>
         </div>
       )}
-      <section aria-label={t("Evidence")} className="space-y-2 rounded-md border border-line bg-panel p-3 text-sm">
+      <section aria-label={t("Evidence")} className="space-y-2 rounded border border-line p-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-mono text-[11px] font-medium uppercase tracking-wide text-muted">{t("Evidence")}</h2>
-          <span className={`rounded-md border bg-raised px-2 py-0.5 text-xs ${evidence.authoritative ? "border-line text-muted" : "border-sev-medium text-sev-medium"}`}>
+          <h2 className="font-semibold">{t("Evidence")}</h2>
+          <span className={`rounded-full border px-2 py-0.5 text-xs ${evidence.authoritative ? "border-line text-muted" : "border-sev-warning text-sev-warning"}`}>
             {t(evidence.authoritative ? "Authoritative" : "Non-authoritative")}
           </span>
         </div>
-        <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)] [&_code]:break-all [&_code]:text-xs [&_code]:text-muted [&_dt]:text-muted">
+        <dl className="grid gap-2 sm:grid-cols-[auto_1fr]">
           <dt>{t("Vocabulary pack")}</dt><dd><code>{evidence.pack_ref}</code> · <code title={evidence.pack_digest}>{evidence.pack_digest.slice(0, 12)}</code></dd>
           <dt>{t("Revision")}</dt><dd><code>#{evidence.revision_id}</code></dd>
           <dt>{t("IFC paths")}</dt>

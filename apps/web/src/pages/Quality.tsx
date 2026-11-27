@@ -4,7 +4,7 @@ import { useParams, useSearchParams } from "react-router";
 import type { AuditSummary, Dimension, Finding, Mhi, RuleMeta } from "../api/client";
 import { useAuditSummary, useFindings, useGate, useIdsLibrary, useIssues, useRevision } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
-import { btn, Empty, fmt, num, Panel, Q, RevisionNav, row, SEVERITIES, Severity, Status, table, thead, tokenColor } from "../ui";
+import { btn, Empty, fmt, Panel, Q, RevisionNav, SEVERITIES, Severity, Status, tokenColor } from "../ui";
 import { ReportExport } from "./ComparisonView";
 import { useFocus, Viewport, type FocusResult, type Viewer } from "../viewer/Viewport";
 import { FindingsTable } from "./FindingsTable";
@@ -31,13 +31,13 @@ export function Quality() {
 
   if (rev.data && auditId == null) return <Empty>{t("This revision has not been audited yet.")}</Empty>;
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto [&_h1]:text-base">
+    <div className="flex h-[calc(100dvh-4.5rem)] flex-col gap-3 overflow-y-auto">
       <RevisionNav revisionId={revisionId} title={t("Quality Center")} actions={auditId != null && <ReportExport auditId={auditId} />} />
       <Q q={summary} rows={4}>
         {(s: AuditSummary) => (
           <>
             {auditId != null && <GateDecision auditId={auditId} revisionId={revisionId} />}
-            <div role="status" className="rounded-md border border-line bg-panel px-3 py-2 text-sm" data-testid="check-completeness">
+            <div role="status" className="rounded border border-line bg-panel px-3 py-2 text-sm" data-testid="check-completeness">
               {s.completeness == null
                 ? t("Legacy audit — rerun required")
                 : s.completeness.complete
@@ -50,8 +50,8 @@ export function Quality() {
           </>
         )}
       </Q>
-      <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
-        <section className="flex min-h-0 min-w-0 flex-col rounded-md border border-line bg-panel">
+      <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[1fr_400px]">
+        <section className="flex min-h-0 min-w-0 flex-col rounded border border-line bg-panel">
           <Q q={findings} rows={8}>
             {(fs: Finding[]) => (
               <FindingsTable findings={fs} selected={selected} onSelect={setSelected} issues={issues}
@@ -98,7 +98,7 @@ function FocusNote({ result, modelLevel }: { result: FocusResult | null; modelLe
   const text = modelLevel ? t("Model-level finding: no element to show.") : note && t(note);
   if (!text) return null;
   return (
-    <div role="status" className="absolute inset-x-2 bottom-2 rounded-md border border-line bg-panel px-2 py-1 text-xs">
+    <div role="status" className="absolute inset-x-2 bottom-2 rounded border border-line bg-raised px-2 py-1 text-xs">
       {text}
     </div>
   );
@@ -127,7 +127,7 @@ function HighlightAll({ viewer, rows }: { viewer: Viewer | null; rows: Finding[]
     setOn(!on);
   };
   return (
-    <button className={`${btn} aria-pressed:bg-accent-soft aria-pressed:text-accent`} onClick={toggle} disabled={!viewer} aria-pressed={on}>
+    <button className={`${btn} mb-0.5`} onClick={toggle} disabled={!viewer} aria-pressed={on}>
       <Highlighter size={14} aria-hidden /> {on ? t("Clear highlight") : t("Color filtered findings in 3D")}
     </button>
   );
@@ -145,13 +145,13 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
   const skipped = dims.filter(([, d]) => d.score == null);
   const evaluatedWeight = dims.reduce((s, [, d]) => s + (d.score == null ? 0 : d.weight), 0);
   return (
-    <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <div className="rounded-md border border-line bg-panel p-3">
-        <div className="font-mono text-[11px] font-medium uppercase tracking-wide text-muted">{t("Model Health Index")}</div>
-        <div className={`${num} text-2xl font-semibold`} data-testid="mhi-score">
+    <div className="grid gap-3 lg:grid-cols-[220px_1fr]">
+      <div className="rounded border border-line bg-panel px-4 py-3">
+        <div className="text-xs text-muted">{t("Model Health Index")}</div>
+        <div className="text-4xl font-semibold" data-testid="mhi-score">
           {fmt(mhi.score)}
         </div>
-        <div className="mt-1 font-mono text-xs text-muted">
+        <div className="mt-1 text-xs text-muted">
           {t("{n}% of checks ran", { n: fmt(mhi.coverage, 0) })} · {t("config {v}", { v: mhi.config_version })}
         </div>
         {(hasCriticalFindings || reportOnlyNote) && (
@@ -173,24 +173,22 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
           ))}
       </div>
       <Panel title={t("Dimensions")}>
-        <div className="overflow-x-auto">
-          <table className={`${table} min-w-[40rem] [&_td]:px-2 [&_th]:px-2`}>
-            <thead className={thead}>
-              <tr>
-                {[t("Dimension"), t("Weight"), t("Score"), "", t("Pass"), t("Fail"), t("Warn"), t("Not checked"), t("Unavailable input"), t("Execution error"), t("Contribution")].map((h, i) => (
-                  <th key={i} className={`py-1.5 font-medium ${i !== 0 && i !== 3 ? num : ""}`}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {dims.map(([name, d]) => (
-                <DimensionRow key={name} name={name} d={d} />
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-muted">
+            <tr>
+              {[t("Dimension"), t("Weight"), t("Score"), "", t("Pass"), t("Fail"), t("Warn"), t("Not checked"), t("Unavailable input"), t("Execution error"), t("Contribution")].map((h, i) => (
+                <th key={i} className={`py-0.5 font-medium ${i > 3 ? "text-right" : ""}`}>
+                  {h}
+                </th>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </tr>
+          </thead>
+          <tbody>
+            {dims.map(([name, d]) => (
+              <DimensionRow key={name} name={name} d={d} />
+            ))}
+          </tbody>
+        </table>
       </Panel>
     </div>
   );
@@ -200,20 +198,20 @@ function DimensionRow({ name, d }: { name: string; d: Dimension }) {
   const ne = d.score == null;
   const { t } = useT();
   return (
-    <tr className={row}>
-      <td className="py-1">{tokenLabel(t, name)}</td>
-      <td className={`${num} py-1 text-muted`}>{fmt(d.weight * 100, 0)}%</td>
-      <td className={`${num} py-1`}>{ne ? <Status value="not_evaluated" /> : fmt(d.score)}</td>
-      <td className="w-24 py-1">
+    <tr className="border-t border-line">
+      <td className="py-1 pr-2">{tokenLabel(t, name)}</td>
+      <td className="py-1 text-muted">{fmt(d.weight * 100, 0)}%</td>
+      <td className="py-1">{ne ? <Status value="not_evaluated" /> : fmt(d.score)}</td>
+      <td className="w-1/4 py-1 pr-2">
         <ScoreBar d={d} />
       </td>
       <Num n={d.passed} />
       <Num n={d.failed} cls={d.failed ? "text-sev-critical" : ""} />
       <Num n={d.warnings} />
       <Num n={d.not_evaluated} cls="text-ne" />
-      <td className={`${num} py-1 text-sev-info`}>{d.insufficient_data ?? "—"}</td>
+      <td className="py-1 text-right text-sev-info">{d.insufficient_data ?? "—"}</td>
       <Num n={d.errors} />
-      <td className={`${num} py-1`}>{ne ? "—" : fmt(d.contribution)}</td>
+      <td className="py-1 text-right">{ne ? "—" : fmt(d.contribution)}</td>
     </tr>
   );
 }
@@ -234,14 +232,14 @@ function ScoreBar({ d }: { d: Dimension }) {
   );
 }
 
-const Num = ({ n, cls = "" }: { n: number; cls?: string }) => <td className={`${num} py-1 ${n ? cls : "text-muted"}`}>{n}</td>;
+const Num = ({ n, cls = "" }: { n: number; cls?: string }) => <td className={`py-1 text-right ${n ? cls : "text-muted"}`}>{n}</td>;
 
 function FindingDetail({ f, rule, onClose, children }: { f: Finding; rule?: RuleMeta; onClose: () => void; children?: ReactNode }) {
   const { t } = useT();
   return (
-    <section aria-label={t("Finding detail")} className="min-h-0 flex-1 overflow-auto rounded-md border border-line bg-panel">
-      <header className="flex items-center justify-between border-b border-line bg-raised px-3 py-1.5">
-        <h2 className="font-mono text-sm font-semibold">
+    <section aria-label={t("Finding detail")} className="min-h-0 flex-1 overflow-auto rounded border border-line bg-panel">
+      <header className="flex items-center justify-between border-b border-line px-3 py-2">
+        <h2 className="text-sm font-semibold">
           {f.rule_id} <span className="font-normal text-muted">v{f.rule_version}</span>
         </h2>
         <button className={btn} onClick={onClose} aria-label={t("Close finding detail")}>
@@ -257,7 +255,7 @@ function FindingDetail({ f, rule, onClose, children }: { f: Finding; rule?: Rule
         )}
         {children}
         {f.status === "insufficient_data" && (
-          <div className="rounded-md border border-line bg-raised p-2" role="note">
+          <div className="rounded border border-line p-2" role="note">
             <div className="font-medium">{t("Missing inputs")}</div>
             <ul className="list-disc pl-5">{(f.evidence.missing_inputs as string[] ?? []).map((name) => <li key={name}>{name}</li>)}</ul>
           </div>
@@ -276,17 +274,17 @@ function FindingDetail({ f, rule, onClose, children }: { f: Finding; rule?: Rule
           <dt className="text-muted">{t("Element")}</dt>
           <dd>{f.ifc_class ? `${f.ifc_class} ${f.element_name ?? ""}` : t("model-level")}</dd>
           <dt className="text-muted">GlobalId</dt>
-          <dd className="break-all font-mono text-xs text-muted">{f.global_id ?? "—"}</dd>
+          <dd className="font-mono text-xs">{f.global_id ?? "—"}</dd>
           <dt className="text-muted">{t("Expected")}</dt>
           <dd>{f.expected ?? "—"}</dd>
           <dt className="text-muted">{t("Actual")}</dt>
           <dd>{f.actual ?? "—"}</dd>
           <dt className="text-muted">{t("Issue key")}</dt>
-          <dd className="break-all font-mono text-xs text-muted">{f.issue_key}</dd>
+          <dd className="font-mono text-xs">{f.issue_key}</dd>
         </dl>
         <div>
           <div className="mb-1 text-xs text-muted">{t("Evidence")}</div>
-          <pre className="overflow-auto rounded-md border border-line bg-raised p-2 font-mono text-xs">{JSON.stringify(f.evidence, null, 2)}</pre>
+          <pre className="overflow-auto rounded bg-bg p-2 font-mono text-xs">{JSON.stringify(f.evidence, null, 2)}</pre>
         </div>
       </div>
     </section>

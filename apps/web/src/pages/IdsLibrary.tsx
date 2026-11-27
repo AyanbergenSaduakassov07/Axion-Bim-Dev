@@ -14,7 +14,7 @@ export function IdsLibrary({ projectId }: { projectId: number }) {
     <Panel
       title={t("Requirements (IDS)")}
       actions={
-        <label className={`${btn} focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent`}>
+        <label className={btn}>
           {add.isPending ? t("Uploading…") : t("Add IDS file")}
           <input
             type="file"
@@ -36,12 +36,12 @@ export function IdsLibrary({ projectId }: { projectId: number }) {
         {(rows: IdsEntry[]) => (
           <ul className="divide-y divide-line text-sm">
             {rows.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 hover:bg-raised">
+              <li key={r.id} className="flex items-center gap-3 py-1.5">
                 <FileCheck2 size={14} aria-hidden className="shrink-0 text-muted" />
                 <span className="min-w-0 flex-1 truncate font-medium" title={r.ids_hash}>{r.name}</span>
-                <span className="shrink-0 font-mono text-xs tabular-nums text-muted">{date(r.created_at)}</span>
+                <span className="shrink-0 text-xs text-muted">{date(r.created_at)}</span>
                 <button
-                  className={`${btn} shrink-0 aria-pressed:bg-accent-soft aria-pressed:text-accent`}
+                  className={`${btn} shrink-0`}
                   aria-pressed={r.is_default}
                   disabled={setDefault.isPending}
                   onClick={() => setDefault.mutate({ id: r.id, is_default: !r.is_default })}
@@ -102,12 +102,12 @@ function IdsCompare({ projectId, entries }: { projectId: number; entries: IdsEnt
   const list = (title: string, items: { key: string; name: string; parts?: string[] }[]) =>
     items.length > 0 && (
       <div>
-        <div className="font-mono text-[11px] font-medium uppercase tracking-wide text-muted">{title}</div>
+        <div className="text-xs text-muted">{title}</div>
         <ul className="list-disc pl-5">
           {items.map((s) => (
             <li key={s.key}>
               {s.name}{" "}
-              <span className="font-mono text-xs text-muted">
+              <span className="text-xs text-muted">
                 {s.key !== s.name && s.key} {s.parts?.join(", ")}
               </span>
             </li>
@@ -116,7 +116,7 @@ function IdsCompare({ projectId, entries }: { projectId: number; entries: IdsEnt
       </div>
     );
   return (
-    <div className="mt-2 space-y-2 rounded-md border border-line bg-raised p-2 text-sm" data-testid="ids-compare">
+    <div className="space-y-2 border-t border-line px-3 py-2 text-sm" data-testid="ids-compare">
       <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
         {pick(t("Compare requirements: from"), base, setBase)}
         {pick(t("to"), head, setHead)}
@@ -126,7 +126,7 @@ function IdsCompare({ projectId, entries }: { projectId: number; entries: IdsEnt
           {list(t("Added specifications"), d.added)}
           {list(t("Removed specifications"), d.removed)}
           {list(t("Changed specifications"), d.changed)}
-          <p className="font-mono text-xs tabular-nums text-muted">{t("{n} specifications unchanged", { n: d.unchanged })}</p>
+          <p className="text-xs text-muted">{t("{n} specifications unchanged", { n: d.unchanged })}</p>
         </>
       )}
     </div>
