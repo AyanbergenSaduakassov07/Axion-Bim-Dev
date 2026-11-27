@@ -1652,6 +1652,72 @@
         "title": "ConceptAccepted",
         "type": "object"
       },
+      "ConceptBriefDraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "prompt": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "consent"
+        ],
+        "title": "ConceptBriefDraftIn",
+        "type": "object"
+      },
+      "ConceptBriefDraftOut": {
+        "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/ConceptBriefIn"
+          },
+          "errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "object"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "source": {
+            "additionalProperties": {
+              "enum": [
+                "prompt",
+                "default"
+              ],
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "object"
+          },
+          "unsupported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unsupported",
+            "type": "array"
+          }
+        },
+        "required": [
+          "brief",
+          "source",
+          "errors",
+          "unsupported",
+          "model"
+        ],
+        "title": "ConceptBriefDraftOut",
+        "type": "object"
+      },
       "ConceptBriefIn": {
         "additionalProperties": false,
         "description": "One-storey rectangular envelope brief (P19/R7). Ranges mirror axiom.concept.ConceptBriefV1.",
@@ -8847,6 +8913,81 @@
           }
         ],
         "summary": "Set Clash Status"
+      }
+    },
+    "/api/v1/projects/{project_id}/concept-brief-drafts": {
+      "post": {
+        "description": "Extract a concept brief draft from user-provided text.",
+        "operationId": "draft_concept_brief_api_v1_projects__project_id__concept_brief_drafts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConceptBriefDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptBriefDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Project role, model egress or request consent forbids this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Copilot is busy or its rate limit has been reached."
+          },
+          "503": {
+            "description": "Model credentials are missing or the model service failed."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Draft Concept Brief"
       }
     },
     "/api/v1/projects/{project_id}/concept-models": {

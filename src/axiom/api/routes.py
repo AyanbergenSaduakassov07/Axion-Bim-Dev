@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import Engine
 
+from axiom import concept_intake
 from axiom.api.auth import (
     AUTH_RESPONSES,
     BearerRoute,
@@ -30,6 +31,8 @@ from axiom.api.schemas import (
     CompareIn,
     ComparisonOut,
     ConceptAccepted,
+    ConceptBriefDraftIn,
+    ConceptBriefDraftOut,
     ConceptBriefIn,
     Coordination,
     CopilotAnswer,
@@ -145,6 +148,23 @@ def create_concept_model(request: Request, project_id: int, body: ConceptBriefIn
     out = concepts.create(s.engine, s.settings, project_id, brief, user.id if user else None, kinds=s.kinds)
     s.wake()
     return out
+
+
+@router.post(
+    "/projects/{project_id}/concept-brief-drafts",
+    response_model=ConceptBriefDraftOut,
+    responses={
+        403: {"description": "Project role, model egress or request consent forbids this action."},
+        429: {"description": "Copilot is busy or its rate limit has been reached."},
+        503: {"description": "Model credentials are missing or the model service failed."},
+    },
+    dependencies=[require("write", ("project", "project_id"))],
+)
+def draft_concept_brief(request: Request, db: Db, project_id: int, body: ConceptBriefDraftIn) -> dict:
+    """Extract a concept brief draft from user-provided text."""
+    return concept_intake.draft(
+        db, project_id, body.prompt, egress=request.app.state.settings.copilot_egress, consent=body.consent
+    )
 
 
 @router.get(
