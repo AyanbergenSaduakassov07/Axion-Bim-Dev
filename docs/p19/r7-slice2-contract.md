@@ -1,6 +1,6 @@
 # P19/R7 slice 2 — prompt to concept brief (frozen 2026-11-27)
 
-Status: frozen by the lead 2026-11-27 under the owner's delegation ("do what you think is best"). Owner answers taken:
+Status: integrated 2026-11-27 (backend f1bd25c Codex, web Claude, merges b41c672/f29214b); live eval not run (needs owner spend approval). Frozen by the lead 2026-11-27 under the owner's delegation ("do what you think is best"). Owner answers taken:
 Q1 build it; Q2 the existing copilot model/provider (`agent.model_name()`), **no billed live eval until the owner
 approves the spend**; Q3 en/ru/kk; Q4 only the prompt text leaves the machine. Slice 1 contract: [r7-contract.md](r7-contract.md).
 
