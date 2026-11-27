@@ -15,8 +15,8 @@ export function Revisions() {
   const { t } = useT();
   const latest = revisions.data?.at(-1)?.id;
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
-      {latest != null ? <RevisionNav revisionId={latest} title={t("Revision Intelligence")} /> : <h1 className="text-lg font-semibold">{t("Revision Intelligence")}</h1>}
+    <div className="mx-auto max-w-7xl space-y-3 [&_h1]:text-base">
+      {latest != null ? <RevisionNav revisionId={latest} title={t("Revision Intelligence")} /> : <h1 className="text-base font-semibold">{t("Revision Intelligence")}</h1>}
       <Q q={revisions} empty={(d) => d.length < 2 && t("Upload at least two revisions of this model to compare them.")}>
         {(revs: Revision[]) => <Picker revs={revs} />}
       </Q>
@@ -32,9 +32,9 @@ function Picker({ revs }: { revs: Revision[] }) {
   const { t } = useT();
   const pick = (key: "base" | "head", id: string) => setParams({ base: String(base), head: String(head), [key]: id });
   const select = (key: "base" | "head", value: number, label: string) => (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="grid gap-1 text-xs text-muted">
       {label}
-      <select className={input} value={value} onChange={(e) => pick(key, e.target.value)}>
+      <select className={`${input} font-mono tabular-nums text-muted`} value={value} onChange={(e) => pick(key, e.target.value)}>
         {revs.map((r) => (
           <option key={r.id} value={r.id}>
             r{r.seq} · {fmtDate(r.created_at)}
@@ -46,7 +46,7 @@ function Picker({ revs }: { revs: Revision[] }) {
   return (
     <>
       <Panel title={t("Revisions")}>
-        <div className="flex flex-wrap items-center gap-6">
+        <div className="flex flex-wrap items-end gap-3">
           <Sparkline revs={revs} marks={[base, head]} />
           {select("base", base, t("Base (older)"))}
           {select("head", head, t("Head (newer)"))}
@@ -74,21 +74,21 @@ function Sparkline({ revs, marks }: { revs: Revision[]; marks: number[] }) {
   const label = revs.map((r, i) => `r${r.seq} ${fmt(scores[i])}`).join(", ");
   const { t } = useT();
   return (
-    <figure className="flex items-end gap-2">
-      <svg width={(revs.length - 1) * SPARK_W + 16} height={SPARK_H + 14} role="img" aria-label={t("Health index by revision: {label}", { label })}>
+    <figure className="flex max-w-full items-end gap-2 overflow-x-auto rounded-md border border-line bg-raised px-2 py-1.5">
+      <svg className="shrink-0" width={(revs.length - 1) * SPARK_W + 16} height={SPARK_H + 14} role="img" aria-label={t("Health index by revision: {label}", { label })}>
         <polyline points={pts.join(" ")} fill="none" className="stroke-accent" strokeWidth={1.5} />
         {revs.map((r, i) => (
           <g key={r.id}>
             {scores[i] != null && (
               <circle cx={i * SPARK_W + 8} cy={y(scores[i]!)} r={marks.includes(r.id) ? 4 : 2.5} className={marks.includes(r.id) ? "fill-accent" : "fill-muted"} />
             )}
-            <text x={i * SPARK_W + 8} y={SPARK_H + 12} textAnchor="middle" className="fill-muted text-[10px]">
+            <text x={i * SPARK_W + 8} y={SPARK_H + 12} textAnchor="middle" className="fill-muted font-mono text-[10px]">
               r{r.seq}
             </text>
           </g>
         ))}
       </svg>
-      <figcaption className="text-xs text-muted">MHI</figcaption>
+      <figcaption className="font-mono text-[11px] text-muted">MHI</figcaption>
     </figure>
   );
 }
@@ -115,7 +115,7 @@ function RequestComparison({ base, head, seqs }: { base: number; head: number; s
   return (
     <Panel>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>{t("r{a} and r{b} have not been compared yet.", { a: seqs[0], b: seqs[1] })}</span>
+        <span className="font-mono text-xs text-muted">{t("r{a} and r{b} have not been compared yet.", { a: seqs[0], b: seqs[1] })}</span>
         <button className={btnPrimary} disabled={busy} onClick={() => m.mutate()}>
           {busy ? <LoaderCircle size={14} className="animate-spin" aria-hidden /> : <GitCompareArrows size={14} aria-hidden />}
           {t("Compare")} r{seqs[0]} → r{seqs[1]}

@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { download, type ClashIgnoreRule, type ClashResult } from "../api/client";
 import { useClashRuns, useCoordination, useJob, useRunClash } from "../api/queries";
 import { useT } from "../i18n";
-import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, Status } from "../ui";
+import { btn, btnPrimary, date, ErrorState, fmt, input, num, Panel, Status } from "../ui";
 import { Triage } from "./clash/Triage";
 import { clashScene, ClashViewer, type SceneRequest } from "./clash/ClashViewer";
 
@@ -31,12 +31,12 @@ function PairPicker({ models, off, setOff }: { models: Model[]; off: Set<string>
     setOff(next);
   };
   return (
-    <fieldset className="space-y-1 text-xs text-muted" data-testid="clash-pairs">
-      <legend>{t("Model pairs")}</legend>
+    <fieldset className="space-y-1 rounded-md border border-line bg-raised px-2 pb-1 text-xs text-muted" data-testid="clash-pairs">
+      <legend className="px-1 font-mono text-[11px] uppercase tracking-wide">{t("Model pairs")}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {pairs.map(({ pair, label }) => (
-          <label key={pairKey(pair)} className="flex items-center gap-1 text-fg">
-            <input type="checkbox" checked={!off.has(pairKey(pair))} onChange={() => toggle(pairKey(pair))} />
+          <label key={pairKey(pair)} className="flex min-h-8 items-center gap-1.5 text-fg">
+            <input type="checkbox" className="accent-accent" checked={!off.has(pairKey(pair))} onChange={() => toggle(pairKey(pair))} />
             {label}
           </label>
         ))}
@@ -56,14 +56,14 @@ function IgnoreRules({ rules, setRules }: { rules: ClashIgnoreRule[]; setRules: 
     setB("*");
   };
   return (
-    <fieldset className="space-y-1 text-xs text-muted" data-testid="clash-ignore">
-      <legend>{t("Ignore rules")}</legend>
+    <fieldset className="space-y-1 rounded-md border border-line bg-raised p-2 text-xs text-muted" data-testid="clash-ignore">
+      <legend className="px-1 font-mono text-[11px] uppercase tracking-wide">{t("Ignore rules")}</legend>
       <div className="flex flex-wrap items-center gap-2">
         {rules.length === 0 && <span>{t("None: every class pair is checked.")}</span>}
         {rules.map((r, i) => (
-          <span key={`${r.a_class}|${r.b_class}|${i}`} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-fg">
+          <span key={`${r.a_class}|${r.b_class}|${i}`} className="inline-flex items-center gap-1 rounded-md border border-line bg-panel pl-2 font-mono text-fg">
             {r.a_class} × {r.b_class === "*" ? t("any class") : r.b_class}
-            <button type="button" aria-label={t("Remove ignore rule")} className="text-muted hover:text-fg" onClick={() => setRules(rules.filter((_, j) => j !== i))}>
+            <button type="button" aria-label={t("Remove ignore rule")} className="min-h-8 min-w-8 cursor-pointer rounded-r-md text-muted hover:bg-accent-soft hover:text-accent" onClick={() => setRules(rules.filter((_, j) => j !== i))}>
               ×
             </button>
           </span>
@@ -74,7 +74,7 @@ function IgnoreRules({ rules, setRules }: { rules: ClashIgnoreRule[]; setRules: 
         <button type="button" className={btn} onClick={add}>
           {t("Add rule")}
         </button>
-        <button type="button" className="text-muted hover:text-fg hover:underline" onClick={() => setRules(DEFAULT_IGNORE_RULES)}>
+        <button type="button" className={btn} onClick={() => setRules(DEFAULT_IGNORE_RULES)}>
           {t("Restore defaults")}
         </button>
       </div>
@@ -138,7 +138,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
         {t("Open project 3D")}
       </button>
     }>
-      <div className="space-y-3 px-3 py-2 text-sm">
+      <div className="space-y-3 text-sm">
         {georeferencing === "fail" && (
           <p className="text-sev-high" role="status">{t("Project 3D is unavailable because the models have incompatible map conversions.")}</p>
         )}
@@ -155,7 +155,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             <label className="flex flex-col gap-1 text-xs text-muted">
               {t("Tolerance, mm")}
               <input
-                className={`${input} w-24 text-fg`}
+                className={`${input} ${num} w-24 text-fg`}
                 type="number"
                 min={0}
                 max={MAX_TOLERANCE_MM}
@@ -169,7 +169,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             <label className="flex flex-col gap-1 text-xs text-muted">
               {t("Clearance, mm")}
               <input
-                className={`${input} w-24 text-fg`}
+                className={`${input} ${num} w-24 text-fg`}
                 type="number"
                 min={0.1}
                 max={MAX_TOLERANCE_MM}
@@ -186,7 +186,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
           {runs.data && runs.data.length > 0 && (
             <label className="ml-auto flex flex-col gap-1 text-xs text-muted">
               {t("Run")}
-              <select className={`${input} text-fg`} value={runId} onChange={(e) => setSelected(Number(e.target.value))}>
+              <select className={`${input} max-w-full font-mono text-muted`} value={runId} onChange={(e) => setSelected(Number(e.target.value))}>
                 {runs.data.map((r) => (
                   <option key={r.id} value={r.id}>
                     #{r.id} · {date(r.created_at)} · {t("{n} clashes", { n: r.result_count })}
@@ -208,15 +208,15 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
         {runs.isError && <ErrorState error={runs.error} retry={() => runs.refetch()} />}
         {run && (
           <div className="space-y-2">
-            <p className="flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="clash-run">
+            <p className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-raised px-2 py-1.5 text-xs text-muted" data-testid="clash-run">
               <Status value={run.status} />
-              <span>
+              <span className="font-mono tabular-nums">
                 {run.mode === "clearance"
                   ? t("Clearance {mm} mm", { mm: fmt((run.clearance_m ?? 0) * 1000, 0) })
                   : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) })}
               </span>
-              <span>{fmt(run.duration_s, 2)} s</span>
-              <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
+              <span className="font-mono tabular-nums">{fmt(run.duration_s, 2)} s</span>
+              <span className="font-mono tabular-nums">{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
               {run.reason && <span>{run.reason}</span>}
             </p>
             {run.status === "done" && <Triage key={run.id} run={run} runs={runs.data ?? []} canWrite={canWrite} onOpenClash={openClash} />}

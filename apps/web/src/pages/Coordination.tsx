@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Coordination } from "../api/client";
 import { useCoordination } from "../api/queries";
 import { locale, useT, type T } from "../i18n";
-import { input, Panel, Status } from "../ui";
+import { input, num, Panel, row, Status, table } from "../ui";
 import { decisionLabel, STAGES, stageLabel, TONE } from "./Gate";
 
 function checkLabel(t: T, c: Coordination["checks"][number]["check"]): string {
@@ -63,13 +63,13 @@ export function CoordinationPanel({ projectId }: { projectId: number }) {
   if (!d || d.models.length === 0) return null;
   return (
     <Panel title={t("Project coordination")}>
-      <div className="space-y-3 px-3 py-2 text-sm">
+      <div className="space-y-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded border px-2 py-0.5 font-semibold ${TONE[d.decision]}`} data-testid="project-decision">
+          <span className={`rounded-md border bg-raised px-2 py-0.5 font-semibold ${TONE[d.decision]}`} data-testid="project-decision">
             {decisionLabel(t, d.decision)}
           </span>
           {d.models.map((m) => (
-            <span key={m.model_id} className="text-muted">
+            <span key={m.model_id} className="font-mono text-xs text-muted">
               {m.name} {m.seq != null ? `r${m.seq}` : ""}: {m.decision ? decisionLabel(t, m.decision) : t("no delivery")}
             </span>
           ))}
@@ -85,15 +85,15 @@ export function CoordinationPanel({ projectId }: { projectId: number }) {
             </select>
           </label>
         </div>
-        <table className="w-full text-left">
+        <table className={`${table} [&_td]:px-2 [&_td]:py-1.5`}>
           <tbody>
             {d.checks.map((c) => (
-              <tr key={c.check} className="border-t border-line">
-                <td className="py-1 pr-3">{checkLabel(t, c.check)}</td>
-                <td className="py-1 pr-3">
+              <tr key={c.check} className={`${row} align-top`}>
+                <td>{checkLabel(t, c.check)}</td>
+                <td>
                   <Status value={c.status} />
                 </td>
-                <td className="py-1 text-muted">
+                <td className={`${num} break-words text-xs text-muted`}>
                   <CheckValues check={c} t={t} />
                 </td>
               </tr>

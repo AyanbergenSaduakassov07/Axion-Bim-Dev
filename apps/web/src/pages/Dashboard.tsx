@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Dashboard as Data } from "../api/client";
 import { useDashboard } from "../api/queries";
 import { useT } from "../i18n";
-import { date, fmt, Panel, Q } from "../ui";
+import { date, fmt, num, Panel, Q } from "../ui";
 
 /** Project at a glance for managers: issue KPIs, MHI trend per model, where the open work sits (D-33). */
 export function Dashboard({ projectId }: { projectId: number }) {
@@ -30,15 +30,15 @@ function Body({ d }: { d: Data }) {
         <Kpi icon={<UserRoundX size={14} aria-hidden />} label={t("Unassigned")} value={d.issues.unassigned} sub={t("active issues without an owner")} />
         <Kpi icon={<CircleCheck size={14} aria-hidden className="text-ok" />} label={t("Resolved")} value={s.accepted + s.closed} sub={t("{a} accepted · {b} closed", { a: s.accepted, b: s.closed })} />
       </dl>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <section>
-          <h3 className="mb-2 text-xs font-medium text-muted">{t("Model Health Index by revision")}</h3>
+      <div className="grid gap-3 xl:grid-cols-3">
+        <section className="min-w-0 rounded-md border border-line bg-panel p-3">
+          <h3 className="mb-2 font-mono text-[11px] font-medium uppercase tracking-wide text-muted">{t("Model Health Index by revision")}</h3>
           <ul className="space-y-3">
             {d.models.map((m) => (
               <li key={m.model_id}>
                 <div className="flex items-baseline justify-between text-sm">
                   <span className="font-medium">{m.name}</span>
-                  <span className="text-muted">{t("{n} findings", { n: m.findings })}</span>
+                  <span className={`${num} text-xs text-muted`}>{t("{n} findings", { n: m.findings })}</span>
                 </div>
                 <Trend points={m.trend} />
               </li>
@@ -58,12 +58,12 @@ function Body({ d }: { d: Data }) {
 
 function Kpi({ icon, label, value, sub, alert }: { icon: ReactNode; label: string; value: number; sub: string; alert?: boolean }) {
   return (
-    <div className={`rounded border bg-raised px-3 py-2 ${alert ? "border-sev-critical" : "border-line"}`}>
-      <dt className="flex items-center gap-1.5 text-xs text-muted">
+    <div className="rounded-md border border-line bg-panel px-3 py-2">
+      <dt className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wide text-muted">
         {icon}
         {label}
       </dt>
-      <dd className="text-2xl font-semibold tabular-nums">{fmt(value, 0)}</dd>
+      <dd className={`${num} text-2xl font-semibold ${alert ? "text-sev-critical" : ""}`}>{fmt(value, 0)}</dd>
       <dd className="text-xs text-muted">{sub}</dd>
     </div>
   );
@@ -97,7 +97,7 @@ function Trend({ points }: { points: Data["models"][number]["trend"] }) {
           </g>
         ))}
       </svg>
-      <span className="w-12 text-right text-lg font-semibold tabular-nums">{fmt(last.score)}</span>
+      <span className={`${num} w-12 shrink-0 text-lg font-semibold`}>{fmt(last.score)}</span>
     </div>
   );
 }
@@ -105,8 +105,8 @@ function Trend({ points }: { points: Data["models"][number]["trend"] }) {
 function Bars({ title, rows, empty }: { title: string; rows: { label: string; n: number; note?: string }[]; empty: string }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   return (
-    <section>
-      <h3 className="mb-2 text-xs font-medium text-muted">{title}</h3>
+    <section className="min-w-0 rounded-md border border-line bg-panel p-3">
+      <h3 className="mb-2 font-mono text-[11px] font-medium uppercase tracking-wide text-muted">{title}</h3>
       {rows.length === 0 ? (
         <p className="text-xs text-muted">{empty}</p>
       ) : (
@@ -115,7 +115,7 @@ function Bars({ title, rows, empty }: { title: string; rows: { label: string; n:
             <li key={r.label} title={`${r.label}: ${r.n}`}>
               <div className="flex justify-between gap-2">
                 <span className="truncate">{r.label}</span>
-                <span className="shrink-0 tabular-nums">
+                <span className={`${num} shrink-0`}>
                   {r.note && <span className="mr-2 text-xs font-medium text-sev-critical">{r.note}</span>}
                   {fmt(r.n, 0)}
                 </span>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError, putJson, type PersonalToken, type PersonalTokenCreated } from "../api/client";
 import { useMe, useMyTokens, useTokenActions } from "../api/queries";
 import { useT, type T } from "../i18n";
-import { btn, btnPrimary, date, Empty, input, Panel, Q } from "../ui";
+import { btn, btnPrimary, date, Empty, input, Panel, Q, row, table, thead } from "../ui";
 
 function passwordError(e: unknown, t: T): string {
   if (e instanceof ApiError && e.status === 401) return t("The current password is wrong.");
@@ -36,21 +36,21 @@ function PasswordForm() {
   return (
     <Panel title={t("Change password")}>
       <form onSubmit={submit} className="max-w-sm space-y-3 text-sm">
-        <label className="block space-y-1">
+        <label className="block space-y-1 text-xs text-muted">
           <span>{t("Current password")}</span>
-          <input className={`${input} w-full`} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+          <input className={`${input} w-full text-fg`} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         </label>
-        <label className="block space-y-1">
+        <label className="block space-y-1 text-xs text-muted">
           <span>{t("New password")}</span>
-          <input className={`${input} w-full`} type="password" autoComplete="new-password" minLength={12} maxLength={128} value={next} onChange={(e) => setNext(e.target.value)} required />
+          <input className={`${input} w-full text-fg`} type="password" autoComplete="new-password" minLength={12} maxLength={128} value={next} onChange={(e) => setNext(e.target.value)} required />
         </label>
-        <label className="block space-y-1">
+        <label className="block space-y-1 text-xs text-muted">
           <span>{t("Confirm new password")}</span>
-          <input className={`${input} w-full`} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+          <input className={`${input} w-full text-fg`} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
         </label>
         <p className="text-xs text-muted">{t("At least 12 characters, and not your name.")}</p>
         {msg && (
-          <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-accent" : "text-sev-high"}>
+          <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-ok" : "text-sev-high"}>
             {msg.text}
           </p>
         )}
@@ -89,13 +89,13 @@ function Tokens() {
     <Panel title={t("Personal API tokens")}>
       <p className="mb-3 text-sm text-muted">{t("Tokens let scripts and the CLI act as you. They keep working after a password change; revoke one you no longer use.")}</p>
       <form onSubmit={submit} className="mb-3 flex flex-wrap items-end gap-2 text-sm" aria-label={t("New token")}>
-        <label className="space-y-1">
+        <label className="space-y-1 text-xs text-muted">
           <span className="block">{t("Label")}</span>
-          <input className={input} value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("e.g. CI export")} required />
+          <input className={`${input} text-fg`} value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("e.g. CI export")} required />
         </label>
-        <label className="space-y-1">
+        <label className="space-y-1 text-xs text-muted">
           <span className="block">{t("Expires after")}</span>
-          <select className={input} value={days} onChange={(e) => setDays(e.target.value)}>
+          <select className={`${input} font-mono tabular-nums text-fg`} value={days} onChange={(e) => setDays(e.target.value)}>
             <option value="30">{t("{n} days", { n: 30 })}</option>
             <option value="90">{t("{n} days", { n: 90 })}</option>
             <option value="365">{t("{n} days", { n: 365 })}</option>
@@ -107,10 +107,10 @@ function Tokens() {
         </button>
       </form>
       {created && (
-        <div className="mb-3 space-y-1 text-sm">
+        <div className="mb-3 space-y-1 rounded-md border border-line bg-raised p-2 text-sm">
           <p>{t("Copy this token now. It is shown only once.")}</p>
           <div className="flex gap-2">
-            <input className={`${input} flex-1 font-mono`} readOnly value={created.token} aria-label={t("New token value")} onFocus={(e) => e.target.select()} />
+            <input className={`${input} min-w-0 flex-1 font-mono`} readOnly value={created.token} aria-label={t("New token value")} onFocus={(e) => e.target.select()} />
             <button className={btn} onClick={copy}>
               {copied ? t("Copied") : t("Copy")}
             </button>
@@ -120,8 +120,8 @@ function Tokens() {
       {err && <p role="alert" className="mb-2 text-sm text-sev-high">{err.message}</p>}
       <Q q={tokens} empty={(d) => d.length === 0 && t("No tokens.")}>
         {(rows: PersonalToken[]) => (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted">
+          <table className={`${table} [&_td]:px-2 [&_th]:px-2`}>
+            <thead className={thead}>
               <tr>
                 <th className="py-1 pr-3 font-medium">{t("Label")}</th>
                 <th className="py-1 pr-3 font-medium">{t("Kind")}</th>
@@ -133,12 +133,12 @@ function Tokens() {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t border-line">
+                <tr key={r.id} className={row}>
                   <td className="py-1.5 pr-3">{r.label ?? "—"}</td>
                   <td className="py-1.5 pr-3 text-muted">{r.kind === "session" ? t("Sign-in session") : t("API token")}</td>
-                  <td className="py-1.5 pr-3 text-muted">{date(r.created_at)}</td>
-                  <td className="py-1.5 pr-3 text-muted">{r.last_used_at ? date(r.last_used_at) : "—"}</td>
-                  <td className="py-1.5 pr-3 text-muted">{r.expires_at ? date(r.expires_at) : t("Never")}</td>
+                  <td className="py-1.5 font-mono text-xs tabular-nums text-muted">{date(r.created_at)}</td>
+                  <td className="py-1.5 font-mono text-xs tabular-nums text-muted">{r.last_used_at ? date(r.last_used_at) : "—"}</td>
+                  <td className="py-1.5 font-mono text-xs tabular-nums text-muted">{r.expires_at ? date(r.expires_at) : t("Never")}</td>
                   <td className="py-1.5">
                     <button className={btn} disabled={revoke.isPending} onClick={() => revoke.mutate(r.id)}>
                       {t("Revoke")}
@@ -160,7 +160,7 @@ export function Account() {
   const me = useMe();
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="text-lg font-semibold">{t("Account")}</h1>
+      <h1 className="text-base font-semibold">{t("Account")}</h1>
       <Q q={me}>
         {(m) =>
           m.auth === "off" ? (

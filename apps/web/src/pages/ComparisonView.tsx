@@ -2,7 +2,7 @@ import { ChevronDown, Download, Layers, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { download, type Change, type Comparison, type FindingEvent, type RevisionSummary } from "../api/client";
 import { useChanges, useEvents } from "../api/queries";
-import { btn, ErrorState, fmt, Panel, Q, Severity, tokenColor } from "../ui";
+import { btn, ErrorState, fmt, num, Panel, Q, row, Severity, table, thead, tokenColor } from "../ui";
 import { useFocus, Viewport, type Viewer } from "../viewer/Viewport";
 import { Waterfall } from "./Waterfall";
 import { backendLang, tokenLabel, useT } from "../i18n";
@@ -33,7 +33,7 @@ export function ComparisonView({ c, head, seqs }: { c: Comparison; head: Revisio
       </div>
       <Banners c={c} />
       <Kpis c={c} seqs={seqs} resolvedByRemoval={resolvedByRemoval} />
-      <div className="grid gap-4 lg:grid-cols-[1fr_440px]">
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
         <Panel title={t("Finding events")}>
           <Q q={events} rows={6}>
             {(es: FindingEvent[]) => <EventGroups events={es} selected={target} onPick={setTarget} />}
@@ -47,7 +47,7 @@ export function ComparisonView({ c, head, seqs }: { c: Comparison; head: Revisio
             onViewer={setViewer}
             overlay={
               focus && focus !== "ok" && (
-                <div role="status" className="absolute inset-x-2 bottom-2 rounded border border-line bg-raised px-2 py-1 text-xs">
+                <div role="status" className="absolute inset-x-2 bottom-2 rounded-md border border-line bg-panel px-2 py-1 text-xs">
                   {focus === "no_geometry" ? t("Element has no renderable geometry.") : t("Element is not in r{n}.", { n: seqs[1] })}
                 </div>
               )
@@ -90,7 +90,7 @@ function Banners({ c }: { c: Comparison }) {
     s.ruleset_mismatch && t("The two audits used different rule sets; affected events are uncertain."),
   ].filter(Boolean) as string[];
   return notes.map((n) => (
-    <div key={n} role="alert" className="flex items-start gap-2 rounded border border-sev-medium bg-panel px-3 py-2 text-sm">
+    <div key={n} role="alert" className="flex items-start gap-2 rounded-md border border-sev-medium bg-panel px-3 py-2 text-sm">
       <TriangleAlert size={16} className="mt-0.5 shrink-0 text-sev-medium" aria-hidden /> {n}
     </div>
   ));
@@ -101,10 +101,10 @@ function Kpis({ c, seqs, resolvedByRemoval }: { c: Comparison; seqs: [number, nu
   const { t } = useT();
   const tone = mhi.delta == null || Math.abs(mhi.delta) < 0.05 ? "" : mhi.delta > 0 ? "text-ok" : "text-sev-high";
   const kpi = (label: string, value: string, sub: string, cls = "") => (
-    <div className="rounded border border-line bg-raised px-3 py-2">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className={`text-xl font-semibold ${cls}`}>{value}</dd>
-      <dd className="text-xs text-muted">{sub}</dd>
+    <div className="rounded-md border border-line bg-panel px-3 py-2">
+      <dt className="font-mono text-[11px] font-medium uppercase tracking-wide text-muted">{label}</dt>
+      <dd className={`${num} text-2xl font-semibold ${cls}`}>{value}</dd>
+      <dd className="font-mono text-xs text-muted">{sub}</dd>
     </div>
   );
   return (
@@ -129,13 +129,13 @@ function EventGroups({ events, selected, onPick }: { events: FindingEvent[]; sel
   const row = (e: FindingEvent) => (
     <li key={`${e.event}-${e.identity_key}`}>
       <button
-        className={`flex w-full items-center gap-3 rounded px-1 py-1 text-left text-sm hover:bg-raised disabled:cursor-default ${e.global_id && e.global_id === selected ? "bg-raised" : ""}`}
+        className={`flex min-h-8 w-full items-center gap-3 rounded-md px-2 py-1 text-left text-sm disabled:cursor-default ${e.global_id && e.global_id === selected ? "bg-accent-soft" : "hover:bg-raised"}`}
         disabled={!e.global_id}
         onClick={() => e.global_id && onPick(e.global_id)}
         aria-label={`${t(e.event)} ${e.rule_id} ${e.element_name ?? e.global_id ?? t("model")}`}
       >
         <span className={`w-20 ${EVENT_TEXT[e.event] ?? ""}`}>{t(e.event)}</span>
-        <span className="w-28 truncate">{e.rule_id}</span>
+        <span className="w-28 truncate font-mono text-xs text-muted">{e.rule_id}</span>
         <span className="flex-1 truncate">{e.element_name ?? (e.global_id ? "—" : t("model"))}</span>
         <Severity value={e.severity} />
       </button>
@@ -149,7 +149,7 @@ function EventGroups({ events, selected, onPick }: { events: FindingEvent[]; sel
         const group = events.filter((e) => e.event === k);
         return group.length > 0 && (
           <section key={k} aria-label={t("{event} findings", { event: t(k) })}>
-            <h3 className={`text-xs uppercase tracking-wide ${EVENT_TEXT[k]}`}>
+            <h3 className={`font-mono text-[11px] uppercase tracking-wide ${EVENT_TEXT[k]}`}>
               {t(k)} ({group.length})
             </h3>
             <ul>{group.map(row)}</ul>
@@ -158,7 +158,7 @@ function EventGroups({ events, selected, onPick }: { events: FindingEvent[]; sel
       })}
       {persistent.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-xs uppercase tracking-wide text-muted">
+          <summary className="min-h-8 cursor-pointer py-2 font-mono text-[11px] uppercase tracking-wide text-muted">
             {t("persistent")} ({persistent.length})
           </summary>
           <ul>{persistent.map(row)}</ul>
@@ -196,7 +196,7 @@ function ShowChanges({ viewer, changes, events, unstable }: { viewer: Viewer | n
 
   return (
     <div className="flex flex-wrap items-center gap-3 text-xs">
-      <button className={btn} aria-pressed={on} disabled={!viewer} onClick={() => setOn(!on)}>
+      <button className={`${btn} aria-pressed:bg-accent-soft aria-pressed:text-accent`} aria-pressed={on} disabled={!viewer} onClick={() => setOn(!on)}>
         <Layers size={14} aria-hidden /> {on ? t("Hide changes") : t("Show changes")}
       </button>
       {on &&
@@ -216,22 +216,22 @@ function ByClass({ byClass }: { byClass: Record<string, Record<string, number>> 
   const { t } = useT();
   if (rows.length === 0) return <p className="text-sm text-muted">{t("No element changes.")}</p>;
   return (
-    <table className="w-full text-sm">
-      <thead className="text-xs text-muted">
+    <table className={`${table} [&_td]:px-2 [&_th]:px-2`}>
+      <thead className={thead}>
         <tr>
-          <th className="text-left font-normal">{t("Class")}</th>
+          <th className="py-1.5 font-medium">{t("Class")}</th>
           {["added", "removed", "modified"].map((k) => (
-            <th key={k} className="text-right font-normal">{t(k)}</th>
+            <th key={k} className={`${num} font-medium`}>{t(k)}</th>
           ))}
         </tr>
       </thead>
       <tbody>
         {rows.map(([cls, k]) => (
-          <tr key={cls} className="border-t border-line">
+          <tr key={cls} className={row}>
             <td className="py-1">{cls}</td>
-            <td className="py-1 text-right tabular-nums">{k.added ?? 0}</td>
-            <td className="py-1 text-right tabular-nums">{k.removed ?? 0}</td>
-            <td className="py-1 text-right tabular-nums">{k.modified ?? 0}</td>
+            <td className={num}>{k.added ?? 0}</td>
+            <td className={num}>{k.removed ?? 0}</td>
+            <td className={num}>{k.modified ?? 0}</td>
           </tr>
         ))}
       </tbody>
@@ -246,7 +246,7 @@ function Impact({ impact, onPick }: { impact: Comparison["summary_json"]["impact
     <ul className="space-y-1 text-sm">
       {impact.map((i) => (
         <li key={`${i.global_id}-${i.rule_id}`}>
-          <button className="text-left hover:underline" onClick={() => onPick(i.global_id)}>
+          <button className="min-h-8 rounded-md px-2 text-left hover:bg-raised hover:underline" onClick={() => onPick(i.global_id)}>
             <span className="font-medium">{i.element_name ?? i.global_id}</span>: {i.paths.join(", ")} {t("changed")} →{" "}
             <span className={EVENT_TEXT[i.event] ?? ""}>
               {i.rule_id} {t(i.event)}
@@ -265,11 +265,11 @@ function PropertyChanges({ changes, onPick }: { changes: Change[]; onPick: (g: s
   if (changes.length === 0) return <p className="text-sm text-muted">{t("No element changes.")}</p>;
   return (
     <div className="max-h-96 overflow-auto">
-      <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-panel text-xs text-muted">
+      <table className={`${table} [&_td]:px-2 [&_th]:px-2`}>
+        <thead className={thead}>
           <tr>
             {["Change", "Class", "GlobalId", "Path", "Old", "New"].map((h) => (
-              <th key={h} className="py-1 pr-3 text-left font-normal">
+              <th key={h} className="py-1.5 font-medium">
                 {t(h)}
               </th>
             ))}
@@ -277,17 +277,17 @@ function PropertyChanges({ changes, onPick }: { changes: Change[]; onPick: (g: s
         </thead>
         <tbody>
           {changes.map((x, i) => (
-            <tr key={i} className="border-t border-line">
-              <td className="py-1 pr-3">{t(x.kind)}</td>
-              <td className="py-1 pr-3">{x.ifc_class}</td>
-              <td className="py-1 pr-3 font-mono text-xs">
-                <button className="hover:underline" onClick={() => onPick(x.global_id)} disabled={x.kind === "removed"}>
+            <tr key={i} className={row}>
+              <td>{t(x.kind)}</td>
+              <td>{x.ifc_class}</td>
+              <td className="font-mono text-xs text-muted">
+                <button className="min-h-8 enabled:hover:text-accent enabled:hover:underline" onClick={() => onPick(x.global_id)} disabled={x.kind === "removed"}>
                   {x.global_id}
                 </button>
               </td>
-              <td className="py-1 pr-3 font-mono text-xs">{x.path ?? "—"}</td>
-              <td className="py-1 pr-3">{show(x.old)}</td>
-              <td className="py-1">{show(x.new)}</td>
+              <td className="font-mono text-xs text-muted">{x.path ?? "—"}</td>
+              <td className={typeof x.old === "number" ? num : undefined}>{show(x.old)}</td>
+              <td className={typeof x.new === "number" ? num : undefined}>{show(x.new)}</td>
             </tr>
           ))}
         </tbody>
@@ -304,7 +304,7 @@ export function ReportExport({ auditId, comparisonId }: { auditId: number | null
   const query = (fmt: string) => `format=${fmt}&lang=${backendLang(lang)}${comparisonId == null ? "" : `&comparison_id=${comparisonId}`}`;
   const form = (fmt: string, label: string) => (
     <button
-      className="w-full cursor-pointer px-3 py-1.5 text-left hover:bg-raised"
+      className="min-h-8 w-full cursor-pointer px-3 py-1.5 text-left hover:bg-raised"
       type="button"
       onClick={() => download(`/audits/${auditId}/reports?${query(fmt)}`, { method: "POST" }, fmt === "html").catch((e: Error) => setError(e))}
     >
@@ -316,7 +316,7 @@ export function ReportExport({ auditId, comparisonId }: { auditId: number | null
       <summary className={`${btn} list-none`}>
         <Download size={14} aria-hidden /> {t("Export report")} <ChevronDown size={14} aria-hidden />
       </summary>
-      <div className="absolute right-0 z-20 mt-1 w-56 rounded border border-line bg-panel py-1 shadow-lg">
+      <div className="absolute right-0 z-20 mt-1 w-56 rounded-md border border-line bg-panel py-1 shadow-lg">
         {form("html", t("Printable HTML"))}
         {form("csv", t("Findings CSV (Excel)"))}
         {form("bcf", t("BCF 3.0 issues (Revit, Solibri, BIMcollab)"))}

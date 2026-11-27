@@ -53,11 +53,11 @@ export function ClashViewer({ scene, close }: { scene: SceneRequest; close: () =
     <dialog
       ref={dialog}
       aria-labelledby={title}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-6xl rounded border border-line bg-panel p-3 text-fg shadow-xl backdrop:bg-black/60"
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-6xl rounded-md border border-line bg-panel p-3 text-fg shadow-xl backdrop:bg-chrome/60"
       onCancel={(e) => { e.preventDefault(); close(); }}
     >
-      <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 id={title} className="font-semibold">{scene.sides ? t("Clash in 3D") : t("Project in 3D")}</h2>
+      <header className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+        <h2 id={title} className="text-base font-semibold">{scene.sides ? t("Clash in 3D") : t("Project in 3D")}</h2>
         <button type="button" className={btn} onClick={close} autoFocus>{t("Close 3D viewer")}</button>
       </header>
       {scene.georef && (
@@ -86,7 +86,7 @@ export function ClashViewer({ scene, close }: { scene: SceneRequest; close: () =
 function ClashLegend({ sides, focused }: { sides: ClashSide[]; focused?: Map<string, FocusResult> }) {
   const { t } = useT();
   return (
-    <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+    <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 rounded-md border border-line bg-raised px-2 py-1.5 text-xs">
       {sides.map((side, index) => {
         const key = elementKey(side);
         const status = focused?.get(key);

@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { download, type AnalysisRun } from "../api/client";
 import { useAnalysisRuns, useJob, useRunAnalysis } from "../api/queries";
 import { useT } from "../i18n";
-import { btn, btnPrimary, date, ErrorState, fmt, input, Panel } from "../ui";
+import { btn, btnPrimary, date, ErrorState, fmt, input, num as numClass, Panel } from "../ui";
 
 const DEFLECTION_LIMIT = 250; // L/250, shown as information only (L22)
 
@@ -17,7 +17,7 @@ function NumberField({ label, value, onChange }: { label: string; value: string;
   return (
     <label className="flex flex-col gap-1 text-xs text-muted">
       {label}
-      <input className={`${input} w-full text-fg`} type="number" min={0} step="any" value={value} onChange={(e) => onChange(e.target.value)} />
+      <input className={`${input} ${numClass} w-full text-fg`} type="number" min={0} step="any" value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }
@@ -53,20 +53,20 @@ function RunResult({ run }: { run: AnalysisRun }) {
       [t("Deflection limit L/250, mm"), fmt((r.span_m / DEFLECTION_LIMIT) * 1e3, 3)],
     );
   return (
-    <div className="space-y-1 text-xs" data-testid="analysis-run">
-      <div className="text-muted">
+    <div className="space-y-2 rounded-md border border-line bg-panel p-2 text-xs" data-testid="analysis-run">
+      <div className="border-b border-line pb-1.5 font-mono tabular-nums text-muted">
         #{run.id} · {date(run.created_at)} · {outcome}
       </div>
       {run.missing_json.length > 0 && <p>{t("Missing: {fields}", { fields: run.missing_json.join(", ") })}</p>}
       {run.reason && <p className="text-muted">{run.reason}</p>}
-      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5">
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 rounded-md bg-raised p-2">
         {rows.map(([k, v, source]) => (
           <div key={k} className="contents">
             <dt className="text-muted">
               {k}
               {source && <SourceLabel source={source} />}
             </dt>
-            <dd className="text-right tabular-nums">{v}</dd>
+            <dd className={numClass}>{v}</dd>
           </div>
         ))}
       </dl>
@@ -125,7 +125,7 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
   return (
     <Panel title={t("Beam check")}>
       <div className="space-y-2 text-sm">
-        <p role="note" className="rounded border-2 border-sev-critical px-2 py-1 text-xs font-semibold text-sev-critical">
+        <p role="note" className="rounded-md border border-sev-critical bg-panel px-2 py-1.5 text-xs font-semibold text-sev-critical">
           {t("Not for design — unverified analysis")}
         </p>
         <form className="space-y-2" onSubmit={submit}>
@@ -137,14 +137,15 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
           </div>
           <p className="text-xs text-muted">{t("Leave E and I blank to use IFC values. IFC inertia is taken about the strong axis.")}</p>
           <p className="text-xs text-muted">{t("Supports: pin at the start, roller at the end.")}</p>
-          <label className="flex items-start gap-2 text-xs">
-            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          <label className="flex min-h-8 items-center gap-2 text-xs">
+            <input type="checkbox" className="accent-accent" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
             {t("The axis endpoints in the IFC are the support centres.")}
           </label>
           {selfWeight ? (
-            <label className="flex items-start gap-2 text-xs">
+            <label className="flex min-h-8 items-start gap-2 text-xs">
               <input
                 type="checkbox"
+                className="mt-0.5 accent-accent"
                 checked={confirmed && includeSelfWeight}
                 disabled={!confirmed}
                 onChange={(e) => setSelfWeightFor(e.target.checked ? beamKey : undefined)}

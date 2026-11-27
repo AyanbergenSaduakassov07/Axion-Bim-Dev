@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Gate, GatePolicy } from "../api/client";
 import { useAuthorName, useCertificates, useGate, useGatePolicy, useIssueCertificate, useSetGatePolicy, useSetStage } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
-import { btn, fmt, input, Panel } from "../ui";
+import { btn, btnPrimary, fmt, input, num, Panel } from "../ui";
 import { reasonText } from "./gate-reasons";
 
 const BLOCK_SEVERITIES = ["critical", "high", "medium", "low"] as const;
@@ -35,10 +35,10 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
   const setStage = useSetStage(revisionId);
   if (!g) return null;
   return (
-    <div className="rounded border border-line bg-panel px-4 py-3" data-testid="gate">
+    <div className="rounded-md border border-line bg-panel p-3" data-testid="gate">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs text-muted">{t("Delivery decision")}</span>
-        <span className={`rounded border px-2 py-0.5 text-sm font-semibold ${TONE[g.decision]}`} data-testid="gate-decision">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-muted">{t("Delivery decision")}</span>
+        <span className={`rounded-md border bg-raised px-2 py-0.5 text-sm font-semibold ${TONE[g.decision]}`} data-testid="gate-decision">
           {decisionLabel(t, g.decision)}
         </span>
         <span className="text-xs text-muted">
@@ -81,7 +81,7 @@ function Certificate({ auditId }: { auditId: number }) {
         {t("Issue certificate")}
       </button>
       {last && (
-        <span>
+        <span className="font-mono tabular-nums">
           {t("Issued {date} by {name}: {decision}", { date: String(last.payload.issued_at).slice(0, 10), name: String(last.payload.issued_by), decision: decisionLabel(t, last.payload.decision as Gate["decision"]) })}{" "}
           · <code title={last.sha256}>sha256 {last.sha256.slice(0, 12)}</code>
           {!last.valid && <span className="font-medium text-sev-critical"> · {t("edited after issue")}</span>}
@@ -105,7 +105,7 @@ export function GatePolicyPanel({ projectId }: { projectId: number }) {
   return (
     <Panel title={t("Acceptance gate")}>
       <form
-        className="flex flex-wrap items-end gap-4 px-3 py-2 text-sm"
+        className="flex flex-wrap items-end gap-3 text-sm"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(p, { onSuccess: () => setDraft(null) });
@@ -130,7 +130,7 @@ export function GatePolicyPanel({ projectId }: { projectId: number }) {
             max={100}
             step={1}
             required
-            className={`${input} w-24 text-fg`}
+            className={`${input} ${num} w-24 text-fg`}
             value={p.min_score}
             onChange={(e) => set({ min_score: e.target.valueAsNumber })}
           />
@@ -146,10 +146,10 @@ export function GatePolicyPanel({ projectId }: { projectId: number }) {
           </select>
         </label>
         <label className="flex h-8 items-center gap-2">
-          <input type="checkbox" checked={p.require_ids} onChange={(e) => set({ require_ids: e.target.checked })} />
+          <input type="checkbox" className="accent-accent" checked={p.require_ids} onChange={(e) => set({ require_ids: e.target.checked })} />
           {t("Require a client requirements file (IDS)")}
         </label>
-        <button className={btn} disabled={draft == null || save.isPending}>
+        <button className={btnPrimary} disabled={draft == null || save.isPending}>
           {t("Save")}
         </button>
         {save.isError && <span className="text-xs text-sev-critical">{t("Could not save the gate policy.")}</span>}

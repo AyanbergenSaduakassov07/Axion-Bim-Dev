@@ -2,7 +2,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Finding, Issue } from "../api/client";
 import { tokenLabel, useT } from "../i18n";
-import { Empty, input, SEVERITIES, Severity, Status } from "../ui";
+import { Empty, input, row, SEVERITIES, Severity, Status, thead } from "../ui";
 import { IssueCell } from "./IssueControls";
 import { ISSUE_STATES, isOverdue, stateOf, todayIso } from "./issues";
 
@@ -121,7 +121,7 @@ export function FindingsTable({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {byRule.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-line p-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-t-md border-b border-line bg-raised p-2 text-xs">
           <span className="text-muted">{t("Issues by rule:")}</span>
           {byRule.map(([rule, n]) => {
             const on = ft.filters.rule_id === rule;
@@ -130,9 +130,9 @@ export function FindingsTable({
                 key={rule}
                 aria-pressed={on}
                 onClick={() => ft.setFilters({ ...ft.filters, rule_id: on ? undefined : rule })}
-                className={`cursor-pointer rounded border px-1.5 py-0.5 ${on ? "border-accent bg-raised" : "border-line hover:border-accent"}`}
+                className={`min-h-8 cursor-pointer rounded-md border px-2 font-mono ${on ? "border-accent bg-accent-soft text-accent" : "border-line bg-panel hover:border-accent"}`}
               >
-                {rule} <span className="text-muted">{n}</span>
+                {rule} <span className="tabular-nums text-muted">{n}</span>
               </button>
             );
           })}
@@ -185,18 +185,18 @@ export function FindingsTable({
           <input type="search" className={`${input} w-56 text-fg`} value={ft.search} onChange={(e) => ft.setSearch(e.target.value)} />
         </label>
         {toolbar?.(ft.rows)}
-        <span className="ml-auto pb-1.5 text-xs text-muted" aria-live="polite" data-testid="finding-count">
+        <span className="ml-auto pb-1.5 font-mono text-xs tabular-nums text-muted" aria-live="polite" data-testid="finding-count">
           {t("{n} of {total} findings", { n: ft.rows.length, total: findings.length })}
         </span>
       </div>
       <div role="grid" aria-rowcount={ft.rows.length + 1} aria-label={t("Findings")} className="flex min-h-0 flex-1 flex-col overflow-x-auto text-sm">
-        <div role="row" className={`flex border-b border-line bg-raised text-xs text-muted ${minW}`}>
+        <div role="row" className={`${thead} flex border-b border-line ${minW}`}>
           {cols.map(([key, label, w]) => {
             const on = ft.sort.key === key;
             return (
               <div key={key} role="columnheader" aria-sort={on ? (ft.sort.dir === 1 ? "ascending" : "descending") : "none"} className={`${w} shrink-0`}>
                 <button
-                  className="w-full cursor-pointer px-2 py-1.5 text-left font-medium hover:text-fg"
+                  className="min-h-8 w-full cursor-pointer px-2 text-left font-medium uppercase hover:text-accent"
                   onClick={() => ft.setSort({ key, dir: on ? (-ft.sort.dir as 1 | -1) : 1 })}
                 >
                   {t(label)} {on ? (ft.sort.dir === 1 ? "▲" : "▼") : ""}
@@ -228,11 +228,11 @@ export function FindingsTable({
                     aria-selected={on}
                     onClick={() => onSelect(f.identity_key)}
                     style={{ height: ROW_H, transform: `translateY(${it.start}px)` }}
-                    className={`absolute inset-x-0 top-0 flex cursor-pointer items-center border-b border-line ${on ? "bg-raised outline outline-1 -outline-offset-1 outline-accent" : "hover:bg-raised"}`}
+                    className={`${row} absolute inset-x-0 top-0 flex cursor-pointer items-center aria-selected:bg-accent-soft aria-selected:outline aria-selected:outline-1 aria-selected:-outline-offset-1 aria-selected:outline-accent`}
                   >
                     <Cell w="w-24"><Severity value={f.severity} /></Cell>
                     <Cell w="w-28"><Status value={f.status} /></Cell>
-                    <Cell w="w-40">{f.rule_id}</Cell>
+                    <Cell w="w-40"><span className="font-mono text-xs text-muted">{f.rule_id}</span></Cell>
                     <Cell w="w-28">{f.ifc_class ?? "—"}</Cell>
                     <Cell w="w-28" title={f.element_name ?? undefined}>{f.element_name ?? "—"}</Cell>
                     <Cell w="w-52" mono>{f.global_id ?? t("model")}</Cell>
@@ -251,7 +251,7 @@ export function FindingsTable({
 
 function Cell({ w, mono, title, children }: { w: string; mono?: boolean; title?: string; children: ReactNode }) {
   return (
-    <div role="gridcell" title={title} className={`${w} min-w-0 shrink-0 truncate px-2 ${mono ? "font-mono text-xs" : ""}`}>
+    <div role="gridcell" title={title} className={`${w} min-w-0 shrink-0 truncate px-2 ${mono ? "font-mono text-xs text-muted" : ""}`}>
       {children}
     </div>
   );

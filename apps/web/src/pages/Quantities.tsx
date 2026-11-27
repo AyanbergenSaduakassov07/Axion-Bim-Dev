@@ -2,7 +2,7 @@ import { useParams, useSearchParams } from "react-router";
 import { download, type Quantities as Q_, type QuantityDelta } from "../api/client";
 import { decisionLabel } from "./Gate";
 import { useQuantities, useRevision, useRevisions } from "../api/queries";
-import { btn, fmt, input, Panel, Q, RevisionNav } from "../ui";
+import { btn, fmt, input, num, Panel, Q, RevisionNav, row, table, thead } from "../ui";
 import { useT } from "../i18n";
 
 const GROUPS = ["class", "storey", "material", "classification"] as const;
@@ -33,17 +33,17 @@ export function Quantities() {
     </label>
   );
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
+    <div className="mx-auto max-w-7xl space-y-3 [&_h1]:text-base">
       <RevisionNav
         revisionId={revisionId}
         title={t("Quantities")}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {groupBy}
             {earlier.length > 1 && (
               <label className="flex items-center gap-2 text-sm">
                 {t("Compare with")}
-                <select className={input} value={prev?.id} onChange={(e) => set("against", e.target.value)}>
+                <select className={`${input} font-mono text-muted`} value={prev?.id} onChange={(e) => set("against", e.target.value)}>
                   {earlier.map((r) => (
                     <option key={r.id} value={r.id}>
                       r{r.seq}
@@ -61,7 +61,7 @@ export function Quantities() {
       />
       <Panel>
         <Q q={q} empty={(d) => d.rows.length === 0 && t("No quantity sets (Qto_*) in this revision.")}>
-          {(d: Q_) => <QuantityTable data={d} prevSeq={prev?.seq} />}
+          {(d: Q_) => <div className="max-h-[65dvh] overflow-auto"><QuantityTable data={d} prevSeq={prev?.seq} /></div>}
         </Q>
       </Panel>
       <p className="text-xs text-muted">
@@ -77,40 +77,40 @@ function QuantityTable({ data, prevSeq }: { data: Q_; prevSeq?: number }) {
   const deltas = new Map<string, QuantityDelta>(data.delta.map((d) => [keyOf(d), d]));
   const { t } = useT();
   return (
-    <table className="w-full text-sm">
-      <thead className="text-left text-xs text-muted">
+    <table className={`${table} [&_td]:px-2 [&_th]:px-2`}>
+      <thead className={thead}>
         <tr>
-          <th className="py-1">{t("Group")}</th>
+          <th className="py-1.5">{t("Group")}</th>
           <th>{t("Quantity")}</th>
           <th>{t("Method")}</th>
-          <th className="text-right">{t("Value")}</th>
+          <th className={num}>{t("Value")}</th>
           <th>{t("Unit")}</th>
-          <th className="text-right">{t("Elements")}</th>
-          <th className="text-right">{t("Missing")}</th>
-          {prevSeq != null && <th className="text-right">{t("Δ vs r{n}", { n: prevSeq })}</th>}
+          <th className={num}>{t("Elements")}</th>
+          <th className={num}>{t("Missing")}</th>
+          {prevSeq != null && <th className={num}>{t("Δ vs r{n}", { n: prevSeq })}</th>}
         </tr>
       </thead>
-      <tbody className="tabular-nums">
+      <tbody>
         {data.rows.map((r) => {
           const d = deltas.get(keyOf(r));
           const change = d && d.old != null && d.new != null ? d.new - d.old : null;
           const value = fmt(r.total ?? r.min, 2);
           const display = r.total == null && r.min !== r.max ? `${value}–${fmt(r.max, 2)}` : value;
           return (
-            <tr key={keyOf(r)} className="border-t border-line">
-              <td className="py-1">{r.group}</td>
-              <td>
+            <tr key={keyOf(r)} className={row}>
+              <td className="py-1.5">{r.group}</td>
+              <td className="font-mono text-xs">
                 {r.qto}.{r.quantity}
               </td>
-              <td>{t(r.method)}</td>
-              <td className="text-right">{display}</td>
-              <td>{r.unit ?? "—"}</td>
-              <td className="text-right">{r.count}</td>
-              <td className="text-right" title={r.missing.join(", ")}>
+              <td className="text-muted">{t(r.method)}</td>
+              <td className={`${num} whitespace-nowrap`}>{display}</td>
+              <td className="font-mono text-xs text-muted">{r.unit ?? "—"}</td>
+              <td className={num}>{r.count}</td>
+              <td className={num} title={r.missing.join(", ")}>
                 {r.missing.length}
               </td>
               {prevSeq != null && (
-                <td className="text-right">{r.total == null || d == null ? "—" : change == null ? (d.old == null ? t("new") : t("removed")) : `${change >= 0 ? "+" : "−"}${fmt(Math.abs(change), 2)}`}</td>
+                <td className={`${num} whitespace-nowrap`}>{r.total == null || d == null ? "—" : change == null ? (d.old == null ? t("new") : t("removed")) : `${change >= 0 ? "+" : "−"}${fmt(Math.abs(change), 2)}`}</td>
               )}
             </tr>
           );

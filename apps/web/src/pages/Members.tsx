@@ -4,10 +4,11 @@ import type { InviteCreated, Member, ProjectAuditRow, Role } from "../api/client
 import { useInvites, useMe, useMemberActions, useMembers, useProjectAuditLog, useProjects } from "../api/queries";
 import { useT } from "../i18n";
 import { inviteLink, memberError, ROLES, roleLabel } from "./team";
-import { btn, btnPrimary, date, Empty, input, Panel, Q } from "../ui";
+import { btn, btnPrimary, date, Empty, input, num, Panel, Q, row, table, thead } from "../ui";
 
-const th = "py-1 pr-3 font-medium";
-const td = "py-1.5 pr-3";
+const th = "px-2 py-1.5 font-medium";
+const td = "px-2 py-1.5";
+const timestamp = `${td} whitespace-nowrap font-mono text-xs tabular-nums text-muted`;
 
 function MembersTable({ projectId, isOwner, meId }: { projectId: number; isOwner: boolean; meId: number | null }) {
   const { t } = useT();
@@ -18,8 +19,8 @@ function MembersTable({ projectId, isOwner, meId }: { projectId: number; isOwner
     <Panel title={t("Members")}>
       <Q q={members} empty={(d) => d.length === 0 && t("No members yet.")}>
         {(rows: Member[]) => (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted">
+          <table className={table}>
+            <thead className={thead}>
               <tr>
                 <th className={th}>{t("Name")}</th>
                 <th className={th}>{t("Role")}</th>
@@ -29,7 +30,7 @@ function MembersTable({ projectId, isOwner, meId }: { projectId: number; isOwner
             </thead>
             <tbody>
               {rows.map((m) => (
-                <tr key={m.user_id} className="border-t border-line">
+                <tr key={m.user_id} className={row}>
                   <td className={td}>
                     {m.name} {m.user_id === meId && <span className="text-xs text-muted">({t("you")})</span>}
                   </td>
@@ -52,7 +53,7 @@ function MembersTable({ projectId, isOwner, meId }: { projectId: number; isOwner
                       roleLabel(m.role, t)
                     )}
                   </td>
-                  <td className={`${td} text-muted`}>{date(m.created_at)}</td>
+                  <td className={timestamp}>{date(m.created_at)}</td>
                   {isOwner && (
                     <td className={td}>
                       <button className={btn} disabled={remove.isPending} onClick={() => remove.mutate(m.user_id)} aria-label={t("Remove {name}", { name: m.name })}>
@@ -92,7 +93,7 @@ function Invites({ projectId }: { projectId: number }) {
       title={t("Invites")}
       actions={
         <form
-          className="flex items-center gap-2"
+          className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             setCopied(false);
@@ -113,10 +114,10 @@ function Invites({ projectId }: { projectId: number }) {
       }
     >
       {created && (
-        <div className="mb-3 space-y-1 text-sm">
+        <div className="mb-3 space-y-1 rounded-md border border-line bg-raised p-2 text-sm">
           <p>{t("Send this link to the person you invite. It works once and is shown only now.")}</p>
           <div className="flex gap-2">
-            <input className={`${input} flex-1`} readOnly value={link} aria-label={t("Invite link")} onFocus={(e) => e.target.select()} />
+            <input className={`${input} min-w-0 flex-1 font-mono text-muted`} readOnly value={link} aria-label={t("Invite link")} onFocus={(e) => e.target.select()} />
             <button className={btn} onClick={copy}>
               {copied ? t("Copied") : t("Copy")}
             </button>
@@ -126,8 +127,8 @@ function Invites({ projectId }: { projectId: number }) {
       {invite.error && <p role="alert" className="mb-2 text-sm text-sev-high">{memberError(invite.error, t)}</p>}
       <Q q={invites} empty={(d) => d.length === 0 && t("No open invites.")}>
         {(rows) => (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted">
+          <table className={table}>
+            <thead className={thead}>
               <tr>
                 <th className={th}>{t("Role")}</th>
                 <th className={th}>{t("Created")}</th>
@@ -137,10 +138,10 @@ function Invites({ projectId }: { projectId: number }) {
             </thead>
             <tbody>
               {rows.map((i) => (
-                <tr key={i.id} className="border-t border-line">
+                <tr key={i.id} className={row}>
                   <td className={td}>{roleLabel(i.role, t)}</td>
-                  <td className={`${td} text-muted`}>{date(i.created_at)}</td>
-                  <td className={`${td} text-muted`}>{date(i.expires_at)}</td>
+                  <td className={timestamp}>{date(i.created_at)}</td>
+                  <td className={timestamp}>{date(i.expires_at)}</td>
                   <td className={td}>
                     <button className={btn} disabled={revokeInvite.isPending} onClick={() => revokeInvite.mutate(i.id)}>
                       {t("Revoke")}
@@ -164,26 +165,26 @@ function AuditLog({ projectId, names }: { projectId: number; names: Map<number, 
       <Q q={log} empty={(d) => d.length === 0 && t("No recorded actions yet.")}>
         {(rows: ProjectAuditRow[]) => (
           <div className="max-h-96 overflow-auto">
-            <table className="w-full text-xs">
-              <thead className="text-left text-muted">
+            <table className={table}>
+              <thead className={thead}>
                 <tr>
                   <th className={th}>{t("Time")}</th>
                   <th className={th}>{t("User")}</th>
                   <th className={th}>{t("Action")}</th>
                   <th className={th}>{t("Request")}</th>
-                  <th className={th}>{t("Status")}</th>
+                  <th className={`${th} ${num}`}>{t("Status")}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-line">
-                    <td className={`${td} whitespace-nowrap text-muted`}>{date(r.at)}</td>
-                    <td className={td}>{r.user_id == null ? "—" : (names.get(r.user_id) ?? `#${r.user_id}`)}</td>
+                  <tr key={r.id} className={row}>
+                    <td className={timestamp}>{date(r.at)}</td>
+                    <td className={`${td} ${r.user_id != null && !names.has(r.user_id) ? "font-mono text-xs text-muted" : ""}`}>{r.user_id == null ? "—" : (names.get(r.user_id) ?? `#${r.user_id}`)}</td>
                     <td className={td}>{r.action ?? "—"}</td>
-                    <td className={`${td} font-mono`}>
+                    <td className={`${td} font-mono text-xs text-muted`}>
                       {r.method} {r.path}
                     </td>
-                    <td className={`${td} ${r.status >= 400 ? "text-sev-high" : ""}`}>{r.status}</td>
+                    <td className={`${td} ${num} ${r.status >= 400 ? "text-sev-high" : ""}`}>{r.status}</td>
                   </tr>
                 ))}
               </tbody>
@@ -207,11 +208,11 @@ export function Members() {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <nav aria-label={t("Breadcrumb")} className="text-xs text-muted">
-        <Link className="hover:text-fg" to={`/projects/${projectId}`}>
+        <Link className="inline-flex min-h-8 items-center text-accent hover:underline" to={`/projects/${projectId}`}>
           {project?.name ?? t("Project {id}", { id: projectId })}
         </Link>
       </nav>
-      <h1 className="text-lg font-semibold">{t("Members")}</h1>
+      <h1 className="text-base font-semibold">{t("Members")}</h1>
       {!isOwner && project && <Empty>{t("Only project owners can change members or create invites.")}</Empty>}
       <MembersTable projectId={projectId} isOwner={isOwner} meId={me?.id ?? null} />
       {isOwner && <Invites key={projectId} projectId={projectId} />}
