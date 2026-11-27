@@ -594,6 +594,7 @@ export const ru: Record<string, string> = {
   "Ignore rules of this run: {rules}": "Правила исключения этого запуска: {rules}",
   "none": "нет",
   // P21 team login
+  "I already have an account": "У меня уже есть учётная запись",
   "The current password is wrong.": "Текущий пароль неверен.",
   "Too many attempts. Wait a minute and try again.": "Слишком много попыток. Подождите минуту и попробуйте снова.",
   "The passwords do not match.": "Пароли не совпадают.",

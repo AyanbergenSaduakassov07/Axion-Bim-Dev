@@ -567,6 +567,7 @@ export const kk: Record<string, string> = {
   "Ignore rules of this run: {rules}": "Осы іске қосудың елемеу ережелері: {rules}",
   "none": "жоқ",
   // P21 team login
+  "I already have an account": "Менде тіркелгі бар",
   "The current password is wrong.": "Ағымдағы құпиясөз қате.",
   "Too many attempts. Wait a minute and try again.": "Әрекет тым көп. Бір минут күтіп, қайталап көріңіз.",
   "The passwords do not match.": "Құпиясөздер сәйкес келмейді.",

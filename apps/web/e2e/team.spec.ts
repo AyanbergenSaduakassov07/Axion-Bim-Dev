@@ -29,13 +29,13 @@ test("P21: owner invites, a new user accepts in another browser and gets the inv
   await page.getByRole("button", { name: "Create invite link" }).click();
   const link = await page.getByLabel("Invite link").inputValue();
   expect(link).toContain("/invite/");
+  const name = `newbie${Date.now() % 100000}`;
 
   const other = await browser.newContext();
   try {
     const guest = await other.newPage();
     await guest.goto(link);
     await expect(guest.getByText("You are invited to Team Tower as Editor.")).toBeVisible();
-    const name = `newbie${Date.now() % 100000}`;
     await guest.getByLabel("Name").fill(name);
     await guest.getByLabel("Password", { exact: true }).fill("a-long-new-password");
     await guest.getByLabel("Confirm password").fill("a-long-new-password");
@@ -55,7 +55,33 @@ test("P21: owner invites, a new user accepts in another browser and gets the inv
   }
   // the owner sees the new member and the accepted invite in the audit log
   await page.reload();
-  await expect(page.getByRole("combobox", { name: /Role of newbie/ })).toHaveValue("editor");
+  await expect(page.getByRole("combobox", { name: `Role of ${name}` })).toHaveValue("editor");
+});
+
+test("P21: an existing user signs in on the invite page and joins as themselves", async ({ page, browser }) => {
+  const { team_project_id, team_password } = seed();
+  await signIn(page, "lead", team_password);
+  await expect(page.getByRole("link", { name: "Team Tower" })).toBeVisible();
+  await page.goto(`/projects/${team_project_id}/members`);
+  await page.getByLabel("Invite role").selectOption("editor");
+  await page.getByRole("button", { name: "Create invite link" }).click();
+  const link = await page.getByLabel("Invite link").inputValue();
+
+  const other = await browser.newContext();
+  try {
+    const guest = await other.newPage();
+    await guest.goto(link);
+    await guest.getByRole("button", { name: "I already have an account" }).click();
+    await guest.getByLabel("Name").fill("joiner");
+    await guest.getByLabel("Password").fill(team_password);
+    await guest.getByRole("button", { name: "Sign in" }).click();
+    await guest.getByRole("button", { name: "Join as joiner" }).click();
+    await expect(guest).toHaveURL(new RegExp(`/projects/${team_project_id}$`));
+    await guest.getByRole("link", { name: "Members" }).click();
+    await expect(guest.getByRole("row", { name: /joiner/ })).toContainText("Editor");
+  } finally {
+    await other.close();
+  }
 });
 
 test("P21: a viewer reads members but sees no member controls", async ({ page }) => {

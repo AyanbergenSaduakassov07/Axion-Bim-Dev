@@ -18,6 +18,7 @@ import { useModels, useRevision } from "./api/queries";
 import { LANGS, locale, tokenLabel, useT } from "./i18n";
 import { STATUS } from "./status";
 import { SignIn } from "./pages/SignIn";
+import { clearCache } from "./viewer/cache";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 
@@ -154,9 +155,12 @@ export function Shell() {
   const signInNeeded = useSyncExternalStore(auth.subscribe, auth.signInNeeded);
   const publicPage = useLocation().pathname.startsWith("/invite/"); // invite links work before signing in
   const qc = useQueryClient();
-  const signOut = async () => {
-    await auth.signOut();
+  const signOut = () => {
+    const revoke = auth.signOut(); // forgets the token synchronously, then revokes it server-side
+    void qc.cancelQueries();
     qc.clear(); // the back button must not show the previous account's cached data
+    clearCache();
+    return revoke;
   };
   return (
     <div className="flex min-h-dvh flex-col">

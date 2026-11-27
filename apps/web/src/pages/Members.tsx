@@ -214,7 +214,7 @@ export function Members() {
       <h1 className="text-lg font-semibold">{t("Members")}</h1>
       {!isOwner && project && <Empty>{t("Only project owners can change members or create invites.")}</Empty>}
       <MembersTable projectId={projectId} isOwner={isOwner} meId={me?.id ?? null} />
-      {isOwner && <Invites projectId={projectId} />}
+      {isOwner && <Invites key={projectId} projectId={projectId} />}
       {isOwner && <AuditLog projectId={projectId} names={names} />}
     </div>
   );

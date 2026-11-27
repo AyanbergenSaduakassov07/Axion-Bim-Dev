@@ -168,14 +168,17 @@ export const auth = {
     }
     notify();
   },
-  /** Revoke this tab's session on the server, then forget it locally even when the server is unreachable. */
+  /** Revoke a session token server-side; best effort, a failure leaves it to expire. */
+  async revoke(value: string) {
+    await fetch(`${BASE}/auth/logout`, { method: "POST", headers: { authorization: `Bearer ${value}` } }).catch(() => null);
+  },
   /** Forget the token locally first (sign-out never waits on the network), then revoke it server-side. */
   async signOut() {
     const old = token;
     auth.setToken(null);
     signInNeeded = true;
     notify();
-    if (old) await fetch(`${BASE}/auth/logout`, { method: "POST", headers: { authorization: `Bearer ${old}` } }).catch(() => null);
+    if (old) await auth.revoke(old);
   },
 };
 

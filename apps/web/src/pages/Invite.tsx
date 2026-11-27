@@ -4,7 +4,8 @@ import { useNavigate, useParams } from "react-router";
 import { api, auth, postJson, type InviteAccepted } from "../api/client";
 import { useInvite, useMe } from "../api/queries";
 import { useT } from "../i18n";
-import { btnPrimary, date, input, Panel, Q } from "../ui";
+import { btn, btnPrimary, date, input, Panel, Q } from "../ui";
+import { SignIn } from "./SignIn";
 import { acceptError, roleLabel } from "./team";
 
 /** /invite/:code — reachable without a session; a new user creates an account, a signed-in user joins as themselves. */
@@ -14,6 +15,8 @@ export function Invite() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const token = useSyncExternalStore(auth.subscribe, auth.token);
+  const signInNeeded = useSyncExternalStore(auth.subscribe, auth.signInNeeded);
+  const [haveAccount, setHaveAccount] = useState(false);
   const invite = useInvite(code);
   const me = useMe(token != null);
   const [name, setName] = useState("");
@@ -23,16 +26,19 @@ export function Invite() {
   const [busy, setBusy] = useState(false);
   const path = `/invites/${encodeURIComponent(code)}/accept`;
 
-  const finish = (r: InviteAccepted) => {
-    qc.clear();
-    auth.setToken(r.token);
-    navigate(`/projects/${r.project_id}`);
-  };
-  const run = async (call: () => Promise<InviteAccepted>) => {
+  const run = async (call: () => Promise<InviteAccepted>, keepSession: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      finish(await call());
+      const r = await call();
+      if (keepSession) {
+        void auth.revoke(r.token); // already signed in: keep this tab's session, drop the extra one accept issued
+        await qc.invalidateQueries();
+      } else {
+        qc.clear();
+        auth.setToken(r.token);
+      }
+      navigate(`/projects/${r.project_id}`);
     } catch (err) {
       setError(acceptError(err, t));
     } finally {
@@ -42,10 +48,12 @@ export function Invite() {
   const createAccount = (e: FormEvent) => {
     e.preventDefault();
     if (password !== confirm) return setError(t("The passwords do not match."));
-    void run(() => postJson<InviteAccepted>(path, { name: name.trim(), password }));
+    void run(() => postJson<InviteAccepted>(path, { name: name.trim(), password }), false);
   };
-  const joinAsMe = () => void run(() => api<InviteAccepted>(path, { method: "POST" }));
-  const signedIn = me.data?.auth === "on" && me.data.id != null;
+  const joinAsMe = () => void run(() => api<InviteAccepted>(path, { method: "POST" }), true);
+  const signedIn = token != null && !signInNeeded && me.data?.auth === "on" && me.data.id != null;
+  // an existing user signs in here and stays on the invite; a session that expired mid-visit lands here too
+  const showSignIn = !signedIn && (haveAccount || (token != null && signInNeeded));
 
   return (
     <div className="mx-auto mt-10 max-w-md space-y-4 text-sm">
@@ -58,7 +66,9 @@ export function Invite() {
                 {t("You are invited to {project} as {role}.", { project: inv.project_name, role: roleLabel(inv.role, t) })}
               </p>
               <p className="text-xs text-muted">{t("The link expires {date}.", { date: date(inv.expires_at) })}</p>
-              {signedIn ? (
+              {showSignIn ? (
+                <SignIn />
+              ) : signedIn ? (
                 <button className={btnPrimary} onClick={joinAsMe} disabled={busy}>
                   {t("Join as {name}", { name: me.data!.name })}
                 </button>
@@ -77,9 +87,14 @@ export function Invite() {
                     <input className={`${input} w-full`} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
                   </label>
                   <p className="text-xs text-muted">{t("At least 12 characters, and not your name.")}</p>
-                  <button className={btnPrimary} type="submit" disabled={busy}>
-                    {t("Create account and join")}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button className={btnPrimary} type="submit" disabled={busy}>
+                      {t("Create account and join")}
+                    </button>
+                    <button className={btn} type="button" onClick={() => setHaveAccount(true)}>
+                      {t("I already have an account")}
+                    </button>
+                  </div>
                 </form>
               )}
               {error && <p role="alert" className="text-sev-high">{error}</p>}

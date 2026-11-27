@@ -2,7 +2,8 @@
 
 Creates project "Auth Tower" with an owner and a viewer, a user outside it, a revoked token, an owner
 token the browser test revokes mid-session, project "Team Tower" with password users "lead" (owner) and
-"reader" (viewer) for the P21 team-login spec, and writes the plain tokens to DATA_DIR/tokens.json.
+"reader" (viewer), plus "joiner" (no membership) for the P21 team-login spec, and writes the plain
+tokens to DATA_DIR/tokens.json.
 DATA_DIR must stay outside apps/web so the Vite dev server cannot serve the token file.
 """
 
@@ -46,6 +47,8 @@ for name, role in {"lead": "owner", "reader": "viewer"}.items():
     user_id = auth.create_user(engine, name)
     auth.set_password(engine, user_id, name, TEAM_PASSWORD)
     auth.set_member(engine, team_project_id, user_id, role)
+joiner_id = auth.create_user(engine, "joiner")  # has an account, not yet in Team Tower: joins via invite
+auth.set_password(engine, joiner_id, "joiner", TEAM_PASSWORD)
 
 seed = {
     "project_id": project_id,
