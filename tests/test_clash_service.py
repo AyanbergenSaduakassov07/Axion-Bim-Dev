@@ -14,8 +14,9 @@ from sqlalchemy.exc import IntegrityError
 
 from axiom.api import create_app
 from axiom.config import Settings
-from axiom.jobs.runner import Runner
+from axiom.jobs.runner import GENERIC_ERROR, Runner
 from axiom.repo import tables
+from axiom.repo.clash import insert_run
 from axiom.repo.db import alembic_config, get_engine, migrate
 from axiom.report.bcf import NAMESPACE
 from axiom.services import auth, clash, projects, revisions
@@ -80,6 +81,17 @@ def test_run_stores_every_cross_model_hard_clash(setup):
         assert r["distance_m"] is None
         assert {r["a_revision_id"], r["b_revision_id"]} == set(revs)
         assert r["a_ifc_class"].startswith("Ifc") and r["b_ifc_class"].startswith("Ifc")
+
+
+def test_run_records_unexpected_pair_resolution_failure(setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, files, project_id, *_ = setup
+
+    def fail_resolution(*_args: object) -> None:
+        raise RuntimeError("pair resolution failed")
+
+    monkeypatch.setattr(clash, "_resolve_pairs", fail_resolution)
+    run = clash.get_run(engine, clash.run(engine, project_id, files))
+    assert (run["status"], run["reason"], run["result_count"]) == ("error", GENERIC_ERROR, 0)
 
 
 def test_upgrade_keeps_existing_hard_run_and_result(setup) -> None:
@@ -511,6 +523,89 @@ def test_groups_partition_results_and_support_drilldown(setup, by, key) -> None:
         drilldown = client.get(f"{url}/results", params={"group_by": by, "group": key}).json()
         assert (drilldown["total"], {r["b_storey"] for r in drilldown["items"]}) == (2, {"Level 2"})
         assert sum(g["count"] for g in page["items"]) == client.get(f"{url}/results").json()["total"]
+
+
+@pytest.fixture
+def grouped_runs(setup) -> tuple[int, int]:
+    engine, _, project, _, revs, *_ = setup
+    beam, pipe, wall = "IfcBeam", "IfcPipeSegment", "IfcWall"
+    samples = [
+        ("A", "B", beam, pipe, None, "Level 2", 0.1),
+        ("B", "C", pipe, beam, "Level 1", "Level 2", 0.2),
+        ("C", "A", wall, beam, "", "Level 2", 0.3),
+        ("B", "B", wall, wall, None, "", 0.4),
+        ("A", "D", beam, wall, "", None, 0.5),
+        ("E", "F", pipe, wall, None, "Level 1", 0.6),
+    ]
+    rows = [
+        dict(
+            a_revision_id=revs[0],
+            b_revision_id=revs[1],
+            a_global_id=a,
+            b_global_id=b,
+            a_ifc_class=ac,
+            b_ifc_class=bc,
+            a_storey=ast,
+            b_storey=bst,
+            clash_key=f"1:{a}|2:{b}",
+            depth_m=depth,
+            x=0.0,
+            y=0.0,
+            z=0.0,
+        )
+        for a, b, ac, bc, ast, bst, depth in samples
+    ]
+    run = dict(
+        project_id=project,
+        tolerance_m=0.01,
+        status="done",
+        revision_ids=list(revs),
+        engine="test",
+        duration_s=0.0,
+    )
+    with engine.begin() as conn:
+        insert_run(conn, run, [rows[i] for i in (1, 2, 4)])
+        run_id = insert_run(conn, run, rows)
+        empty_id = insert_run(conn, run, [])
+    clash.set_status(engine, project, rows[2]["clash_key"], "approved", None)
+    return run_id, empty_id
+
+
+def test_groups_keep_exact_counts_order_and_pagination(setup, grouped_runs: tuple[int, int]) -> None:
+    engine = setup[0]
+    run_id, empty_id = grouped_runs
+    expected = {
+        "element": [("A", 0.5, 1, 1, 1), ("B", 0.4, 1, 1, 0), ("E", 0.6, 1, 0, 0)],
+        "storey": [("(no storey)", 0.5, 1, 1, 0), ("Level 1", 0.6, 1, 1, 0), ("Level 2", 0.3, 1, 0, 1)],
+        "class_pair": [
+            ("IfcBeam|IfcPipeSegment", 0.2, 1, 1, 0),
+            ("IfcBeam|IfcWall", 0.5, 0, 1, 1),
+            ("IfcPipeSegment|IfcWall", 0.6, 1, 0, 0),
+            ("IfcWall|IfcWall", 0.4, 1, 0, 0),
+        ],
+    }
+    for by, groups in expected.items():
+        items = [
+            {
+                "key": key,
+                "label": key,
+                "count": new + active + approved,
+                "max_depth_m": depth,
+                "statuses": {"new": new, "active": active, "approved": approved},
+            }
+            for key, depth, new, active, approved in groups
+        ]
+        for offset, limit in ((0, 10), (1, 1), (len(items) - 1, 2), (len(items), 1), (99, 1)):
+            assert clash.groups(engine, run_id, by, offset=offset, limit=limit) == {
+                "by": by,
+                "total_groups": len(items),
+                "items": items[offset : offset + limit],
+            }
+        assert clash.groups(engine, empty_id, by, offset=0, limit=1) == {
+            "by": by,
+            "total_groups": 0,
+            "items": [],
+        }
 
 
 @pytest.mark.parametrize("invalid", ["other_project", "same_model", "no_revision", "wrong_length"])

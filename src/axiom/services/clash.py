@@ -112,19 +112,19 @@ def run(
     latest = {m["model_id"]: m["revision_id"] for m in coordination["models"] if m["revision_id"]}
     rules = list(DEFAULT_IGNORE_RULES) if ignore_rules is None else ignore_rules
     status, reason, results, ignored, skipped = "done", None, [], 0, []
+    revision_ids = latest if model_pairs is None else {}
     try:
-        pairs = _resolve_pairs(latest, model_pairs)
-    except ValueError as exc:
-        pairs, reason = [], str(exc)
-    revision_ids = (
-        latest if model_pairs is None else {m: latest[m] for m in sorted({m for p in pairs for m in p})}
-    )
-    if not pairs:
-        status, reason = "not_evaluated", reason or "needs the latest revision of at least two models"
-    elif _georef_mismatch(coordination, pairs, model_pairs is None):
-        status, reason = "not_evaluated", "the models' georeferencing differs"
-    else:
         try:
+            pairs = _resolve_pairs(latest, model_pairs)
+        except ValueError as exc:
+            pairs, reason = [], str(exc)
+        if model_pairs is not None:
+            revision_ids = {m: latest[m] for m in sorted({m for p in pairs for m in p})}
+        if not pairs:
+            status, reason = "not_evaluated", reason or "needs the latest revision of at least two models"
+        elif _georef_mismatch(coordination, pairs, model_pairs is None):
+            status, reason = "not_evaluated", "the models' georeferencing differs"
+        else:
             results, ignored, skipped = _clash(
                 engine,
                 files_dir,
@@ -134,9 +134,9 @@ def run(
                 clearance_m=clearance_m,
                 rules=rules,
             )
-        except Exception:
-            log.exception("clash run failed for project %s", project_id)
-            status, reason = "error", GENERIC_ERROR
+    except Exception:
+        log.exception("clash run failed for project %s", project_id)
+        status, reason, pairs = "error", GENERIC_ERROR, []
     values = {
         "project_id": project_id,
         "tolerance_m": tolerance_m,
@@ -301,22 +301,18 @@ def results(
 def groups(engine: Engine, run_id: int, by: GroupBy, *, offset: int, limit: int) -> dict:
     run = get_run(engine, run_id)
     with engine.connect() as conn:
-        rows, _ = repo.list_results(conn, run)
-    buckets = _grouped([r._asdict() for r in rows], by)
-    items = []
-    for key in sorted(buckets, key=lambda k: (-len(buckets[k]), k))[offset : offset + limit]:
-        bucket = buckets[key]
-        states = Counter(r["status"] for r in bucket)
-        items.append(
-            {
-                "key": key,
-                "label": key,
-                "count": len(bucket),
-                "max_depth_m": max(r["depth_m"] for r in bucket),
-                "statuses": {state: states[state] for state in ("new", "active", "approved")},
-            }
-        )
-    return {"by": by, "total_groups": len(buckets), "items": items}
+        rows, total = repo.list_groups(conn, run, by, offset, limit)
+    items = [
+        {
+            "key": row.key,
+            "label": row.key,
+            "count": row.n,
+            "max_depth_m": row.max_depth_m,
+            "statuses": {"new": row.new_count, "active": row.active_count, "approved": row.approved_count},
+        }
+        for row in rows
+    ]
+    return {"by": by, "total_groups": total, "items": items}
 
 
 def compare(engine: Engine, run_id: int, against: int | None) -> dict:
