@@ -5,7 +5,20 @@ import io
 
 from tests.test_api import V1, _model, _upload, client  # noqa: F401 - client is a fixture
 
-COLUMNS = ["group", "qto", "quantity", "method", "unit", "total", "elements", "missing", "previous", "change"]
+COLUMNS = [
+    "group",
+    "qto",
+    "quantity",
+    "method",
+    "unit",
+    "total",
+    "elements",
+    "missing",
+    "previous",
+    "change",
+    "min",
+    "max",
+]
 
 
 def test_quantities_csv_matches_json_and_carries_the_delta(client, ifc_path):  # noqa: F811
@@ -26,7 +39,13 @@ def test_quantities_csv_matches_json_and_carries_the_delta(client, ifc_path):  #
     key = lambda r: (r["group"], r["qto"], r["quantity"], r["method"])  # noqa: E731
     by_key = {key(r): r for r in rows}
     for j in data["rows"]:
-        assert float(by_key[key(j)]["total"]) == j["total"] and by_key[key(j)]["unit"] == (j["unit"] or "")
+        row = by_key[key(j)]
+        for field in ("total", "min", "max"):
+            assert (float(row[field]) if row[field] else None) == j[field]
+        assert row["unit"] == (j["unit"] or "")
+    height = by_key[("IfcWall", "Qto_WallBaseQuantities", "Height", "qto")]
+    assert (height["total"], height["min"], height["max"]) == ("", "3.0", "3.0")
+    assert height["previous"] == height["change"] == ""
     changed = [d for d in data["delta"] if d["old"] is not None and d["new"] is not None]
     assert changed, "fixture rev1 -> rev2 is expected to change a quantity"
     d = changed[0]

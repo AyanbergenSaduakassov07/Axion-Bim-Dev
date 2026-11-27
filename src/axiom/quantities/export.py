@@ -8,7 +8,20 @@ from collections.abc import Iterable
 
 from axiom.quantities.aggregate import QuantityDelta, QuantityRow
 
-COLUMNS = ("group", "qto", "quantity", "method", "unit", "total", "elements", "missing", "previous", "change")
+COLUMNS = (
+    "group",
+    "qto",
+    "quantity",
+    "method",
+    "unit",
+    "total",
+    "elements",
+    "missing",
+    "previous",
+    "change",
+    "min",
+    "max",
+)
 BOM = "﻿"  # Excel assumes a legacy code page without it; storey and material names are often Cyrillic
 PRECISION = 6
 
@@ -35,6 +48,8 @@ def to_csv(rows: Iterable[QuantityRow], deltas: Iterable[QuantityDelta]) -> str:
             {
                 **dict(zip(COLUMNS[:5], (*_key(r), r.unit), strict=True)),
                 "total": r.total,
+                "min": r.min,
+                "max": r.max,
                 "elements": r.count,
                 "missing": len(r.missing),
                 **_change(delta.pop(_key(r), None)),

@@ -70,7 +70,7 @@ export type ComparisonSummary = {
 export type Comparison = Omit<S["ComparisonOut"], "summary_json"> & { summary_json: ComparisonSummary };
 
 type QuantityKey = { group: string; qto: string; quantity: string; method: "qto" | "geometry"; unit: string | null };
-export type QuantityRow = QuantityKey & { total: number; count: number; missing: string[] };
+export type QuantityRow = QuantityKey & { total: number | null; min: number | null; max: number | null; count: number; missing: string[] };
 export type QuantityDelta = QuantityKey & { old: number | null; new: number | null };
 export type Quantities = { rows: QuantityRow[]; delta: QuantityDelta[] };
 

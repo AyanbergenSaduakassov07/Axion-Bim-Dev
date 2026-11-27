@@ -1,4 +1,4 @@
-"""Quantity take-off totals per group (P07). Pure over a Snapshot; geometry volumes are passed in.
+"""Quantity take-off totals and ranges per group (P07). Geometry volumes are passed in.
 
 Rows are keyed by (group, qto, quantity, method): a total never mixes Qto sets or methods (qto|geometry).
 """
@@ -17,6 +17,8 @@ Method = Literal["qto", "geometry"]
 GEOMETRY_QTO = "(geometry)"
 NONE = "(none)"
 SI_UNITS = (("CUBIC_", "m3"), ("SQUARE_", "m2"))
+# Perimeter is an element boundary, so adjacent elements can share edges.
+NON_ADDITIVE = frozenset({"height", "width", "depth", "thickness", "perimeter"})
 
 
 @dataclass(frozen=True)
@@ -25,10 +27,12 @@ class QuantityRow:
     qto: str
     quantity: str
     method: Method
-    unit: str | None  # SI unit of `total`
-    total: float
+    unit: str | None  # SI unit of the total or bounds
+    total: float | None
     count: int  # elements contributing
     missing: tuple[str, ...]  # GlobalIds in the group, of a class that carries this quantity, without a value
+    min: float | None = None
+    max: float | None = None
 
 
 @dataclass(frozen=True)
@@ -99,7 +103,12 @@ def _row(key: tuple, vals: dict[str, float], unit: str | None, members: dict, cl
     group, qto, name, method = key
     pool = {g for cls in {classes[g] for g in vals} for g in members[(group, cls)]}
     missing = tuple(sorted(pool - vals.keys()))
-    return QuantityRow(group, qto, name, method, unit, math.fsum(vals.values()), len(vals), missing)
+    measures = vals.values()
+    if name.casefold() in NON_ADDITIVE:
+        return QuantityRow(
+            group, qto, name, method, unit, None, len(vals), missing, min(measures), max(measures)
+        )
+    return QuantityRow(group, qto, name, method, unit, math.fsum(measures), len(vals), missing)
 
 
 def quantity_delta(old: tuple[QuantityRow, ...], new: tuple[QuantityRow, ...]) -> tuple[QuantityDelta, ...]:

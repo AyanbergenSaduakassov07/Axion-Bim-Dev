@@ -290,7 +290,7 @@ def quantity_report(scope: Scope, a: dict) -> dict:
         "revision_id": a["revision_id"],
         "by": a["by"],
         "rows": rows,
-        "method_note": "method=qto: summed from the model's Qto_* sets, not measured from geometry",
+        "method_note": "method=qto: values from the model's Qto_* sets, with totals or per-element min/max",
     }
 
 
@@ -478,7 +478,7 @@ _IMPLS: dict[str, tuple[ToolFn, str, dict]] = {
     ),
     "quantities": (
         quantity_report,
-        "Quantity totals of a revision grouped by class, storey, material or "
+        "Quantity totals and ranges of a revision grouped by class, storey, material or "
         "classification, with unit, method and elements missing the quantity.",
         {"revision_id": _REV, "by": {"type": "string", "enum": list(GROUPS)}},
     ),
