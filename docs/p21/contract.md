@@ -126,4 +126,4 @@ Opus review; lead runs the full backend + web + Playwright gates, updates the st
 | Task | Owner | Branch | State |
 |---|---|---|---|
 | T1 | Codex | agent/p21-codex-auth-backend | merged 793dbeb (8acf05a + lead fixes fa4fce7 from security review: scrypt outside the throttle lock, password-change throttle); pytest 824 passed |
-| T2 | Claude | agent/p21-claude-auth-web | next; T1 merged |
+| T2 | Claude | agent/p21-claude-auth-web | merged 99ebd18 (befadac + review fixes 47ac025: sign-out clears caches before logout, existing-user sign-in on the invite page, join keeps the tab session); Opus + security review approved; web 40 unit, Playwright 29 passed (2 corpus skips), pytest 824 passed |
