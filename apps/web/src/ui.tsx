@@ -1,11 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import {
-  Box,
   CircleAlert,
-  History,
-  Ruler,
-  Search,
-  ShieldCheck,
   CircleDashed,
   CircleX,
   Info,
@@ -15,11 +10,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
-import type { ApiError } from "./api/client";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
+import { auth, type ApiError } from "./api/client";
 import { useModels, useRevision } from "./api/queries";
-import { locale, tokenLabel, useT } from "./i18n";
+import { LANGS, locale, tokenLabel, useT } from "./i18n";
 import { STATUS } from "./status";
+import { SignIn } from "./pages/SignIn";
+import { clearCache } from "./viewer/cache";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 
@@ -162,64 +161,112 @@ export function Q<T>({
   return e ? <Empty>{e}</Empty> : <>{children(q.data)}</>;
 }
 
+export function Shell() {
+  const { t, lang, setLang } = useT();
+  const token = useSyncExternalStore(auth.subscribe, auth.token);
+  const signInNeeded = useSyncExternalStore(auth.subscribe, auth.signInNeeded);
+  const publicPage = useLocation().pathname.startsWith("/invite/"); // invite links work before signing in
+  const qc = useQueryClient();
+  const signOut = () => {
+    const revoke = auth.signOut(); // forgets the token synchronously, then revokes it server-side
+    void qc.cancelQueries();
+    qc.clear(); // the back button must not show the previous account's cached data
+    clearCache();
+    return revoke;
+  };
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
+        {t("Skip to content")}
+      </a>
+      <header className="flex h-10 items-center gap-4 border-b border-line bg-panel px-4">
+        <Link to="/" className="text-sm font-semibold tracking-wide">
+          AXIOM <span className="text-muted">BIM</span>
+        </Link>
+        <nav className="text-sm text-muted">
+          <Link to="/" className="hover:text-fg">
+            {t("Projects")}
+          </Link>
+        </nav>
+        {token && (
+          <div className="ml-auto flex items-center gap-3 text-xs text-muted">
+            <Link to="/account" className="hover:text-fg">
+              {t("Account")}
+            </Link>
+            <button className="cursor-pointer hover:text-fg" onClick={signOut}>
+              {t("Sign out")}
+            </button>
+          </div>
+        )}
+        <div role="group" aria-label={t("Language")} className={`${token ? "" : "ml-auto "}flex text-xs`}>
+          {LANGS.map((l) => (
+            <button
+              key={l}
+              aria-pressed={lang === l}
+              onClick={() => setLang(l)}
+              className={`cursor-pointer px-2 py-1 uppercase ${lang === l ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      </header>
+      <main id="main" className="flex-1 p-4">
+        {signInNeeded && !publicPage ? <SignIn /> : <Outlet />}
+      </main>
+    </div>
+  );
+}
+
 /** Breadcrumb (project / model / revision) and tabs shared by every revision page, so none is a dead end. */
 export function RevisionNav({ revisionId, title, actions }: { revisionId: number; title: string; actions?: ReactNode }) {
   const { t } = useT();
   const r = useRevision(revisionId).data;
   const concept = useModels(r?.project_id ?? 0, r != null).data?.find((m) => m.id === r?.model_id)?.concept;
   const tab = ({ isActive }: { isActive: boolean }) =>
-    `flex h-9 items-center gap-1.5 border-b-2 px-3 text-[13px] transition-colors ${
-      isActive ? "border-accent bg-accent-soft font-medium text-fg" : "border-transparent text-muted hover:bg-raised hover:text-fg"
-    }`;
-  const views: [string, string, LucideIcon][] = [
-    ["quality", "Quality", ShieldCheck],
-    ["explorer", "3D model", Box],
-    ["quantities", "Quantities", Ruler],
-    ["query", "Query", Search],
-  ];
+    `border-b-2 px-2 py-1 ${isActive ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`;
   return (
-    <div className="-mx-4 -mt-4 shrink-0 border-b border-line bg-panel px-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2.5">
-        <div className="min-w-0">
-          <nav aria-label={t("Breadcrumb")} className="font-mono text-[11px] text-muted">
-            {r ? (
-              <>
-                <Link className="hover:text-accent" to={`/projects/${r.project_id}`}>
-                  {r.project_name}
-                </Link>
-                <span aria-hidden> ▸ </span>
-                <Link className="hover:text-accent" to={`/projects/${r.project_id}?model=${r.model_id}`}>
-                  {r.model_name}
-                </Link>
-                <span aria-hidden> ▸ </span>
-                {`r${r.seq}`}
-                <span className="ml-2 text-muted/80">{r.schema_name}</span>
-              </>
-            ) : (
-              "\u00a0"
-            )}
-          </nav>
-          <div className="flex items-center gap-2">
-            <h1 className="text-base font-semibold">{title}</h1>
-            {concept && <ConceptBadge />}
-          </div>
-        </div>
-        <div className="ml-auto flex items-center gap-2">{actions}</div>
-      </div>
-      <nav className="-mb-px mt-1 flex overflow-x-auto">
-        {views.map(([path, label, Icon]) => (
-          <NavLink key={path} className={tab} to={`/revisions/${revisionId}/${path}`}>
-            <Icon aria-hidden className="size-4" />
-            {t(label)}
-          </NavLink>
-        ))}
-        {r && (
-          <NavLink className={tab} to={`/models/${r.model_id}/revisions`}>
-            <History aria-hidden className="size-4" />
-            {t("Revisions")}
-          </NavLink>
+    <div className="space-y-2">
+      <nav aria-label={t("Breadcrumb")} className="text-xs text-muted">
+        {r ? (
+          <>
+            <Link className="hover:text-fg" to={`/projects/${r.project_id}`}>
+              {r.project_name}
+            </Link>
+            {" / "}
+            <Link className="hover:text-fg" to={`/projects/${r.project_id}?model=${r.model_id}`}>
+              {r.model_name}
+            </Link>
+            {` / r${r.seq}`}
+          </>
+        ) : (
+          "\u00a0"
         )}
       </nav>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-lg font-semibold">{title}</h1>
+        {concept && <ConceptBadge />}
+        <nav className="flex text-sm">
+          <NavLink className={tab} to={`/revisions/${revisionId}/quality`}>
+            {t("Quality")}
+          </NavLink>
+          <NavLink className={tab} to={`/revisions/${revisionId}/explorer`}>
+            {t("3D model")}
+          </NavLink>
+          <NavLink className={tab} to={`/revisions/${revisionId}/quantities`}>
+            {t("Quantities")}
+          </NavLink>
+          <NavLink className={tab} to={`/revisions/${revisionId}/query`}>
+            {t("Query")}
+          </NavLink>
+          {r && (
+            <NavLink className={tab} to={`/models/${r.model_id}/revisions`}>
+              {t("Revisions")}
+            </NavLink>
+          )}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">{actions}</div>
+      </div>
     </div>
   );
 }

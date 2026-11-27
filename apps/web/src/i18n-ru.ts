@@ -679,18 +679,4 @@ export const ru: Record<string, string> = {
   "Dimensions like “12 x 8 m, walls 3 m high” are read on this server; nothing is sent anywhere.": "Размеры вроде «12 × 8 м, высота стен 3 м» распознаются на этом сервере. Данные никуда не отправляются.",
   "Could not read every part of this text on the server. Write sizes like “12 x 8 m, wall height 3 m, wall thickness 25 cm”.": "Сервер не смог распознать весь текст. Укажите размеры, например «12 × 8 м, высота стен 3 м, толщина стен 25 см».",
   "Read on this server (no model used).": "Распознано на этом сервере (без модели).",
-  // P21 workstation shell
-  "Project Browser": "Диспетчер проекта",
-  "Show project browser": "Показать диспетчер проекта",
-  "Hide project browser": "Скрыть диспетчер проекта",
-  "Command": "Команда",
-  "Type a command (help) or ask Axiom about this project": "Введите команду (help) или задайте вопрос Axiom по проекту",
-  "Open a revision first.": "Сначала откройте ревизию.",
-  "Open a model first.": "Сначала откройте модель.",
-  "Open a project first.": "Сначала откройте проект.",
-  "Syncing…": "Синхронизация…",
-  "Ready": "Готово",
-  "SI units": "Единицы СИ",
-  "Concept brief": "Параметры концепции",
-  Project: "Проект",
 };
