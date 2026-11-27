@@ -81,13 +81,10 @@ export const bytes = (n: number) => (n < 1e6 ? `${(n / 1e3).toFixed(1)} kB` : `$
 
 export function Panel({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-md border border-line bg-panel shadow-[0_1px_0_rgb(16_18_22/0.04),0_1px_3px_rgb(16_18_22/0.06)]">
+    <section className="rounded border border-line bg-panel">
       {title && (
-        <header className="flex min-h-9 items-center justify-between gap-3 border-b border-line px-3 py-1.5">
-          <h2 className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
-            <span aria-hidden className="h-3 w-0.5 rounded-full bg-accent" />
-            {title}
-          </h2>
+        <header className="flex items-center justify-between border-b border-line px-3 py-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h2>
           {actions}
         </header>
       )}
@@ -96,17 +93,11 @@ export function Panel({ title, actions, children }: { title?: string; actions?: 
   );
 }
 
-const control =
-  "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50";
-export const btn = `${control} border border-line bg-panel text-fg hover:border-accent hover:bg-accent-soft active:bg-raised`;
-export const btnPrimary = `${control} bg-accent font-medium text-accent-fg shadow-sm hover:brightness-110 active:brightness-95`;
-export const input =
-  "h-8 rounded-md border border-line bg-panel px-2.5 text-sm placeholder:text-muted hover:border-muted focus:border-accent";
-/** Data tables: raised sticky header, ruled rows, hover highlight. Add `num` to numeric cells. */
-export const table = "w-full border-collapse text-sm";
-export const thead = "sticky top-0 z-[1] bg-raised text-left font-mono text-[11px] uppercase tracking-[0.06em] text-muted";
-export const row = "border-t border-line hover:bg-raised";
-export const num = "text-right font-mono tabular-nums";
+export const btn =
+  "inline-flex h-8 items-center gap-1.5 rounded border border-line bg-raised px-3 text-sm hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer";
+export const btnPrimary =
+  "inline-flex h-8 items-center gap-1.5 rounded bg-accent px-3 text-sm font-medium text-accent-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer";
+export const input = "h-8 rounded border border-line bg-bg px-2 text-sm placeholder:text-muted";
 
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   const { t } = useT();
