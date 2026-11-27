@@ -110,13 +110,16 @@ export function Skeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
+// a copilot 403 is the server refusing model egress or a missing consent, not a role problem
+const roleDenied = (e: Error) => (e as ApiError).status === 403 && (e as ApiError).code !== "copilot_forbidden";
+
 export function ErrorState({ error, retry }: { error: Error; retry?: () => void }) {
   const { t } = useT();
   return (
     <div role="alert" className="flex items-start gap-2 text-sm">
       <CircleX size={16} className="mt-0.5 shrink-0 text-sev-critical" aria-hidden />
       <div className="space-y-2">
-        <p>{(error as ApiError).status === 403 ? t("Your role in this project does not allow this.") : error.message}</p>
+        <p>{roleDenied(error) ? t("Your role in this project does not allow this.") : error.message}</p>
         {retry && (
           <button className={btn} onClick={retry}>
             <RotateCw size={14} aria-hidden /> {t("Retry")}

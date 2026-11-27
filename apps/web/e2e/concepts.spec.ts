@@ -78,3 +78,18 @@ test("R7 slice 2: no draft box while copilot egress is off", async ({ page, requ
   await expect(page.getByRole("form", { name: "New concept model" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Draft from text" })).toHaveCount(0);
 });
+
+test("R7 slice 2: the real endpoint accepts the web request body and its refusal is shown", async ({ page, request }) => {
+  const project = (await (await request.post(`${API}/projects`, { data: { name: "Real Endpoint Pavilion" } })).json()) as { id: number };
+  // only the status is faked so the box renders; the POST reaches the real server, where egress is off
+  await page.route("**/api/v1/copilot", (r) => r.fulfill({ json: { available: true, egress_enabled: true, model: "stub" } }));
+  await page.goto(`/projects/${project.id}`);
+  const form = page.getByRole("form", { name: "New concept model" });
+  await form.getByLabel("Describe the concept").fill("a 12 by 8 m pavilion");
+  await form.getByRole("checkbox", { name: /Allow sending this text/ }).check();
+  const res = page.waitForResponse((r) => r.url().endsWith(`/projects/${project.id}/concept-brief-drafts`));
+  await form.getByRole("button", { name: "Draft from text" }).click();
+  expect((await res).status()).toBe(403); // 422 would mean the body breaks the strict schema, 404 a missing route
+  await expect(form.getByRole("alert")).toContainText("model egress disabled on this server");
+  await expect(form.getByLabel(/Length, m/)).toHaveValue("8"); // a refusal never touches the form
+});
