@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Sparkles } from "lucide-react";
-import { useState } from "react";
-import { postJson } from "../api/client";
+import { useId, useState } from "react";
+import { ApiError, postJson } from "../api/client";
 import { useCopilotStatus } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, btnPrimary, ErrorState, input } from "../ui";
@@ -17,7 +17,7 @@ const FIELDS = [
 
 type Brief = { name: string } & Record<(typeof FIELDS)[number][0], number>;
 type Field = keyof Brief;
-/** POST /projects/{id}/concept-brief-drafts (R7 slice 2): the model proposes fields only, the user still submits the form. */
+/** POST /projects/{id}/concept-brief-drafts (R7 slice 2): drafts fields for the user to review and submit. */
 type BriefDraft = {
   brief: Brief;
   source: Partial<Record<Field, "prompt" | "default">>;
@@ -41,6 +41,8 @@ export function ConceptForm({ projectId, onCreated }: { projectId: number; onCre
     Object.fromEntries([["name", ""], ...FIELDS.map(([k, , , d]) => [k, String(d)])]),
   );
   const [draft, setDraft] = useState<BriefDraft>();
+  const draftedLocally = draft?.model === "local parser";
+  const hasDraftWarnings = draft && (draft.unsupported.length > 0 || Object.keys(draft.errors).length > 0);
   const applyDraft = (d: BriefDraft) => {
     setDraft(d);
     setValues(Object.fromEntries(Object.entries(d.brief).map(([k, v]) => [k, String(v)])));
@@ -66,11 +68,16 @@ export function ConceptForm({ projectId, onCreated }: { projectId: number; onCre
   return (
     <form onSubmit={submit} className="space-y-3" aria-label={t("New concept model")}>
       <DraftFromText projectId={projectId} onDraft={applyDraft} />
-      {draft && (draft.unsupported.length > 0 || Object.keys(draft.errors).length > 0) && (
-        <ul role="status" className="list-disc pl-5 text-xs text-sev-high">
-          {draft.unsupported.map((u) => <li key={u}>{t("Not supported in a concept model: {item}", { item: u })}</li>)}
-          {Object.entries(draft.errors).map(([k, msg]) => <li key={k}>{t("{field}: {message}; default kept.", { field: k === "name" ? t("Concept name") : labels[k as keyof typeof labels], message: msg })}</li>)}
-        </ul>
+      {(draftedLocally || hasDraftWarnings) && (
+        <div role="status">
+          {draftedLocally && <p className="text-xs text-muted">{t("Read on this server (no model used).")}</p>}
+          {hasDraftWarnings && (
+            <ul className="list-disc pl-5 text-xs text-sev-high">
+              {draft.unsupported.map((u) => <li key={u}>{t("Not supported in a concept model: {item}", { item: u })}</li>)}
+              {Object.entries(draft.errors).map(([k, msg]) => <li key={k}>{t("{field}: {message}; default kept.", { field: k === "name" ? t("Concept name") : labels[k as keyof typeof labels], message: msg })}</li>)}
+            </ul>
+          )}
+        </div>
       )}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs text-muted">
@@ -103,32 +110,45 @@ export function ConceptForm({ projectId, onCreated }: { projectId: number; onCre
 
 const Mark = ({ text }: { text: string | null }) => (text ? <span className="text-[10px] uppercase tracking-wide text-accent">· {text}</span> : null);
 
-/** Shown only when the server allows model egress; consent is per request and never stored (D-55). */
 function DraftFromText({ projectId, onDraft }: { projectId: number; onDraft: (d: BriefDraft) => void }) {
   const { t } = useT();
+  const hintId = useId();
   const status = useCopilotStatus().data;
+  const showConsent = status?.available === true && status.egress_enabled === true;
   const [prompt, setPrompt] = useState("");
   const [consent, setConsent] = useState(false);
   const m = useMutation({
-    mutationFn: () => postJson<BriefDraft>(`/projects/${projectId}/concept-brief-drafts`, { prompt: prompt.trim(), consent: true }),
+    mutationFn: () => postJson<BriefDraft>(`/projects/${projectId}/concept-brief-drafts`, {
+      prompt: prompt.trim(),
+      consent: showConsent && consent,
+    }),
     onSuccess: onDraft,
   });
-  if (!status?.available) return null;
+  const needsDimensions = !showConsent && m.error instanceof ApiError &&
+    ((m.error.status === 403 && m.error.code === "copilot_forbidden") ||
+      (m.error.status === 503 && m.error.code === "copilot_unavailable"));
   return (
     <div className="space-y-2 rounded border border-line p-2">
       <label className="flex flex-col gap-1 text-xs text-muted">
         {t("Describe the concept")}
         <textarea className={`${input} min-h-12 text-fg`} maxLength={500} value={prompt} onChange={(e) => setPrompt(e.target.value)}
-          placeholder={t("e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls")} />
+          placeholder={t("e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls")} aria-describedby={hintId} />
       </label>
-      <label className="flex items-start gap-2 text-xs text-muted">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-        {t("Allow sending this text (no project data) to {model}.", { model: status.model })}
-      </label>
-      <button type="button" className={btn} disabled={!prompt.trim() || !consent || m.isPending} onClick={() => m.mutate()}>
+      <p id={hintId} className="text-xs text-muted">
+        {t("Dimensions like “12 x 8 m, walls 3 m high” are read on this server; nothing is sent anywhere.")}
+      </p>
+      {showConsent && (
+        <label className="flex items-start gap-2 text-xs text-muted">
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          {t("Allow sending this text (no project data) to {model}.", { model: status.model })}
+        </label>
+      )}
+      <button type="button" className={btn} disabled={!prompt.trim() || m.isPending} onClick={() => m.mutate()}>
         <Sparkles size={14} aria-hidden /> {t("Draft from text")}
       </button>
-      {m.isError && <ErrorState error={m.error} />}
+      {m.isError && <ErrorState error={needsDimensions
+        ? new Error(t("Could not read every part of this text on the server. Write sizes like “12 x 8 m, wall height 3 m, wall thickness 25 cm”."))
+        : m.error} />}
     </div>
   );
 }

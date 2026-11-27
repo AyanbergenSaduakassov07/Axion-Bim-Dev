@@ -676,4 +676,7 @@ export const ru: Record<string, string> = {
   "e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls": "например, одноэтажный павильон 12 на 8 м со стенами 3,5 м",
   "Allow sending this text (no project data) to {model}.": "Разрешить отправку этого текста (без данных проекта) в {model}.",
   "Draft from text": "Заполнить по тексту",
+  "Dimensions like “12 x 8 m, walls 3 m high” are read on this server; nothing is sent anywhere.": "Размеры вроде «12 × 8 м, высота стен 3 м» распознаются на этом сервере. Данные никуда не отправляются.",
+  "Could not read every part of this text on the server. Write sizes like “12 x 8 m, wall height 3 m, wall thickness 25 cm”.": "Сервер не смог распознать весь текст. Укажите размеры, например «12 × 8 м, высота стен 3 м, толщина стен 25 см».",
+  "Read on this server (no model used).": "Распознано на этом сервере (без модели).",
 };

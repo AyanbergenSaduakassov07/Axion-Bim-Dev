@@ -55,7 +55,7 @@ test("R7 slice 2: draft a concept brief from text, marks and notes shown, nothin
   const form = page.getByRole("form", { name: "New concept model" });
   const draft = form.getByRole("button", { name: "Draft from text" });
   await form.getByLabel("Describe the concept").fill("a 12 m kiosk, 200 m wide, 3.5 m walls, pitched roof");
-  await expect(draft).toBeDisabled(); // consent is per request
+  await expect(draft).toBeEnabled();
   await form.getByRole("checkbox", { name: /Allow sending this text/ }).check();
   await draft.click();
 
@@ -72,16 +72,19 @@ test("R7 slice 2: draft a concept brief from text, marks and notes shown, nothin
   await expect(page.getByRole("tab", { name: /Kiosk/ })).toHaveCount(0); // drafting never creates a model
 });
 
-test("R7 slice 2: no draft box while copilot egress is off", async ({ page, request }) => {
+test("R7 slice 2: draft box is shown without a consent checkbox while copilot egress is off", async ({ page, request }) => {
   const project = (await (await request.post(`${API}/projects`, { data: { name: "Offline Pavilion" } })).json()) as { id: number };
   await page.goto(`/projects/${project.id}`);
-  await expect(page.getByRole("form", { name: "New concept model" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Draft from text" })).toHaveCount(0);
+  const form = page.getByRole("form", { name: "New concept model" });
+  await expect(form.getByLabel("Describe the concept")).toBeVisible();
+  await expect(form.getByText(/are read on this server/)).toBeVisible();
+  await expect(form.getByRole("button", { name: "Draft from text" })).toBeDisabled();
+  await expect(form.getByRole("checkbox", { name: /Allow sending this text/ })).toHaveCount(0);
 });
 
 test("R7 slice 2: the real endpoint accepts the web request body and its refusal is shown", async ({ page, request }) => {
   const project = (await (await request.post(`${API}/projects`, { data: { name: "Real Endpoint Pavilion" } })).json()) as { id: number };
-  // only the status is faked so the box renders; the POST reaches the real server, where egress is off
+  // Offer consent in the UI while the real POST still reaches a server with egress off.
   await page.route("**/api/v1/copilot", (r) => r.fulfill({ json: { available: true, egress_enabled: true, model: "stub" } }));
   await page.goto(`/projects/${project.id}`);
   const form = page.getByRole("form", { name: "New concept model" });
@@ -106,4 +109,31 @@ test("R7 slice 2: a fully understood prompt is drafted locally by the real serve
   expect((await res).status()).toBe(200);
   await expect(form.getByLabel(/Length, m/)).toHaveValue("12");
   await expect(form.getByLabel(/Width, m/)).toHaveValue("8");
+});
+
+test("R7 slice 2: the real server drafts understood text without consent and shows the local parser note", async ({ page, request }) => {
+  const project = (await (await request.post(`${API}/projects`, { data: { name: "No Consent Pavilion" } })).json()) as { id: number };
+  await page.goto(`/projects/${project.id}`);
+  const form = page.getByRole("form", { name: "New concept model" });
+  await form.getByLabel("Describe the concept").fill("a 12 by 8 m pavilion");
+  const res = page.waitForResponse((r) => r.url().endsWith(`/projects/${project.id}/concept-brief-drafts`));
+  await form.getByRole("button", { name: "Draft from text" }).click();
+  const response = await res;
+  expect(response.status()).toBe(200);
+  expect(response.request().postDataJSON()).toEqual({ prompt: "a 12 by 8 m pavilion", consent: false });
+  await expect(form.getByLabel(/Length, m/)).toHaveValue("12");
+  await expect(form.getByLabel(/Width, m/)).toHaveValue("8");
+  await expect(form.getByRole("status")).toContainText("Read on this server (no model used).");
+});
+
+test("R7 slice 2: the local drafting alert explains how to give dimensions when the real server refuses fallback", async ({ page, request }) => {
+  const project = (await (await request.post(`${API}/projects`, { data: { name: "Unparsed Pavilion" } })).json()) as { id: number };
+  await page.goto(`/projects/${project.id}`);
+  const form = page.getByRole("form", { name: "New concept model" });
+  await form.getByLabel("Describe the concept").fill("a pavilion for about forty people");
+  await form.getByRole("button", { name: "Draft from text" }).click();
+  await expect(form.getByRole("alert")).toHaveText(
+    "Could not read every part of this text on the server. Write sizes like “12 x 8 m, wall height 3 m, wall thickness 25 cm”.",
+  );
+  await expect(form.getByLabel(/Length, m/)).toHaveValue("8");
 });
