@@ -157,7 +157,8 @@ const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const useDashboard = (projectId: number) =>
   useQuery({ queryKey: ["dashboard", projectId], queryFn: () => api<Dashboard>(`/projects/${projectId}/dashboard?tz=${encodeURIComponent(TZ)}`) });
 
-export const useModel = (modelId: number) => useQuery({ queryKey: ["model", modelId], queryFn: () => api<Model>(`/models/${modelId}`) });
+export const useModel = (modelId: number, enabled = true) =>
+  useQuery({ queryKey: ["model", modelId], queryFn: () => api<Model>(`/models/${modelId}`), enabled });
 
 export const useIdsLibrary = (projectId: number | undefined) =>
   useQuery({ queryKey: ["ids", projectId], queryFn: () => api<IdsEntry[]>(`/projects/${projectId}/ids`), enabled: projectId != null });

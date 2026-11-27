@@ -15,7 +15,8 @@ import { Account } from "./pages/Account";
 import { Invite } from "./pages/Invite";
 import { Members } from "./pages/Members";
 import { LangProvider, useT } from "./i18n";
-import { Empty, Shell } from "./ui";
+import { Shell } from "./shell/Shell";
+import { Empty } from "./ui";
 import { CopilotChat } from "./copilot/CopilotChat";
 
 function NotFound() {

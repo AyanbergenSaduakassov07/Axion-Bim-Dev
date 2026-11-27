@@ -1,8 +1,8 @@
-import { ShieldAlert, Upload } from "lucide-react";
+import { Box, ShieldAlert, Upload, Users } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { Finding, Model, Revision, RevisionSummary } from "../api/client";
 import { useAuditSummary, useFindings, useModels, useProjects, useRevision, useRevisions } from "../api/queries";
-import { btn, btnPrimary, bytes, ConceptBadge, date, fmt, Panel, Q, Severity, SEVERITIES } from "../ui";
+import { btn, btnPrimary, bytes, ConceptBadge, date, fmt, num, Panel, Q, Severity, SEVERITIES } from "../ui";
 import { ConceptForm } from "./ConceptForm";
 import { CopilotPanel } from "../copilot/CopilotPanel";
 import { NameForm } from "./Projects";
@@ -12,6 +12,7 @@ import { CoordinationPanel } from "./Coordination";
 import { decisionLabel, GatePolicyPanel, TONE } from "./Gate";
 import { IdsLibrary } from "./IdsLibrary";
 import { useT } from "../i18n";
+import { roleLabel } from "./team";
 
 export function Overview() {
   const projectId = Number(useParams().projectId);
@@ -21,57 +22,72 @@ export function Overview() {
   const modelId = Number(params.get("model")) || models.data?.[0]?.id;
   const { t } = useT();
 
+  const canWrite = project != null && project.role !== "viewer";
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <div className="flex items-center gap-3">
-        <h1 className="text-lg font-semibold">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
-        <Link className="ml-auto text-sm text-accent hover:underline" to={`/projects/${projectId}/members`}>
-          {t("Members")}
+    <div className="space-y-4">
+      <div className="-mx-4 -mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-panel px-4 py-2.5">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+            {t("Project")} · P-{String(projectId).padStart(3, "0")}
+            {project && ` · ${roleLabel(project.role, t)}`}
+          </p>
+          <h1 className="truncate text-base font-semibold">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
+        </div>
+        <Link className={`${btn} ml-auto`} to={`/projects/${projectId}/members`}>
+          <Users size={14} aria-hidden /> {t("Members")}
         </Link>
       </div>
       <Dashboard projectId={projectId} />
-      <CoordinationPanel projectId={projectId} />
-      <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
-      <Panel
-        title={t("Models")}
-        actions={
-          <NameForm
-            label={t("Model name")}
-            placeholder={t("New model name, e.g. Architecture")}
-            submit={t("Create model")}
-            path={`/projects/${projectId}/models`}
-            invalidate={["models", projectId]}
-            onCreated={(id) => setParams({ model: String(id) })}
-          />
-        }
-      >
-        <Q q={models} empty={(d) => d.length === 0 && t("No models yet. A model holds the revisions of one discipline file, e.g. Architecture or Structure.")}>
-          {(ms: Model[]) => (
-            <div role="tablist" className="flex flex-wrap gap-2">
-              {ms.map((m) => (
-                <button
-                  key={m.id}
-                  role="tab"
-                  aria-selected={m.id === modelId}
-                  className={m.id === modelId ? btnPrimary : btn}
-                  onClick={() => setParams({ model: String(m.id) })}
-                >
-                  {m.name} {m.concept && <ConceptBadge />}
-                </button>
-              ))}
-            </div>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="min-w-0 space-y-4">
+          <Panel
+            title={t("Models")}
+            actions={
+              <NameForm
+                label={t("Model name")}
+                placeholder={t("New model name, e.g. Architecture")}
+                submit={t("Create model")}
+                path={`/projects/${projectId}/models`}
+                invalidate={["models", projectId]}
+                onCreated={(id) => setParams({ model: String(id) })}
+              />
+            }
+          >
+            <Q q={models} empty={(d) => d.length === 0 && t("No models yet. A model holds the revisions of one discipline file, e.g. Architecture or Structure.")}>
+              {(ms: Model[]) => (
+                <div role="tablist" className="-mx-3 -mb-3 flex flex-wrap gap-1 border-line px-3">
+                  {ms.map((m) => (
+                    <button
+                      key={m.id}
+                      role="tab"
+                      aria-selected={m.id === modelId}
+                      className={`-mb-px flex h-9 cursor-pointer items-center gap-2 border-b-2 px-3 text-sm ${
+                        m.id === modelId ? "border-accent bg-accent-soft font-medium" : "border-transparent text-muted hover:bg-raised hover:text-fg"
+                      }`}
+                      onClick={() => setParams({ model: String(m.id) })}
+                    >
+                      <Box size={14} aria-hidden /> {m.name} {m.concept && <ConceptBadge />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Q>
+          </Panel>
+          {modelId != null && <ModelOverview modelId={modelId} />}
+          {canWrite && (
+            <Panel title={t("New concept model")}>
+              <ConceptForm projectId={projectId} onCreated={(id) => setParams({ model: String(id) })} />
+            </Panel>
           )}
-        </Q>
-      </Panel>
-      {project != null && project.role !== "viewer" && (
-        <Panel title={t("New concept model")}>
-          <ConceptForm projectId={projectId} onCreated={(id) => setParams({ model: String(id) })} />
-        </Panel>
-      )}
-      {modelId != null && <ModelOverview modelId={modelId} />}
-      <IdsLibrary projectId={projectId} />
-      <GatePolicyPanel projectId={projectId} />
-      {modelId != null && <CopilotPanel projectId={projectId} />}
+          <CoordinationPanel projectId={projectId} />
+          <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
+        </div>
+        <div className="min-w-0 space-y-4">
+          {modelId != null && <CopilotPanel projectId={projectId} />}
+          <IdsLibrary projectId={projectId} />
+          <GatePolicyPanel projectId={projectId} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -82,7 +98,7 @@ function ModelOverview({ modelId }: { modelId: number }) {
   const { t } = useT();
   return (
     <>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Link className={btnPrimary} to={`/models/${modelId}/upload`}>
           <Upload size={14} aria-hidden /> {t("Upload revision")}
         </Link>
@@ -92,7 +108,7 @@ function ModelOverview({ modelId }: { modelId: number }) {
       </div>
       <Q q={revisions} empty={(d) => d.length === 0 && t("No revisions yet. Upload an IFC file to start.")}>
         {(revs: Revision[]) => (
-          <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+          <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_340px]">
             {latest && <LatestRevision revisionId={latest.id} />}
             <Panel title={t("Revision timeline")}>
               <ol className="space-y-1">
@@ -112,9 +128,9 @@ function TimelineRow({ r }: { r: Revision }) {
   const { t } = useT();
   return (
     <li className="flex items-center gap-3 border-t border-line py-1.5 text-sm first:border-0">
-      <span className="w-8 font-semibold">r{r.seq}</span>
-      <span className="flex-1 text-muted">{date(r.created_at)}</span>
-      <span className="w-14 text-right" title={t("Model Health Index")}>
+      <span className="w-8 font-mono font-semibold">r{r.seq}</span>
+      <span className="flex-1 font-mono text-xs text-muted">{date(r.created_at)}</span>
+      <span className="w-14 text-right font-mono" title={t("Model Health Index")}>
         {fmt(r.score)}
       </span>
       {r.decision && (
@@ -159,19 +175,19 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
       </dl>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <h3 className="mb-1 text-xs font-medium text-muted">{t("Findings by severity")}</h3>
+          <h3 className="mb-1 font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{t("Findings by severity")}</h3>
           <Q q={findings} empty={(d) => d.length === 0 && (r.latest_audit_id == null ? t("Not audited.") : t("No findings."))}>
             {(fs: Finding[]) => <SeverityCounts findings={fs} />}
           </Q>
         </div>
         <div>
-          <h3 className="mb-1 text-xs font-medium text-muted">{t("Elements by class")}</h3>
+          <h3 className="mb-1 font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{t("Elements by class")}</h3>
           <table className="w-full text-sm">
             <tbody>
               {counts.map(([cls, n]) => (
                 <tr key={cls} className="border-t border-line first:border-0">
-                  <td className="py-1">{cls}</td>
-                  <td className="py-1 text-right">{n}</td>
+                  <td className="py-1 font-mono text-xs">{cls}</td>
+                  <td className={`py-1 ${num}`}>{n}</td>
                 </tr>
               ))}
             </tbody>
@@ -200,10 +216,10 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="rounded border border-line bg-raised px-3 py-2">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-xl font-semibold">{value}</dd>
-      <dd className="text-xs text-muted">{sub}</dd>
+    <div className="rounded-md border border-line bg-raised px-3 py-2">
+      <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">{label}</dt>
+      <dd className="font-mono text-2xl font-semibold tracking-tight">{value}</dd>
+      <dd className="truncate text-xs text-muted">{sub}</dd>
     </div>
   );
 }
@@ -217,7 +233,7 @@ function SeverityCounts({ findings }: { findings: Finding[] }) {
             <td className="py-1">
               <Severity value={s} />
             </td>
-            <td className="py-1 text-right">{findings.filter((f) => f.severity === s).length}</td>
+            <td className={`py-1 ${num}`}>{findings.filter((f) => f.severity === s).length}</td>
           </tr>
         ))}
       </tbody>

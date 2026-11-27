@@ -25,6 +25,8 @@
   --color-chrome-muted: #9aa1ad;
   --color-brand: #2e5bff;
   --color-brand-300: #8aa4ff;
+  --color-proof: #2bd9a0;
+  --color-pending: #ffb224;
 
   --color-sev-critical: #b42318;
   --color-sev-high: #a8500a;
@@ -72,7 +74,7 @@ body {
 
 /* chat composers show focus on their rounded border (focus-within) instead */
 [data-composer] textarea:focus-visible,
-[data-composer] input:focus-visible {
+[data-composer] input:not([type="checkbox"]):focus-visible {
   outline: none;
 }
 

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Sparkles } from "lucide-react";
+import { ArrowUp, Plus, Sparkles } from "lucide-react";
 import { useId, useState } from "react";
 import { ApiError, postJson } from "../api/client";
 import { useCopilotStatus } from "../api/queries";
 import { useT } from "../i18n";
-import { btn, btnPrimary, ErrorState, input } from "../ui";
+import { btnPrimary, ErrorState, input } from "../ui";
 import { JobStatus } from "./Upload";
 
 const FIELDS = [
@@ -79,23 +79,28 @@ export function ConceptForm({ projectId, onCreated }: { projectId: number; onCre
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-xs text-muted">
-          <span>{t("Concept name")} <Mark text={mark("name")} /></span>
-          <input className={`${input} w-48`} required maxLength={80} value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} />
-        </label>
-        {FIELDS.map(([k, min, max]) => (
-          <label key={k} className="flex flex-col gap-1 text-xs text-muted">
-            <span>{labels[k]} <Mark text={mark(k)} /></span>
-            <input className={`${input} w-24`} type="number" required min={min} max={max} step="any" value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} />
+      <fieldset className="rounded-md border border-line">
+        <legend className="ml-2 px-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">{t("Concept brief")}</legend>
+        <div className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-3">
+          <label className="flex items-center justify-between gap-3 bg-panel px-3 py-1.5 text-xs text-muted">
+            <span>{t("Concept name")} <Mark text={mark("name")} /></span>
+            <input className={`${input} w-40`} required maxLength={80} value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} />
           </label>
-        ))}
+          {FIELDS.map(([k, min, max]) => (
+            <label key={k} className="flex items-center justify-between gap-3 bg-panel px-3 py-1.5 text-xs text-muted">
+              <span>{labels[k]} <Mark text={mark(k)} /></span>
+              <input className={`${input} w-24 text-right font-mono`} type="number" required min={min} max={max} step="any" value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex justify-end">
         <button className={btnPrimary} disabled={!values.name.trim() || m.isPending}>
           <Plus size={14} aria-hidden /> {t("Generate concept model")}
         </button>
       </div>
       {/* shortcut: mirrors axiom.concept.ASSUMPTIONS by hand; serve them from the API if they start changing */}
-      <ul className="list-disc pl-5 text-xs text-muted">
+      <ul className="grid list-disc gap-x-6 pl-5 text-xs text-muted sm:grid-cols-2">
         <li>{t("One storey with a rectangular footprint.")}</li>
         <li>{t("No openings or roof.")}</li>
         <li>{t("Material not specified.")}</li>
@@ -127,25 +132,44 @@ function DraftFromText({ projectId, onDraft }: { projectId: number; onDraft: (d:
   const needsDimensions = !showConsent && m.error instanceof ApiError &&
     ((m.error.status === 403 && m.error.code === "copilot_forbidden") ||
       (m.error.status === 503 && m.error.code === "copilot_unavailable"));
+  const send = () => prompt.trim() && !m.isPending && m.mutate();
   return (
-    <div className="space-y-2 rounded border border-line p-2">
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        {t("Describe the concept")}
-        <textarea className={`${input} min-h-12 text-fg`} maxLength={500} value={prompt} onChange={(e) => setPrompt(e.target.value)}
-          placeholder={t("e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls")} aria-describedby={hintId} />
-      </label>
-      <p id={hintId} className="text-xs text-muted">
+    <div className="space-y-1.5">
+      <div data-composer className="rounded-2xl border border-line bg-panel shadow-sm transition-colors hover:border-muted focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25">
+        <label className="block">
+          <span className="sr-only">{t("Describe the concept")}</span>
+          <textarea
+            className="block max-h-48 min-h-16 w-full resize-y rounded-t-2xl bg-transparent px-4 pt-3 text-[15px] text-fg placeholder:text-muted focus:outline-none"
+            rows={2}
+            maxLength={500}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault(); // Enter drafts, Shift+Enter adds a line, as in chat apps
+                send();
+              }
+            }}
+            placeholder={t("e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls")}
+            aria-describedby={hintId}
+          />
+        </label>
+        <div className="flex items-center gap-3 px-3 pb-2.5 pt-1">
+          {showConsent && (
+            <label className="flex items-center gap-2 text-xs text-muted">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              {t("Allow sending this text (no project data) to {model}.", { model: status.model })}
+            </label>
+          )}
+          <span className="ml-auto font-mono text-[11px] text-muted">{prompt.length}/500</span>
+          <button type="button" className={`${btnPrimary} rounded-full`} disabled={!prompt.trim() || m.isPending} onClick={send}>
+            <Sparkles size={14} aria-hidden /> {t("Draft from text")} <ArrowUp size={14} aria-hidden />
+          </button>
+        </div>
+      </div>
+      <p id={hintId} className="px-1 text-xs text-muted">
         {t("Dimensions like “12 x 8 m, walls 3 m high” are read on this server; nothing is sent anywhere.")}
       </p>
-      {showConsent && (
-        <label className="flex items-start gap-2 text-xs text-muted">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          {t("Allow sending this text (no project data) to {model}.", { model: status.model })}
-        </label>
-      )}
-      <button type="button" className={btn} disabled={!prompt.trim() || m.isPending} onClick={() => m.mutate()}>
-        <Sparkles size={14} aria-hidden /> {t("Draft from text")}
-      </button>
       {m.isError && <ErrorState error={needsDimensions
         ? new Error(t("Could not read every part of this text on the server. Write sizes like “12 x 8 m, wall height 3 m, wall thickness 25 cm”."))
         : m.error} />}

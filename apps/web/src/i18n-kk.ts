@@ -652,4 +652,18 @@ export const kk: Record<string, string> = {
   "Dimensions like “12 x 8 m, walls 3 m high” are read on this server; nothing is sent anywhere.": "«12 × 8 м, қабырға биіктігі 3 м» сияқты өлшемдер осы серверде оқылады. Деректер ешқайда жіберілмейді.",
   "Could not read every part of this text on the server. Write sizes like “12 x 8 m, wall height 3 m, wall thickness 25 cm”.": "Сервер мәтінді толық оқи алмады. Өлшемдерді «12 × 8 м, қабырға биіктігі 3 м, қабырға қалыңдығы 25 см» түрінде жазыңыз.",
   "Read on this server (no model used).": "Осы серверде оқылды (модель қолданылмады).",
+  // P21 workstation shell
+  "Project Browser": "Жоба шолғышы",
+  "Show project browser": "Жоба шолғышын көрсету",
+  "Hide project browser": "Жоба шолғышын жасыру",
+  "Command": "Команда",
+  "Type a command (help) or ask Axiom about this project": "Команда енгізіңіз (help) немесе Axiom-нан жоба туралы сұраңыз",
+  "Open a revision first.": "Алдымен ревизияны ашыңыз.",
+  "Open a model first.": "Алдымен модельді ашыңыз.",
+  "Open a project first.": "Алдымен жобаны ашыңыз.",
+  "Syncing…": "Синхрондау…",
+  "Ready": "Дайын",
+  "SI units": "SI бірліктері",
+  "Concept brief": "Тұжырымдама параметрлері",
+  Project: "Жоба",
 };
