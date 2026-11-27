@@ -649,4 +649,7 @@ export const kk: Record<string, string> = {
   "e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls": "мысалы, қабырғасы 3,5 м, 12-ге 8 м бір қабатты павильон",
   "Allow sending this text (no project data) to {model}.": "Осы мәтінді (жоба деректерінсіз) {model} моделіне жіберуге рұқсат беру.",
   "Draft from text": "Мәтін бойынша толтыру",
+  "Dimensions like “12 x 8 m, walls 3 m high” are read on this server; nothing is sent anywhere.": "«12 × 8 м, қабырға биіктігі 3 м» сияқты өлшемдер осы серверде оқылады. Деректер ешқайда жіберілмейді.",
+  "Could not read every part of this text on the server. Write sizes like “12 x 8 m, wall height 3 m, wall thickness 25 cm”.": "Сервер мәтінді толық оқи алмады. Өлшемдерді «12 × 8 м, қабырға биіктігі 3 м, қабырға қалыңдығы 25 см» түрінде жазыңыз.",
+  "Read on this server (no model used).": "Осы серверде оқылды (модель қолданылмады).",
 };
