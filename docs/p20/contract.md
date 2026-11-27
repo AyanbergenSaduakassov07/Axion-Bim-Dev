@@ -263,5 +263,5 @@ private `origin` only.
 4. C4 follow-ups (2026-11-25 review):
    - section box readouts show recentred scene coordinates, not IFC coordinates (`SectionControls.tsx`); relabelled "Recentred scene coordinates" in 4b1ddfb;
    - the clash 3D dialog opens without showing the coordination georef verdict; decision 2 covers only the
-     latest-revision scene. Lead proposal: show `fail`/`warning` as a non-blocking note in the clash dialog.
+     latest-revision scene. Done 2026-11-27 (owner delegated): the clash dialog shows `fail`/`warning` as a non-blocking note.
 4. Next contract rows: C3 beam inputs from IFC, C5 georef offsets (Codex); C4 viewer after.

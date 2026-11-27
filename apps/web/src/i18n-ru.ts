@@ -321,6 +321,7 @@ export const ru: Record<string, string> = {
   "Project in 3D": "Проект в 3D",
   "Close 3D viewer": "Закрыть 3D-просмотр",
   "Project 3D is unavailable because the models have incompatible map conversions.": "Просмотр проекта в 3D недоступен из-за несовместимых картографических преобразований моделей.",
+  "Georeferencing failed on the latest revisions: the models may be misplaced relative to each other here.": "Геопривязка последних ревизий не прошла проверку: модели здесь могут быть смещены относительно друг друга.",
   "Georeferencing warning: site references differ or are missing.": "Предупреждение о геопривязке: координаты площадок различаются или отсутствуют.",
   "{side} has no renderable geometry.": "{side}: нет геометрии для отображения.",
   "Section box": "Секущая рамка",

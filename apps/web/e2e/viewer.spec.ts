@@ -83,6 +83,7 @@ test("focuses both elements on the clash result revisions", async ({ page }) => 
   const buttons = page.getByRole("button", { name: "View clash in 3D" });
   await buttons.first().click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Georeferencing failed on the latest revisions/)).toBeVisible();
   await dialog.getByRole("button", { name: "Fit model" }).waitFor({ timeout: 0 }); // geometry load is slow while corpus specs run in parallel
   expect(await revisions(page)).toEqual([11, 12]);
   expect([...api.opened].sort()).toEqual([11, 12]);

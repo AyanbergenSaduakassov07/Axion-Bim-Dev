@@ -9,15 +9,16 @@ import { Viewport, type FocusResult } from "../../viewer/Viewport";
 
 type Delivery = { revisionId: number; name: string };
 type ClashSide = Delivery & ElementRef;
-export type SceneRequest = { revisions: Delivery[]; sides?: ClashSide[]; warning?: boolean };
+/** `georef` is the coordination verdict for the latest revisions; shown as a note, never blocking (P20 deferred 4). */
+export type SceneRequest = { revisions: Delivery[]; sides?: ClashSide[]; georef?: "warning" | "fail" };
 
-export function clashScene(result: ClashResult): SceneRequest {
+export function clashScene(result: ClashResult, georef?: SceneRequest["georef"]): SceneRequest {
   const sides = [
     { revisionId: result.a_revision_id, globalId: result.a_global_id, name: result.a_model },
     { revisionId: result.b_revision_id, globalId: result.b_global_id, name: result.b_model },
   ];
   const revisions = [...new Map(sides.map((side) => [side.revisionId, side])).values()];
-  return { revisions, sides };
+  return { revisions, sides, georef };
 }
 
 const combine = (queries: UseQueryResult<RevisionSummary>[]) => ({
@@ -59,7 +60,13 @@ export function ClashViewer({ scene, close }: { scene: SceneRequest; close: () =
         <h2 id={title} className="font-semibold">{scene.sides ? t("Clash in 3D") : t("Project in 3D")}</h2>
         <button type="button" className={btn} onClick={close} autoFocus>{t("Close 3D viewer")}</button>
       </header>
-      {scene.warning && <p role="status" className="mb-2 text-xs text-sev-high">{t("Georeferencing warning: site references differ or are missing.")}</p>}
+      {scene.georef && (
+        <p role="status" className="mb-2 text-xs text-sev-high">
+          {scene.georef === "fail"
+            ? t("Georeferencing failed on the latest revisions: the models may be misplaced relative to each other here.")
+            : t("Georeferencing warning: site references differ or are missing.")}
+        </p>
+      )}
       {scene.sides ? (
         <ClashLegend sides={scene.sides} focused={focused} />
       ) : (

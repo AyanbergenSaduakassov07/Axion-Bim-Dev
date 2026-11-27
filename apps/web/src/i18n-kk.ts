@@ -295,6 +295,7 @@ export const kk: Record<string, string> = {
   "Project in 3D": "3D жоба көрінісі",
   "Close 3D viewer": "3D көрінісін жабу",
   "Project 3D is unavailable because the models have incompatible map conversions.": "Модельдердің картографиялық түрлендірулері үйлеспейтіндіктен, жобаның 3D көрінісі қолжетімсіз.",
+  "Georeferencing failed on the latest revisions: the models may be misplaced relative to each other here.": "Соңғы ревизиялардың геобайланыстыруы тексеруден өтпеді: мұнда модельдер бір-біріне қатысты ығысқан болуы мүмкін.",
   "Georeferencing warning: site references differ or are missing.": "Геобайланыстыру ескертуі: алаңдардың координаттары әртүрлі немесе көрсетілмеген.",
   "{side} has no renderable geometry.": "{side}: көрсетуге болатын геометрия жоқ.",
   "Section box": "Қию қорабы",

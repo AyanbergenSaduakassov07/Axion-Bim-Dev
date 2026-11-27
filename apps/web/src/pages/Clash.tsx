@@ -96,10 +96,11 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const georeferencing = coordination?.checks.find((check) => check.check === "georeferencing")?.status;
   const [scene, setScene] = useState<SceneRequest>();
   const closeScene = () => setScene(undefined);
-  const openClash = (result: ClashResult) => setScene(clashScene(result));
+  const georef = georeferencing === "fail" || georeferencing === "warning" ? georeferencing : undefined;
+  const openClash = (result: ClashResult) => setScene(clashScene(result, georef));
   const openProject = () => setScene({
     revisions: deliveries,
-    warning: georeferencing === "warning",
+    georef, // "fail" never reaches here: the button is disabled
   });
   const [pairsOff, setPairsOff] = useState<Set<string>>(new Set());
   const [rules, setRules] = useState<ClashIgnoreRule[]>(DEFAULT_IGNORE_RULES);
