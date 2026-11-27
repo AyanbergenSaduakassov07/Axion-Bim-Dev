@@ -1,18 +1,23 @@
 @import "tailwindcss";
 
-/* Semantic tokens. One light theme: white workspace, whatever the OS setting. */
+/* Semantic tokens. One light theme on warm paper; ink nav and orange accent follow the Axiom Labs landing. */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --color-bg: #ffffff;
+  --color-bg: #f7f6f2;
   --color-panel: #ffffff;
-  --color-raised: #f3f4f6;
-  --color-line: #d3d8de;
-  --color-fg: #1a1e23;
-  --color-muted: #555d67;
-  --color-accent: #1d6aad;
+  --color-raised: #efede7;
+  --color-line: #d9d6cd;
+  --color-fg: #0f1110;
+  --color-muted: #55574f;
+  /* landing orange #ff5b1f is under 3:1 on paper, so text and borders use this deeper tone */
+  --color-accent: #c8400e;
   --color-accent-fg: #ffffff;
+  --color-hv: #ff5b1f;
+  --color-ink: #0f1110;
+  --color-ink-fg: #eceae4;
+  --color-ink-muted: #8a8c86;
 
   --color-sev-critical: #b42318;
   --color-sev-high: #a8500a;

@@ -36,7 +36,7 @@ export function IdsLibrary({ projectId }: { projectId: number }) {
         {(rows: IdsEntry[]) => (
           <ul className="divide-y divide-line text-sm">
             {rows.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 py-1.5">
+              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1.5">
                 <FileCheck2 size={14} aria-hidden className="shrink-0 text-muted" />
                 <span className="min-w-0 flex-1 truncate font-medium" title={r.ids_hash}>{r.name}</span>
                 <span className="shrink-0 text-xs text-muted">{date(r.created_at)}</span>

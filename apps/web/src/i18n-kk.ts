@@ -1,6 +1,8 @@
 // Kazakh UI strings, keyed by the English text. Missing entries fall back to Russian, then English.
 // Terms: finding = ескертпе, issue = мәселе, revision = ревизия, Model Health Index = модель сапасының индексі.
 export const kk: Record<string, string> = {
+  "Portfolio": "Портфель",
+  "Every model audited, every clash traced, every revision on record.": "Әр модель тексерілген, әр коллизия бақыланған, әр ревизия сақталған.",
   Query: "Сұрау",
   "Vocabulary pack": "Сөздік пакеті",
   "No vocabulary packs are available.": "Қолжетімді сөздік пакеттері жоқ.",

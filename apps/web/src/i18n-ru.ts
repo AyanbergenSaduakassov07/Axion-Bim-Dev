@@ -1,5 +1,7 @@
 /** Russian UI strings, keyed by the English text. i18n.test.ts fails when a t("...") key is missing here. */
 export const ru: Record<string, string> = {
+  "Portfolio": "Портфель",
+  "Every model audited, every clash traced, every revision on record.": "Каждая модель проверена, каждая коллизия отслежена, каждая ревизия сохранена.",
   Query: "Запрос",
   "Vocabulary pack": "Пакет словаря",
   "No vocabulary packs are available.": "Нет доступных пакетов словаря.",

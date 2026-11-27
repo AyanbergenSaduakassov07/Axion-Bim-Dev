@@ -63,7 +63,7 @@ function Kpi({ icon, label, value, sub, alert }: { icon: ReactNode; label: strin
         {icon}
         {label}
       </dt>
-      <dd className="text-2xl font-semibold tabular-nums">{fmt(value, 0)}</dd>
+      <dd className="text-2xl font-light tracking-tight tabular-nums">{fmt(value, 0)}</dd>
       <dd className="text-xs text-muted">{sub}</dd>
     </div>
   );

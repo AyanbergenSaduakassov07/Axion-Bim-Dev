@@ -111,6 +111,7 @@ function Results({ run, filter, canWrite, onOpenClash }: {
   }
   return (
     <div className="space-y-2">
+      <div className="overflow-x-auto">
       <table className="w-full text-left" data-testid="clash-results">
         <thead className="text-xs text-muted">
           <tr>
@@ -126,6 +127,7 @@ function Results({ run, filter, canWrite, onOpenClash }: {
           ))}
         </tbody>
       </table>
+      </div>
       <Pager offset={offset} total={q.data.total} setOffset={setOffset} />
     </div>
   );

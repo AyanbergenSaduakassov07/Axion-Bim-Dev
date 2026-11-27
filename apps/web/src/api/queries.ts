@@ -154,8 +154,11 @@ export function useUpdateIssues(modelId: number) {
 /** "Overdue" is judged against the viewer's calendar day, not the server's. */
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-export const useDashboard = (projectId: number) =>
-  useQuery({ queryKey: ["dashboard", projectId], queryFn: () => api<Dashboard>(`/projects/${projectId}/dashboard?tz=${encodeURIComponent(TZ)}`) });
+export const dashboardQuery = (projectId: number) => ({
+  queryKey: ["dashboard", projectId],
+  queryFn: () => api<Dashboard>(`/projects/${projectId}/dashboard?tz=${encodeURIComponent(TZ)}`),
+});
+export const useDashboard = (projectId: number) => useQuery(dashboardQuery(projectId));
 
 export const useModel = (modelId: number) => useQuery({ queryKey: ["model", modelId], queryFn: () => api<Model>(`/models/${modelId}`) });
 

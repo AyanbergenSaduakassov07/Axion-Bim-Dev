@@ -22,16 +22,22 @@ export function Overview() {
   const { t } = useT();
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <div className="flex items-center gap-3">
-        <h1 className="text-lg font-semibold">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
-        <Link className="ml-auto text-sm text-accent hover:underline" to={`/projects/${projectId}/members`}>
+    <div className="mx-auto max-w-6xl space-y-5 py-2">
+      <header className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-line pb-5">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">
+            <Link to="/" className="hover:text-fg">
+              {t("Projects")}
+            </Link>{" "}
+            / P-{String(projectId).padStart(3, "0")}
+          </p>
+          <h1 className="mt-1.5 text-3xl font-light tracking-tight">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
+        </div>
+        <Link className={`${btn} ml-auto`} to={`/projects/${projectId}/members`}>
           {t("Members")}
         </Link>
-      </div>
+      </header>
       <Dashboard projectId={projectId} />
-      <CoordinationPanel projectId={projectId} />
-      <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
       <Panel
         title={t("Models")}
         actions={
@@ -63,14 +69,16 @@ export function Overview() {
           )}
         </Q>
       </Panel>
+      {modelId != null && <ModelOverview modelId={modelId} />}
+      <CoordinationPanel projectId={projectId} />
+      <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
+      <IdsLibrary projectId={projectId} />
+      <GatePolicyPanel projectId={projectId} />
       {project != null && project.role !== "viewer" && (
         <Panel title={t("New concept model")}>
           <ConceptForm projectId={projectId} onCreated={(id) => setParams({ model: String(id) })} />
         </Panel>
       )}
-      {modelId != null && <ModelOverview modelId={modelId} />}
-      <IdsLibrary projectId={projectId} />
-      <GatePolicyPanel projectId={projectId} />
       {modelId != null && <CopilotPanel projectId={projectId} />}
     </div>
   );
@@ -200,9 +208,9 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="rounded border border-line bg-raised px-3 py-2">
+    <div className="rounded border border-line bg-raised px-3 py-2.5">
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-xl font-semibold">{value}</dd>
+      <dd className="text-2xl font-light tracking-tight tabular-nums">{value}</dd>
       <dd className="text-xs text-muted">{sub}</dd>
     </div>
   );

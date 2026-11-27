@@ -81,14 +81,14 @@ export const bytes = (n: number) => (n < 1e6 ? `${(n / 1e3).toFixed(1)} kB` : `$
 
 export function Panel({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded border border-line bg-panel">
+    <section className="rounded-md border border-line bg-panel shadow-[0_1px_2px_rgba(15,17,16,0.04)]">
       {title && (
-        <header className="flex items-center justify-between border-b border-line px-3 py-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h2>
+        <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
+          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-muted">{title}</h2>
           {actions}
         </header>
       )}
-      <div className="p-3">{children}</div>
+      <div className="p-4">{children}</div>
     </section>
   );
 }
@@ -170,21 +170,25 @@ export function Shell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
         {t("Skip to content")}
       </a>
-      <header className="flex h-10 items-center gap-4 border-b border-line bg-panel px-4">
-        <Link to="/" className="text-sm font-semibold tracking-wide">
-          AXIOM <span className="text-muted">BIM</span>
+      <header className="flex h-11 items-center gap-5 bg-ink px-4 text-ink-fg">
+        <Link to="/" className="flex items-center gap-2 text-[15px] font-medium tracking-tight" aria-label="Axiom Labs">
+          <svg viewBox="0 0 64 64" className="size-5" aria-hidden="true">
+            <path d="M26 8 L38 2 L60 54 L48 60 Z" fill="var(--color-hv)" />
+            <path d="M4 60 L26 8 L48 60 Z M17 60 L26 39 L35 60 Z" fill="currentColor" fillRule="evenodd" />
+          </svg>
+          axiom <span className="text-[13px] font-normal text-ink-muted">Labs</span>
         </Link>
-        <nav className="text-sm text-muted">
-          <Link to="/" className="hover:text-fg">
+        <nav className="text-sm text-ink-muted">
+          <Link to="/" className="hover:text-ink-fg">
             {t("Projects")}
           </Link>
         </nav>
         {token && (
-          <div className="ml-auto flex items-center gap-3 text-xs text-muted">
-            <Link to="/account" className="hover:text-fg">
+          <div className="ml-auto flex items-center gap-3 text-xs text-ink-muted">
+            <Link to="/account" className="hover:text-ink-fg">
               {t("Account")}
             </Link>
-            <button className="cursor-pointer hover:text-fg" onClick={signOut}>
+            <button className="cursor-pointer hover:text-ink-fg" onClick={signOut}>
               {t("Sign out")}
             </button>
           </div>
@@ -195,7 +199,7 @@ export function Shell() {
               key={l}
               aria-pressed={lang === l}
               onClick={() => setLang(l)}
-              className={`cursor-pointer px-2 py-1 uppercase ${lang === l ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}
+              className={`cursor-pointer px-2 py-1 uppercase ${lang === l ? "font-semibold text-ink-fg" : "text-ink-muted hover:text-ink-fg"}`}
             >
               {l}
             </button>

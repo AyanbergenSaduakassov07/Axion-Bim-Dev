@@ -1,11 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { postJson, type Project } from "../api/client";
-import { useProjects } from "../api/queries";
+import { postJson, type Dashboard, type Project } from "../api/client";
+import { dashboardQuery, useProjects } from "../api/queries";
 import { useT } from "../i18n";
-import { btnPrimary, date, ErrorState, input, Panel, Q } from "../ui";
+import { btnPrimary, date, ErrorState, fmt, input, Q } from "../ui";
 
 /** Create-by-name form shared by projects and models. */
 export function NameForm({
@@ -59,40 +59,99 @@ export function NameForm({
   );
 }
 
+type Card = { project: Project; d?: Dashboard };
+
+/** Latest audited MHI per model, averaged across the project. */
+function health(d: Dashboard): number | undefined {
+  const last = d.models.map((m) => m.trend.filter((p) => p.score != null).at(-1)?.score).filter((v): v is number => v != null);
+  return last.length ? last.reduce((a, b) => a + b, 0) / last.length : undefined;
+}
+const active = (d: Dashboard) => d.issues.states.open + d.issues.states.in_progress + d.issues.states.disputed;
+
 export function Projects() {
   const q = useProjects();
   const navigate = useNavigate();
   const { t } = useT();
+  const dashboards = useQueries({ queries: (q.data ?? []).map((p) => dashboardQuery(p.id)) });
+  const cards: Card[] = (q.data ?? []).map((project, i) => ({ project, d: dashboards[i]?.data }));
+  const loaded = cards.flatMap((c) => (c.d ? [c.d] : []));
+  // totals only once every dashboard is in, so a partial sum never reads as the real figure
+  const sum = (f: (d: Dashboard) => number) => (loaded.length === cards.length ? loaded.reduce((a, d) => a + f(d), 0) : undefined);
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="text-lg font-semibold">{t("Projects")}</h1>
-      <NameForm label={t("Project name")} placeholder={t("New project name")} submit={t("Create project")} path="/projects" invalidate={["projects"]} onCreated={(id) => navigate(`/projects/${id}`)} />
-      <Panel title={t("All projects")}>
-        <Q q={q} empty={(d) => d.length === 0 && t("No projects yet. Create one above.")}>
-          {(projects: Project[]) => (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted">
-                <tr>
-                  <th className="py-1 font-medium">{t("Name")}</th>
-                  <th className="py-1 font-medium">{t("Created")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {projects.map((p) => (
-                  <tr key={p.id} className="border-t border-line">
-                    <td className="py-1.5">
-                      <Link className="text-accent hover:underline" to={`/projects/${p.id}`}>
-                        {p.name}
-                      </Link>
-                    </td>
-                    <td className="py-1.5 text-muted">{date(p.created_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Q>
-      </Panel>
+    <div className="mx-auto max-w-6xl space-y-6 py-2">
+      <header className="flex flex-wrap items-end gap-x-8 gap-y-3 border-b border-line pb-6">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">Axiom Labs · {t("Portfolio")}</p>
+          <h1 className="mt-1.5 text-3xl font-light tracking-tight">{t("Projects")}</h1>
+          <p className="mt-1 max-w-xl text-sm text-muted">{t("Every model audited, every clash traced, every revision on record.")}</p>
+        </div>
+        <div className="ml-auto">
+          <NameForm label={t("Project name")} placeholder={t("New project name")} submit={t("Create project")} path="/projects" invalidate={["projects"]} onCreated={(id) => navigate(`/projects/${id}`)} />
+        </div>
+      </header>
+      {cards.length > 0 && (
+        <dl className="grid grid-cols-2 overflow-hidden rounded-md border border-line bg-panel md:grid-cols-4">
+          <Figure label={t("Projects")} value={fmt(cards.length, 0)} />
+          <Figure label={t("Models")} value={fmt(sum((d) => d.models.length), 0)} />
+          <Figure label={t("Active issues")} value={fmt(sum(active), 0)} />
+          <Figure label={t("Overdue")} value={fmt(sum((d) => d.issues.overdue), 0)} alert={(sum((d) => d.issues.overdue) ?? 0) > 0} />
+        </dl>
+      )}
+      <Q q={q} empty={(d) => d.length === 0 && t("No projects yet. Create one above.")}>
+        {() => (
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("All projects")}>
+            {cards.map((c) => (
+              <ProjectCard key={c.project.id} c={c} />
+            ))}
+          </ul>
+        )}
+      </Q>
+    </div>
+  );
+}
+
+function Figure({ label, value, alert }: { label: string; value: string; alert?: boolean }) {
+  return (
+    <div className="border-line px-4 py-3 not-last:border-r max-md:nth-2:border-r-0 max-md:nth-[-n+2]:border-b">
+      <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">{label}</dt>
+      <dd className={`mt-1 text-3xl font-light tracking-tight tabular-nums ${alert ? "text-sev-critical" : ""}`}>{value}</dd>
+    </div>
+  );
+}
+
+function ProjectCard({ c: { project: p, d } }: { c: Card }) {
+  const { t } = useT();
+  const mhi = d && health(d);
+  return (
+    <li className="group relative flex flex-col rounded-md border border-line bg-panel transition-colors hover:border-accent">
+      <div className="h-1 rounded-t-md bg-ink transition-colors group-hover:bg-hv" aria-hidden />
+      <div className="flex flex-1 flex-col gap-4 p-4">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+            P-{String(p.id).padStart(3, "0")} · {date(p.created_at)}
+          </p>
+          <h2 className="mt-1 text-lg leading-snug font-medium">
+            <Link className="after:absolute after:inset-0 after:rounded-md focus-visible:outline-none! focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent" to={`/projects/${p.id}`}>
+              {p.name}
+            </Link>
+          </h2>
+        </div>
+        <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-line pt-3 text-sm">
+          <Mini label={t("Models")} value={d ? fmt(d.models.length, 0) : "—"} />
+          <Mini label={t("Health index")} value={fmt(mhi)} />
+          <Mini label={t("Active issues")} value={d ? fmt(active(d), 0) : "—"} alert={!!d && d.issues.overdue > 0} />
+        </dl>
+      </div>
+      <ArrowUpRight size={16} aria-hidden className="absolute top-4 right-4 text-muted transition-colors group-hover:text-accent" />
+    </li>
+  );
+}
+
+function Mini({ label, value, alert }: { label: string; value: string; alert?: boolean }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={`text-xl font-light tabular-nums ${alert ? "text-sev-critical" : ""}`}>{value}</dd>
     </div>
   );
 }
