@@ -326,6 +326,7 @@
       "require_ids": true
     },
     "reasons": [],
+    "report_only_keys": [],
     "schema_blocks": true,
     "stage": null
   },
