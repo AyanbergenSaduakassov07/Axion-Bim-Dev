@@ -72,6 +72,17 @@ body {
   outline-offset: 1px;
 }
 
+/* cobalt is under 3:1 on the dark chrome; use the light brand tint there */
+.bg-chrome :focus-visible,
+.bg-chrome-2 :focus-visible {
+  outline-color: var(--color-brand-300);
+}
+
+/* full-width tree rows sit in a scroller that clips an outset ring */
+[role="treeitem"]:focus-visible {
+  outline-offset: -2px;
+}
+
 /* chat composers show focus on their rounded border (focus-within) instead */
 [data-composer] textarea:focus-visible,
 [data-composer] input:not([type="checkbox"]):focus-visible {

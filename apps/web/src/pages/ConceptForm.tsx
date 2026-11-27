@@ -145,7 +145,7 @@ function DraftFromText({ projectId, onDraft }: { projectId: number; onDraft: (d:
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                 e.preventDefault(); // Enter drafts, Shift+Enter adds a line, as in chat apps
                 send();
               }

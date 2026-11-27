@@ -1,7 +1,7 @@
 import { ChevronRight, CornerDownLeft } from "lucide-react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useT } from "../i18n";
 import { COMMAND_HELP, resolveCommand } from "./commands";
 import type { Workspace } from "./workspace";
@@ -10,10 +10,12 @@ import type { Workspace } from "./workspace";
 export function CommandLine({ ws }: { ws: Workspace }) {
   const { t } = useT();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [text, setText] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [cursor, setCursor] = useState(-1);
-  const [message, setMessage] = useState<string | null>(null);
+  // a message belongs to the page it was given on, so navigating clears it
+  const [message, setMessage] = useState<{ text: string; path: string } | null>(null);
   const [help, setHelp] = useState(false);
 
   const submit = (e: FormEvent) => {
@@ -23,7 +25,7 @@ export function CommandLine({ ws }: { ws: Workspace }) {
     setHistory((h) => [text.trim(), ...h.filter((x) => x !== text.trim())].slice(0, 30));
     setCursor(-1);
     setHelp("help" in result);
-    setMessage("say" in result ? t(result.say) : null);
+    setMessage("say" in result ? { text: t(result.say), path: pathname } : null);
     if ("go" in result) {
       setText("");
       navigate(result.go);
@@ -64,10 +66,10 @@ export function CommandLine({ ws }: { ws: Workspace }) {
           autoComplete="off"
           spellCheck={false}
           placeholder={t("Type a command (help) or ask Axiom about this project")}
-          className="h-7 min-w-0 flex-1 bg-transparent font-mono text-[13px] text-chrome-fg placeholder:text-chrome-muted/70 focus:outline-none"
+          className="h-7 min-w-0 flex-1 bg-transparent font-mono text-[13px] text-chrome-fg placeholder:text-chrome-muted/70 focus-visible:outline-offset-4"
         />
-        <span role="status" className="shrink-0 font-mono text-xs text-sev-medium empty:hidden">
-          {message}
+        <span role="status" className="shrink-0 font-mono text-xs text-pending empty:hidden">
+          {message?.path === pathname ? message.text : null}
         </span>
         <kbd aria-hidden className="hidden items-center gap-1 rounded border border-chrome-line px-1.5 py-0.5 font-mono text-[10px] text-chrome-muted xl:flex">
           <CornerDownLeft className="size-3" /> Enter
