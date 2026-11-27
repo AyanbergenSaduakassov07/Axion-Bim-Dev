@@ -256,9 +256,10 @@ private `origin` only.
 2. Owner questions Q1–Q3 in [c2-corpus.md](c2-corpus.md).
 3. Follow-ups (small, Codex-able):
    - conformance `_assertion` names base64 GlobalId violations `schema:On instance:` (fix changes those keys once);
-   - Quality page MHI badge wording counts report-only criticals;
-   - clash `groups()` loads every row per call (SQL aggregation if slow);
-   - `services/clash.run` resolves pairs outside the job try.
+   - Quality page MHI badge wording counts report-only criticals — done 96c748a (badge adds the gate's report-only
+     note; still open: subtract report-only criticals from the count itself);
+   - clash `groups()` loads every row per call — done 96c748a (SQL GROUP BY, paginated in SQL);
+   - `services/clash.run` resolves pairs outside the job try — done 96c748a (failure stored as `error` run).
 4. C4 follow-ups (2026-11-25 review):
    - section box readouts show recentred scene coordinates, not IFC coordinates (`SectionControls.tsx`); relabelled "Recentred scene coordinates" in 4b1ddfb;
    - the clash 3D dialog opens without showing the coordination georef verdict; decision 2 covers only the
