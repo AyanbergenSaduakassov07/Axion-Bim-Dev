@@ -65,7 +65,7 @@ export function Shell() {
                 key={l}
                 aria-pressed={lang === l}
                 onClick={() => setLang(l)}
-                className={`cursor-pointer rounded px-2 py-1 font-mono uppercase ${
+                className={`cursor-pointer rounded px-2 py-0.5 font-mono uppercase ${
                   lang === l ? "bg-chrome-line text-chrome-fg" : "text-chrome-muted hover:text-chrome-fg"
                 }`}
               >

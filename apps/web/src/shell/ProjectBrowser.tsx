@@ -23,13 +23,13 @@ function moveFocus(e: KeyboardEvent<HTMLElement>) {
   e.preventDefault();
 }
 
-function Item(p: { to: string; depth: number; icon?: ReactNode; open?: boolean; current?: boolean; tabbable?: boolean; children: ReactNode }) {
+function Item(p: { to: string; depth: number; icon?: ReactNode; open?: boolean; current?: boolean; children: ReactNode }) {
   return (
     <Link
       role="treeitem"
       aria-expanded={p.open}
       aria-current={p.current ? "page" : undefined}
-      tabIndex={p.current || p.tabbable ? 0 : -1}
+      tabIndex={p.current ? 0 : -1}
       to={p.to}
       style={{ paddingLeft: 8 + p.depth * 14 }}
       className={`flex h-7 items-center gap-1.5 truncate pr-2 text-[13px] ${
@@ -131,13 +131,7 @@ export function ProjectBrowser({ ws }: { ws: Workspace }) {
         </button>
       </div>
       <div role="tree" aria-label={t("Project Browser")} className="py-1" onKeyDown={moveFocus}>
-        <Item
-          to="/"
-          depth={0}
-          open
-          current={ws.projectId == null}
-          tabbable={!projects.some((p) => p.id === ws.projectId)}
-          icon={<Layers className="size-3.5 shrink-0" />}>
+        <Item to="/" depth={0} open current={ws.projectId == null} icon={<Layers className="size-3.5 shrink-0" />}>
           {t("Projects")}
         </Item>
         <div role="group">
