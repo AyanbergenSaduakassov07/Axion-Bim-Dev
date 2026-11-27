@@ -20,7 +20,7 @@ def _model() -> ifcopenshell.file:
 
 def test_ifc4_structure_and_concept_label() -> None:
     model = _model()
-    assert GENERATOR_VERSION == "concept-v1"
+    assert GENERATOR_VERSION == "concept-v2"
     assert model.schema == "IFC4"
     [project] = model.by_type("IfcProject")
     [site] = model.by_type("IfcSite")
@@ -93,6 +93,60 @@ def test_envelope_geometry_known_answers() -> None:
         16.32, rel=0, abs=1e-6
     )
     assert volumes["Slab"] == pytest.approx(7.20, rel=0, abs=1e-6)
+
+
+def test_base_quantities_match_the_envelope() -> None:
+    brief = ConceptBriefV1("Quantity envelope", 12.0, 8.0, 3.5, 0.3, 0.2)
+    model = ifcopenshell.file.from_string(generate_ifc(brief).decode("utf-8"))
+    wall_runs = {"Wall S": 12.0, "Wall N": 12.0, "Wall W": 7.4, "Wall E": 7.4}
+    wall_volumes = []
+    for wall in model.by_type("IfcWall"):
+        run = wall_runs[wall.Name]
+        area = run * 3.5
+        volume = area * 0.3
+        values = _quantities(wall, "Qto_WallBaseQuantities")
+        assert values == pytest.approx(
+            {
+                "Length": run,
+                "Height": 3.5,
+                "Width": 0.3,
+                "GrossSideArea": area,
+                "NetSideArea": area,
+                "GrossVolume": volume,
+                "NetVolume": volume,
+            },
+            rel=0,
+            abs=1e-9,
+        )
+        wall_volumes.append(values["GrossVolume"])
+    assert sum(wall_volumes) == pytest.approx((12 * 8 - 11.4 * 7.4) * 3.5, rel=0, abs=1e-9)
+
+    [slab] = model.by_type("IfcSlab")
+    assert _quantities(slab, "Qto_SlabBaseQuantities") == pytest.approx(
+        {
+            "Length": 12.0,
+            "Width": 0.2,
+            "Depth": 8.0,
+            "GrossArea": 96.0,
+            "NetArea": 96.0,
+            "GrossVolume": 19.2,
+            "NetVolume": 19.2,
+            "Perimeter": 40.0,
+        },
+        rel=0,
+        abs=1e-9,
+    )
+
+
+def _quantities(element: ifcopenshell.entity_instance, name: str) -> dict[str, float]:
+    [qto] = [
+        rel.RelatingPropertyDefinition
+        for rel in element.IsDefinedBy
+        if rel.is_a("IfcRelDefinesByProperties") and rel.RelatingPropertyDefinition.is_a("IfcElementQuantity")
+    ]
+    assert qto.Name == name
+    assert qto.MethodOfMeasurement == "BaseQuantities"
+    return {quantity.Name: quantity[3] for quantity in qto.Quantities}
 
 
 def test_step_round_trip_passes_express_validation(tmp_path: Path) -> None:
