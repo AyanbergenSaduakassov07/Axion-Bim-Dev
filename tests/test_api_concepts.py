@@ -48,8 +48,24 @@ def test_concept_model_runs_the_pipeline_and_is_labelled(client: TestClient) -> 
         "Pavilion": True,
         "Uploaded": False,
     }
-    elements = client.get(f"{V1}/revisions/{job['result']['revision_id']}/elements").json()["items"]
+    revision = job["result"]["revision_id"]
+    audit = job["result"]["audit_run_id"]
+    elements = client.get(f"{V1}/revisions/{revision}/elements").json()["items"]
     assert sorted(e["name"] for e in elements) == ["Slab", "Wall E", "Wall N", "Wall S", "Wall W"]
+
+    findings = client.get(f"{V1}/audits/{audit}/findings", params={"rule": "QTO-001", "status": "fail"})
+    assert findings.status_code == 200 and findings.json() == []
+    quantities = client.get(f"{V1}/revisions/{revision}/quantities")
+    assert quantities.status_code == 200, quantities.text
+    volumes = {
+        row["qto"]: (row["count"], row["total"])
+        for row in quantities.json()["rows"]
+        if row["method"] == "qto" and row["quantity"] == "GrossVolume" and row["unit"] == "m3"
+    }
+    assert volumes == {
+        "Qto_WallBaseQuantities": (4, pytest.approx(16.32)),
+        "Qto_SlabBaseQuantities": (1, pytest.approx(7.20)),
+    }
 
     # Replaying the same brief is idempotent.
     again = _create(client, pid)

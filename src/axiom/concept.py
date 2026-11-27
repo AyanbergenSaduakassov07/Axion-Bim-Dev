@@ -8,13 +8,14 @@ import ifcopenshell.api.aggregate
 import ifcopenshell.api.context
 import ifcopenshell.api.geometry
 import ifcopenshell.api.project
+import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
 import ifcopenshell.guid
 import numpy as np
 
-GENERATOR_VERSION = "concept-v1"
+GENERATOR_VERSION = "concept-v2"
 ASSUMPTIONS: tuple[str, ...] = (
     "One storey with a rectangular footprint.",
     "No openings or roof.",
@@ -113,6 +114,8 @@ def _add_envelope_geometry(
     slab: ifcopenshell.entity_instance,
 ) -> None:
     length, width, thickness = brief.length_m, brief.width_m, brief.wall_thickness_m
+    height = brief.wall_height_m
+    # North and south own the corners; east and west fit between them.
     side_length = width - 2 * thickness
     for wall, (x, y, run, along_y) in zip(
         walls,
@@ -130,26 +133,86 @@ def _add_envelope_geometry(
             # With local X along +Y, the wall thickness extends toward -X.
             matrix[:2, :2] = ((0, -1), (1, 0))
         representation = ifcopenshell.api.geometry.add_wall_representation(
-            model, context=body, length=run, height=brief.wall_height_m, thickness=thickness
+            model, context=body, length=run, height=height, thickness=thickness
         )
         ifcopenshell.api.geometry.assign_representation(model, product=wall, representation=representation)
         ifcopenshell.api.geometry.edit_object_placement(model, product=wall, matrix=matrix)
+        area = run * height
+        volume = area * thickness
+        _add_qto(
+            model,
+            wall,
+            "Qto_WallBaseQuantities",
+            {
+                "Length": run,
+                "Height": height,
+                "Width": thickness,
+                "GrossSideArea": area,
+                "NetSideArea": area,
+                "GrossVolume": volume,
+                "NetVolume": volume,
+            },
+        )
 
+    _add_slab(model, body, brief, slab)
+
+
+def _add_slab(
+    model: ifcopenshell.file,
+    body: ifcopenshell.entity_instance,
+    brief: ConceptBriefV1,
+    slab: ifcopenshell.entity_instance,
+) -> None:
+    length, width, thickness = brief.length_m, brief.width_m, brief.slab_thickness_m
     profile = model.create_entity(
         "IfcRectangleProfileDef", ProfileType="AREA", XDim=float(length), YDim=float(width)
     )
     representation = ifcopenshell.api.geometry.add_profile_representation(
-        model, context=body, profile=profile, depth=brief.slab_thickness_m
+        model, context=body, profile=profile, depth=thickness
     )
     matrix = np.eye(4)
-    matrix[:3, 3] = (length / 2, width / 2, -brief.slab_thickness_m)
+    matrix[:3, 3] = (length / 2, width / 2, -thickness)
     ifcopenshell.api.geometry.assign_representation(model, product=slab, representation=representation)
     ifcopenshell.api.geometry.edit_object_placement(model, product=slab, matrix=matrix)
+    area = length * width
+    volume = area * thickness
+    _add_qto(
+        model,
+        slab,
+        "Qto_SlabBaseQuantities",
+        {
+            "Length": length,
+            "Width": thickness,
+            "Depth": width,
+            "GrossArea": area,
+            "NetArea": area,
+            "GrossVolume": volume,
+            "NetVolume": volume,
+            "Perimeter": 2 * (length + width),
+        },
+    )
+
+
+def _add_qto(
+    model: ifcopenshell.file,
+    element: ifcopenshell.entity_instance,
+    name: str,
+    properties: dict[str, float],
+) -> None:
+    qto = ifcopenshell.api.pset.add_qto(model, product=element, name=name)
+    ifcopenshell.api.pset.edit_qto(model, qto=qto, properties=dict(properties))
 
 
 def _assign_global_ids(model: ifcopenshell.file, name: str) -> None:
     namespace = uuid5(_GUID_NAMESPACE, name)
     for entity in model.by_type("IfcRoot"):
-        label = entity.RelatingObject.is_a() if entity.is_a("IfcRelAggregates") else entity.Name
+        if entity.is_a("IfcRelAggregates"):
+            label = entity.RelatingObject.is_a()
+        elif entity.is_a("IfcElementQuantity"):
+            label = entity.DefinesOccurrence[0].RelatedObjects[0].Name
+        elif entity.is_a("IfcRelDefinesByProperties"):
+            label = entity.RelatedObjects[0].Name
+        else:
+            label = entity.Name
         key = f"{entity.is_a()}:{label}"
         entity.GlobalId = ifcopenshell.guid.compress(uuid5(namespace, key).hex)
