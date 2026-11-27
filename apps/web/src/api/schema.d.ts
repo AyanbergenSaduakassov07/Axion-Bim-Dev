@@ -824,6 +824,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/concept-brief-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Concept Brief
+         * @description Extract a concept brief draft from user-provided text.
+         */
+        post: operations["draft_concept_brief_api_v1_projects__project_id__concept_brief_drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/concept-models": {
         parameters: {
             query?: never;
@@ -1784,6 +1804,29 @@ export interface components {
             job_id: number;
             /** Model Id */
             model_id: number;
+        };
+        /** ConceptBriefDraftIn */
+        ConceptBriefDraftIn: {
+            /** Consent */
+            consent: boolean;
+            /** Prompt */
+            prompt: string;
+        };
+        /** ConceptBriefDraftOut */
+        ConceptBriefDraftOut: {
+            brief: components["schemas"]["ConceptBriefIn"];
+            /** Errors */
+            errors: {
+                [key: string]: string;
+            };
+            /** Model */
+            model: string;
+            /** Source */
+            source: {
+                [key: string]: "prompt" | "default";
+            };
+            /** Unsupported */
+            unsupported: string[];
         };
         /**
          * ConceptBriefIn
@@ -5575,6 +5618,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    draft_concept_brief_api_v1_projects__project_id__concept_brief_drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConceptBriefDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptBriefDraftOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Project role, model egress or request consent forbids this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Copilot is busy or its rate limit has been reached. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Model credentials are missing or the model service failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

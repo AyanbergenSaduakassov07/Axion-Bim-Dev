@@ -86,6 +86,21 @@ class ConceptBriefIn(BaseModel):
         return self
 
 
+class ConceptBriefDraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+
+    prompt: str = Field(min_length=1, max_length=500)
+    consent: bool
+
+
+class ConceptBriefDraftOut(BaseModel):
+    brief: ConceptBriefIn
+    source: dict[str, Literal["prompt", "default"]]
+    errors: dict[str, str]
+    unsupported: list[str]
+    model: str
+
+
 class ConceptAccepted(BaseModel):
     model_id: int
     job_id: int
