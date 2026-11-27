@@ -12,6 +12,7 @@ const seed = (): Seed => JSON.parse(readFileSync(path.join(ROOT, ".e2e-auth/data
 async function signIn(page: Page, token: string) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.getByRole("button", { name: "Use an API token" }).click();
   await page.getByLabel("Access token").fill(token);
   await page.getByRole("button", { name: "Sign in" }).click();
 }

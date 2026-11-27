@@ -11,6 +11,9 @@ import { Quantities } from "./pages/Quantities";
 import { Query } from "./pages/Query";
 import { Revisions } from "./pages/Revisions";
 import { Upload } from "./pages/Upload";
+import { Account } from "./pages/Account";
+import { Invite } from "./pages/Invite";
+import { Members } from "./pages/Members";
 import { LangProvider, useT } from "./i18n";
 import { Empty, Shell } from "./ui";
 import { CopilotChat } from "./copilot/CopilotChat";
@@ -33,6 +36,9 @@ w.__axiomRoot.render(
           <Route element={<Shell />}>
             <Route index element={<Projects />} />
             <Route path="projects/:projectId" element={<Overview />} />
+            <Route path="projects/:projectId/members" element={<Members />} />
+            <Route path="account" element={<Account />} />
+            <Route path="invite/:code" element={<Invite />} />
             <Route path="projects/:projectId/copilot" element={<CopilotChat />} />
             <Route path="models/:modelId/upload" element={<Upload />} />
             <Route path="revisions/:revisionId/quality" element={<Quality />} />
