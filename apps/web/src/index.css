@@ -1,24 +1,36 @@
 @import "tailwindcss";
 
-/* Semantic tokens. One light theme: white workspace, whatever the OS setting. */
-@theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist-mono";
 
-  --color-bg: #ffffff;
+/* Engineering workstation (docs/p21/ui-overhaul.md): dark graphite chrome, light drafting canvas, cobalt accent. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-bg: #e8ebef;
   --color-panel: #ffffff;
-  --color-raised: #f3f4f6;
-  --color-line: #d3d8de;
-  --color-fg: #1a1e23;
-  --color-muted: #555d67;
-  --color-accent: #1d6aad;
+  --color-raised: #f3f5f7;
+  --color-line: #d4d9e0;
+  --color-fg: #14171c;
+  --color-muted: #545c69;
+  --color-accent: #2448d8;
   --color-accent-fg: #ffffff;
+  --color-accent-soft: #e6ecff;
+
+  --color-chrome: #101216;
+  --color-chrome-2: #1a1d23;
+  --color-chrome-line: #2b2f37;
+  --color-chrome-fg: #e7e9ec;
+  --color-chrome-muted: #9aa1ad;
+  --color-brand: #2e5bff;
+  --color-brand-300: #8aa4ff;
 
   --color-sev-critical: #b42318;
   --color-sev-high: #a8500a;
   --color-sev-medium: #7f6500;
   --color-sev-low: #1d5f9e;
-  --color-sev-info: #555d67;
+  --color-sev-info: #545c69;
   --color-ok: #1b7a4b;
   --color-ne: #6b727c;
 }
@@ -34,6 +46,23 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "cv11", "ss01"; /* Inter: straight-legged l, open digits */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* faint drafting grid on the canvas: 8 px minor, 40 px major */
+.drafting {
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--color-line) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-line) 55%, transparent) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* dark chrome scrollbars stay thin */
+.chrome-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-chrome-line) transparent;
 }
 
 :focus-visible {
