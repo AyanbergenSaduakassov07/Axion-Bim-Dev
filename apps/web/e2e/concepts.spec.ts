@@ -34,3 +34,47 @@ test("P19: generate a concept model from a brief, see the label and its audit", 
   const changed = await request.post(`${API}/projects/${project.id}/concept-models`, { data: { ...brief, length_m: 9 } });
   expect(changed.status()).toBe(409);
 });
+
+test("R7 slice 2: draft a concept brief from text, marks and notes shown, nothing generated until submit", async ({ page, request }) => {
+  const project = (await (await request.post(`${API}/projects`, { data: { name: "Draft Pavilion" } })).json()) as { id: number };
+  await page.route("**/api/v1/copilot", (r) => r.fulfill({ json: { available: true, egress_enabled: true, model: "stub" } }));
+  let sent: unknown;
+  await page.route(`**/api/v1/projects/${project.id}/concept-brief-drafts`, (r) => {
+    sent = r.request().postDataJSON();
+    return r.fulfill({
+      json: {
+        brief: { name: "Kiosk", length_m: 12, width_m: 6, wall_height_m: 3.5, wall_thickness_m: 0.2, slab_thickness_m: 0.15 },
+        source: { name: "prompt", length_m: "prompt", width_m: "default", wall_height_m: "prompt", wall_thickness_m: "default", slab_thickness_m: "default" },
+        errors: { width_m: "must be between 2 and 100" },
+        unsupported: ["a pitched roof"],
+        model: "stub",
+      },
+    });
+  });
+  await page.goto(`/projects/${project.id}`);
+  const form = page.getByRole("form", { name: "New concept model" });
+  const draft = form.getByRole("button", { name: "Draft from text" });
+  await form.getByLabel("Describe the concept").fill("a 12 m kiosk, 200 m wide, 3.5 m walls, pitched roof");
+  await expect(draft).toBeDisabled(); // consent is per request
+  await form.getByRole("checkbox", { name: /Allow sending this text/ }).check();
+  await draft.click();
+
+  await expect(form.getByLabel(/Length, m/)).toHaveValue("12");
+  await expect(form.getByLabel(/Concept name/)).toHaveValue("Kiosk");
+  await expect(form.getByText("· from your text")).toHaveCount(3);
+  await expect(form.getByText("· default")).toHaveCount(3);
+  await expect(form.getByRole("status")).toContainText("Not supported in a concept model: a pitched roof");
+  await expect(form.getByRole("status")).toContainText("Width, m: must be between 2 and 100; default kept.");
+  expect(sent).toEqual({ prompt: "a 12 m kiosk, 200 m wide, 3.5 m walls, pitched roof", consent: true });
+
+  await form.getByLabel(/Length, m/).fill("10"); // an edited field loses its mark
+  await expect(form.getByText("· from your text")).toHaveCount(2);
+  await expect(page.getByRole("tab", { name: /Kiosk/ })).toHaveCount(0); // drafting never creates a model
+});
+
+test("R7 slice 2: no draft box while copilot egress is off", async ({ page, request }) => {
+  const project = (await (await request.post(`${API}/projects`, { data: { name: "Offline Pavilion" } })).json()) as { id: number };
+  await page.goto(`/projects/${project.id}`);
+  await expect(page.getByRole("form", { name: "New concept model" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Draft from text" })).toHaveCount(0);
+});

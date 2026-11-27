@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { postJson } from "../api/client";
+import { useCopilotStatus } from "../api/queries";
 import { useT } from "../i18n";
-import { btnPrimary, ErrorState, input } from "../ui";
+import { btn, btnPrimary, ErrorState, input } from "../ui";
 import { JobStatus } from "./Upload";
 
 const FIELDS = [
@@ -15,6 +16,15 @@ const FIELDS = [
 ] as const;
 
 type Brief = { name: string } & Record<(typeof FIELDS)[number][0], number>;
+type Field = keyof Brief;
+/** POST /projects/{id}/concept-brief-drafts (R7 slice 2): the model proposes fields only, the user still submits the form. */
+type BriefDraft = {
+  brief: Brief;
+  source: Partial<Record<Field, "prompt" | "default">>;
+  errors: Partial<Record<Field, string>>;
+  unsupported: string[];
+  model: string;
+};
 
 /** Typed brief → generated one-storey concept IFC (P19/R7). The server validates again. */
 export function ConceptForm({ projectId, onCreated }: { projectId: number; onCreated: (modelId: number) => void }) {
@@ -30,6 +40,17 @@ export function ConceptForm({ projectId, onCreated }: { projectId: number; onCre
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries([["name", ""], ...FIELDS.map(([k, , , d]) => [k, String(d)])]),
   );
+  const [draft, setDraft] = useState<BriefDraft>();
+  const applyDraft = (d: BriefDraft) => {
+    setDraft(d);
+    setValues(Object.fromEntries(Object.entries(d.brief).map(([k, v]) => [k, String(v)])));
+  };
+  // a mark describes the drafted value only; editing the field removes it
+  const mark = (k: Field) => {
+    if (!draft || values[k] !== String(draft.brief[k])) return null;
+    const src = draft.source[k];
+    return src === "prompt" ? t("from your text") : src === "default" ? t("default") : null;
+  };
   const m = useMutation({
     mutationFn: (brief: Brief) => postJson<{ model_id: number; job_id: number }>(`/projects/${projectId}/concept-models`, brief),
     onSuccess: (out) => {
@@ -44,14 +65,21 @@ export function ConceptForm({ projectId, onCreated }: { projectId: number; onCre
   };
   return (
     <form onSubmit={submit} className="space-y-3" aria-label={t("New concept model")}>
+      <DraftFromText projectId={projectId} onDraft={applyDraft} />
+      {draft && (draft.unsupported.length > 0 || Object.keys(draft.errors).length > 0) && (
+        <ul role="status" className="list-disc pl-5 text-xs text-sev-high">
+          {draft.unsupported.map((u) => <li key={u}>{t("Not supported in a concept model: {item}", { item: u })}</li>)}
+          {Object.entries(draft.errors).map(([k, msg]) => <li key={k}>{t("{field}: {message}; default kept.", { field: k === "name" ? t("Concept name") : labels[k as keyof typeof labels], message: msg })}</li>)}
+        </ul>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs text-muted">
-          {t("Concept name")}
+          <span>{t("Concept name")} <Mark text={mark("name")} /></span>
           <input className={`${input} w-48`} required maxLength={80} value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} />
         </label>
         {FIELDS.map(([k, min, max]) => (
           <label key={k} className="flex flex-col gap-1 text-xs text-muted">
-            {labels[k]}
+            <span>{labels[k]} <Mark text={mark(k)} /></span>
             <input className={`${input} w-24`} type="number" required min={min} max={max} step="any" value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} />
           </label>
         ))}
@@ -70,5 +98,37 @@ export function ConceptForm({ projectId, onCreated }: { projectId: number; onCre
       {m.isError && <ErrorState error={m.error} />}
       {m.data && <JobStatus jobId={m.data.job_id} modelId={m.data.model_id} />}
     </form>
+  );
+}
+
+const Mark = ({ text }: { text: string | null }) => (text ? <span className="text-[10px] uppercase tracking-wide text-accent">· {text}</span> : null);
+
+/** Shown only when the server allows model egress; consent is per request and never stored (D-55). */
+function DraftFromText({ projectId, onDraft }: { projectId: number; onDraft: (d: BriefDraft) => void }) {
+  const { t } = useT();
+  const status = useCopilotStatus().data;
+  const [prompt, setPrompt] = useState("");
+  const [consent, setConsent] = useState(false);
+  const m = useMutation({
+    mutationFn: () => postJson<BriefDraft>(`/projects/${projectId}/concept-brief-drafts`, { prompt: prompt.trim(), consent: true }),
+    onSuccess: onDraft,
+  });
+  if (!status?.available) return null;
+  return (
+    <div className="space-y-2 rounded border border-line p-2">
+      <label className="flex flex-col gap-1 text-xs text-muted">
+        {t("Describe the concept")}
+        <textarea className={`${input} min-h-12 text-fg`} maxLength={500} value={prompt} onChange={(e) => setPrompt(e.target.value)}
+          placeholder={t("e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls")} />
+      </label>
+      <label className="flex items-start gap-2 text-xs text-muted">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        {t("Allow sending this text (no project data) to {model}.", { model: status.model })}
+      </label>
+      <button type="button" className={btn} disabled={!prompt.trim() || !consent || m.isPending} onClick={() => m.mutate()}>
+        <Sparkles size={14} aria-hidden /> {t("Draft from text")}
+      </button>
+      {m.isError && <ErrorState error={m.error} />}
+    </div>
   );
 }

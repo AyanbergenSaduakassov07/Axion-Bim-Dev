@@ -640,4 +640,13 @@ export const kk: Record<string, string> = {
   "Scripts and CLI users can paste a personal API token. Create one under Account, or ask the project owner to run `axiom user token NAME`.": "Скрипттер мен CLI үшін жеке API токенін қоюға болады. Оны «Тіркелгі» бөлімінде жасаңыз немесе жоба иесінен `axiom user token NAME` орындауын сұраңыз.",
   "Use name and password": "Ат пен құпиясөз арқылы кіру",
   "Use an API token": "API токенін пайдалану",
+  // R7 slice 2 prompt to brief
+  "from your text": "мәтіннен",
+  "default": "әдепкі",
+  "Not supported in a concept model: {item}": "Концептуалды модельде қолдау жоқ: {item}",
+  "{field}: {message}; default kept.": "{field}: {message}; әдепкі мән қалдырылды.",
+  "Describe the concept": "Концепцияны сипаттаңыз",
+  "e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls": "мысалы, қабырғасы 3,5 м, 12-ге 8 м бір қабатты павильон",
+  "Allow sending this text (no project data) to {model}.": "Осы мәтінді (жоба деректерінсіз) {model} моделіне жіберуге рұқсат беру.",
+  "Draft from text": "Мәтін бойынша толтыру",
 };

@@ -667,4 +667,13 @@ export const ru: Record<string, string> = {
   "Scripts and CLI users can paste a personal API token. Create one under Account, or ask the project owner to run `axiom user token NAME`.": "Для скриптов и CLI можно вставить личный API-токен. Создайте его в разделе «Учётная запись» или попросите владельца проекта выполнить `axiom user token NAME`.",
   "Use name and password": "Войти по имени и паролю",
   "Use an API token": "Использовать API-токен",
+  // R7 slice 2 prompt to brief
+  "from your text": "из текста",
+  "default": "по умолчанию",
+  "Not supported in a concept model: {item}": "Не поддерживается в концептуальной модели: {item}",
+  "{field}: {message}; default kept.": "{field}: {message}; оставлено значение по умолчанию.",
+  "Describe the concept": "Опишите концепцию",
+  "e.g. a 12 by 8 m single-storey pavilion with 3.5 m walls": "например, одноэтажный павильон 12 на 8 м со стенами 3,5 м",
+  "Allow sending this text (no project data) to {model}.": "Разрешить отправку этого текста (без данных проекта) в {model}.",
+  "Draft from text": "Заполнить по тексту",
 };
