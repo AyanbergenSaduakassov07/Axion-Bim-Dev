@@ -8,7 +8,7 @@ import { useT } from "../i18n";
 const GROUPS = ["class", "storey", "material", "classification"] as const;
 const keyOf = (r: { group: string; qto: string; quantity: string }) => `${r.group}|${r.qto}|${r.quantity}`;
 
-/** Qto totals per group, with the change against an earlier revision (default: the previous one). */
+/** Grouped quantities, with changes in totals against an earlier revision. */
 export function Quantities() {
   const revisionId = Number(useParams().revisionId);
   const [params, setParams] = useSearchParams();
@@ -83,7 +83,7 @@ function QuantityTable({ data, prevSeq }: { data: Q_; prevSeq?: number }) {
           <th className="py-1">{t("Group")}</th>
           <th>{t("Quantity")}</th>
           <th>{t("Method")}</th>
-          <th className="text-right">{t("Total")}</th>
+          <th className="text-right">{t("Value")}</th>
           <th>{t("Unit")}</th>
           <th className="text-right">{t("Elements")}</th>
           <th className="text-right">{t("Missing")}</th>
@@ -94,6 +94,8 @@ function QuantityTable({ data, prevSeq }: { data: Q_; prevSeq?: number }) {
         {data.rows.map((r) => {
           const d = deltas.get(keyOf(r));
           const change = d && d.old != null && d.new != null ? d.new - d.old : null;
+          const value = fmt(r.total ?? r.min, 2);
+          const display = r.total == null && r.min !== r.max ? `${value}–${fmt(r.max, 2)}` : value;
           return (
             <tr key={keyOf(r)} className="border-t border-line">
               <td className="py-1">{r.group}</td>
@@ -101,14 +103,14 @@ function QuantityTable({ data, prevSeq }: { data: Q_; prevSeq?: number }) {
                 {r.qto}.{r.quantity}
               </td>
               <td>{t(r.method)}</td>
-              <td className="text-right">{fmt(r.total, 2)}</td>
+              <td className="text-right">{display}</td>
               <td>{r.unit ?? "—"}</td>
               <td className="text-right">{r.count}</td>
               <td className="text-right" title={r.missing.join(", ")}>
                 {r.missing.length}
               </td>
               {prevSeq != null && (
-                <td className="text-right">{d == null ? "—" : change == null ? (d.old == null ? t("new") : t("removed")) : `${change >= 0 ? "+" : "−"}${fmt(Math.abs(change), 2)}`}</td>
+                <td className="text-right">{r.total == null || d == null ? "—" : change == null ? (d.old == null ? t("new") : t("removed")) : `${change >= 0 ? "+" : "−"}${fmt(Math.abs(change), 2)}`}</td>
               )}
             </tr>
           );

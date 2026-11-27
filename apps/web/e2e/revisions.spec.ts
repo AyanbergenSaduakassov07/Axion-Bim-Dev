@@ -55,6 +55,9 @@ test("r2 → r3: recurring MAT-001 on C2 is listed and focuses C2 in the viewer"
 
   await page.goto(`/revisions/${r3}/quantities`);
   await expect(page.getByRole("columnheader", { name: "Δ vs r2" })).toBeVisible();
+  const height = page.getByRole("row").filter({ hasText: "Qto_WallBaseQuantities.Height" });
+  await expect(height.getByRole("cell", { name: "3.00", exact: true })).toBeVisible();
+  await expect(height.getByRole("cell").last()).toHaveText("—");
 });
 
 test("query reads a selected revision and requires opt-in to unverified evidence", async ({ page, request }) => {

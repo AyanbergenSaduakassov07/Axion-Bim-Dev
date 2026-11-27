@@ -288,7 +288,7 @@ def quantities_cmd(
     model: str | None = typer.Option(None, help="Model name; defaults to the file stem."),
     json_out: Path | None = typer.Option(None, "--json", help="Write rows (and delta) as JSON here."),
 ) -> None:
-    """Quantity totals per group from Qto sets (and geometry, if asked); never summed across methods."""
+    """Quantity totals and ranges per group from Qto sets (and geometry, if asked)."""
     engine, model_id = _open(project, model or path.stem)
     files_dir = load_settings().files_dir
     head = revisions.ingest(engine, model_id, path, files_dir=files_dir).revision_id
@@ -330,14 +330,18 @@ def digest_cmd(
 
 def _print_quantities(rows, delta: dict) -> None:
     typer.echo(
-        f"{'group':<22}{'quantity':<42}{'method':<10}{'total':>14} {'unit':<5}{'n':>5}{'missing':>8}  delta"
+        f"{'group':<22}{'quantity':<42}{'method':<10}{'value':>14} {'unit':<5}{'n':>5}{'missing':>8}  delta"
     )
     for r in rows:
         d = delta.get((r.group, r.qto, r.quantity, r.method))
         change = "" if d is None or d.old == d.new else f"{(d.new or 0) - (d.old or 0):+.4g}"
         name = f"{r.qto}.{r.quantity}"
+        if r.total is not None:
+            value = f"{r.total:.4f}"
+        else:
+            value = f"{r.min:.4f}" if r.min == r.max else f"{r.min:.4f}–{r.max:.4f}"
         typer.echo(
-            f"{r.group[:21]:<22}{name[:41]:<42}{r.method:<10}{r.total:>14.4f} {r.unit or '-':<5}"
+            f"{r.group[:21]:<22}{name[:41]:<42}{r.method:<10}{value:>14} {r.unit or '-':<5}"
             f"{r.count:>5}{len(r.missing):>8}  {change}"
         )
 

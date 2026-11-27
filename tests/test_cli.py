@@ -120,6 +120,8 @@ def test_quantities_by_class_with_geometry_and_delta(ifc_path, tmp_path, monkeyp
     result = runner.invoke(app, args)
     assert result.exit_code == 0, result.output
     assert "IfcBeam" in result.output and "geometry" in result.output and "+6" in result.output
+    height = next(line for line in result.output.splitlines() if "Qto_WallBaseQuantities.Height" in line)
+    assert height.split()[3:] == ["3.0000", "m", "5", "0"]
     report = json.loads(out.read_text())
     beams = {(r["quantity"], r["method"]): r["total"] for r in report["rows"] if r["group"] == "IfcBeam"}
     assert beams[("Length", "qto")] == 30.0 and round(beams[("Volume", "geometry")], 6) == 4.5

@@ -13,20 +13,47 @@ CLEAN_BY_CLASS = {
     ("IfcSlab", "GrossArea"): (72.0, "m2", 2),
     ("IfcSlab", "GrossVolume"): (14.4, "m3", 2),
     ("IfcWall", "Length"): (33.0, "m", 6),
-    ("IfcWall", "Height"): (18.0, "m", 6),
     ("IfcWall", "GrossVolume"): (19.8, "m3", 6),
 }
 
 
 def _table(rows):
-    return {(r.group, r.quantity): (pytest.approx(r.total), r.unit, r.count) for r in rows}
+    return {
+        (r.group, r.quantity): (pytest.approx(r.total), r.unit, r.count) for r in rows if r.total is not None
+    }
 
 
 @pytest.mark.parametrize("fixture", ["clean", "weird_units"])
 def test_qto_totals_by_class_match_hand_values_in_any_unit(ifc_path, fixture):
     rows = aggregate(extract(ifc_path(fixture)), by="class")
     assert _table(rows) == CLEAN_BY_CLASS
+    height = next(r for r in rows if (r.group, r.quantity) == ("IfcWall", "Height"))
+    assert (height.total, height.min, height.max, height.unit, height.count) == (None, 3.0, 3.0, "m", 6)
     assert {r.method for r in rows} == {"qto"} and all(r.missing == () for r in rows)
+
+
+def test_wall_dimensions_use_ranges_and_volume_and_length_still_sum(ifc_path):
+    snap = extract(ifc_path("clean"))
+    w1, w2 = (next(e for e in snap.elements if e.name == name) for name in ("W1", "W2"))
+    base = snap.model_copy(update={"elements": (w1, w2)})
+    taller = w2.model_copy(
+        update={
+            "quantities": tuple(
+                q.model_copy(update={"si_value": 3.5}) if q.name == "Height" else q for q in w2.quantities
+            )
+        }
+    )
+    old = aggregate(base)
+    new = aggregate(base.model_copy(update={"elements": (w1, taller)}))
+    rows = {r.quantity: r for r in new}
+    height = rows["Height"]
+    assert height.total is None
+    assert (height.min, height.max) == (3.0, 3.5)
+    assert rows["GrossVolume"].total == pytest.approx(7.2)
+    assert rows["Length"].total == pytest.approx(12.0)
+    delta = {d.quantity: (d.old, d.new) for d in quantity_delta(old, new)}
+    assert delta["Height"] == (None, None)
+    assert delta["GrossVolume"] == pytest.approx((7.2, 7.2))
 
 
 def test_group_by_storey_and_material(ifc_path):
