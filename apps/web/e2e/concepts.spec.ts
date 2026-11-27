@@ -85,11 +85,25 @@ test("R7 slice 2: the real endpoint accepts the web request body and its refusal
   await page.route("**/api/v1/copilot", (r) => r.fulfill({ json: { available: true, egress_enabled: true, model: "stub" } }));
   await page.goto(`/projects/${project.id}`);
   const form = page.getByRole("form", { name: "New concept model" });
-  await form.getByLabel("Describe the concept").fill("a 12 by 8 m pavilion");
+  await form.getByLabel("Describe the concept").fill("a pavilion for about forty people"); // the local parser is unsure
   await form.getByRole("checkbox", { name: /Allow sending this text/ }).check();
   const res = page.waitForResponse((r) => r.url().endsWith(`/projects/${project.id}/concept-brief-drafts`));
   await form.getByRole("button", { name: "Draft from text" }).click();
   expect((await res).status()).toBe(403); // 422 would mean the body breaks the strict schema, 404 a missing route
   await expect(form.getByRole("alert")).toContainText("model egress disabled on this server");
   await expect(form.getByLabel(/Length, m/)).toHaveValue("8"); // a refusal never touches the form
+});
+
+test("R7 slice 2: a fully understood prompt is drafted locally by the real server with egress off", async ({ page, request }) => {
+  const project = (await (await request.post(`${API}/projects`, { data: { name: "Local Parse Pavilion" } })).json()) as { id: number };
+  await page.route("**/api/v1/copilot", (r) => r.fulfill({ json: { available: true, egress_enabled: true, model: "stub" } }));
+  await page.goto(`/projects/${project.id}`);
+  const form = page.getByRole("form", { name: "New concept model" });
+  await form.getByLabel("Describe the concept").fill("a 12 by 8 m pavilion");
+  await form.getByRole("checkbox", { name: /Allow sending this text/ }).check();
+  const res = page.waitForResponse((r) => r.url().endsWith(`/projects/${project.id}/concept-brief-drafts`));
+  await form.getByRole("button", { name: "Draft from text" }).click();
+  expect((await res).status()).toBe(200);
+  await expect(form.getByLabel(/Length, m/)).toHaveValue("12");
+  await expect(form.getByLabel(/Width, m/)).toHaveValue("8");
 });

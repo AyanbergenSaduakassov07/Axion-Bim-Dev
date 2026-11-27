@@ -107,7 +107,7 @@ def test_full_brief_sends_only_trimmed_prompt_and_never_logs_it(
                 "slab_thickness_m": float("inf"),
             },
             {},
-            set(DEFAULTS),
+            set(DEFAULTS) - {"name"},  # a blank name means "not given", not an error
         ),
         ({"length_m": 2, "wall_thickness_m": 1}, {"length_m": 2}, {"wall_thickness_m"}),
         ({"width_m": 2, "wall_thickness_m": 1}, {"width_m": 2}, {"wall_thickness_m"}),
@@ -259,4 +259,39 @@ def test_unknown_project_rejects_before_model_call(client: TestClient, fake: Fak
     response = client.post(f"{PROJECTS}/999/concept-brief-drafts", json={"prompt": PROMPT, "consent": True})
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
+    assert not fake.requests
+
+
+def test_blank_or_null_fields_count_as_omitted(client: TestClient, fake: FakeClient) -> None:
+    proposed = {"name": " ", "length_m": 12, "width_m": None}
+    fake.responses.append(reply("tool_use", tool("propose_brief", proposed)))
+    response = client.post(_draft_url(client), json={"prompt": "a 12 m shed", "consent": True})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["errors"] == {}
+    assert body["brief"] == DEFAULTS | {"length_m": 12}
+    assert body["source"] == {field: "prompt" if field == "length_m" else "default" for field in DEFAULTS}
+
+
+def test_fully_parsed_prompt_never_calls_the_model_or_needs_egress(tmp_path: Path, fake: FakeClient) -> None:
+    settings = Settings(tmp_path, f"sqlite:///{tmp_path / 'test.db'}", copilot_egress=False)
+    with TestClient(create_app(settings, run_jobs=False)) as client:
+        response = client.post(
+            _draft_url(client), json={"prompt": "12 x 8 m, walls 3 m high", "consent": False}
+        )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["model"] == "local parser"
+    assert body["brief"] == DEFAULTS | {"length_m": 12, "width_m": 8, "wall_height_m": 3}
+    assert body["source"]["wall_thickness_m"] == "default"
+    assert not fake.requests
+
+
+def test_parser_values_still_go_through_validation(client: TestClient, fake: FakeClient) -> None:
+    response = client.post(_draft_url(client), json={"prompt": "200 x 8 m", "consent": True})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert set(body["errors"]) == {"length_m"}
+    assert body["brief"]["length_m"] == DEFAULTS["length_m"]
     assert not fake.requests
