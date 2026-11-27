@@ -1,14 +1,15 @@
-import { Highlighter, ShieldAlert, TriangleAlert, X } from "lucide-react";
+import { Highlighter, TriangleAlert, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router";
 import type { AuditSummary, Dimension, Finding, Mhi, RuleMeta } from "../api/client";
-import { useAuditSummary, useFindings, useIdsLibrary, useIssues, useRevision } from "../api/queries";
+import { useAuditSummary, useFindings, useGate, useIdsLibrary, useIssues, useRevision } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
 import { btn, Empty, fmt, Panel, Q, RevisionNav, SEVERITIES, Severity, Status, tokenColor } from "../ui";
 import { ReportExport } from "./ComparisonView";
 import { useFocus, Viewport, type FocusResult, type Viewer } from "../viewer/Viewport";
 import { FindingsTable } from "./FindingsTable";
 import { GateDecision } from "./Gate";
+import { reasonText } from "./gate-reasons";
 import { ruleSource } from "./rule-source";
 import { BulkIssueBar, IssueEditor } from "./IssueControls";
 
@@ -43,7 +44,7 @@ export function Quality() {
                   : t("Unresolved rules: {rules}", { rules: s.completeness.unresolved_rule_ids.join(", ") })}
               {s.evidence_manifest_sha256 && <div className="mt-1 break-all font-mono text-xs text-muted">{t("Evidence manifest SHA-256")}: {s.evidence_manifest_sha256}</div>}
             </div>
-            <HealthHeader mhi={s.mhi} />
+            {auditId != null && <HealthHeader mhi={s.mhi} auditId={auditId} />}
             <IdsUsed projectId={rev.data?.project_id} hash={s.reproducibility.ids_hash as string | null} />
           </>
         )}
@@ -131,9 +132,11 @@ function HighlightAll({ viewer, rows }: { viewer: Viewer | null; rows: Finding[]
   );
 }
 
-function HealthHeader({ mhi }: { mhi: Mhi }) {
+function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
   const dims = Object.entries(mhi.dimensions);
   const { t } = useT();
+  const gate = useGate(auditId).data;
+  const reportOnly = gate?.reasons.find((r) => r.code === "schema_report_only");
   const skipped = dims.filter(([, d]) => d.score == null);
   const evaluatedWeight = dims.reduce((s, [, d]) => s + (d.score == null ? 0 : d.weight), 0);
   return (
@@ -147,8 +150,12 @@ function HealthHeader({ mhi }: { mhi: Mhi }) {
           {t("{n}% of checks ran", { n: fmt(mhi.coverage, 0) })} · {t("config {v}", { v: mhi.config_version })}
         </div>
         {mhi.blocked && (
-          <div className="mt-2 inline-flex items-center gap-1 rounded border border-sev-critical px-2 py-0.5 text-xs text-sev-critical">
-            <ShieldAlert size={12} aria-hidden /> {t("Critical findings: {n}", { n: mhi.blocking.length })}
+          <div className="mt-2 inline-flex items-start gap-1 rounded border border-sev-critical px-2 py-0.5 text-xs text-sev-critical">
+            <TriangleAlert size={12} className="mt-0.5 shrink-0" aria-hidden />
+            <span>
+              {t("Critical findings: {n}", { n: mhi.blocking.length })}
+              {gate && reportOnly && <span className="block">{reasonText(t, reportOnly, gate.policy, fmt)}</span>}
+            </span>
           </div>
         )}
         {skipped.length > 0 && <PartialScore t={t} weight={evaluatedWeight} names={skipped.map(([n]) => n)} />}

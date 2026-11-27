@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Connection, Row, case, func, insert, select
+from sqlalchemy import Connection, Row, case, func, insert, select, true
 from sqlalchemy.dialects.sqlite import insert as upsert
 
 from axiom.repo.tables import clash_results, clash_runs, clash_statuses, models, revisions
@@ -94,6 +94,54 @@ def list_results(
         .limit(limit)
     )
     return conn.execute(query).all(), total
+
+
+def list_groups(conn: Connection, run: dict, by: str, offset: int, limit: int) -> tuple[list[Row], int]:
+    c = clash_results.c
+    status = _result_status(run, previous_run_id(conn, run))
+    source = clash_results
+    in_run = c.run_id == run["id"]
+    if by == "element":
+        gids = (
+            select(c.a_global_id.label("gid"))
+            .where(in_run)
+            .union_all(select(c.b_global_id).where(in_run, c.b_global_id != c.a_global_id))
+            .subquery()
+        )
+        counts = select(gids.c.gid, func.count().label("n")).group_by(gids.c.gid).cte()
+        a, b = counts.alias(), counts.alias()
+        source = source.join(a, a.c.gid == c.a_global_id).join(b, b.c.gid == c.b_global_id)
+        key = case(
+            (a.c.n > b.c.n, c.a_global_id),
+            (b.c.n > a.c.n, c.b_global_id),
+            else_=func.min(c.a_global_id, c.b_global_id),
+        )
+    elif by == "storey":
+        key = func.coalesce(func.nullif(c.a_storey, ""), func.nullif(c.b_storey, ""), "(no storey)")
+    else:
+        first = func.min(c.a_ifc_class, c.b_ifc_class)
+        key = first.concat("|").concat(func.max(c.a_ifc_class, c.b_ifc_class))
+
+    grouped = (
+        select(
+            key.label("key"),
+            func.count().label("n"),
+            func.max(c.depth_m).label("max_depth_m"),
+            func.count().filter(status == "new").label("new_count"),
+            func.count().filter(status == "active").label("active_count"),
+            func.count().filter(status == "approved").label("approved_count"),
+        )
+        .select_from(source)
+        .where(in_run)
+        .group_by(key)
+        .cte()
+    )
+    total = select(func.count().label("total")).select_from(grouped).subquery()
+    page = select(grouped).order_by(grouped.c.n.desc(), grouped.c.key).offset(offset).limit(limit).subquery()
+    # Keep the total even when the requested page is empty.
+    query = select(total.c.total, page).select_from(total.outerjoin(page, true()))
+    rows = conn.execute(query.order_by(page.c.n.desc(), page.c.key)).all()
+    return [row for row in rows if row.key is not None], rows[0].total
 
 
 def comparison_rows(conn: Connection, run_id: int) -> list[Row]:
