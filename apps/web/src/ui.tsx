@@ -10,13 +10,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useSyncExternalStore } from "react";
 import { auth, type ApiError } from "./api/client";
 import { useModels, useRevision } from "./api/queries";
 import { LANGS, locale, tokenLabel, useT } from "./i18n";
 import { STATUS } from "./status";
+import { SignIn } from "./pages/SignIn";
+import { clearCache } from "./viewer/cache";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 
@@ -147,36 +149,19 @@ export function Q<T>({
   return e ? <Empty>{e}</Empty> : <>{children(q.data)}</>;
 }
 
-/** Shown when the API answers 401: the server runs with AXIOM_AUTH on and this tab has no valid token. */
-function SignIn() {
-  const { t } = useT();
-  const qc = useQueryClient();
-  const [value, setValue] = useState("");
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    auth.setToken(value);
-    qc.invalidateQueries();
-  };
-  return (
-    <form onSubmit={submit} className="mx-auto mt-16 max-w-md space-y-3 text-sm">
-      <h1 className="text-base font-semibold">{t("Sign in")}</h1>
-      <p className="text-muted">{t("This server requires an access token. Ask the project owner to run `axiom user token NAME` for you.")}</p>
-      <label className="block space-y-1">
-        <span>{t("Access token")}</span>
-        <input className={`${input} w-full`} type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} placeholder="axm_…" required />
-      </label>
-      {auth.token() && <p className="text-sev-high">{t("The token was not accepted. Check it and try again.")}</p>}
-      <button className={btnPrimary} type="submit">
-        {t("Sign in")}
-      </button>
-    </form>
-  );
-}
-
 export function Shell() {
   const { t, lang, setLang } = useT();
   const token = useSyncExternalStore(auth.subscribe, auth.token);
   const signInNeeded = useSyncExternalStore(auth.subscribe, auth.signInNeeded);
+  const publicPage = useLocation().pathname.startsWith("/invite/"); // invite links work before signing in
+  const qc = useQueryClient();
+  const signOut = () => {
+    const revoke = auth.signOut(); // forgets the token synchronously, then revokes it server-side
+    void qc.cancelQueries();
+    qc.clear(); // the back button must not show the previous account's cached data
+    clearCache();
+    return revoke;
+  };
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
@@ -192,9 +177,14 @@ export function Shell() {
           </Link>
         </nav>
         {token && (
-          <button className="ml-auto cursor-pointer text-xs text-muted hover:text-fg" onClick={() => auth.setToken(null)}>
-            {t("Sign out")}
-          </button>
+          <div className="ml-auto flex items-center gap-3 text-xs text-muted">
+            <Link to="/account" className="hover:text-fg">
+              {t("Account")}
+            </Link>
+            <button className="cursor-pointer hover:text-fg" onClick={signOut}>
+              {t("Sign out")}
+            </button>
+          </div>
         )}
         <div role="group" aria-label={t("Language")} className={`${token ? "" : "ml-auto "}flex text-xs`}>
           {LANGS.map((l) => (
@@ -210,7 +200,7 @@ export function Shell() {
         </div>
       </header>
       <main id="main" className="flex-1 p-4">
-        {signInNeeded ? <SignIn /> : <Outlet />}
+        {signInNeeded && !publicPage ? <SignIn /> : <Outlet />}
       </main>
     </div>
   );

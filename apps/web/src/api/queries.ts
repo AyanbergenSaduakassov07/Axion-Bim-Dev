@@ -1,7 +1,7 @@
 import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { api, postForm, postJson, putJson, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
+import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
 import type { AnalysisRun, AnalysisRunIn, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
@@ -301,3 +301,56 @@ export const useAnalysisRuns = (revisionId: number) =>
 
 export const useRunAnalysis = (revisionId: number) =>
   useMutation({ mutationFn: (body: AnalysisRunIn) => postJson<{ job_id: number }>(`/revisions/${revisionId}/analysis-runs`, body) });
+
+// P21 team login: account, invites, members, project audit log
+export const useMe = (enabled = true) =>
+  useQuery({ queryKey: ["me", auth.token()], queryFn: () => api<Me>("/me"), enabled });
+
+export const useInvite = (code: string) =>
+  useQuery({ queryKey: ["invite", code], queryFn: () => api<InvitePreview>(`/invites/${encodeURIComponent(code)}`), retry: false });
+
+export const useMyTokens = () => useQuery({ queryKey: ["me", "tokens"], queryFn: () => api<PersonalToken[]>("/me/tokens") });
+
+export function useTokenActions() {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["me", "tokens"] });
+  return {
+    create: useMutation({
+      mutationFn: (body: { label: string; days: number | null }) => postJson<PersonalTokenCreated>("/me/tokens", body),
+      onSuccess: refresh,
+    }),
+    revoke: useMutation({ mutationFn: (id: number) => del(`/me/tokens/${id}`), onSuccess: refresh }),
+  };
+}
+
+export const useMembers = (projectId: number) =>
+  useQuery({ queryKey: ["members", projectId], queryFn: () => api<Member[]>(`/projects/${projectId}/members`) });
+
+export const useInvites = (projectId: number, enabled: boolean) =>
+  useQuery({ queryKey: ["invites", projectId], queryFn: () => api<InviteOut[]>(`/projects/${projectId}/invites`), enabled });
+
+export const useProjectAuditLog = (projectId: number, enabled: boolean) =>
+  useQuery({
+    queryKey: ["audit-log", projectId],
+    queryFn: () => api<ProjectAuditRow[]>(`/projects/${projectId}/audit-log?limit=200`),
+    enabled,
+  });
+
+export function useMemberActions(projectId: number) {
+  const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["members", projectId] });
+    qc.invalidateQueries({ queryKey: ["invites", projectId] });
+    qc.invalidateQueries({ queryKey: ["audit-log", projectId] });
+    qc.invalidateQueries({ queryKey: ["projects"] }); // the caller's own role may have changed
+  };
+  return {
+    setRole: useMutation({
+      mutationFn: ({ userId, role }: { userId: number; role: Role }) => putJson(`/projects/${projectId}/members/${userId}`, { role }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (userId: number) => del(`/projects/${projectId}/members/${userId}`), onSuccess: refresh }),
+    invite: useMutation({ mutationFn: (role: Role) => postJson<InviteCreated>(`/projects/${projectId}/invites`, { role }), onSuccess: refresh }),
+    revokeInvite: useMutation({ mutationFn: (id: number) => del(`/projects/${projectId}/invites/${id}`), onSuccess: refresh }),
+  };
+}

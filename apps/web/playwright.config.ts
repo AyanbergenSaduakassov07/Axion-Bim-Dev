@@ -12,8 +12,8 @@ export default defineConfig({
   timeout: 60_000,
   use: { trace: "retain-on-failure", colorScheme: "dark" },
   projects: [
-    { name: "auth-off", testIgnore: "auth-server.spec.ts", use: { baseURL: `http://127.0.0.1:${WEB_PORT}` } },
-    { name: "auth-on", testMatch: "auth-server.spec.ts", use: { baseURL: `http://127.0.0.1:${AUTH_WEB_PORT}` } },
+    { name: "auth-off", testIgnore: ["auth-server.spec.ts", "team.spec.ts"], use: { baseURL: `http://127.0.0.1:${WEB_PORT}` } },
+    { name: "auth-on", testMatch: ["auth-server.spec.ts", "team.spec.ts"], use: { baseURL: `http://127.0.0.1:${AUTH_WEB_PORT}` } },
   ],
   webServer: [
     {

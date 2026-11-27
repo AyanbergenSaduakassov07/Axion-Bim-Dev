@@ -15,6 +15,7 @@ test("P18: a 401 shows sign-in; the token is kept per tab and sent as a bearer h
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.getByRole("button", { name: "Use an API token" }).click();
   await page.getByLabel("Access token").fill("axm_wrong");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("The token was not accepted.")).toBeVisible();

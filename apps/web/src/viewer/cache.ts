@@ -40,3 +40,12 @@ export async function putCached(sha: string, data: Uint8Array): Promise<void> {
     console.warn("[viewer] cache write failed", e);
   }
 }
+
+/** Drop every cached model, e.g. on sign-out, so the next person on a shared browser starts clean. */
+export function clearCache(): void {
+  try {
+    indexedDB.deleteDatabase(DB);
+  } catch {
+    // storage blocked: nothing was cached
+  }
+}

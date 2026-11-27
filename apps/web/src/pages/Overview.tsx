@@ -23,7 +23,12 @@ export function Overview() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <h1 className="text-lg font-semibold">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
+      <div className="flex items-center gap-3">
+        <h1 className="text-lg font-semibold">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
+        <Link className="ml-auto text-sm text-accent hover:underline" to={`/projects/${projectId}/members`}>
+          {t("Members")}
+        </Link>
+      </div>
       <Dashboard projectId={projectId} />
       <CoordinationPanel projectId={projectId} />
       <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />

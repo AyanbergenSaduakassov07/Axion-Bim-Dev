@@ -10,6 +10,17 @@ export type Audit = S["AuditOut"];
 export type Finding = S["Finding"];
 export type Job = S["JobOut"];
 export type SpatialTree = S["SpatialTree"];
+export type Me = S["MeOut"];
+export type Session = S["SessionOut"];
+export type InvitePreview = S["InvitePreview"];
+export type InviteAccepted = S["InviteAccepted"];
+export type InviteCreated = S["InviteCreated"];
+export type InviteOut = S["InviteOut"];
+export type Member = S["ProjectMemberOut"];
+export type Role = Member["role"];
+export type PersonalToken = S["PersonalTokenOut"];
+export type PersonalTokenCreated = S["PersonalTokenCreated"];
+export type ProjectAuditRow = S["ProjectAuditRow"];
 export type TreeElement = S["TreeElement"];
 export type Element = S["Element"];
 export type Change = S["ChangeOut"];
@@ -129,6 +140,10 @@ let token: string | null = (() => {
   }
 })();
 let signInNeeded = false;
+/** Why the sign-in screen is showing: a session that stopped working gets a notice, a first visit does not. */
+let expired = false;
+/** The current token has had at least one request accepted, so a later 401 means it expired or was revoked. */
+let accepted = token != null; // a stored token came from an earlier sign-in in this tab
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
@@ -139,9 +154,12 @@ export const auth = {
   },
   token: () => token,
   signInNeeded: () => signInNeeded,
+  expired: () => expired,
   setToken(next: string | null) {
     token = next?.trim() || null;
     signInNeeded = false;
+    expired = false;
+    accepted = false;
     try {
       if (token) sessionStorage.setItem(TOKEN_KEY, token);
       else sessionStorage.removeItem(TOKEN_KEY);
@@ -149,6 +167,18 @@ export const auth = {
       // not persisted; still used for this page
     }
     notify();
+  },
+  /** Revoke a session token server-side; best effort, a failure leaves it to expire. */
+  async revoke(value: string) {
+    await fetch(`${BASE}/auth/logout`, { method: "POST", headers: { authorization: `Bearer ${value}` } }).catch(() => null);
+  },
+  /** Forget the token locally first (sign-out never waits on the network), then revoke it server-side. */
+  async signOut() {
+    const old = token;
+    auth.setToken(null);
+    signInNeeded = true;
+    notify();
+    if (old) await auth.revoke(old);
   },
 };
 
@@ -162,8 +192,10 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   } catch {
     throw new ApiError(0, "network", "The Axiom API is not reachable. Is `axiom serve` running?");
   }
+  if (res.ok && token) accepted = true;
   if (res.status === 401 && !signInNeeded) {
     signInNeeded = true;
+    expired = token != null && accepted;
     notify();
   }
   return res;
@@ -202,3 +234,5 @@ export const putJson = <T>(path: string, data: unknown) =>
   api<T>(path, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
 
 export const postForm = <T>(path: string, form: FormData) => api<T>(path, { method: "POST", body: form });
+
+export const del = (path: string) => api<null>(path, { method: "DELETE" });
