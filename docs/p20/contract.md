@@ -255,7 +255,7 @@ private `origin` only.
 1. C1b clash web (Claude): freeze its API slice here first, then build.
 2. Owner questions Q1–Q3 in [c2-corpus.md](c2-corpus.md).
 3. Follow-ups (small, Codex-able):
-   - conformance `_assertion` names base64 GlobalId violations `schema:On instance:` (fix changes those keys once);
+   - conformance `_assertion` names base64 GlobalId violations `schema:On instance:` — done 14f4083 (F1);
    - Quality page MHI badge wording counts report-only criticals — done 96c748a (badge adds the gate's report-only
      note; still open: subtract report-only criticals from the count itself);
    - clash `groups()` loads every row per call — done 96c748a (SQL GROUP BY, paginated in SQL);
