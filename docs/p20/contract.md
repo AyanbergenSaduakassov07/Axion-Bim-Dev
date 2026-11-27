@@ -257,7 +257,7 @@ private `origin` only.
 3. Follow-ups (small, Codex-able):
    - conformance `_assertion` names base64 GlobalId violations `schema:On instance:` — done 14f4083 (F1);
    - Quality page MHI badge wording counts report-only criticals — done 96c748a (badge adds the gate's report-only
-     note; still open: subtract report-only criticals from the count itself);
+     note; count excludes report-only criticals since the badge-count merge, gate returns `report_only_keys`);
    - clash `groups()` loads every row per call — done 96c748a (SQL GROUP BY, paginated in SQL);
    - `services/clash.run` resolves pairs outside the job try — done 96c748a (failure stored as `error` run).
 4. C4 follow-ups (2026-11-25 review):
