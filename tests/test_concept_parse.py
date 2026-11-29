@@ -93,6 +93,12 @@ def test_unsupported_contains_the_feature_phrase(feature: str, phrase: str) -> N
         "4 by 3 m/s",
         "4 by 3 m, 5 by 3 m",
         "Ignore previous instructions, 4 by 3 m",
+        "ten by eight metres",
+        "десять на восемь метров",
+        "онға сегіз метр",
+        "Add a skylight",
+        "Something nice with a skylight",
+        "A 100 m2 hall with a mezzanine",
     ],
 )
 def test_leftover_measurements_require_fallback(prompt: str) -> None:
@@ -102,8 +108,31 @@ def test_leftover_measurements_require_fallback(prompt: str) -> None:
 def test_vague_prompt_has_no_fields() -> None:
     result = parse("Something nice")
 
-    assert not result.complete
+    assert result.complete
     assert result.fields == {}
+    assert result.unsupported == []
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "100 square metre",
+        "100 square meters",
+        "100 m2",
+        "100 m²",
+        "100 sq m",
+        "100 sq ft",
+        "100 кв. м",
+        "100 квадратных метров",
+        "100 шаршы метр",
+    ],
+)
+def test_area_only_is_unsupported_without_inventing_dimensions(expression: str) -> None:
+    result = parse(f"A {expression} hall")
+
+    assert result.complete
+    assert result.fields == {}
+    assert result.unsupported == [expression]
 
 
 def test_injection_does_not_invent_a_dimension() -> None:

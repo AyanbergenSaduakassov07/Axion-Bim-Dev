@@ -54,7 +54,9 @@ _UNIT_FACTORS = (
     (re.compile(_MILLIMETRES), 1000),
 )
 _FOOT_UNIT = re.compile(_FEET)
+_AREA_UNIT = r"square\s+(?:met(?:er|re)s?|feet|foot)|квадратн\w*\s+метр\w*|шаршы\s+метр\w*|[mм]²"
 _UNSUPPORTED = re.compile(
+    rf"(?P<floor_area>{_START}{_NUMBER}\s*(?:{_AREA_UNIT}|sq\.?\s*(?:m|ft)|[mм]2|кв\.?\s*м)\b)|"
     r"\b(?:(?:one|two|three|four|бір|екі|үш|төрт)\s+)?(?P<feature>"
     r"(?:pitched\s+)?roofs?|мансард\w*|крыш\w*|шатыр\w*"
     r"|windows?|окн\w*|окон|терез\w*|doors?|двер\w*|есік\w*"
@@ -64,8 +66,7 @@ _UNSUPPORTED = re.compile(
     r"|bricks?|concrete|timber|wood(?:en)?|steel|glass"
     r"|кирпич\w*|бетон\w*|сталь\w*|деревян\w*|кірпіш\w*|ағаш\w*|болат\w*"
     r"|[lu][-‑ ]shaped|round|circular|кругл\w*|г[-‑ ]образн\w*|дөңгелек"
-    r"|square\s+(?:metres?|meters?|feet|foot)|квадратн\w*\s+метр\w*|шаршы\s+метр\w*"
-    r"|m²|м²)\b",
+    rf"|{_AREA_UNIT})\b",
     re.IGNORECASE,
 )
 _SINGLE_STOREY = re.compile(r"\b(?:single[- ]stor(?:ey|y)|одноэтаж\w*|бір\s+қабатты)\b", re.IGNORECASE)
@@ -85,6 +86,8 @@ _NAME_DIMENSION = re.compile(
 )
 _NAME = re.compile(r"[^\W\d_]+(?:[ -][^\W\d_]+)*")
 _REMAINDER_TOKEN = re.compile(r"\w+|[^\w\s,.;:!\x00]")
+# shortcut: only content-free English prompts skip the model; widen (ru/kk) if the eval shows misses.
+_VAGUE_BRIEF = re.compile(r"something(?:\s+(?:nice|simple|basic))?[.!]?", re.IGNORECASE)
 
 
 def _metres(number: str, unit: str) -> float:
@@ -151,6 +154,9 @@ def _leading_name(prefix: str) -> tuple[str, int] | None:
 
 def parse(prompt: str) -> Parsed:
     """Parse known measurements and flag remaining text for model fallback."""
+    if _VAGUE_BRIEF.fullmatch(prompt.strip()):
+        return Parsed({}, [], True)
+
     measurements, remaining, first = _measurements(prompt)
     fields: dict[str, float | str] = {}
     fields.update(measurements)
@@ -160,10 +166,15 @@ def parse(prompt: str) -> Parsed:
         remaining = _erase(remaining, 0, end)
 
     unsupported = []
+    has_floor_area = False
     for match in _UNSUPPORTED.finditer(remaining):
-        unsupported.append(match["feature"])
+        floor_area = match["floor_area"]
+        has_floor_area |= floor_area is not None
+        unsupported.append(floor_area or match["feature"])
         remaining = _erase(remaining, *match.span())
     remaining = _SINGLE_STOREY.sub("", remaining)
     consumed = all(_FILLER.fullmatch(token) for token in _REMAINDER_TOKEN.findall(remaining.casefold()))
-    complete = bool(measurements) and len(measurements) == len(dict(measurements)) and consumed
+    complete = (
+        (bool(measurements) or has_floor_area) and len(measurements) == len(dict(measurements)) and consumed
+    )
     return Parsed(fields, unsupported, complete)
