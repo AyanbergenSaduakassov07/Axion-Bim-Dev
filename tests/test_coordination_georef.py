@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from axiom.coordination import ModelFacts, check
+from axiom.extract import extract
 from tests.test_api import V1, _upload, client  # noqa: F401 - client is a fixture
 
 
@@ -33,6 +34,74 @@ def _site(name: str, latitude: float, longitude: float) -> ModelFacts:
 
 def _georef(*models: ModelFacts) -> dict:
     return next(c for c in check(list(models)) if c["check"] == "georeferencing")
+
+
+@pytest.fixture
+def map_model(tmp_path: Path, ifc_path):
+    def build(name: str, *, millimetres: bool = False, **overrides: float) -> ModelFacts:
+        model = ifcopenshell.open(ifc_path("clean"))
+        unit = model.create_entity(
+            "IfcSIUnit", UnitType="LENGTHUNIT", Name="METRE", Prefix="MILLI" if millimetres else None
+        )
+        crs = model.create_entity("IfcProjectedCRS", Name="Survey grid", MapUnit=unit)
+        values = {
+            "Eastings": 333780.622,
+            "Northings": 6246775.891,
+            "OrthogonalHeight": 97.457,
+            "XAxisAbscissa": 1.0,
+            "XAxisOrdinate": 0.0,
+            "Scale": 1.0,
+            **overrides,
+        }
+        model.create_entity(
+            "IfcMapConversion",
+            SourceCRS=model.by_type("IfcGeometricRepresentationContext")[0],
+            TargetCRS=crs,
+            **values,
+        )
+        path = tmp_path / f"{name}.ifc"
+        model.write(str(path))
+        return ModelFacts(name, "METRE", extract(path).meta.georef, ())
+
+    return build
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "status"),
+    [
+        ("Eastings", 333780.6229, "pass"),
+        ("Eastings", 333780.6231, "fail"),
+        ("Northings", 6246775.892, "pass"),
+        ("Northings", 6246775.8921, "fail"),
+        ("OrthogonalHeight", 97.4561, "pass"),
+        ("OrthogonalHeight", 97.4559, "fail"),
+        ("XAxisAbscissa", 1.0000000009, "pass"),
+        ("XAxisAbscissa", 1.0000000011, "fail"),
+        ("XAxisOrdinate", -0.000000001, "pass"),
+        ("XAxisOrdinate", -0.0000000011, "fail"),
+        ("Scale", 1.000000001, "pass"),
+        ("Scale", 1.0000000011, "fail"),
+    ],
+)
+def test_map_conversion_tolerances(map_model, field: str, value: float, status: str) -> None:
+    assert _georef(map_model("A"), map_model("B", **{field: value}))["status"] == status
+
+
+def test_map_conversion_compares_translations_in_metres(map_model) -> None:
+    metres = map_model("A")
+    millimetres = map_model(
+        "B", millimetres=True, Eastings=333780622.9, Northings=6246775891.0, OrthogonalHeight=97457.0
+    )
+
+    assert _georef(metres, millimetres)["status"] == "pass"
+
+
+def test_map_conversion_tolerance_checks_every_pair(map_model) -> None:
+    middle = map_model("A", Eastings=333780.6228)
+    close = map_model("B")
+    far = map_model("C", Eastings=333780.6236)
+
+    assert _georef(middle, close, far)["status"] == "fail"
 
 
 def test_map_offsets_use_name_order_metres_and_shortest_signed_rotation() -> None:
