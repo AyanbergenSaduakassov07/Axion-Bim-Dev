@@ -307,6 +307,27 @@ def report(
     typer.echo(f"report written to {out}")
 
 
+@app.command()
+def cobie(
+    path: Path = ExistingFile,
+    out: Path = typer.Option(..., "-o", "--out", help="Write the COBie CSV archive here."),
+) -> None:
+    """Export COBie 2.4 tables and show required-cell counts."""
+    from axiom.report.cobie import export_cobie  # noqa: PLC0415
+
+    try:
+        if out.exists() and out.samefile(path):
+            raise typer.BadParameter("output must differ from the IFC input", param_hint="--out")
+        archive, summary = export_cobie(path)
+        out.write_bytes(archive)
+    except (OSError, RuntimeError, ValueError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(2) from error
+    typer.echo(f"{'Sheet':<12} {'Rows':>8}  Missing required cells")
+    for sheet, counts in summary.items():
+        typer.echo(f"{sheet:<12} {counts['rows']:>8}  {counts['missing_required_cells']:>22}")
+
+
 @app.command(name="quantities")
 def quantities_cmd(
     path: Path = ExistingFile,

@@ -41,6 +41,7 @@ GLOBAL = {
     "delete_token",
 }
 GLOBAL_STATUS = {"change_password": 401, "logout": 204, "delete_token": 404}
+READ_DOWNLOADS = {"export_cobie": "application/zip"}
 WRITE = {
     "request_analysis_run",
     "create_model",
@@ -253,14 +254,29 @@ def test_every_route_declares_and_enforces_authorization(team):
             assert outsider.status_code in expected, (method, path, outsider.text)
             continue
         assert outsider.status_code == 404, (method, path, outsider.text)
+        if name in READ_DOWNLOADS:
+            download = team.client.request(method, path, headers=team.headers["viewer"], **args)
+            assert download.status_code == 200, (method, path, download.text)
+            assert download.headers["content-type"] == READ_DOWNLOADS[name]
+            assert download.headers["content-disposition"].startswith("attachment;")
+            assert download.content.startswith(b"PK")
         for role in ("viewer", "editor") if name in APPROVE else ("viewer",) if name in WRITE else ():
             denied = team.client.request(method, path, headers=team.headers[role], **args)
             assert denied.status_code == 403, (method, path, denied.text)
             assert denied.json()["error"]["code"] == "forbidden"
     assert public_seen == PUBLIC
+    assert READ_DOWNLOADS.keys() <= {route.endpoint.__name__ for _, route in _api_routes(app)}
     assert covered == {
         (path, method) for path, methods in app.openapi()["paths"].items() for method in methods
     }
+
+
+def test_cobie_requires_an_audited_revision(team: AuthCase) -> None:
+    response = team.client.get(
+        f"{V1}/revisions/{team.other_revision_id}/cobie", headers=team.headers["outsider"]
+    )
+    assert response.status_code == 404
+    assert "has no audit" in response.json()["error"]["message"]
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.0.2.1", "team.example", "*"])
