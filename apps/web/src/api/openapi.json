@@ -79,6 +79,19 @@
             "description": "Young's modulus, Pa.",
             "title": "E Pa"
           },
+          "fy_pa": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yield strength f_y, Pa. Unknown stays pending_source.",
+            "title": "Fy Pa"
+          },
           "i_m4": {
             "anyOf": [
               {
@@ -142,6 +155,19 @@
               }
             ],
             "title": "Support Start"
+          },
+          "w_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Elastic section modulus about the bending axis, m\u00b3.",
+            "title": "W M3"
           }
         },
         "required": [
@@ -602,6 +628,93 @@
       },
       "BeamResultOut": {
         "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "bending_stress_pa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sigma = M / W; null when W is unknown.",
+            "title": "Bending Stress Pa"
+          },
+          "bending_utilisation": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sigma / f_y, no partial factors.",
+            "title": "Bending Utilisation"
+          },
+          "deflection_limit_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deflection Limit Label"
+          },
+          "deflection_limit_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deflection Limit M"
+          },
+          "deflection_limit_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deflection Limit Source"
+          },
+          "deflection_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "delta / (L/250).",
+            "title": "Deflection Ratio"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
           "max_deflection_m": {
             "title": "Max Deflection M",
             "type": "number"
@@ -610,6 +723,17 @@
             "title": "Max Moment Nm",
             "type": "number"
           },
+          "max_shear_n": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Shear N"
+          },
           "reaction_end_n": {
             "title": "Reaction End N",
             "type": "number"
@@ -617,6 +741,18 @@
           "reaction_start_n": {
             "title": "Reaction Start N",
             "type": "number"
+          },
+          "shear_stress_pa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rectangle 1.5V/A, I section V/A_web.",
+            "title": "Shear Stress Pa"
           },
           "span_m": {
             "title": "Span M",
@@ -3772,8 +3908,21 @@
                 "type": "null"
               }
             ],
-            "description": "Load factor for this combination.",
+            "description": "Load factor for strength (M, V, stresses).",
             "title": "Factor"
+          },
+          "sls_factor": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional SLS factor for deflection. All loads or none; none reuses `factor`.",
+            "title": "Sls Factor"
           },
           "udl_n_per_m": {
             "anyOf": [

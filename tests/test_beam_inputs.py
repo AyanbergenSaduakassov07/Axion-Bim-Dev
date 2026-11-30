@@ -77,8 +77,8 @@ def beam_input_fixture(tmp_path: Path, *, with_material: bool = True) -> Path:
             0.0106,
             0.0001717133333,
         ),
-        # Rectangle: strong axis uses the cubed 300 mm side even when it is XDim.
-        ("IfcRectangleProfileDef", dict(XDim=300.0, YDim=100.0), 0.03, 0.000225),
+        # Rectangle: the fixture beam has profile Y vertical, so I = XDim*YDim^3/12 = 300*100^3/12 mm^4.
+        ("IfcRectangleProfileDef", dict(XDim=300.0, YDim=100.0), 0.03, 0.000025),
         ("IfcCircleProfileDef", dict(Radius=100.0), 0.03141592654, 0.00007853981634),
         (
             "IfcCircleHollowProfileDef",
@@ -89,7 +89,7 @@ def beam_input_fixture(tmp_path: Path, *, with_material: bool = True) -> Path:
     ],
     ids=["i-section", "rectangle", "circle", "hollow-circle"],
 )
-def test_ifc_profile_area_and_strong_axis_inertia(
+def test_ifc_profile_area_and_vertical_axis_inertia(
     profile_type: str, dimensions: dict[str, float], area: float, inertia: float
 ) -> None:
     model, beam = _beam_model()

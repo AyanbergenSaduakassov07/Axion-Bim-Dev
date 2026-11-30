@@ -1332,6 +1332,11 @@ export interface components {
              */
             e_pa?: number | null;
             /**
+             * Fy Pa
+             * @description Yield strength f_y, Pa. Unknown stays pending_source.
+             */
+            fy_pa?: number | null;
+            /**
              * I M4
              * @description Second moment of area about the bending axis, m⁴.
              */
@@ -1347,6 +1352,11 @@ export interface components {
             support_end?: "roller" | null;
             /** Support Start */
             support_start?: "pin" | null;
+            /**
+             * W M3
+             * @description Elastic section modulus about the bending axis, m³.
+             */
+            w_m3?: number | null;
         };
         /** AnalysisRunOut */
         AnalysisRunOut: {
@@ -1501,14 +1511,46 @@ export interface components {
         };
         /** BeamResultOut */
         BeamResultOut: {
+            /** Assumptions */
+            assumptions?: string[];
+            /**
+             * Bending Stress Pa
+             * @description sigma = M / W; null when W is unknown.
+             */
+            bending_stress_pa?: number | null;
+            /**
+             * Bending Utilisation
+             * @description sigma / f_y, no partial factors.
+             */
+            bending_utilisation?: number | null;
+            /** Deflection Limit Label */
+            deflection_limit_label?: string | null;
+            /** Deflection Limit M */
+            deflection_limit_m?: number | null;
+            /** Deflection Limit Source */
+            deflection_limit_source?: string | null;
+            /**
+             * Deflection Ratio
+             * @description delta / (L/250).
+             */
+            deflection_ratio?: number | null;
+            /** Label */
+            label?: string | null;
             /** Max Deflection M */
             max_deflection_m: number;
             /** Max Moment Nm */
             max_moment_nm: number;
+            /** Max Shear N */
+            max_shear_n?: number | null;
             /** Reaction End N */
             reaction_end_n: number;
             /** Reaction Start N */
             reaction_start_n: number;
+            /**
+             * Shear Stress Pa
+             * @description Rectangle 1.5V/A, I section V/A_web.
+             */
+            shear_stress_pa?: number | null;
             /** Span M */
             span_m: number;
             /** W N Per M */
@@ -2537,9 +2579,14 @@ export interface components {
         LoadIn: {
             /**
              * Factor
-             * @description Load factor for this combination.
+             * @description Load factor for strength (M, V, stresses).
              */
             factor?: number | null;
+            /**
+             * Sls Factor
+             * @description Optional SLS factor for deflection. All loads or none; none reuses `factor`.
+             */
+            sls_factor?: number | null;
             /**
              * Udl N Per M
              * @description Downward uniform load, N/m.

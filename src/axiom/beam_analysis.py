@@ -13,6 +13,10 @@ from dataclasses import dataclass
 
 METHOD_VERSION = "ss-udl-v1"
 GENERATOR = METHOD_VERSION
+LABEL = "Engineering aid, not a code check"
+LIMIT_LABEL = "assumed L/250 (common default; set by the project)"
+LIMIT_RATIO = 250.0
+PENDING_SOURCE = "pending_source"
 
 
 class BeamInputError(ValueError):
@@ -70,3 +74,59 @@ def solve_beam(  # noqa: PLR0917 - signature fixed by the R6 contract
     if not all(math.isfinite(v) for v in (reaction, result.max_moment_nm, deflection)):
         raise BeamInputError("result", "the result is not a finite number")
     return result
+
+
+@dataclass(frozen=True)
+class BeamChecks:
+    """Stresses and the deflection ratio for a solved beam. None means the input was not available."""
+
+    max_shear_n: float
+    bending_stress_pa: float | None
+    shear_stress_pa: float | None
+    bending_utilisation: float | None  # sigma / f_y, no partial factors
+    deflection_limit_m: float
+    deflection_ratio: float  # delta / (L/250)
+    deflection_limit_label: str = LIMIT_LABEL
+    deflection_limit_source: str = PENDING_SOURCE
+    label: str = LABEL
+
+
+def check_beam(
+    result: BeamResult, w_m3: float | None, shear_area_m2: float | None, fy_pa: float | None
+) -> BeamChecks:
+    """sigma = M/W and tau = V/A_shear (A_shear = A/1.5 rectangle, tw*d web of an I section)."""
+    sigma = None if w_m3 is None else result.max_moment_nm / _number("w_m3", w_m3, positive=True)
+    tau = None
+    if shear_area_m2 is not None:
+        tau = result.reaction_start_n / _number("shear_area_m2", shear_area_m2, positive=True)
+    utilisation = None
+    if sigma is not None and fy_pa is not None:
+        utilisation = sigma / _number("fy_pa", fy_pa, positive=True)
+    limit = result.span_m / LIMIT_RATIO
+    return BeamChecks(
+        result.reaction_start_n, sigma, tau, utilisation, limit, result.max_deflection_m / limit
+    )
+
+
+def assumptions(sources: dict[str, dict], *, sls_separate: bool) -> list[str]:
+    """Plain statements the result depends on. E and f_y carry their source, else pending_source."""
+    return [
+        "simply supported (pin and roller), prismatic, uniform load over the full span",
+        "linear elastic, Euler-Bernoulli, no shear deformation",
+        "bending about the horizontal axis; gravity acts along world Z",
+        "loads and factors are stated by the user; no code load combinations are applied",
+        "deflection uses separate SLS factors"
+        if sls_separate
+        else "deflection uses the same factors as strength",
+        _material_line("E", sources.get("e_pa")),
+        _material_line("f_y", sources.get("fy_pa")),
+        f"{LIMIT_LABEL}; source {PENDING_SOURCE}",
+    ]
+
+
+def _material_line(name: str, source: dict | None) -> str:
+    if source is None:
+        return f"{name}: not provided, source {PENDING_SOURCE}"
+    if source["source"] == "ifc":
+        return f"{name}: from IFC, {source.get('evidence')}"
+    return f"{name}: entered by the user, source {PENDING_SOURCE}"

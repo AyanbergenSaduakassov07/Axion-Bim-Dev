@@ -25,7 +25,10 @@ MAX_LOADS = 20
 class LoadIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     udl_n_per_m: NonNegative = Field(None, description="Downward uniform load, N/m.")
-    factor: NonNegative = Field(None, description="Load factor for this combination.")
+    factor: NonNegative = Field(None, description="Load factor for strength (M, V, stresses).")
+    sls_factor: NonNegative = Field(
+        None, description="Optional SLS factor for deflection. All loads or none; none reuses `factor`."
+    )
 
 
 class AnalysisRunIn(BaseModel):
@@ -33,6 +36,8 @@ class AnalysisRunIn(BaseModel):
     beam_global_id: str = Field(min_length=22, max_length=22)
     e_pa: Positive = Field(None, description="Young's modulus, Pa.")
     i_m4: Positive = Field(None, description="Second moment of area about the bending axis, m⁴.")
+    w_m3: Positive = Field(None, description="Elastic section modulus about the bending axis, m³.")
+    fy_pa: Positive = Field(None, description="Yield strength f_y, Pa. Unknown stays pending_source.")
     support_start: Literal["pin"] | None = None
     support_end: Literal["roller"] | None = None
     idealization_confirmed: bool | None = Field(
@@ -55,6 +60,16 @@ class BeamResultOut(BaseModel):
     max_moment_nm: float
     max_deflection_m: float
     span_m: float
+    max_shear_n: float | None = None
+    bending_stress_pa: float | None = Field(None, description="sigma = M / W; null when W is unknown.")
+    shear_stress_pa: float | None = Field(None, description="Rectangle 1.5V/A, I section V/A_web.")
+    bending_utilisation: float | None = Field(None, description="sigma / f_y, no partial factors.")
+    deflection_limit_m: float | None = None
+    deflection_ratio: float | None = Field(None, description="delta / (L/250).")
+    deflection_limit_label: str | None = None
+    deflection_limit_source: str | None = None
+    label: str | None = None
+    assumptions: list[str] = Field(default_factory=list)
 
 
 class InputSourceOut(BaseModel):
