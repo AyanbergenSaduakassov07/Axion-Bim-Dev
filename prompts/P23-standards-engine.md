@@ -19,4 +19,20 @@ Freeze `docs/p23/contract.md` per slice before branching; one worktree per task.
 | S4 | IFC+SG, UK, NL, NO, DE, US packs from public sources | Each verified against its source |
 | S5 | On-prem, PostgreSQL, SSO, KZ hosting | Security review, load test |
 
+## Track Q — engineering correctness (URGENT, from the expert panel; runs in parallel with S0)
+
+| Task | Fixes | Deliverable | Gate |
+|---|---|---|---|
+| Q1 quantities trust | EX-01, EX-08, EX-10 | Plausibility on every Qto value; suspect rows flagged and kept out of totals; "no Qto" message; rebar mass | Revit STR known answers: the 146,939 m³ slab and 65.6M m² beam rows flagged |
+| Q2 honest score | EX-02, EX-05, EX-06 | Classification scored or shown as %; "not applicable to N% of elements"; MHI labelled or capped at low entity coverage | Clinic 0% classified ≠ 100; MEP and bridge show coverage |
+| Q3 IDS version | EX-03 | Schema-mismatch warning; multi-version example IDS | IFC2X3 model with IFC4 IDS explains why |
+| Q4 withdrawn event | EX-04 | `withdrawn` finding event, excluded from resolved | Clinic revB: 50 withdrawn, 0 resolved |
+| Q5 stage required | EX-07 | Stage chosen at upload; severity mapped to bSI validation | Real exports not rejected by default for exporter where-rules |
+| Q6 CLI output | EX-09 | Summary default, `--findings` | Revit STR under 60 lines |
+| Q7 clash depth | EX-15, EX-20 | Clash inside one model, clearances > 0.5 m, insulation, issue workflow | Known-answer fixtures |
+| Q8 beam check | EX-16 | Limits with assumptions, or demo label everywhere | Engineer review |
+| Q9 georef | EX-17 | IFC2X3 map conversion, tolerance compare, KZ CRS list | Revit offset known answer kept |
+
+Standards items from the panel: EX-12 → S1, EX-13 ЭЦП/Qportal → S1/S5, EX-14 → S5, EX-18 → S3, EX-19 → S2.
+
 Rule for every worker: never write a requirement without its source text in hand. Unknown → `pending_source`.
