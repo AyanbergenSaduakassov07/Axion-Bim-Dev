@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from itertools import combinations
 
 STOREY_TOLERANCE_M = 0.01  # storeys closer than this are the same level
 DECISION_RANK = ("accepted", "accepted_with_comments", "undecided", "rejected")  # best -> worst
 EARTH_MEAN_RADIUS_M = 6_371_008.8
 MAP_AXES = ("eastings", "northings", "orthogonal_height")
 GEOREF_EVIDENCE_FIELDS = {"rotation_deg", "ref_elevation", "map_unit_scale"}
+GEOREF_TRANSLATION_TOLERANCE_M = 0.001
+GEOREF_AXIS_SCALE_TOLERANCE = 1e-9
 
 
 @dataclass(frozen=True)
@@ -49,16 +52,54 @@ def _same(name: str, models: list[ModelFacts], value) -> dict:
 
 
 def _georef(models: list[ModelFacts]) -> dict:
-    """Two different IfcMapConversions place the models apart: fail. Anything weaker cannot be verified, so it
-    is a warning, not a pass: a model without a georeference next to one that has it, or differing IfcSite
-    locations (approximate metadata, often a tool default, that does not move world coordinates)."""
-    result = _same("georeferencing", models, _verdict_georef)
-    status = result["status"]
-    if status == "fail":
-        conversions = {repr(v) for v in result["actual"].values() if v is not None and "eastings" in v}
-        status = "fail" if len(conversions) > 1 else "warning"
+    """Conflicting map conversions fail. Mixed or differing approximate site evidence warns."""
     actual = {m.name: m.georef for m in models}
+    conversions = [values for values in actual.values() if values is not None and "eastings" in values]
+    if len(models) < 2:
+        status = "not_evaluated"
+    elif not conversions:
+        status = _same("georeferencing", models, _verdict_georef)["status"]
+        if status == "fail":
+            status = "warning"
+    elif any(not _georef_map_same(a, b) for a, b in combinations(conversions, 2)):
+        status = "fail"
+    else:
+        status = "pass" if len(conversions) == len(models) else "warning"
     return {**_result("georeferencing", status, actual), "offsets": _georef_offsets(actual)}
+
+
+def _georef_map_same(left: dict, right: dict) -> bool:
+    if left.get("crs") != right.get("crs") or not _georef_close(
+        left.get("scale"), right.get("scale"), GEOREF_AXIS_SCALE_TOLERANCE
+    ):
+        return False
+    # Legacy snapshots recorded the angle only, so compare raw components when both snapshots have them.
+    for key in ("x_axis_abscissa", "x_axis_ordinate"):
+        if (
+            key in left
+            and key in right
+            and not _georef_close(left[key], right[key], GEOREF_AXIS_SCALE_TOLERANCE)
+        ):
+            return False
+
+    left_unit, right_unit = left.get("map_unit_scale", 1.0), right.get("map_unit_scale", 1.0)
+    if not all(_finite_number(unit) and unit > 0 for unit in (left_unit, right_unit)):
+        return False
+    for key in MAP_AXES:
+        a, b = left.get(key), right.get(key)
+        if _finite_number(a) and _finite_number(b):
+            if not _georef_close(a * left_unit, b * right_unit, GEOREF_TRANSLATION_TOLERANCE_M):
+                return False
+        elif a is not None or b is not None:
+            return False
+    return True
+
+
+def _georef_close(left: float | None, right: float | None, tolerance: float) -> bool:
+    if left is None or right is None:
+        return left is right
+    # Add the tolerance at the coordinate's precision to include the exact boundary at large northings.
+    return _finite_number(left) and _finite_number(right) and max(left, right) <= min(left, right) + tolerance
 
 
 def _verdict_georef(model: ModelFacts) -> dict | None:

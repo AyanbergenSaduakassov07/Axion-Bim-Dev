@@ -83,32 +83,79 @@ def _georef(f: ifcopenshell.file) -> dict[str, Scalar] | None:
     )
     site_elevation = {"ref_elevation": elevation} if elevation is not None else {}
 
-    if f.schema != "IFC2X3" and (conv := f.by_type("IfcMapConversion")):
-        c = conv[0]
-        crs = c.TargetCRS.Name if c.TargetCRS else None
-        map_unit = getattr(c.TargetCRS, "MapUnit", None)
-        x, y = c.XAxisAbscissa, c.XAxisOrdinate
-        rotation = None
-        if x is not None and y is not None and (x or y) and math.isfinite(x) and math.isfinite(y):
-            rotation = math.degrees(math.atan2(y, x))
-        return {
-            "crs": crs,
-            "eastings": c.Eastings,
-            "northings": c.Northings,
-            "orthogonal_height": c.OrthogonalHeight,
-            "scale": c.Scale,
-            "rotation_deg": rotation,
-            "map_unit_scale": uu.get_unit_scale(map_unit) if map_unit else uu.calculate_unit_scale(f),
-            **site_elevation,
-        }
-    if site is None:
-        return site_elevation or None
+    georef = _georef_ifc2x3(f, sites) if f.schema == "IFC2X3" else _georef_ifc4(f)
+    if "eastings" in georef or site is None:
+        return {**georef, **site_elevation} or None
     # The optional fourth component is in millionths of an arcsecond.
     latitude, longitude = (
         _dms(parts[:3]) + (parts[3] / 3_600_000_000 if len(parts) == 4 else 0.0)
         for parts in (site.RefLatitude, site.RefLongitude)
     )
-    return {"ref_latitude": latitude, "ref_longitude": longitude, **site_elevation}
+    return {**georef, "ref_latitude": latitude, "ref_longitude": longitude, **site_elevation}
+
+
+def _georef_ifc4(f: ifcopenshell.file) -> dict[str, Scalar]:
+    conversions = f.by_type("IfcMapConversion")
+    if not conversions:
+        return {}
+    c = conversions[0]
+    map_unit = getattr(c.TargetCRS, "MapUnit", None)
+    return {
+        "crs": c.TargetCRS.Name if c.TargetCRS else None,
+        "eastings": c.Eastings,
+        "northings": c.Northings,
+        "orthogonal_height": c.OrthogonalHeight,
+        "scale": c.Scale,
+        "map_unit_scale": uu.get_unit_scale(map_unit) if map_unit else uu.calculate_unit_scale(f),
+        **_georef_axes(c.XAxisAbscissa, c.XAxisOrdinate),
+    }
+
+
+def _georef_ifc2x3(f: ifcopenshell.file, sites: list[ifcopenshell.entity_instance]) -> dict[str, Scalar]:
+    # buildingSMART User Guide for Geo-referencing in IFC v2.0, §5.1, Tables 2–4.
+    # https://www.buildingsmart.org/wp-content/uploads/2020/02/User-Guide-for-Geo-referencing-in-IFC-v2.0.pdf
+    first_crs = None
+    for owner in (*f.by_type("IfcProject"), *sites):
+        psets = {
+            name.casefold(): values
+            for name, values in ue.get_psets(owner, psets_only=True, should_inherit=False).items()
+            if name
+        }
+        name = psets.get("epset_projectedcrs", {}).get("Name")
+        crs = name if isinstance(name, str) else None
+        if first_crs is None:
+            first_crs = crs
+        conversion = psets.get("epset_mapconversion", {})
+        east, north, height = (
+            _georef_number(conversion.get(key)) for key in ("Eastings", "Northings", "OrthogonalHeight")
+        )
+        if east is not None and north is not None and height is not None:
+            return {
+                "crs": crs,
+                "eastings": east,
+                "northings": north,
+                "orthogonal_height": height,
+                "scale": _georef_number(conversion.get("Scale")),
+                "map_unit_scale": uu.calculate_unit_scale(f),
+                **_georef_axes(
+                    _georef_number(conversion.get("XAxisAbscissa")),
+                    _georef_number(conversion.get("XAxisOrdinate")),
+                ),
+            }
+    return {"crs": first_crs} if first_crs is not None else {}
+
+
+def _georef_number(value: object) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+        return float(value)
+    return None
+
+
+def _georef_axes(x: float | None, y: float | None) -> dict[str, Scalar]:
+    rotation = None
+    if x is not None and y is not None and (x or y) and math.isfinite(x) and math.isfinite(y):
+        rotation = math.degrees(math.atan2(y, x))
+    return {"x_axis_abscissa": x, "x_axis_ordinate": y, "rotation_deg": rotation}
 
 
 def _dms(parts) -> float:

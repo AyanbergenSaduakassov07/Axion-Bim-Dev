@@ -36,9 +36,92 @@ def test_extract_keeps_map_coordinates_and_records_rotation_and_unit(
         "northings": 400000.0,
         "orthogonal_height": 12000.0,
         "scale": 1.0,
+        "x_axis_abscissa": axes[0],
+        "x_axis_ordinate": axes[1],
         "rotation_deg": rotation,
         "map_unit_scale": 0.001,
     }
+
+
+def _add_georef_pset(
+    model: ifcopenshell.file,
+    owner: ifcopenshell.entity_instance,
+    name: str,
+    values: tuple[tuple[str, str, float | str], ...],
+) -> None:
+    pset = model.create_entity(
+        "IfcPropertySet",
+        GlobalId=ifcopenshell.guid.new(),
+        Name=name,
+        HasProperties=[
+            model.create_entity(
+                "IfcPropertySingleValue", Name=key, NominalValue=model.create_entity(kind, value)
+            )
+            for key, kind, value in values
+        ],
+    )
+    model.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedObjects=[owner],
+        RelatingPropertyDefinition=pset,
+    )
+
+
+@pytest.mark.parametrize(("owner_class", "prefix"), [("IfcProject", "ePSet"), ("IfcSite", "EPset")])
+def test_ifc2x3_extracts_map_conversion_and_verbatim_crs(
+    tmp_path: Path, owner_class: str, prefix: str
+) -> None:
+    model = ifcopenshell.file(schema="IFC2X3")
+    unit = model.create_entity("IfcSIUnit", UnitType="LENGTHUNIT", Prefix="MILLI", Name="METRE")
+    project = model.create_entity(
+        "IfcProject",
+        GlobalId=ifcopenshell.guid.new(),
+        UnitsInContext=model.create_entity("IfcUnitAssignment", Units=[unit]),
+    )
+    site = model.create_entity("IfcSite", GlobalId=ifcopenshell.guid.new(), RefElevation=7.0)
+    owner = project if owner_class == "IfcProject" else site
+    _add_georef_pset(
+        model,
+        owner,
+        f"{prefix}_MapConversion",
+        (
+            ("Eastings", "IfcLengthMeasure", 333780622.0),
+            ("Northings", "IfcLengthMeasure", 6246775891.0),
+            ("OrthogonalHeight", "IfcLengthMeasure", 97457.0),
+            ("XAxisAbscissa", "IfcReal", 0.0),
+            ("XAxisOrdinate", "IfcReal", -1.0),
+            ("Scale", "IfcReal", 0.999998),
+        ),
+    )
+    _add_georef_pset(model, owner, f"{prefix}_ProjectedCRS", (("Name", "IfcLabel", " Local Grid / KZ "),))
+    path = tmp_path / "map-2x3.ifc"
+    model.write(str(path))
+
+    assert extract(path).meta.georef == {
+        "crs": " Local Grid / KZ ",
+        "eastings": 333780622.0,
+        "northings": 6246775891.0,
+        "orthogonal_height": 97457.0,
+        "x_axis_abscissa": 0.0,
+        "x_axis_ordinate": -1.0,
+        "rotation_deg": -90.0,
+        "scale": 0.999998,
+        "map_unit_scale": 0.001,
+        "ref_elevation": 7.0,
+    }
+
+
+def test_ifc2x3_reports_crs_and_site_without_a_complete_map_conversion(tmp_path: Path) -> None:
+    model = ifcopenshell.file(schema="IFC2X3")
+    model.create_entity("IfcProject", GlobalId=ifcopenshell.guid.new())
+    site = model.create_entity("IfcSite", GlobalId=ifcopenshell.guid.new(), RefElevation=7.0)
+    _add_georef_pset(model, site, "ePSet_MapConversion", (("Eastings", "IfcLengthMeasure", 12.0),))
+    _add_georef_pset(model, site, "ePSet_ProjectedCRS", (("Name", "IfcLabel", "Survey grid"),))
+    path = tmp_path / "crs-only.ifc"
+    model.write(str(path))
+
+    assert extract(path).meta.georef == {"crs": "Survey grid", "ref_elevation": 7.0}
 
 
 @pytest.mark.parametrize("elevation", [0.0, 54.2, None])
