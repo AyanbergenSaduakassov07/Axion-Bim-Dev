@@ -10,7 +10,7 @@ Wave 1 is frozen in [docs/p23/contract.md](../docs/p23/contract.md) (Q1, Q2, Q3,
 | 1 | T1 Q1 quantities · T2 Q4 withdrawn | Codex | running |
 | 1 | T3 S0-a + Q2 gate/score · T4 Q3 + Q6 IDS version, CLI | Claude | running |
 | 2 | S0-b provenance · S0-c pack resolver · S0-d landing labels · Q5 stage · Q9 georef | split at contract | after wave 1 |
-| 3 | Q7 clash · Q8 beam · S3 BCF import | split at contract | after wave 2 |
+| 3 | Q7 clash · Q8 beam · S3 BCF import ([draft contract](../docs/p23/contract-wave3.md)) | T10 Codex, T11 Claude, T12 after T10 | after wave 2 |
 | — | S1 Kazakhstan | — | blocked on СП РК texts |
 
 | Task | Deliverable | Gate |

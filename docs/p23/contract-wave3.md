@@ -1,0 +1,72 @@
+# P23 wave 3 contract — clash depth, beam limits, BCF import (draft; freeze after wave 2 merges)
+
+Same rules as [wave 1](contract.md): one worktree per task, owned files only, known-answer tests, green CI, lead merges.
+Source: [expert panel](../assessment/2026-11-30-expert-panel.md) EX-15, EX-16, EX-18 and EX-20.
+Base: `main` after wave 2 (T5 provenance and certificate `sources`, T6 packs, T7 stage, T8 georef).
+
+## T10 — Q7 clash depth (Codex)
+
+Owns: `src/axiom/clash/**`, `src/axiom/services/clash.py`, the clash part of `api/schemas.py`, `apps/web/src/pages/ClashPanel.tsx`, tests.
+
+Behaviour:
+
+1. **Clash inside one model** (EX-15).
+   - A clash run may take a single model and two class or system selections, for example `IfcDuctSegment` against `IfcBeam`.
+   - Pairs of an element with itself, and pairs inside one aggregate, are excluded.
+2. **Clearance** (EX-15).
+   - Raise `MAX_CLEARANCE_M` from 0.5 to 2.0 m, so maintenance zones fit. Keep it a named constant.
+   - Hard-clash tolerance stays at 0–0.5 m.
+3. **Insulation** (EX-15).
+   - When an element carries `Pset_*Common.InsulationThickness` or an `IfcCovering` of type INSULATION nests on it, its shape is inflated by that thickness.
+   - The result records `inflated_by_m`.
+   - With no data, there is no inflation and the clash is marked `insulation: unknown`.
+4. **Spaces as zones** (EX-15). `IfcSpace` can be picked as a clearance zone: an element inside a space is a soft clash, an element crossing its boundary is a hard clash.
+5. **Workflow** (EX-20).
+   - A clash group can be turned into an issue through the existing issues workflow (`services/issues.py`), which carries assignee, due date and state.
+   - A new clash status replaces the `approved`-only flag.
+   - This needs one migration, if the issue table lacks a clash link.
+6. **Gate.**
+   - A known-answer fixture per behaviour (synthetic ifcopenshell boxes).
+   - On the Schependomlaan pair from the corpus, the clash count and run time are reported before and after.
+
+## T11 — Q8 beam check limits (Claude)
+
+Owns: `src/axiom/beam_analysis.py`, `src/axiom/beam_inputs.py`, the beam API route and schema part, the beam panel in `AnalysisPanel.tsx`, tests.
+
+Behaviour (EX-16):
+
+1. **Stresses.**
+   - Add bending stress σ = M / W, with W about the bending axis taken from section dimensions.
+   - Add shear τ = V·Q/(I·b) for rectangular sections, or V/A_web for I sections.
+2. **Second moment of area.** Replace `max(Ix, Iy)` with the second moment about the axis that carries the load. The beam's local placement gives that axis; when it is unknown, the result is `insufficient_data`, never the stronger axis.
+3. **Deflection limit.**
+   - Report δ against L/250 as a ratio.
+   - Label the limit "assumed L/250 (common default; set by the project)".
+   - The limit cannot be cited until the KZ/EN text is in hand, so its source is `pending_source`.
+4. **Load combinations.**
+   - Accept explicit ULS/SLS factors as inputs.
+   - The default is none: the user states the loads, and the panel says so.
+5. **Label.**
+   - Every output names its assumptions: simply supported, uniform load, linear elastic, and the material E and f_y with their source.
+   - The panel and the CLI show "engineering aid, not a code check" until an engineer signs off.
+6. **Gate.**
+   - Known-answer tests against hand calculations, for one rectangular and one I section.
+   - Engineer review is the owner's gate.
+
+## T12 — S3 BCF import (Claude or Codex, after T10)
+
+Owns: `src/axiom/report/bcf_import.py` (new), a BCF upload API route, issue mapping in `services/issues.py`, tests, plus an upload control on the issues page.
+
+Behaviour (EX-18):
+
+1. Import BCF 2.1 and 3.0 zip files (`markup.bcf` and `viewpoint.bcfv`):
+   - topics map to issues;
+   - comments map to the issue history;
+   - component GUIDs link the issue to elements by GlobalId.
+2. A topic whose GUID matches an issue Axiom exported updates that issue instead of creating a new one.
+3. Unknown GUIDs are kept and reported as `unmatched`, never dropped.
+4. **Gate.** A round trip: export from Axiom, edit the status and add a comment, re-import; the issue state and comment survive. Fixtures come from the BCF-XML repository examples, after checking their licence; otherwise they are hand-written.
+
+## Open for the owner
+
+- T11: confirm whether the beam check stays in scope at all (plan critique #9, scope spread). If not, label it a demo everywhere and close Q8.
