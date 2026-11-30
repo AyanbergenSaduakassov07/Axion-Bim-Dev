@@ -49,7 +49,6 @@ const rows: Row[] = [
 
   // 01 agents
   [`Agentic building`, `Агентное проектирование`, `Агенттік жобалау`],
-  [`Early access`, `Ранний доступ`, `Ерте қолжетімділік`],
   [`Build from the chat.`, `Стройте из чата.`, `Чаттан салыңыз.`],
   [`9 findings`, `9 замечаний`, `9 ескерту`],
   [`>How it works</a>`, `>Как это работает</a>`, `>Қалай жұмыс істейді</a>`],
@@ -83,7 +82,7 @@ const rows: Row[] = [
   [`Each fix diffed and signed per revision.`, `Каждое исправление сравнено и подписано в ревизии.`, `Әр түзету салыстырылып, ревизияда қол қойылады.`],
   [`data-rooms="Living|Bedroom|Kitchen|Bath|Office"`, `data-rooms="Гостиная|Спальня|Кухня|Санузел|Офис"`, `data-rooms="Қонақ бөлме|Жатын бөлме|Ас үй|Жуынатын бөлме|Кеңсе"`],
   [`data-title="Plan · Level 01 · 1:100"`, `data-title="План · Этаж 01 · 1:100"`, `data-title="Жоспар · 01 қабат · 1:100"`],
-  [`DWG and PDF plans back as clean IFC4.`, `Планы DWG и PDF возвращаются чистым IFC4.`, `DWG және PDF жоспарлары таза IFC4 болып оралады.`],
+  [`DWG and PDF plans back as clean IFC4 (roadmap).`, `Планы DWG и PDF возвращаются чистым IFC4 (в планах).`, `DWG және PDF жоспарлары таза IFC4 болып оралады (жоспарда).`],
   [`aria-label="A floor plan is audited, revised and rebuilt into a 3D model"`, `aria-label="План этажа проверяется, исправляется и собирается в 3D модель"`, `aria-label="Қабат жоспары тексеріліп, түзетіліп, 3D модельге құрылады"`],
   [`>Rev 22<`, `>Ред. 22<`, `>Ред. 22<`],
   [`Findings · 0`, `Замечания · 0`, `Ескертулер · 0`],
