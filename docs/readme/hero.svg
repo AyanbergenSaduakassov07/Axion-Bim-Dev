@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560" role="img">
+<style>
+text{font-family:Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif} .m{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;letter-spacing:.08em}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.4s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.scan{animation:scan 6s ease-in-out 2s infinite;opacity:0}
+@keyframes scan{0%{transform:translateY(0);opacity:0}8%{opacity:1}50%{transform:translateY(481px);opacity:1}58%,100%{transform:translateY(481px);opacity:0}}
+.pin{opacity:0;animation:pin 6s ease 0s infinite}
+@keyframes pin{0%,30%{opacity:0}36%,90%{opacity:1}100%{opacity:0}}
+.dot{fill:#FF5B1F;animation:fix 6s steps(1) infinite} .ring{stroke:#FF5B1F;transform-box:fill-box;transform-origin:center;animation:ring 1.6s ease-out infinite,fixs 6s steps(1) infinite}
+@keyframes fix{0%,70%{fill:#FF5B1F}70.01%,100%{fill:#9BD15A}}
+@keyframes fixs{0%,70%{stroke:#FF5B1F}70.01%,100%{stroke:#9BD15A}}
+@keyframes ring{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.4);opacity:0}}
+.stamp{opacity:0;animation:stamp 6s ease 2.4s infinite}
+@keyframes stamp{0%,68%{opacity:0;transform:translateY(6px)}74%,94%{opacity:1;transform:none}100%{opacity:0}}
+.card{opacity:0;animation:up .8s ease 1.8s forwards}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+</style>
+<defs>
+<pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1A1D1A" stroke-width="1"/></pattern>
+<pattern id="G" width="160" height="160" patternUnits="userSpaceOnUse"><rect width="160" height="160" fill="url(#g)"/><path d="M160 0H0V160" fill="none" stroke="#242824" stroke-width="1"/></pattern>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF5B1F" stop-opacity=".28"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF5B1F" stop-opacity="0"/><stop offset=".5" stop-color="#FF5B1F" stop-opacity=".35"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1280" height="560" rx="20" fill="#0F1110"/>
+<rect width="1280" height="560" rx="20" fill="url(#G)"/>
+
+<ellipse cx="930" cy="300" rx="420" ry="260" fill="url(#glow)"/>
+<g class="scan"><rect x="680" y="-16" width="500" height="60" fill="url(#fade)"/>
+<line x1="690" x2="1170" y1="14" y2="14" stroke="#FF5B1F" stroke-width="1.2" stroke-opacity=".9"/></g>
+<g fill="none" stroke-linejoin="round"><path d="M930.0 300.0 L1132.6 417.0 L997.5 495.0 L794.9 378.0 Z" pathLength="1" fill="#161916" stroke="#ECEAE4" stroke-opacity=".55" stroke-width="1.2" class="draw" style="animation-delay:0.00s"/>
+<path d="M930.0 242.8 L1132.6 359.8 L997.5 437.8 L794.9 320.8 Z" pathLength="1" fill="#161916" stroke="#ECEAE4" stroke-opacity=".55" stroke-width="1.2" class="draw" style="animation-delay:0.18s"/>
+<path d="M930.0 185.6 L1132.6 302.6 L997.5 380.6 L794.9 263.6 Z" pathLength="1" fill="#161916" stroke="#ECEAE4" stroke-opacity=".55" stroke-width="1.2" class="draw" style="animation-delay:0.36s"/>
+<path d="M930.0 128.4 L1132.6 245.4 L997.5 323.4 L794.9 206.4 Z" pathLength="1" fill="#161916" stroke="#ECEAE4" stroke-opacity=".55" stroke-width="1.2" class="draw" style="animation-delay:0.54s"/>
+<path d="M930.0 71.2 L1132.6 188.2 L997.5 266.2 L794.9 149.2 Z" pathLength="1" fill="#161916" stroke="#ECEAE4" stroke-opacity=".55" stroke-width="1.2" class="draw" style="animation-delay:0.72s"/>
+<path d="M930.0 14.0 L1132.6 131.0 L997.5 209.0 L794.9 92.0 Z" pathLength="1" fill="#1D211D" stroke="#ECEAE4" stroke-opacity=".55" stroke-width="1.2" class="draw" style="animation-delay:0.90s"/>
+<path d="M930.0 300.0 L930.0 14.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".35" class="draw" style="animation-delay:1.00s"/>
+<path d="M794.9 378.0 L794.9 92.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".35" class="draw" style="animation-delay:1.08s"/>
+<path d="M1031.3 358.5 L1031.3 72.5" pathLength="1" stroke="#ECEAE4" stroke-opacity=".35" class="draw" style="animation-delay:1.16s"/>
+<path d="M896.2 436.5 L896.2 150.5" pathLength="1" stroke="#ECEAE4" stroke-opacity=".35" class="draw" style="animation-delay:1.24s"/>
+<path d="M1132.6 417.0 L1132.6 131.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".35" class="draw" style="animation-delay:1.32s"/>
+<path d="M997.5 495.0 L997.5 209.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".35" class="draw" style="animation-delay:1.40s"/>
+<path d="M817.4 391.0 L817.4 105.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".12" class="draw" style="animation-delay:1.65s"/>
+<path d="M839.9 404.0 L839.9 118.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".12" class="draw" style="animation-delay:1.70s"/>
+<path d="M862.5 417.0 L862.5 131.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".12" class="draw" style="animation-delay:1.75s"/>
+<path d="M885.0 430.0 L885.0 144.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".12" class="draw" style="animation-delay:1.80s"/>
+<path d="M907.5 443.0 L907.5 157.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".12" class="draw" style="animation-delay:1.85s"/>
+<path d="M930.0 456.0 L930.0 170.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".12" class="draw" style="animation-delay:1.90s"/>
+<path d="M952.5 469.0 L952.5 183.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".12" class="draw" style="animation-delay:1.95s"/>
+<path d="M975.0 482.0 L975.0 196.0" pathLength="1" stroke="#ECEAE4" stroke-opacity=".12" class="draw" style="animation-delay:2.00s"/>
+<g class="pin" style="animation-delay:2.4s">
+<circle cx="1087.6" cy="357.2" r="5" class="dot"/>
+<circle cx="1087.6" cy="357.2" r="5" fill="none" stroke-width="2" class="ring"/>
+<path d="M1087.6 357.2 L1122.4 337.2 L1145.6 337.2" fill="none" stroke="#8A8C86" stroke-width="1"/>
+<text x="1151.6" y="341.2" text-anchor="start" class="m" font-size="11" fill="#ECEAE4">FireRating</text>
+</g>
+<g class="pin" style="animation-delay:2.9s">
+<circle cx="862.5" cy="216.8" r="5" class="dot"/>
+<circle cx="862.5" cy="216.8" r="5" fill="none" stroke-width="2" class="ring"/>
+<path d="M862.5 216.8 L827.7 196.8 L804.5 196.8" fill="none" stroke="#8A8C86" stroke-width="1"/>
+<text x="798.5" y="200.8" text-anchor="end" class="m" font-size="11" fill="#ECEAE4">Material</text>
+</g>
+<g class="pin" style="animation-delay:3.4s">
+<circle cx="1020.1" cy="224.6" r="5" class="dot"/>
+<circle cx="1020.1" cy="224.6" r="5" fill="none" stroke-width="2" class="ring"/>
+<path d="M1020.1 224.6 L1054.9 204.6 L1078.1 204.6" fill="none" stroke="#8A8C86" stroke-width="1"/>
+<text x="1084.1" y="208.6" text-anchor="start" class="m" font-size="11" fill="#ECEAE4">IsExternal</text>
+</g></g>
+<g transform="translate(64 64) scale(.62)"><path d="M26 8 L38 2 L60 54 L48 60 Z" fill="#FF5B1F"/><path d="M4 60 L26 8 L48 60 Z M17 60 L26 39 L35 60 Z" fill="#ECEAE4" fill-rule="evenodd"/></g>
+<text x="114" y="96" font-size="30" font-weight="700" fill="#ECEAE4" letter-spacing="-1">axiom</text>
+<text x="210" y="96" class="m" font-size="12" fill="#8A8C86">BIM · BY AXIOM LABS</text>
+<text x="64" y="176" class="m" font-size="13" fill="#FF5B1F">ENGINEERING MODEL INTELLIGENCE FOR IFC</text>
+<text x="62" y="250" font-size="58" font-weight="700" fill="#ECEAE4" letter-spacing="-2.2">Your agent builds it.</text>
+<text x="62" y="326" font-size="58" font-weight="700" fill="#FF5B1F" letter-spacing="-2.2">Axiom proves it.</text>
+<text x="64" y="380" font-size="19" fill="#8A8C86">Agentic BIM, drawing audit and digital twin. Every IFC</text>
+<text x="64" y="406" font-size="19" fill="#8A8C86">element checked, every revision compared and signed.</text>
+<g class="m" font-size="12">
+<rect x="64" y="446" width="166" height="34" rx="17" fill="#1A1C1A" stroke="#2C2F2B"/><text x="147" y="467" text-anchor="middle" fill="#ECEAE4">IFC2X3 · IFC4 · 4X3</text>
+<rect x="240" y="446" width="92" height="34" rx="17" fill="#1A1C1A" stroke="#2C2F2B"/><text x="286" y="467" text-anchor="middle" fill="#ECEAE4">IDS 1.0</text>
+<rect x="342" y="446" width="92" height="34" rx="17" fill="#1A1C1A" stroke="#2C2F2B"/><text x="388" y="467" text-anchor="middle" fill="#ECEAE4">BCF 3.0</text>
+<rect x="444" y="446" width="118" height="34" rx="17" fill="#1A1C1A" stroke="#2C2F2B"/><text x="503" y="467" text-anchor="middle" fill="#ECEAE4">EN · RU · KK</text>
+</g>
+<g class="card">
+<rect x="1010" y="440" width="214" height="76" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="1030" y="466" class="m" font-size="11" fill="#8A8C86">MODEL HEALTH</text>
+<text x="1030" y="500" font-size="26" font-weight="700" fill="#ECEAE4">81.1 <tspan fill="#8A8C86">→</tspan> <tspan fill="#9BD15A">96.9</tspan></text>
+</g>
+<g class="stamp"><rect x="1010" y="390" width="128" height="34" rx="17" fill="#9BD15A" fill-opacity=".14" stroke="#9BD15A"/>
+<circle cx="1030" cy="407" r="5" fill="#9BD15A"/><text x="1044" y="412" class="m" font-size="12" fill="#9BD15A">ACCEPTED</text></g>
+<text x="1224" y="531" text-anchor="end" class="m" font-size="10" fill="#8A8C86" opacity=".7">ILLUSTRATION · NUMBERS FROM A REAL REVIT REVISION PAIR</text>
+
+<rect x=".5" y=".5" width="1279" height="559" rx="19.5" fill="none" stroke="#2C2F2B"/>
+</svg>

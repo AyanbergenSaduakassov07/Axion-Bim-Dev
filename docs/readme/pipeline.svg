@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 300" width="1280" height="300" role="img">
+<style>
+text{font-family:Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif} .m{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;letter-spacing:.08em}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+
+.c{opacity:0;animation:up .7s ease forwards}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.flow{animation:flow 1.2s linear infinite} @keyframes flow{to{stroke-dashoffset:-32}}
+.led{fill:#9BD15A;animation:led 3s ease-in-out infinite} @keyframes led{0%,100%{opacity:.25}50%{opacity:1}}
+
+</style>
+<defs>
+<pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1A1D1A" stroke-width="1"/></pattern>
+<pattern id="G" width="160" height="160" patternUnits="userSpaceOnUse"><rect width="160" height="160" fill="url(#g)"/><path d="M160 0H0V160" fill="none" stroke="#242824" stroke-width="1"/></pattern>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF5B1F" stop-opacity=".28"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF5B1F" stop-opacity="0"/><stop offset=".5" stop-color="#FF5B1F" stop-opacity=".35"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1280" height="300" rx="20" fill="#0F1110"/>
+<rect width="1280" height="300" rx="20" fill="url(#G)"/>
+
+<text x="40" y="52" class="m" font-size="12" fill="#8A8C86">EVERY UPLOAD · SUPERVISED WORKER · TIME AND MEMORY LIMITS</text>
+<g class="c" style="animation-delay:0.00s">
+<rect x="40" y="86" width="182" height="150" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="58" y="116" class="m" font-size="11" fill="#FF5B1F">01 / INGEST</text>
+<circle cx="196" cy="112" r="6" fill="none" stroke="#8A8C86"/>
+<circle cx="196" cy="112" r="3" class="led" style="animation-delay:0.0s"/>
+<text x="58" y="170" font-size="21" font-weight="700" fill="#ECEAE4" letter-spacing="-.5">IFC upload</text>
+<text x="58" y="196" font-size="13.5" fill="#8A8C86">hashed, sandboxed</text>
+</g><g class="c" style="animation-delay:0.15s">
+<rect x="240" y="86" width="182" height="150" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="258" y="116" class="m" font-size="11" fill="#FF5B1F">02 / EXTRACT</text>
+<circle cx="396" cy="112" r="6" fill="none" stroke="#8A8C86"/>
+<circle cx="396" cy="112" r="3" class="led" style="animation-delay:0.5s"/>
+<text x="258" y="170" font-size="21" font-weight="700" fill="#ECEAE4" letter-spacing="-.5">Snapshot</text>
+<text x="258" y="196" font-size="13.5" fill="#8A8C86">elements, psets, units</text>
+</g><g class="c" style="animation-delay:0.30s">
+<rect x="440" y="86" width="182" height="150" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="458" y="116" class="m" font-size="11" fill="#FF5B1F">03 / VALIDATE</text>
+<circle cx="596" cy="112" r="6" fill="none" stroke="#8A8C86"/>
+<circle cx="596" cy="112" r="3" class="led" style="animation-delay:1.0s"/>
+<text x="458" y="170" font-size="21" font-weight="700" fill="#ECEAE4" letter-spacing="-.5">Schema + IDS</text>
+<text x="458" y="196" font-size="13.5" fill="#8A8C86">+ 11 deterministic rules</text>
+</g><g class="c" style="animation-delay:0.45s">
+<rect x="640" y="86" width="182" height="150" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="658" y="116" class="m" font-size="11" fill="#FF5B1F">04 / SCORE</text>
+<circle cx="796" cy="112" r="6" fill="none" stroke="#8A8C86"/>
+<circle cx="796" cy="112" r="3" class="led" style="animation-delay:1.5s"/>
+<text x="658" y="170" font-size="21" font-weight="700" fill="#ECEAE4" letter-spacing="-.5">Health index</text>
+<text x="658" y="196" font-size="13.5" fill="#8A8C86">7 weighted dimensions</text>
+</g><g class="c" style="animation-delay:0.60s">
+<rect x="840" y="86" width="182" height="150" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="858" y="116" class="m" font-size="11" fill="#FF5B1F">05 / COMPARE</text>
+<circle cx="996" cy="112" r="6" fill="none" stroke="#8A8C86"/>
+<circle cx="996" cy="112" r="3" class="led" style="animation-delay:2.0s"/>
+<text x="858" y="170" font-size="21" font-weight="700" fill="#ECEAE4" letter-spacing="-.5">Revision diff</text>
+<text x="858" y="196" font-size="13.5" fill="#8A8C86">finding history</text>
+</g><g class="c" style="animation-delay:0.75s">
+<rect x="1040" y="86" width="182" height="150" rx="16" fill="#1A1C1A" stroke="#FF5B1F"/>
+<text x="1058" y="116" class="m" font-size="11" fill="#FF5B1F">06 / CERTIFY</text>
+<circle cx="1196" cy="112" r="6" fill="none" stroke="#8A8C86"/>
+<circle cx="1196" cy="112" r="3" class="led" style="animation-delay:2.5s"/>
+<text x="1058" y="170" font-size="21" font-weight="700" fill="#ECEAE4" letter-spacing="-.5">Delivery gate</text>
+<text x="1058" y="196" font-size="13.5" fill="#8A8C86">hash-frozen verdict</text>
+</g>
+<path d="M131.0 272 H1131.0" stroke="#2C2F2B" stroke-width="2" fill="none"/>
+<path d="M131.0 272 H1131.0" stroke="#FF5B1F" stroke-width="2" fill="none" stroke-dasharray="6 10" class="flow"/>
+<circle r="5" fill="#FF5B1F"><animateMotion dur="4s" repeatCount="indefinite" path="M131.0 272 H1131.0"/></circle>
+<circle r="12" fill="#FF5B1F" opacity=".18"><animateMotion dur="4s" repeatCount="indefinite" path="M131.0 272 H1131.0"/></circle>
+
+<rect x=".5" y=".5" width="1279" height="299" rx="19.5" fill="none" stroke="#2C2F2B"/>
+</svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 220" width="1280" height="220" role="img">
+<style>
+text{font-family:Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif} .m{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;letter-spacing:.08em}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+
+.t{opacity:0;animation:up .7s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+</style>
+<defs>
+<pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1A1D1A" stroke-width="1"/></pattern>
+<pattern id="G" width="160" height="160" patternUnits="userSpaceOnUse"><rect width="160" height="160" fill="url(#g)"/><path d="M160 0H0V160" fill="none" stroke="#242824" stroke-width="1"/></pattern>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF5B1F" stop-opacity=".28"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF5B1F" stop-opacity="0"/><stop offset=".5" stop-color="#FF5B1F" stop-opacity=".35"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1280" height="220" rx="20" fill="#0F1110"/>
+<rect width="1280" height="220" rx="20" fill="url(#G)"/>
+<g class="t" style="animation-delay:0.10s">
+<rect x="40" y="30" width="194" height="160" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<rect x="58" y="48" width="22" height="3" rx="1.5" fill="#FF5B1F"/>
+<text x="58" y="106" font-size="38" font-weight="700" fill="#ECEAE4" letter-spacing="-1.4">23</text>
+<text x="58" y="138" font-size="15" font-weight="600" fill="#ECEAE4">real IFC revisions</text>
+<text x="58" y="162" font-size="12.5" fill="#8A8C86">6 projects, 0.3 to 65 MB</text>
+</g><g class="t" style="animation-delay:0.22s">
+<rect x="247" y="30" width="194" height="160" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<rect x="265" y="48" width="22" height="3" rx="1.5" fill="#FF5B1F"/>
+<text x="265" y="106" font-size="38" font-weight="700" fill="#FF5B1F" letter-spacing="-1.4">758 / 0</text>
+<text x="265" y="138" font-size="15" font-weight="600" fill="#ECEAE4">API steps / failures</text>
+<text x="265" y="162" font-size="12.5" fill="#8A8C86">enterprise corpus run</text>
+</g><g class="t" style="animation-delay:0.34s">
+<rect x="454" y="30" width="194" height="160" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<rect x="472" y="48" width="22" height="3" rx="1.5" fill="#FF5B1F"/>
+<text x="472" y="106" font-size="38" font-weight="700" fill="#ECEAE4" letter-spacing="-1.4">30 s</text>
+<text x="472" y="138" font-size="15" font-weight="600" fill="#ECEAE4">to audit 65 MB</text>
+<text x="472" y="162" font-size="12.5" fill="#8A8C86">schema, IDS, rules, score</text>
+</g><g class="t" style="animation-delay:0.46s">
+<rect x="661" y="30" width="194" height="160" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<rect x="679" y="48" width="22" height="3" rx="1.5" fill="#FF5B1F"/>
+<text x="679" y="106" font-size="38" font-weight="700" fill="#ECEAE4" letter-spacing="-1.4">12,242</text>
+<text x="679" y="138" font-size="15" font-weight="600" fill="#ECEAE4">clashes in 112 s</text>
+<text x="679" y="162" font-size="12.5" fill="#8A8C86">6 discipline models</text>
+</g><g class="t" style="animation-delay:0.58s">
+<rect x="868" y="30" width="194" height="160" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<rect x="886" y="48" width="22" height="3" rx="1.5" fill="#FF5B1F"/>
+<text x="886" y="106" font-size="38" font-weight="700" fill="#9BD15A" letter-spacing="-1.4">+15.8</text>
+<text x="886" y="138" font-size="15" font-weight="600" fill="#ECEAE4">health on a fix</text>
+<text x="886" y="162" font-size="12.5" fill="#8A8C86">MHI 81.1 → 96.9</text>
+</g><g class="t" style="animation-delay:0.70s">
+<rect x="1075" y="30" width="194" height="160" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<rect x="1093" y="48" width="22" height="3" rx="1.5" fill="#FF5B1F"/>
+<text x="1093" y="106" font-size="38" font-weight="700" fill="#ECEAE4" letter-spacing="-1.4">957</text>
+<text x="1093" y="138" font-size="15" font-weight="600" fill="#ECEAE4">backend tests</text>
+<text x="1093" y="162" font-size="12.5" fill="#8A8C86">+ 36 browser e2e</text>
+</g>
+<rect x=".5" y=".5" width="1279" height="219" rx="19.5" fill="none" stroke="#2C2F2B"/>
+</svg>

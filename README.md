@@ -1,85 +1,218 @@
-# Axiom BIM
+<div align="center">
+
+<a href="https://axiomlabs.pages.dev"><img src="docs/readme/hero.svg" alt="Axiom BIM. Your agent builds it. Axiom proves it." width="100%"></a>
+
+<br>
 
 [![CI](https://github.com/AyanbergenSaduakassov07/Axion-Bim/actions/workflows/ci.yml/badge.svg)](https://github.com/AyanbergenSaduakassov07/Axion-Bim/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB)
-![TypeScript](https://img.shields.io/badge/TypeScript-React-3178C6)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ECEAE4?labelColor=0F1110)](LICENSE)
+![Python 3.12](https://img.shields.io/badge/python-3.12-FF5B1F?labelColor=0F1110&logo=python&logoColor=white)
+![React + TypeScript](https://img.shields.io/badge/react-typescript-ECEAE4?labelColor=0F1110&logo=react&logoColor=white)
+![IFC4](https://img.shields.io/badge/IFC-2X3%20%C2%B7%204%20%C2%B7%204X3-FF5B1F?labelColor=0F1110)
+![Tests](https://img.shields.io/badge/tests-957%20%2B%2036%20e2e-9BD15A?labelColor=0F1110)
 
-**Quality control for building information models.** Axiom checks an IFC model against the client's requirements,
-says whether a delivery can be accepted, shows what changed since the last revision, and points to every
-problem element in 3D. Each result comes with its evidence.
+**[Website](https://axiomlabs.pages.dev)** &nbsp;·&nbsp;
+**[How it works](#how-an-audit-works)** &nbsp;·&nbsp;
+**[Real models](#proof-on-real-models)** &nbsp;·&nbsp;
+**[Vision](#the-vision)** &nbsp;·&nbsp;
+**[Quickstart](#quickstart)** &nbsp;·&nbsp;
+**[Roadmap](docs/roadmap.md)**
 
-On a real buildingSMART revision pair it catches the architect's fix: 42 of 47 walls gained the required
-`FireRating`. The health index rises from 81.1 to 96.9, and it names the five walls still missing it.
+</div>
 
-![Quality Center: a wall without FireRating highlighted in the 3D model](docs/images/real-quality.png)
+<br>
 
-## Why
+<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 957 backend tests" width="100%">
 
-On a construction project, design firms hand over IFC models at every stage. Someone on the receiving side has
-to check them before the models feed quantities, coordination and drawings. Today that check is mostly manual,
-or it runs in desktop tools that cost thousands per seat. Axiom does it in a browser or from a CI job and gives
-reproducible answers:
+<br>
 
-- **Can we accept this delivery?** Accepted, accepted with comments, rejected, or *not decided* when a
-  required check could not reach a verdict, under a per-project and per-stage policy. The decision can be frozen
-  as a certificate that hashes the file, ruleset, IDS and the audit's evidence manifest.
-- **What is wrong, exactly?** Every finding carries the element's GlobalId, the rule id and version, the
-  expected and actual values, and the evidence.
-- **What changed since last time?** Elements are matched across revisions by GlobalId. Each finding is tracked
-  as `new`, `resolved`, `persistent`, `recurring`, `changed` or `uncertain`.
+> [!NOTE]
+> **Axiom checks building models, not buildings.** It measures the *information quality* of an IFC
+> delivery: is every element there, named, classified, made of something, in the right storey, with the
+> properties the client asked for. It never claims structural safety.
 
-Axiom measures *information quality*. It does not assess structural safety, and it never claims to.
+## In one sentence
 
-## Tested on real models
+AI agents and authoring tools now produce building models faster than anyone can check them. **Axiom is the
+checker:** it audits every IFC delivery against the client's requirements, tracks what changed since the last
+revision, and signs the result with evidence a reviewer can open.
 
-**Enterprise and landmark run (2026-11-21):** 23 real IFC revisions in 6 projects, 0.3–65 MB, IFC2X3, IFC4
-and IFC4X3. The set includes the Schependomlaan housing project (design model, 4D weeks and five subcontractors),
-the US Army ERDC clinic, the Autodesk Revit samples, TU Wien, KIT and the 28 km Chesapeake Bay Bridge-Tunnel.
-Every capability ran on every revision: 758 API steps, 0 failures. A 65 MB model is audited in 30 s; a
-6-model clash run finds 12,242 hits in 112 s. The run found **5 defects in Axiom**, all fixed with regression
-tests. Results: [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md). Expert critique, with what still blocks
-real use: [assessment](docs/assessment/2026-11-21-real-models.md).
+On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 of 47 walls gained the required
+`FireRating`**. The health index climbs from 81.1 to 96.9, and Axiom names the five walls still missing it.
 
-Earlier runs on 15 public sample models (2–49 MB) took 0.9–24.5 s per model with peak memory under 2.7 GB:
-[heavy models](benchmarks/RESULTS-heavy.md) and [popular samples](benchmarks/RESULTS-popular.md).
+<p align="center">
+  <img src="docs/images/real-quality.png" alt="Quality Center: a wall without FireRating highlighted in the 3D model" width="100%">
+</p>
 
-![Schependomlaan design model, week 37, in the 3D viewer](docs/images/real-schependomlaan-3d.png)
+## Why it exists
 
-A [civil-engineer walkthrough](docs/user-test.md) of the web app on the Revit ARC/STR samples found real defects
-*in the models*:
-- Revit wrote wall volumes twice, once in mm³ under a declared m³ unit: off by 10⁹.
-- The architectural and structural models' IfcSite reference locations are 25.85 km apart. The earlier
-  figure came from the fractional-arcsecond parsing bug fixed in C5.
+On a construction project, design firms hand over IFC models at every stage. Someone on the receiving side
+signs them off before those models feed quantities, coordination and drawings. Today that check is manual,
+or it runs in desktop tools that cost thousands per seat and give answers no one can reproduce.
 
-It also found three bugs *in Axiom*, fixed the same day ([D-49](docs/DECISIONS.md)).
+And the deadline is real. **Kazakhstan's Order No. 114 (19 March 2026)** makes BIM mandatory in three waves:
+
+| From | Objects |
+|---|---|
+| **August 2026** | Schools, airports, bridges, metros |
+| **January 2028** | Housing of 6+ floors, hospitals, energy |
+| **January 2030** | Every object except level 3 |
+
+Every one of those models needs a reviewer. Axiom gives that reviewer three answers, in English, Russian or
+Kazakh:
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### Can we accept it?
+Accepted, accepted with comments, rejected, or **not decided** when a required check could not reach a
+verdict. The decision freezes into a hashed certificate.
+
+</td>
+<td width="33%" valign="top">
+
+### What exactly is wrong?
+Every finding carries the element's GlobalId, the rule and its version, expected vs actual values, and the
+evidence. One click focuses it in 3D.
+
+</td>
+<td width="33%" valign="top">
+
+### What changed?
+Each finding is tracked across revisions as `new`, `resolved`, `persistent`, `recurring`, `changed` or
+`uncertain`, even when the authoring tool renews ids.
+
+</td>
+</tr>
+</table>
+
+## How an audit works
+
+<img src="docs/readme/pipeline.svg" alt="Six steps: ingest, extract, validate, score, compare, certify" width="100%">
+
+Every upload runs in a supervised subprocess with time and memory limits, so a malformed 50 MB file can't take
+the API down. The pipeline is deterministic: the same file, ruleset and config always give the same findings.
+
+<details>
+<summary><b>The seven dimensions of the Model Health Index</b></summary>
+
+<br>
+
+| Dimension | Weight | Asks |
+|---|---:|---|
+| Property completeness | 20 % | Are the required properties filled? |
+| IDS compliance | 20 % | Does the model meet the client's IDS 1.0 requirements? |
+| Geometry integrity | 15 % | Does every element have a 3D body and a sane placement? |
+| Spatial integrity | 15 % | Is every element contained in a storey, with unique storey names and elevations? |
+| Material completeness | 15 % | Is every element made of something? |
+| Model consistency | 10 % | Do declared and geometric quantities agree? |
+| Classification quality | 5 % | Is every element classified? |
+
+Config version `2026.11-3`. Checks that couldn't run lower the **coverage**, never the score
+([formula](docs/PLAN.md)).
+
+</details>
+
+## The delivery gate
+
+<img src="docs/readme/gate.svg" alt="Four verdicts and a hash-frozen acceptance certificate" width="100%">
+
+A perfect score with one unresolved required check stays **not decided**. Waivers can't waive a check that
+never ran. The certificate hashes the file, ruleset, IDS, policy and evidence manifest, so anyone can verify
+later what exactly was signed. In CI, `axiom audit --gate` fails the job unless the delivery is accepted.
+
+## Revisions that remember
+
+<img src="docs/readme/lifecycle.svg" alt="Finding history across three revisions: recurring, resolved, new, persistent, uncertain" width="100%">
+
+A finding whose check lost its inputs in the new revision is `uncertain`, not `resolved`. That rule is what
+keeps a clean-looking re-export from hiding the problem it just stopped reporting.
+
+<img src="docs/readme/identity.svg" alt="Re-export matching: a removed and an added column paired with 0.95 confidence" width="100%">
+
+Revit and other authoring tools often renew GlobalIds on re-export, so the same column looks removed and
+added. Axiom scores likely pairs by tag, position, storey, material, name and property overlap. An editor
+confirms or rejects each one; nothing is matched without a human. After a re-compare, the finding history
+follows the element, and a rejection stays rejected.
+
+## Proof on real models
+
+> **23 real revisions. 758 steps. 0 failures.**
+
+The enterprise run (2026-11-21) took **6 projects, 0.3 to 65 MB, IFC2X3, IFC4 and IFC4X3** through every
+capability:
+
+- **Schependomlaan** housing: design model, 4D weekly models and five subcontractors
+- **US Army ERDC** clinic
+- **Autodesk Revit** architecture and structure samples
+- **TU Wien** and **KIT** research models
+- **Chesapeake Bay Bridge-Tunnel**, 28 km of infrastructure
+
+A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. Full numbers:
+[RESULTS-enterprise](benchmarks/RESULTS-enterprise.md).
+
+### What it caught
+
+| In the models | In Axiom |
+|---|---|
+| Revit wrote wall volumes twice, once in mm³ under a declared m³ unit: **off by 10⁹** | The run found **5 defects in Axiom itself**, all fixed with regression tests |
+| The architectural and structural IfcSite origins sit **25.85 km apart** | A [civil-engineer walkthrough](docs/user-test.md) found 3 more, fixed the same day |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/real-revisions.png" alt="Revision comparison r1 to r2"></td>
+<td width="50%"><img src="docs/images/real-coordination.png" alt="Project coordination across disciplines"></td>
+</tr>
+<tr>
+<td align="center"><sub>Revision comparison: 42 findings resolved, MHI +15.8</sub></td>
+<td align="center"><sub>Coordination: units agree, georeferencing doesn't</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/real-schependomlaan-3d.png" alt="Schependomlaan design model in the 3D viewer"></td>
+<td width="50%"><img src="docs/images/quality-3d.png" alt="Findings coloured on the 3D model"></td>
+</tr>
+<tr>
+<td align="center"><sub>Schependomlaan, week 37, in the browser viewer</sub></td>
+<td align="center"><sub>Findings coloured on the model</sub></td>
+</tr>
+</table>
+
+<details>
+<summary><b>More screens</b></summary>
+
+<br>
 
 | | |
 |---|---|
-| ![Revision comparison r1 → r2](docs/images/real-revisions.png) | ![Project coordination across disciplines](docs/images/real-coordination.png) |
-| Revision comparison: 42 findings resolved, MHI +15.8 | Coordination: units agree, georeferencing does not |
+| ![Overview](docs/images/overview.png) | ![Explorer](docs/images/explorer.png) |
+| Project overview | Element explorer |
+| ![Revisions](docs/images/revisions.png) | ![Copilot](docs/images/copilot.png) |
+| Revision history | Copilot with checked citations |
 
-## Features
+</details>
 
-| Area | What it does |
-|---|---|
-| **Extraction** | Elements, property sets, materials, classifications, quantities, units and spatial structure into versioned revision snapshots |
-| **Validation** | IFC schema and EXPRESS rule conformance (IfcOpenShell validator, time- and memory-bounded), IDS 1.0 via IfcTester, and 11 deterministic rules: naming, materials, classification, spatial containment, unique storey names and elevations, 3D body geometry by representation identifier, placement outliers, plausible base and declared quantities, and declared vs geometric volume. Each rule records its source (IFC spec, IDS or project policy) and the inputs it needs |
-| **Evidence-grade audits** | A missing input is `insufficient_data` with the exact missing item, never a pass or a fail. Every audit freezes which required rules reached a verdict and a hashed evidence manifest (file, rules, config, validator layers). Legacy audits without this record are flagged for a rerun |
-| **Scoring** | Model Health Index (MHI) over seven weighted dimensions, with a versioned config. Unevaluated checks lower coverage, never the score ([formula](docs/PLAN.md)) |
-| **Delivery gate** | Per-project, per-stage policy (concept → as-built) and a hash-frozen certificate. A perfect score with an unresolved required check stays *not decided*; waivers cannot waive a check that never ran. `axiom audit --gate` fails a CI job unless the delivery is accepted |
-| **Revisions** | GlobalId diff, finding event history, MHI waterfall, recurring-issue detection. A finding whose check lost its inputs in the new revision is `uncertain`, not `resolved` |
-| **Issues** | State, assignee, due date, notes, waivers, full change history, Markdown digest per assignee |
-| **Exchange** | BCF 3.0 and 2.1 export with stable topic GUIDs and issue history as comments. Each viewpoint carries the GlobalId and the Revit ElementId, so issues open on the element in Revit add-ins, Autodesk Construction Cloud, BIMcollab and Solibri ([Revit workflow](docs/revit.md)). Printable HTML reports and CSV quantities |
-| **3D viewer** | Browser viewer (ThatOpen / web-ifc): a click on a finding focuses the element, findings can be coloured, models are cached locally. Mac trackpad: pinch walks toward the cursor into rooms, two-finger scroll pans; keyboard and on-screen controls for orbit, pan and zoom |
-| **Clash detection** | Hard clashes (depth over tolerance) and clearance checks between the latest model of each discipline, with IfcOpenShell's BVH tree in world metres. Results export as BCF. Shapes that cannot be processed are skipped and logged, not fatal |
-| **Controlled edits** | Typed property and classification edits: preview, approval, a new IFC revision with the original hash kept, diff and undo |
-| **Beam check** (bounded) | One simply supported beam under UDL (`ss-udl-v1`): span from the IFC Axis or Body, deflection and moment from user-given E, I and loads. Always labelled "Not for design"; missing inputs give `insufficient_data` |
-| **Concept authoring** | A structured brief produces a one-storey IFC4 concept model that enters the normal audit loop, labelled concept-only |
-| **Team access** | Bearer-token auth with viewer, editor and owner roles; non-members get 404. Backup, restore and upload quotas |
-| **Coordination** | Latest delivery of every discipline side by side: units, georeferencing, storey levels |
-| **Languages** | Web app, reports and finding messages in English, Russian and Kazakh |
-| **Copilot** (optional) | Read-only assistant in English, Russian and Kazakh. It answers through tools over stored results, and a post-check strips every element id it did not see in a tool result |
+## Everything it does
+
+| | Capability | |
+|:-:|---|---|
+| 🧾 | **Extraction** | Elements, property sets, materials, classifications, quantities, units and spatial structure into versioned snapshots |
+| ✅ | **Validation** | IFC schema and EXPRESS rules, IDS 1.0 via IfcTester, and 11 deterministic rules (naming, materials, classification, containment, storeys, 3D body, placement outliers, quantities, declared vs geometric volume) |
+| 🔬 | **Evidence-grade audits** | A missing input is `insufficient_data` with the exact missing item, never a pass. Every audit freezes a hashed evidence manifest |
+| 📈 | **Model Health Index** | Seven weighted dimensions, versioned config, separate coverage |
+| 🛂 | **Delivery gate** | Per-project, per-stage policy from concept to as-built, hash-frozen certificate, CI exit code |
+| 🔁 | **Revisions** | Diff, finding history, MHI waterfall, recurring-issue detection, re-export matching |
+| 💥 | **Clash detection** | Hard clashes and clearance checks between discipline models, BVH tree in world metres, BCF export |
+| 🧭 | **3D viewer** | ThatOpen / web-ifc in the browser: click a finding to focus the element, colour by finding, point-to-point measure, Mac trackpad walk-through |
+| 🗂️ | **Issues** | State, assignee, due date, waivers, full history, Markdown digest per assignee |
+| 🔄 | **BCF 3.0 / 2.1** | Stable topic GUIDs; every viewpoint carries the GlobalId *and* the Revit ElementId, so issues open on the element in Revit, ACC, BIMcollab and Solibri ([Revit workflow](docs/revit.md)) |
+| ✏️ | **Controlled edits** | Typed property edits: preview, approval, new revision with the original hash kept, undo |
+| 📐 | **Beam check** | One simply supported beam under UDL from the IFC axis, always labelled *Not for design* |
+| 🏗️ | **Concept authoring** | A structured brief becomes a one-storey IFC4 concept model that enters the audit loop |
+| 🌐 | **Coordination** | Every discipline side by side: units, georeferencing, storey levels |
+| 👥 | **Team access** | Viewer, editor and owner roles; non-members get 404; backups and quotas |
+| 🗣️ | **Three languages** | App, reports and finding messages in English, Russian and Kazakh |
+| 🤖 | **Copilot** *(optional)* | Read-only assistant that answers through tools over stored results; a post-check strips any element id it didn't see |
 
 ## Architecture
 
@@ -100,42 +233,32 @@ flowchart LR
   S --> L[Copilot: tool loop<br/>+ citation check]
 ```
 
-Design rules the code enforces ([all decisions](docs/DECISIONS.md)):
-- **The backend is the source of truth.** The viewer renders and the LLM explains; neither computes an
-  engineering result.
-- **Strict layering.** Routes → services → repositories; routes never touch the database, and the CLI uses
-  the same services.
-- **IFC never runs inside a request.** Parsing and geometry run in subprocesses with time and memory limits,
-  so a malformed 50 MB file cannot take down the API.
-- **No false passes.** Statuses are `pass | fail | warning | not_applicable | not_evaluated | insufficient_data |
-  error`, shown apart in the API, web app and reports. A check that could not run is never reported as passed,
-  and the score's coverage says how much of the model was actually checked.
-- **Reproducible findings.** Identity keys are stable across revisions, and every finding records the rule
-  version and config it was produced with.
+Five rules the code enforces ([all decisions](docs/DECISIONS.md)):
 
-## Repository layout
+1. **The backend is the source of truth.** The viewer renders and the LLM explains; neither computes an
+   engineering result.
+2. **Strict layering.** Routes → services → repositories. The CLI uses the same services.
+3. **IFC never runs inside a request.** Parsing and geometry live in bounded subprocesses.
+4. **No false passes.** `pass | fail | warning | not_applicable | not_evaluated | insufficient_data | error`,
+   shown apart everywhere.
+5. **Reproducible findings.** Stable identity keys; every finding records the rule version and config.
 
-```
-src/axiom/      backend: api/ → services/ → repo/; extract, rules, ids, score, revision, report, jobs, copilot
-apps/web/       React + TypeScript web app, 3D viewer, Playwright e2e
-tests/          pytest suite; fixtures/ holds generated IFCs with golden expected.yaml
-benchmarks/     load/check timings on public models (results in RESULTS*.md)
-examples/       sample IDS requirements and model sources
-scripts/        OpenAPI export, e2e seeding, BCF verification bundle
-docs/           roadmap, architecture, ADR log, limitations, protocols (index: docs/README.md)
-prompts/        execution queue for upcoming stages
-```
+## The vision
 
-## Engineering quality
+<img src="docs/readme/vision.svg" alt="Build, prove, convert, operate: one loop for the life of a building model" width="100%">
 
-- **Tests:** 416 passing backend tests (pytest) on generated IFC fixtures with golden `expected.yaml` results,
-  including a known-answer corpus for every evidence state ([fixture matrix](docs/p15/fixture-matrix.md)), plus
-  unit tests and Playwright end-to-end tests for the web app. CI runs both on every push.
-- **Copilot safety:** a live evaluation suite (`axiom.copilot.eval`), prompt-injection fixtures and a citation
-  post-check. Model output never reaches the database.
-- **Security review:** Host allowlist (DNS rebinding), Origin check on writes, XML entity expansion blocked in
-  IDS, a strict CSP, non-root containers, and rate limits on the copilot ([release check](docs/release-check.md)).
-- **Tooling:** uv, ruff, Alembic migrations, typed OpenAPI client generated for the frontend.
+Models are about to be written by agents. Claude Code, Codex and Cursor can already generate IFC, and they
+will produce it faster than any team can review. The bottleneck moves from *making* a model to *trusting*
+one. Axiom is built to be the trust layer:
+
+- **Build.** Axiom as an MCP server, with generate, check, fix and sign tools any coding agent can call.
+- **Prove.** What runs today: audit, compare, clash, gate, certify. Checks to Kazakhstan's ITZ requirements in
+  Kazakh and Russian.
+- **Convert.** Old DWG and PDF plans back as clean, checked IFC4.
+- **Operate.** Element ids that never drift between revisions, so sensors and work orders stay on the right
+  wall of the digital twin.
+
+The stage-by-stage plan and every open limitation live in the [roadmap](docs/roadmap.md).
 
 ## Quickstart
 
@@ -149,26 +272,26 @@ cd apps/web && npm ci && npm run dev      # http://localhost:5173
 
 Or with Docker: `docker compose up --build`, then open http://localhost:3000.
 
-### Demo
+<details>
+<summary><b>Demo with real models</b></summary>
+
+<br>
 
 Fastest path: `bun run dev` from the repo root starts the API and the web UI and opens the browser. It uses
-the real-model demo database in `demo/real/` when present. Ctrl+C stops both.
+the real-model demo database in `demo/real/` when present.
 
-The local `demo/` folder (gitignored, not part of the repository) holds the sample models and a database
-preloaded with the walkthrough project:
+The local `demo/` folder (gitignored) holds sample models and a preloaded walkthrough project:
 
 ```bash
 AXIOM_DATA_DIR=demo/data uv run axiom serve --port 8000
 cd apps/web && npm run dev                # open "Office Building – Revit sample"
 ```
 
-The models in `demo/models/` can be uploaded live. The best story is `Ifc4_Revit_ARC.ifc`, then
-`Ifc4_Revit_ARC_FireRatingAdded.ifc` as revision 2, with `examples/ids/structural-basic.ids`. Without the
-folder, `uv run python scripts/e2e_fixtures.py /tmp/axiom-models` generates a small deterministic set. The
-[demo script](docs/demo-script.md) walks through it.
+The best story: upload `Ifc4_Revit_ARC.ifc`, then `Ifc4_Revit_ARC_FireRatingAdded.ifc` as revision 2, with
+`examples/ids/structural-basic.ids`. Without the folder, `uv run python scripts/e2e_fixtures.py /tmp/axiom-models`
+generates a small deterministic set. The [demo script](docs/demo-script.md) walks through it.
 
-The real-model demo lives in `demo/real/` (also gitignored): a database preloaded with the 6 enterprise projects
-of [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md).
+The enterprise demo in `demo/real/` holds the 6 projects of [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md):
 
 ```bash
 D=demo/real AXIOM_AUTH=off AXIOM_DATA_DIR=$D/data AXIOM_DB_URL=sqlite:///$D/data/axiom.db uv run axiom serve --port 8000
@@ -177,13 +300,12 @@ D=demo/real AXIOM_AUTH=off AXIOM_DATA_DIR=$D/data AXIOM_DB_URL=sqlite:///$D/data
 To rebuild it, download the public models listed there and run
 `uv run python scripts/real_models_demo.py MODELS_DIR OUT.json` against an empty API.
 
-To see corrected georeference offsets for IFCs imported before C5, upload a new export with a different
-file hash to each affected model. If you only have the original IFCs, upload them to new models in a
-separate project, or rebuild the demo against a fresh database. Wait for the upload jobs to finish,
-then open Coordination for the new deliveries. Axiom has no in-place georeference refresh: a
-byte-identical upload to the same model reuses its stored revision and coordinates.
+</details>
 
-### CLI
+<details>
+<summary><b>CLI</b></summary>
+
+<br>
 
 ```bash
 uv run axiom audit model.ifc --ids requirements.ids --gate      # exit 1 unless the delivery is accepted
@@ -194,12 +316,26 @@ uv run axiom quantities model.ifc --by storey --against previous.ifc
 uv run axiom digest --project "Tower A" --out digest.md         # open issues per assignee, overdue first
 ```
 
-### Copilot (optional)
+</details>
+
+<details>
+<summary><b>Copilot (optional)</b></summary>
+
+<br>
 
 Set `ANTHROPIC_API_KEY` (default model `claude-sonnet-5-5`) or `OPENROUTER_API_KEY` before starting the API.
 Without a key the panel is hidden and everything else works. Keys stay on the server.
 
-## Checks
+</details>
+
+## Engineering quality
+
+| | |
+|---|---|
+| **Tests** | 957 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/p15/fixture-matrix.md)), 45 web unit tests and 36 Playwright end-to-end tests. CI runs them on every push |
+| **Copilot safety** | Live evaluation suite, prompt-injection fixtures, citation post-check. Model output never reaches the database |
+| **Security** | Host allowlist against DNS rebinding, Origin check on writes, XML entity expansion blocked in IDS, strict CSP, non-root containers, rate limits ([release check](docs/release-check.md)) |
+| **Tooling** | uv, ruff, Alembic migrations, typed OpenAPI client generated for the frontend |
 
 ```bash
 uv run ruff check . && uv run ruff format --check . && uv run pytest -q
@@ -207,19 +343,61 @@ cd apps/web && npm run typecheck && npm test && npm run build && npx playwright 
 uv run python benchmarks/run.py --local <folder-of-ifc-files>   # benchmark your own models
 ```
 
-## Scope
+<details>
+<summary><b>Repository layout</b></summary>
+
+<br>
+
+```
+src/axiom/      backend: api/ → services/ → repo/; extract, rules, ids, score, revision, report, jobs, copilot
+apps/web/       React + TypeScript web app, 3D viewer, Playwright e2e
+apps/landing/   axiomlabs.pages.dev
+tests/          pytest suite; fixtures/ holds generated IFCs with golden expected.yaml
+benchmarks/     timings on public models (results in RESULTS*.md)
+examples/       sample IDS requirements and model sources
+scripts/        OpenAPI export, e2e seeding, BCF verification bundle
+docs/           roadmap, architecture, decision log, limitations (index: docs/README.md)
+```
+
+</details>
+
+## Honest scope
 
 Axiom is local-first: by default it runs single-user without authentication, so keep it on a trusted network or
-start it with `AXIOM_AUTH=on` and bearer tokens for a team. Revision matching relies on GlobalId, so a re-export that
-renews ids shows as removed plus added. Clash detection covers hard clashes and clearance checks (up to 500 mm) between models only. The tool does no
-structural capacity checks and no code-compliance calculations. Read the
-[limitations](docs/limitations.md) before using results on a project.
+start it with `AXIOM_AUTH=on` and bearer tokens for a team. Re-export matching suggests pairs; it never merges
+elements on its own. Clash detection covers hard clashes and clearance checks up to 500 mm between models.
+**No structural capacity checks, no code-compliance calculations.** Read the [limitations](docs/limitations.md)
+before using results on a project.
 
-## Stack
+## Built with
 
 Python 3.12 · ifcopenshell / IfcTester 0.9 · FastAPI · Pydantic v2 · SQLAlchemy Core + Alembic · SQLite ·
 React · TypeScript · Vite · Tailwind · TanStack Query · ThatOpen Components / web-ifc · Playwright · Docker
 
+## Author
+
+<table>
+<tr>
+<td width="120" align="center"><img src="apps/landing/public/logo.svg" width="72" alt="Axiom Labs"></td>
+<td>
+
+**Ayanbergen Saduakassov**, founder of Axiom Labs.<br>
+Civil engineering student in Kazakhstan. Axiom is the reviewer every IFC delivery deserves: it reads every
+element, shows its evidence and never pretends a check passed.
+
+[axiomlabs.pages.dev](https://axiomlabs.pages.dev) &nbsp;·&nbsp; [GitHub](https://github.com/AyanbergenSaduakassov07)
+
+</td>
+</tr>
+</table>
+
+**Send us the model you think is clean.** Pilots for design firms, general contractors and owners open now
+through the [website](https://axiomlabs.pages.dev).
+
 ## License
 
-MIT, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).
+MIT © Ayanbergen Saduakassov. See [LICENSE](LICENSE); third-party notices in [NOTICE](NOTICE).
+
+<br>
+
+<img src="docs/readme/footer.svg" alt="Your agent builds it. Axiom proves it." width="100%">

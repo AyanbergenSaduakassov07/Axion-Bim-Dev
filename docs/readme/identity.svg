@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img">
+<style>
+text{font-family:Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif} .m{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;letter-spacing:.08em}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+
+.link{animation:flow 1.4s linear infinite} @keyframes flow{to{stroke-dashoffset:-30}}
+.conf{opacity:0;animation:up .6s ease .6s forwards}
+.chip{opacity:0;animation:up .5s ease forwards}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.bar{transform-box:fill-box;transform-origin:left;transform:scaleX(0);animation:grow 1.2s cubic-bezier(.2,.7,.2,1) .9s forwards}
+@keyframes grow{to{transform:scaleX(1)}}
+
+</style>
+<defs>
+<pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1A1D1A" stroke-width="1"/></pattern>
+<pattern id="G" width="160" height="160" patternUnits="userSpaceOnUse"><rect width="160" height="160" fill="url(#g)"/><path d="M160 0H0V160" fill="none" stroke="#242824" stroke-width="1"/></pattern>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF5B1F" stop-opacity=".28"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF5B1F" stop-opacity="0"/><stop offset=".5" stop-color="#FF5B1F" stop-opacity=".35"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1280" height="420" rx="20" fill="#0F1110"/>
+<rect width="1280" height="420" rx="20" fill="url(#G)"/>
+
+<text x="40" y="58" class="m" font-size="12" fill="#FF5B1F">NEW IN P22 · RE-EXPORT MATCHING</text>
+<text x="40" y="88" font-size="24" font-weight="700" fill="#ECEAE4" letter-spacing="-.6">A new GlobalId is not a new column.</text>
+<text x="40" y="116" font-size="15" fill="#8A8C86">Authoring tools renew ids on re-export. Axiom scores likely pairs; an editor confirms; the re-compare keeps the history.</text>
+<g transform="translate(-40 0)"><path d="M220.0 250.0 L239.1 261.0 L239.1 129.0 L220.0 118.0 Z" pathLength="1" fill="#1A1C1A" stroke="#FF4D3D" stroke-width="1.6" stroke-dasharray="5 4"/><path d="M239.1 261.0 L220.0 272.0 L220.0 140.0 L239.1 129.0 Z" pathLength="1" fill="#1A1C1A" stroke="#FF4D3D" stroke-width="1.6" stroke-dasharray="5 4"/><path d="M220.0 118.0 L239.1 129.0 L220.0 140.0 L200.9 129.0 Z" pathLength="1" fill="#1A1C1A" stroke="#FF4D3D" stroke-width="1.6" stroke-dasharray="5 4"/></g>
+<text x="180" y="300" text-anchor="middle" class="m" font-size="11" fill="#FF4D3D">REMOVED</text>
+<text x="180" y="320" text-anchor="middle" class="m" font-size="11" fill="#8A8C86">2O2Fr$t4X7Zf8…</text>
+<g transform="translate(860 0)"><path d="M220.0 250.0 L239.1 261.0 L239.1 129.0 L220.0 118.0 Z" pathLength="1" fill="#1A1C1A" stroke="#9BD15A" stroke-width="1.6" stroke-dasharray=""/><path d="M239.1 261.0 L220.0 272.0 L220.0 140.0 L239.1 129.0 Z" pathLength="1" fill="#1A1C1A" stroke="#9BD15A" stroke-width="1.6" stroke-dasharray=""/><path d="M220.0 118.0 L239.1 129.0 L220.0 140.0 L200.9 129.0 Z" pathLength="1" fill="#1A1C1A" stroke="#9BD15A" stroke-width="1.6" stroke-dasharray=""/></g>
+<text x="1100" y="300" text-anchor="middle" class="m" font-size="11" fill="#9BD15A">ADDED</text>
+<text x="1100" y="320" text-anchor="middle" class="m" font-size="11" fill="#8A8C86">0BTBFw6f90Nfh…</text>
+<path d="M250 190 C 520 130, 760 130, 1030 190" fill="none" stroke="#FF5B1F" stroke-width="2" stroke-dasharray="7 8" class="link"/>
+<g class="conf">
+<rect x="470" y="168" width="340" height="96" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="490" y="196" class="m" font-size="11" fill="#8A8C86">CONFIDENCE</text>
+<text x="790" y="198" text-anchor="end" font-size="20" font-weight="700" fill="#ECEAE4">0.95</text>
+<rect x="490" y="210" width="300" height="6" rx="3" fill="#2C2F2B"/>
+<rect x="490" y="210" width="285" height="6" rx="3" fill="#FF5B1F" class="bar"/>
+<rect x="490" y="228" width="92" height="26" rx="13" fill="#9BD15A"/><text x="536" y="245" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F1110">Confirm</text>
+<rect x="590" y="228" width="80" height="26" rx="13" fill="none" stroke="#2C2F2B"/><text x="630" y="245" text-anchor="middle" font-size="12.5" fill="#ECEAE4">Reject</text>
+</g>
+<g class="chip" style="animation-delay:1.4s">
+<rect x="470" y="300" width="40" height="28" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="490" y="319" text-anchor="middle" font-size="12.5" fill="#ECEAE4">tag</text></g><g class="chip" style="animation-delay:1.6s">
+<rect x="518.2" y="300" width="166" height="28" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="601" y="319" text-anchor="middle" font-size="12.5" fill="#ECEAE4">position within 5 cm</text></g><g class="chip" style="animation-delay:1.8s">
+<rect x="692.2" y="300" width="99" height="28" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="742" y="319" text-anchor="middle" font-size="12.5" fill="#ECEAE4">same storey</text></g><g class="chip" style="animation-delay:2.0s">
+<rect x="799.6" y="300" width="77" height="28" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="838" y="319" text-anchor="middle" font-size="12.5" fill="#ECEAE4">material</text></g><g class="chip" style="animation-delay:2.2s">
+<rect x="884.8000000000001" y="300" width="48" height="28" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="909" y="319" text-anchor="middle" font-size="12.5" fill="#ECEAE4">name</text></g>
+<text x="470" y="372" font-size="14" fill="#8A8C86">After confirm: <tspan fill="#ECEAE4">+0 added · −0 removed · 1 modified</tspan> <tspan class="m" font-size="12" fill="#9BD15A">· identity</tspan></text>
+
+<rect x=".5" y=".5" width="1279" height="419" rx="19.5" fill="none" stroke="#2C2F2B"/>
+</svg>
