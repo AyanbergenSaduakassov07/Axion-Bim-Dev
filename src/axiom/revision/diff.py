@@ -41,6 +41,10 @@ class DiffResult:
     unstable_classes: tuple[str, ...]
     uncertain_global_ids: frozenset[str]  # duplicated GlobalIds in either snapshot: not diffed
 
+    @property
+    def applied_aliases(self) -> dict[str, str]:
+        return {c.old: c.new for c in self.changes if c.path == "identity"}
+
 
 def diff(old: Snapshot, new: Snapshot, aliases: Mapping[str, str] | None = None) -> DiffResult:
     a, dup_a = _index(old)

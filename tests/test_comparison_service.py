@@ -100,6 +100,14 @@ def test_confirmed_identity_is_applied_only_to_the_same_revision_pair(audited, i
     first = comparisons.compare(engine, base_id, head_id)
     assert first.summary["changes"] == {"added": 1, "removed": 1}
     assert first.summary["identity"] == {"suggested": 1, "confirmed": 0, "ambiguous": 0}
+    assert {
+        (e.event, e.global_id, e.note)
+        for e in first.events
+        if e.rule_id == "MAT-001" and e.element_name == "C2"
+    } == {
+        ("new", new_guid, None),
+        ("resolved", old_guid, "element_removed"),
+    }
     (match,) = comparisons.list_matches(engine, first.comparison_id)
     assert (match["base_global_id"], match["head_global_id"], match["status"]) == (
         old_guid, new_guid, "suggested"
@@ -110,7 +118,13 @@ def test_confirmed_identity_is_applied_only_to_the_same_revision_pair(audited, i
     assert confirmed.summary["changes"] == {"modified": 1}
     assert confirmed.summary["identity"] == {"suggested": 0, "confirmed": 1, "ambiguous": 0}
     assert [(change.path, change.global_id) for change in confirmed.diff.changes] == [("identity", new_guid)]
-    assert first.events == confirmed.events
+    (material_event,) = (e for e in confirmed.events if e.rule_id == "MAT-001" and e.element_name == "C2")
+    assert (material_event.event, material_event.global_id, material_event.note) == (
+        "persistent",
+        new_guid,
+        None,
+    )
+    assert comparisons.load_events(engine, confirmed.comparison_id) == confirmed.events
     (copy,) = comparisons.list_matches(engine, confirmed.comparison_id)
     assert {**copy, "id": match["id"], "status": "suggested"} == match
     assert copy["status"] == "confirmed" and copy["id"] != match["id"]
@@ -125,6 +139,7 @@ def test_confirmed_identity_is_applied_only_to_the_same_revision_pair(audited, i
     cleared = comparisons.compare(engine, base_id, head_id)
     assert cleared.summary["identity"] == first.summary["identity"]
     assert cleared.diff == first.diff
+    assert cleared.events == first.events
     (pending,) = comparisons.list_matches(engine, cleared.comparison_id)
     comparisons.decide_match(engine, cleared.comparison_id, pending["id"], "reject", None)
     assert comparisons.compare(engine, base_id, head_id).diff == first.diff
