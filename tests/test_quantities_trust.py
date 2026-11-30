@@ -105,7 +105,7 @@ def test_gross_net_checks_same_set_without_geometry(model: ifcopenshell.file, tm
 
 def test_all_geometry_outliers_reach_rows_and_findings(model: ifcopenshell.file, tmp_path: Path) -> None:
     slab = _box(model, "IfcSlab")
-    _qto(slab, {"NetVolume": 1.0, "GrossVolume": 2.01, "GrossArea": 70.01})
+    _qto(slab, {"NetVolume": 1.0, "GrossVolume": 10.01, "GrossArea": 70.01})
     _qto(slab, {"CustomVolume": 0.49}, "Qto_Other")
     path = _write(model, tmp_path)
     snap, geometry = extract(path), geometry_volumes(path)
@@ -281,3 +281,11 @@ def test_quantities_api_returns_suspect_fields_and_documents_the_row(
     schema = client.get("/openapi.json").json()
     properties = schema["components"]["schemas"]["QuantityRow"]["properties"]
     assert {"suspect", "suspect_reason"} <= properties.keys()
+
+
+def test_net_volume_keeps_the_tight_bound(model: ifcopenshell.file, tmp_path: Path) -> None:
+    slab = _box(model, "IfcSlab")
+    _qto(slab, {"NetVolume": 2.01, "GrossVolume": 4.5})
+    path = _write(model, tmp_path)
+    rows = {r.quantity: r for r in aggregate(extract(path), geometry=geometry_volumes(path))}
+    assert (rows["NetVolume"].suspect, rows["GrossVolume"].suspect) == (True, False)

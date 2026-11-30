@@ -24,6 +24,7 @@ from axiom.rules.provenance import RuleSource
 GROSS_MIN_NET_RATIO = 1.0  # Deductions can only reduce the same gross measure.
 VOLUME_MIN_RATIO = 0.5  # Allow for differences between exporter and tessellated measurements.
 VOLUME_MAX_RATIO = 2.0  # Allow for openings and exporter differences while catching scale errors.
+GROSS_VOLUME_MAX_RATIO = 10.0  # Gross ignores openings: a holed ArchiCAD slab reached x4.5 legitimately.
 AREA_MAX_RATIO = 10.0  # Declared areas and tessellated surfaces can use different measurement bases.
 MEMBER_AREA_MAX_M2 = 10_000.0  # Screen implausible individual member areas even without geometry.
 MIN_GEOMETRY_M3 = 1e-9  # Open shells tessellate to about zero volume.
@@ -92,16 +93,17 @@ def quantity_issues(
 
 def _volume_issue(q: Quantity, geo: float) -> CheckResult | None:
     ratio = q.si_value / geo
-    if VOLUME_MIN_RATIO <= ratio <= VOLUME_MAX_RATIO:
+    high = GROSS_VOLUME_MAX_RATIO if q.name.startswith("Gross") else VOLUME_MAX_RATIO
+    if VOLUME_MIN_RATIO <= ratio <= high:
         return None
     scale = max(ratio, 1 / ratio) if ratio > 0 else 0
     hint = next((s for s in UNIT_SCALES if math.isclose(scale, s, rel_tol=0.05)), None)
     return CheckResult(
         CheckStatus.FAIL,
         "volume:implausible",
-        expected=f"{q.qto}.{q.name} within ×{VOLUME_MIN_RATIO:g}–{VOLUME_MAX_RATIO:g} of geometry volume",
+        expected=f"{q.qto}.{q.name} within ×{VOLUME_MIN_RATIO:g}–{high:g} of geometry volume",
         actual=f"{q.name} {q.si_value:.6g} m3 vs geometry {geo:.6g} m3 (x{ratio:.4g})",
-        message=f"Outside ×{VOLUME_MIN_RATIO:g}–{VOLUME_MAX_RATIO:g} of geometry volume"
+        message=f"Outside ×{VOLUME_MIN_RATIO:g}–{high:g} of geometry volume"
         + (f" (likely unit-scale error ×{hint:g})" if hint else ""),
         evidence={
             "qto": q.qto,
