@@ -52,7 +52,9 @@ def _same(name: str, models: list[ModelFacts], value) -> dict:
 
 
 def _georef(models: list[ModelFacts]) -> dict:
-    """Conflicting map conversions fail. Mixed or differing approximate site evidence warns."""
+    """Map conversions that differ beyond tolerance place the models apart: fail. Anything weaker cannot be
+    verified, so it is a warning, not a pass: a model without a map conversion next to one that has it, or
+    differing IfcSite locations (approximate metadata, often a tool default; it does not move coordinates)."""
     actual = {m.name: m.georef for m in models}
     conversions = [values for values in actual.values() if values is not None and "eastings" in values]
     if len(models) < 2:
