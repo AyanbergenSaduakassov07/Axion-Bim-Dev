@@ -5,7 +5,7 @@ Frozen 2026-11-20 by Claude (lead). Changes need lead approval and a dated note 
 Amendment 2026-11-20 (lead): there is no `/health` route. With auth on, every `/api/v1` route needs a
 token; only FastAPI's `/docs` and `/openapi.json` stay public (schema, no data).
 
-Source: `prompts/P18-coordination-deployment.md`, `prompts/AGENT_ORCHESTRATION.md` (P18 row).
+Source: `prompts/AGENT_ORCHESTRATION.md` (P18 row).
 
 ## Outcome
 

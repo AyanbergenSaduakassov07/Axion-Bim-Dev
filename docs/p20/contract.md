@@ -2,7 +2,7 @@
 
 Frozen 2026-11-21 at private main `b5ce6be`. Source: [assessment](../assessment/2026-11-21-real-models.md) §2 P0,
 data [RESULTS-enterprise](../../benchmarks/RESULTS-enterprise.md), phase prompt
-[P20](../../prompts/P20-real-model-hardening.md). C3–C6 get their own contract rows after this wave merges.
+P20 (prompt retired; see [INDEX](../../prompts/INDEX.md)). C3–C6 get their own contract rows after this wave merges.
 
 ## Outcome
 

@@ -3,7 +3,15 @@
 Goal: every check that can block a delivery comes from a published standard (cited to the clause), the customer's
 ИТЗ/EIR in IDS, or an owner-signed policy. Plan, architecture and inventory: [docs/standards/plan.md](../docs/standards/plan.md).
 Expert findings to fold in: [docs/assessment/2026-11-30-expert-panel.md](../docs/assessment/2026-11-30-expert-panel.md).
-Freeze `docs/p23/contract.md` per slice before branching; one worktree per task.
+Wave 1 is frozen in [docs/p23/contract.md](../docs/p23/contract.md) (Q1, Q2, Q3, Q4, Q6, S0-a). Waves 2–3 are frozen after it merges; one worktree per task.
+
+| Wave | Tasks | Worker | Status |
+|---|---|---|---|
+| 1 | T1 Q1 quantities · T2 Q4 withdrawn | Codex | running |
+| 1 | T3 S0-a + Q2 gate/score · T4 Q3 + Q6 IDS version, CLI | Claude | running |
+| 2 | S0-b provenance · S0-c pack resolver · S0-d landing labels · Q5 stage · Q9 georef | split at contract | after wave 1 |
+| 3 | Q7 clash · Q8 beam · S3 BCF import | split at contract | after wave 2 |
+| — | S1 Kazakhstan | — | blocked on СП РК texts |
 
 | Task | Deliverable | Gate |
 |---|---|---|

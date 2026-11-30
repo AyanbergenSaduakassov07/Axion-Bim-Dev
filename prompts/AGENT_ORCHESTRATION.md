@@ -42,6 +42,7 @@ Execute one phase at a time. The table gives default ownership; Claude must stil
 | **P19/R6 — bounded engineering analysis** | Obtain a qualified engineer-reviewed scope: jurisdiction, discipline, structural system, load cases, assumptions, and reference answers. | Only after scope approval, implement one adapter/calculation and regression corpus. | Missing inputs block results. Compare against hand calculations and trusted software with recorded tolerances. Never generalize one validated calculation to building safety. |
 | **P19/R7 — concept authoring** | Define the user, structured brief, constraints, assumptions, and concept-only acceptance. | Implement a constrained concept IFC generator only after the contract is approved. | Generated output enters the normal audit/revision loop and stays labeled conceptual, not construction-ready. |
 | **P20 — real-model hardening** | Freeze `docs/p20/contract.md` from the [assessment](../docs/assessment/2026-11-21-real-models.md); own the gate-policy proposal (C2) and Playwright checks (C4). | Implement C1 clash triage, C3 beam inputs and C5 georeference offsets as separate worktrees once their contract rows are frozen. | Every task reruns `scripts/real_models_demo.py` on the public corpus; IFC files stay out of git. The owner approves the gate defaults before C2 merges. |
+| **P23 — standards-first engine** | Freeze each wave contract, own gate/score truth and pack resolver, review every worker, merge serially. | Implement bounded tasks (quantities, events, clash, georef, exchange) in their own worktrees. | Blocking checks come only from published standards, customer IDS, or owner-signed policy. No requirement without its source text. |
 | **P19/R8 — operational twin** | Secure an actual asset-owner use case, data rights, identity/time/provenance contract, and measurable benefit. | Implement only the selected data adapter or lifecycle workflow after approval. | Do not build a generic sensor platform. R6, R7, and R8 are independent projects; completing one does not authorize the others. |
 
 ## Per-phase operating procedure
@@ -95,10 +96,9 @@ Never push to the public remote. Do not push a phase that has failing checks, in
 
 After a phase passes and its private-main push succeeds, prepare the next phase from the updated main and repeat this procedure. Do not begin future implementation merely because a later prompt exists. If the next phase requires a product, jurisdiction, engineering, data-rights, or customer decision that is not already recorded, ask that focused question and continue only with independent, non-dependent work.
 
-## Next assignment (P20)
+## Next assignment (P23, urgent)
 
-P16–P18 are done; P19 has its R7 and R6 first slices (see `prompts/INDEX.md`). The 2026-11-21 real-model run
-(`benchmarks/RESULTS-enterprise.md`) and its assessment (`docs/assessment/2026-11-21-real-models.md`) set P20.
-Start with C1 clash triage (worker: Codex when quota allows, else Claude, in `agent/p20-c1-clash-triage`) and
-the C2 gate-policy proposal (Claude), which the owner approves before it merges. C3–C5 follow; R8 stays
-unstarted until an asset owner exists.
+P14–P22 are done. P23 (standards-first engine plus track Q from the 2026-11-30 expert panel) is the only active phase.
+Wave 1 contract: [docs/p23/contract.md](../docs/p23/contract.md). T1 quantities trust and T2 withdrawn event go to
+Codex; T3 gate/score truth and T4 IDS version + CLI summary go to Claude workers; the lead merges T3 → T4 → T1 → T2.
+Wave 2 and 3 contracts are frozen only after wave 1 merges. S1 (Kazakhstan packs) waits on the official СП РК texts.
