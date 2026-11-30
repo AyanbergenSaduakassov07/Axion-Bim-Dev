@@ -28,11 +28,11 @@ Stages express dependencies, not dates. P20 comes from the [real-model run](../b
 | Limit | Closure |
 |---|---|
 | MHI is not structural safety or code compliance | Preserve its meaning; R6 adds explicit, bounded engineering checks |
-| GlobalId-only revision matching | R1 measures ID stability; later add confidence-scored candidate matching with human confirmation |
+| GlobalId-only revision matching | P22 (2026-11-30): confidence-scored candidate matches, editor confirms, re-compare applies them; finding events follow confirmed matches in P22 T4 |
 | Clash runs are correct but noisy: 12,242 hits on Schependomlaan, 71% the design model against its own subcontractor models | P20 C1: model pairs, ignore rules, grouping, status workflow |
 | The gate rejects every real vendor export (exporter schema where-rule findings block) | P20 C2: stage policy calibration, owner decides defaults |
 | Beam check takes I and E from the user; no ULS or code combinations | P20 C3 derives section and material from IFC; R6 engineer gate for design checks |
-| Viewer is single-model; no section or measure tools | P20 C4 federated view; Mac trackpad navigation fixed 2026-11-21 |
+| Viewer has no section tool | P20 C4 federated view; Mac trackpad navigation fixed 2026-11-21; point-to-point measure P22 T2 |
 | Edits limited to properties and classification (P17); no BCF import | R3 widens edit operations on demand; R1 verifies outbound BCF; inbound sync is a later scoped feature |
 | Token auth, backup, quotas on one SQLite server (P18, D-57) | R5 next: SSO/password login, shared database and queue when measured load needs them |
 | Copilot quality and privacy unproven | R2 typed tools, local-only default, consent controls and language evaluation |

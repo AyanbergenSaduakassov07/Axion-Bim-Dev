@@ -68,3 +68,4 @@ Acceptance: `tests/test_regression.py` (or the existing classify test file): ali
 - 2026-11-30: frozen; T1 → Codex, T2 → Claude.
 - 2026-11-30: T2 done on `agent/p22-claude-measure` (web unit 45, smoke spec green).
 - 2026-11-30: T1 done on `agent/p22-codex-identity-match` (Codex; lead-reviewed, pytest 951 green).
+- 2026-11-30: T3 done (web panel, re-compare, Playwright 36 green); T4 → Codex.
