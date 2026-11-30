@@ -63,9 +63,26 @@ one even after the pair is confirmed.
 
 Acceptance: `tests/test_regression.py` (or the existing classify test file): aliased history finding becomes `persistent`, invalid alias ignored, `aliases=None` unchanged. `tests/test_comparison_service.py`: rev1 → rev1 with C2 re-exported (C2 carries MAT-001): before confirm `resolved`+`new`; after confirm + re-compare `persistent`. `uv run ruff check . && uv run ruff format --check . && uv run pytest -q` green. Remove the M10 sentence from `docs/limitations.md` §2.
 
+## T5 — rejections survive a re-compare (Codex, `agent/p22-codex-keep-rejections`)
+
+From the lead review: only confirmed rows are copied (M8), so a rejected pair is suggested again as undecided after
+every re-compare.
+
+| # | Decision |
+|---|---|
+| J1 | `services/comparisons.compare` takes the latest decision per `(base, head)` pair from `repo.match_decisions` (as `_confirmed_matches` already does) and collects the pairs whose latest status is `rejected`. |
+| J2 | `match.suggest_with_ambiguity(old, new, d, exclude: frozenset[tuple[str, str]] = frozenset())`: excluded pairs are never candidates (removed before scoring, so they cannot cause ambiguity). Default keeps today's output. |
+| J3 | A rejected row is copied into the new comparison (status, `decided_by`, `decided_at` kept) unless its base id is aliased or gets a fresh suggestion (unique `(comparison_id, base_global_id)`); in that case the exclusion alone keeps the pair out. |
+| J4 | No migration, API or web change. |
+
+Acceptance: `tests/test_identity_match.py`: excluded pair is not suggested and does not make its element ambiguous.
+`tests/test_comparison_service.py`: reject → re-compare → the pair is listed once as `rejected`, not `suggested`;
+clear → re-compare → suggested again. Full gate green.
+
 ## Status
 
 - 2026-11-30: frozen; T1 → Codex, T2 → Claude.
 - 2026-11-30: T2 done on `agent/p22-claude-measure` (web unit 45, smoke spec green).
 - 2026-11-30: T1 done on `agent/p22-codex-identity-match` (Codex; lead-reviewed, pytest 951 green).
 - 2026-11-30: T3 done (web panel, re-compare, Playwright 36 green); T4 → Codex.
+\n- 2026-11-30: T4 done (Codex, lead-reviewed); review fixes merged (ambiguous element takes no partner, re-compare enabled by decision time); T5 → Codex.\n
