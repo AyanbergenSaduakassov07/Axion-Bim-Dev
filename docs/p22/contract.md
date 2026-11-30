@@ -85,5 +85,5 @@ clear → re-compare → suggested again. Full gate green.
 - 2026-11-30: T2 done on `agent/p22-claude-measure` (web unit 45, smoke spec green).
 - 2026-11-30: T1 done on `agent/p22-codex-identity-match` (Codex; lead-reviewed, pytest 951 green).
 - 2026-11-30: T3 done (web panel, re-compare, Playwright 36 green); T4 → Codex.
-
 - 2026-11-30: T4 done (Codex, lead-reviewed); review fixes merged (ambiguous element takes no partner, re-compare enabled by decision time); T5 → Codex.
+- 2026-11-30: T5 done (Codex, lead-reviewed). P22 closed.

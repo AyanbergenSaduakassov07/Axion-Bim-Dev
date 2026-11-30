@@ -28,7 +28,7 @@ Stages express dependencies, not dates. P20 comes from the [real-model run](../b
 | Limit | Closure |
 |---|---|
 | MHI is not structural safety or code compliance | Preserve its meaning; R6 adds explicit, bounded engineering checks |
-| GlobalId-only revision matching | P22 (2026-11-30): confidence-scored candidate matches, editor confirms, re-compare applies them; finding events follow confirmed matches in P22 T4 |
+| GlobalId-only revision matching | P22 (2026-11-30): confidence-scored candidate matches, editor confirms, re-compare applies them; finding events follow confirmed matches (T4); rejections persist across re-compares (T5) |
 | Clash runs are correct but noisy: 12,242 hits on Schependomlaan, 71% the design model against its own subcontractor models | P20 C1: model pairs, ignore rules, grouping, status workflow |
 | The gate rejects every real vendor export (exporter schema where-rule findings block) | P20 C2: stage policy calibration, owner decides defaults |
 | Beam check takes I and E from the user; no ULS or code combinations | P20 C3 derives section and material from IFC; R6 engineer gate for design checks |
