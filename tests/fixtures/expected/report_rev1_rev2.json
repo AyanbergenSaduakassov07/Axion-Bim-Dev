@@ -148,6 +148,11 @@
       "events": {
         "resolved": 4
       },
+      "identity": {
+        "ambiguous": 0,
+        "confirmed": 0,
+        "suggested": 0
+      },
       "ids_mismatch": false,
       "impact": [
         {

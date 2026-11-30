@@ -51,6 +51,7 @@ WRITE = {
     "rename_project_ids",
     "delete_project_ids",
     "request_comparison",
+    "decide_identity_match",
     "request_clash_run",
     "propose_edit",
     "reject_edit",
@@ -117,6 +118,16 @@ def team(tmp_path, ifc_path):
                     base_revision_id=rev, head_revision_id=rev, identity_unstable=False, summary_json={}
                 )
             ).inserted_primary_key[0]
+            match = conn.execute(
+                tables.identity_matches.insert().values(
+                    comparison_id=comparison,
+                    base_global_id="base",
+                    head_global_id="head",
+                    ifc_class="IfcWall",
+                    confidence=0.75,
+                    reasons_json=["tag", "origin_near", "name"],
+                )
+            ).inserted_primary_key[0]
             entry = conn.execute(
                 tables.project_ids.insert().values(
                     project_id=project, name="IDS", ids_hash="0" * 64, is_default=True
@@ -135,6 +146,7 @@ def team(tmp_path, ifc_path):
             "audit_id": audit,
             "audit_run_id": audit,
             "comparison_id": comparison,
+            "match_id": match,
             "action_id": action.id,
             "job_id": app.state.enqueue("pipeline", {"model_id": model}),
             "entry_id": entry,
@@ -166,6 +178,7 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
         "set_default_ids": {"is_default": True},
         "rename_project_ids": {"name": "Renamed"},
         "request_comparison": {"base_revision_id": rev, "head_revision_id": rev},
+        "decide_identity_match": {"decision": "confirm"},
         "propose_edit": team.operation,
         "approve_edit": {"preview_digest": "0" * 64},
         "issue_certificate": {"issued_by": "Reviewer"},
@@ -315,6 +328,52 @@ def test_audit_records_one_row_per_write_or_denial(team):
     assert all(r["path"] == path for r in rows)
     assert [r["user_id"] for r in rows] == [None, *(team.users[r] for r in ("viewer", "editor", "outsider"))]
     assert rows[1]["action"] == "write" and rows[1]["project_id"] == team.ids["project_id"]
+
+
+def test_identity_match_decisions_are_scoped_persisted_and_audited(team):
+    client, engine = team.client, team.client.app.state.engine
+    comparison_id, match_id = team.ids["comparison_id"], team.ids["match_id"]
+    path = f"{V1}/comparisons/{comparison_id}/matches"
+    editor, viewer = team.headers["editor"], team.headers["viewer"]
+    response = client.get(path, headers=viewer)
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "id": match_id,
+            "base_global_id": "base",
+            "head_global_id": "head",
+            "ifc_class": "IfcWall",
+            "confidence": 0.75,
+            "reasons": ["tag", "origin_near", "name"],
+            "status": "suggested",
+        }
+    ]
+    with engine.begin() as conn:
+        another = conn.execute(
+            tables.comparisons.insert().values(
+                base_revision_id=team.ids["revision_id"],
+                head_revision_id=team.ids["revision_id"],
+                identity_unstable=False,
+                summary_json={},
+            )
+        ).inserted_primary_key[0]
+
+    other_path = f"{V1}/comparisons/{another}/matches/{match_id}"
+    match_path = f"{path}/{match_id}"
+    assert client.post(other_path, headers=editor, json={"decision": "confirm"}).status_code == 404
+    assert client.post(match_path, headers=viewer, json={"decision": "reject"}).status_code == 403
+    assert client.post(match_path, headers=editor, json={"decision": "unknown"}).status_code == 422
+    rejected = client.post(match_path, headers=editor, json={"decision": "reject"})
+    assert rejected.status_code == 200 and rejected.json()["status"] == "rejected"
+    assert client.get(path, headers=viewer).json() == [rejected.json()]
+    with engine.connect() as conn:
+        row = conn.execute(
+            select(tables.identity_matches).where(tables.identity_matches.c.id == match_id)
+        ).one()
+    assert row.decided_by == team.users["editor"] and row.decided_at is not None
+    records = [r for r in auth.list_audit_log(engine) if r["path"] == match_path and r["status"] == 200]
+    assert len(records) == 1 and records[0]["action"] == "write"
+    assert records[0]["user_id"] == team.users["editor"]
 
 
 def test_secondary_revision_cannot_cross_project_boundary(team):

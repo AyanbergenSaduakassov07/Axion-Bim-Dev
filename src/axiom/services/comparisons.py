@@ -5,16 +5,20 @@ from __future__ import annotations
 import logging
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, Row
 
 from axiom.repo import audits as audit_repo
+from axiom.repo import browse as browse_repo
 from axiom.repo import comparisons as repo
 from axiom.revision import DiffResult, FindingEvent, classify, diff, impact
+from axiom.revision.match import suggest_with_ambiguity
 from axiom.revision.regression import UNRESOLVED
 from axiom.services.revisions import load_snapshot
 
 log = logging.getLogger(__name__)
+MATCH_DECISIONS = {"confirm": "confirmed", "reject": "rejected", "clear": "suggested"}
 
 
 @dataclass(frozen=True)
@@ -39,11 +43,19 @@ def compare(engine: Engine, base_revision_id: int, head_revision_id: int) -> Com
             for r in repo.audited_revisions(conn, base.model_id, base.seq)
         ]
         current = audit_repo.load_findings(conn, head_run.id)
-    d = diff(load_snapshot(engine, base_revision_id), load_snapshot(engine, head_revision_id))
+        confirmed = _confirmed_matches(repo.match_decisions(conn, base_revision_id, head_revision_id))
+    old, new = load_snapshot(engine, base_revision_id), load_snapshot(engine, head_revision_id)
+    global_id_diff = diff(old, new)
+    aliases = {m.base_global_id: m.head_global_id for m in confirmed}
+    d = diff(old, new, aliases) if aliases else global_id_diff
+    suggestions, ambiguous = suggest_with_ambiguity(old, new, d)
     evaluated = (_evaluated(base_run.summary_json["counts"]), _evaluated(head_run.summary_json["counts"]))
     partial = (_partial(base_run.summary_json["counts"]), _partial(head_run.summary_json["counts"]))
-    events = classify(current, history, d, evaluated, _version_changed(base_run, head_run), partial=partial)
+    events = classify(
+        current, history, global_id_diff, evaluated, _version_changed(base_run, head_run), partial=partial
+    )
     summary = _summary(d, events, base_run, head_run)
+    summary["identity"] = {"suggested": len(suggestions), "confirmed": len(confirmed), "ambiguous": ambiguous}
     row = {
         "base_revision_id": base_revision_id,
         "head_revision_id": head_revision_id,
@@ -54,8 +66,66 @@ def compare(engine: Engine, base_revision_id: int, head_revision_id: int) -> Com
     }
     with engine.begin() as conn:
         cid = repo.insert_comparison(conn, row, d.changes, events)
+        repo.insert_matches(conn, cid, suggestions, confirmed)
     log.info("comparison %s: %s", cid, summary["events"])
     return ComparisonResult(cid, base_revision_id, head_revision_id, d, events, summary)
+
+
+def _confirmed_matches(decisions: list[Row]) -> list[Row]:
+    """Use the latest decision per pair and resolve conflicts in favour of newer confirmations."""
+    seen: set[tuple[str, str]] = set()
+    base_ids: set[str] = set()
+    head_ids: set[str] = set()
+    confirmed = []
+    for m in decisions:
+        pair = (m.base_global_id, m.head_global_id)
+        if pair in seen:
+            continue
+        seen.add(pair)
+        if m.status == "confirmed" and m.base_global_id not in base_ids and m.head_global_id not in head_ids:
+            confirmed.append(m)
+            base_ids.add(m.base_global_id)
+            head_ids.add(m.head_global_id)
+    return confirmed
+
+
+def list_matches(engine: Engine, comparison_id: int) -> list[dict]:
+    with engine.connect() as conn:
+        if not 0 < comparison_id < 2**63 or browse_repo.get_comparison(conn, comparison_id) is None:
+            raise LookupError("comparison not found")
+        return [_match_out(m) for m in repo.list_matches(conn, comparison_id)]
+
+
+def decide_match(
+    engine: Engine, comparison_id: int, match_id: int, decision: str, user_id: int | None
+) -> dict:
+    if not (0 < comparison_id < 2**63 and 0 < match_id < 2**63):
+        raise LookupError("identity match not found")
+    with engine.begin() as conn:
+        # A clear is an explicit decision, so its timestamp supersedes older copied confirmations.
+        row = repo.update_match(
+            conn,
+            comparison_id,
+            match_id,
+            status=MATCH_DECISIONS[decision],
+            user_id=user_id,
+            at=datetime.now(UTC),
+        )
+        if row is None:
+            raise LookupError("identity match not found")
+        return _match_out(row)
+
+
+def _match_out(row: Row) -> dict:
+    return {
+        "id": row.id,
+        "base_global_id": row.base_global_id,
+        "head_global_id": row.head_global_id,
+        "ifc_class": row.ifc_class,
+        "confidence": row.confidence,
+        "reasons": row.reasons_json,
+        "status": row.status,
+    }
 
 
 def compare_with_previous(engine: Engine, revision_id: int) -> ComparisonResult | None:

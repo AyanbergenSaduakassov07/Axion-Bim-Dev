@@ -26,10 +26,7 @@ This document records the intentional design boundaries, known trade-offs, and o
 
 ## 2. Element Identity & Matching
 
-- **Strict GlobalId-Based Tracking:**
-  Revisions are matched strictly by IFC `GlobalId` (22-character IFC GUID format).
-- **No Heuristic Matching in v1:**
-  If an authoring tool (e.g. Revit, ArchiCAD, Tekla) re-exports an existing building element with newly generated GlobalIds, Axiom classifies those elements as removed and added rather than modified. Heuristic spatial or property-based element matching (e.g. nearest-centroid, matching mark/tag) is explicitly deferred to future releases.
+- **Element matching** uses IFC GlobalIds and suggests likely matches for re-exported elements. A project editor must confirm a suggestion before a rerun of the same revision pair applies it. Finding events still track GlobalIds.
 - **De-duplication Scope:**
   `GEO-002` flags duplicate GlobalIds across extracted elements and the spatial structure of a revision. Evidence
   includes the shared ID, names, IFC classes and element STEP IDs. Duplicate element IDs in either snapshot are
