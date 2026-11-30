@@ -55,8 +55,8 @@ def test_i_section_known_answer() -> None:
     """IPE-like 200 x 300, tw=10, tf=20 mm, L=6 m, w=20 kN/m, E=200 GPa, f_y=355 MPa (user).
 
     Ix = [200*300^3 - 190*260^3]/12 mm^4 = 1.717133e-4 m^4;  W = Ix/0.15 = 1.144756e-3 m^3
-    M = 20e3*36/8 = 90 kN.m;  V = 60 kN;  A_web = tw*d = 0.01*0.3 = 3e-3 m^2
-    sigma = 90e3/1.144756e-3 = 78.619 MPa;  tau = V/A_web = 60e3/3e-3 = 20 MPa
+    M = 20e3*36/8 = 90 kN.m;  V = 60 kN;  A_web = tw*(d-2tf) = 0.01*0.26 = 2.6e-3 m^2
+    sigma = 90e3/1.144756e-3 = 78.619 MPa;  tau = V/A_web = 60e3/2.6e-3 = 23.0769 MPa
     delta = 5*20e3*1296/(384*200e9*1.717133e-4) = 9.8274 mm;  ratio 9.8274/24 = 0.40948;  sigma/f_y = 0.22146
     """
     model, beam = _beam_model()
@@ -74,7 +74,7 @@ def test_i_section_known_answer() -> None:
     r = run["result_json"]
     assert run["outcome"] == "done"
     assert r["bending_stress_pa"] == pytest.approx(78.6194e6, rel=1e-5)
-    assert r["shear_stress_pa"] == pytest.approx(20e6, rel=1e-9)
+    assert r["shear_stress_pa"] == pytest.approx(60e3 / 2.6e-3, rel=1e-9)
     assert r["max_deflection_m"] == pytest.approx(9.827426e-3, rel=1e-6)
     assert r["deflection_ratio"] == pytest.approx(0.409476, rel=1e-5)
     assert r["bending_utilisation"] == pytest.approx(0.221463, rel=1e-5)
