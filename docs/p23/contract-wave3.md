@@ -4,7 +4,7 @@ Same rules as [wave 1](contract.md): one worktree per task, owned files only, kn
 Source: [expert panel](../assessment/2026-11-30-expert-panel.md) EX-15, EX-16, EX-18 and EX-20.
 Base: `main` after wave 2 (T5 provenance and certificate `sources`, T6 packs, T7 stage, T8 georef).
 
-## T10 — Q7 clash depth (Claude; Codex quota out)
+## T10 — Q7 clash depth (Claude) — merged e43c830; item 4 deferred, `approved` flag kept beside issue state
 
 Owns: `src/axiom/clash/**`, `src/axiom/services/clash.py`, the clash part of `api/schemas.py`, `apps/web/src/pages/ClashPanel.tsx`, tests.
 
