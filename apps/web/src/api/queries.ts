@@ -1,7 +1,7 @@
 import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
-import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
+import { useEffect, useSyncExternalStore } from "react";
+import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
 import type { AnalysisRun, AnalysisRunIn, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
@@ -83,6 +83,31 @@ export const useChanges = (comparisonId: number) =>
 
 export const useEvents = (comparisonId: number) =>
   useQuery({ queryKey: ["events", comparisonId], queryFn: () => api<FindingEvent[]>(`/comparisons/${comparisonId}/events`), staleTime: Infinity });
+
+export const useIdentityMatches = (comparisonId: number) =>
+  useQuery({ queryKey: ["matches", comparisonId], queryFn: () => api<IdentityMatch[]>(`/comparisons/${comparisonId}/matches`) });
+
+export function useDecideMatch(comparisonId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision }: { id: number; decision: "confirm" | "reject" | "clear" }) =>
+      postJson<IdentityMatch>(`/comparisons/${comparisonId}/matches/${id}`, { decision }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["matches", comparisonId] }),
+  });
+}
+
+/** Queue a comparison job; when it finishes the head's comparison list refreshes and shows the newest one. */
+export function useRequestComparison(base: number, head: number) {
+  const qc = useQueryClient();
+  const m = useMutation({ mutationFn: () => postJson<{ job_id: number }>("/comparisons", { base_revision_id: base, head_revision_id: head }) });
+  const job = useJob(m.data?.job_id).data;
+  useEffect(() => {
+    if (job?.status === "done") qc.invalidateQueries({ queryKey: ["comparisons", head] });
+  }, [job?.status, head, qc]);
+  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "failed");
+  const error = m.error?.message ?? (job?.status === "failed" ? job.error_message ?? "" : null);
+  return { start: () => m.mutate(), busy, error };
+}
 
 export const useQuantities = (revisionId: number, by: string, against: number | undefined) =>
   useQuery({

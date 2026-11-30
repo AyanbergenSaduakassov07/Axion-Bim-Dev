@@ -24,6 +24,7 @@ export type ProjectAuditRow = S["ProjectAuditRow"];
 export type TreeElement = S["TreeElement"];
 export type Element = S["Element"];
 export type Change = S["ChangeOut"];
+export type IdentityMatch = S["IdentityMatchOut"];
 export type FindingEvent = S["FindingEvent"];
 export type CopilotStatus = S["CopilotStatus"];
 export type CopilotAnswer = S["CopilotAnswer"];
@@ -66,6 +67,7 @@ export type ComparisonSummary = {
   ruleset_mismatch: boolean;
   unstable_classes: string[];
   uncertain_global_ids: string[];
+  identity?: { suggested: number; confirmed: number; ambiguous: number }; // absent before P22
 };
 export type Comparison = Omit<S["ComparisonOut"], "summary_json"> & { summary_json: ComparisonSummary };
 

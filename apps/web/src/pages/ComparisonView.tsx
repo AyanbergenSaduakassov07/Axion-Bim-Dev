@@ -5,6 +5,7 @@ import { useChanges, useEvents } from "../api/queries";
 import { btn, ErrorState, fmt, Panel, Q, Severity, tokenColor } from "../ui";
 import { useFocus, Viewport, type Viewer } from "../viewer/Viewport";
 import { Waterfall } from "./Waterfall";
+import { IdentityMatches } from "./IdentityMatches";
 import { backendLang, tokenLabel, useT } from "../i18n";
 
 // recurring first: a finding that was fixed and came back is the regression reviewers miss
@@ -17,7 +18,7 @@ const EVENT_TEXT: Record<string, string> = {
   resolved: "text-ok",
 };
 
-export function ComparisonView({ c, head, seqs }: { c: Comparison; head: RevisionSummary; seqs: [number, number] }) {
+export function ComparisonView({ c, head, seqs, canWrite }: { c: Comparison; head: RevisionSummary; seqs: [number, number]; canWrite: boolean }) {
   const s = c.summary_json;
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [target, setTarget] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export function ComparisonView({ c, head, seqs }: { c: Comparison; head: Revisio
           {changes.data && events.data && <ShowChanges viewer={viewer} changes={changes.data} events={events.data} unstable={c.identity_unstable} />}
         </div>
       </div>
+      <IdentityMatches c={c} canWrite={canWrite} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={t("Health index change by dimension")}>
           <Waterfall mhi={s.mhi} seqs={seqs} />
