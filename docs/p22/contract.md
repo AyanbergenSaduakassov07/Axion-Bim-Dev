@@ -48,6 +48,21 @@ ru/kk strings, smoke spec step. Acceptance: unit test for the distance split, Pl
 Confirm/Reject for editors), and a "Re-compare with confirmed matches" button calling `POST /comparisons`.
 Playwright step in the comparison spec.
 
+## T4 — finding events follow confirmed matches (Codex, `agent/p22-codex-events-alias`)
+
+Closes M10. Today a finding on a re-exported element shows as `resolved` on the old GlobalId and `new` on the new
+one even after the pair is confirmed.
+
+| # | Decision |
+|---|---|
+| E1 | `revision.classify(..., aliases: Mapping[str, str] \| None = None)` (keyword-only). Before matching, every history finding whose `global_id` is an alias base id is re-keyed: `global_id` → head id and `identity_key` recomputed with `findings.identity_key(model_id, rule_id, head_id, issue_key)`. Model id and issue key come from the finding (add fields only if they are missing; no DB access). |
+| E2 | Only aliases that `diff` applied are passed (the pairs reported with path `identity`), so invalid aliases never re-key findings. |
+| E3 | `services/comparisons.compare` passes the alias diff `d` and its applied aliases to `classify` (replacing the GlobalId-only diff used for events in T1). With no confirmed matches, output is byte-identical to today. |
+| E4 | An element removed only by re-export no longer yields `resolved` with note `element_removed` once confirmed; its finding is `persistent` (or `changed`/`resolved` by the normal rules). |
+| E5 | Pure change in `src/axiom/revision/` + `services/comparisons.py`; no migration, no API change, no web change. |
+
+Acceptance: `tests/test_regression.py` (or the existing classify test file): aliased history finding becomes `persistent`, invalid alias ignored, `aliases=None` unchanged. `tests/test_comparison_service.py`: rev1 → rev1 with C2 re-exported (C2 carries MAT-001): before confirm `resolved`+`new`; after confirm + re-compare `persistent`. `uv run ruff check . && uv run ruff format --check . && uv run pytest -q` green. Remove the M10 sentence from `docs/limitations.md` §2.
+
 ## Status
 
 - 2026-11-30: frozen; T1 → Codex, T2 → Claude.
