@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from axiom.findings import Finding
+from axiom.findings import Finding, identity_key
 from axiom.revision.diff import DiffResult
 
 UNRESOLVED = frozenset({"error", "not_evaluated", "insufficient_data"})  # no verdict: not an issue (P15)
+
+
+class HistoryFinding(Finding):
+    """Finding with the model context needed to recompute its identity during comparison."""
+
+    model_id: int
 
 
 @dataclass(frozen=True)
@@ -30,6 +36,7 @@ def classify(
     version_changed: Iterable[str] = (),
     *,
     partial: tuple[set[str], set[str]] = (set(), set()),
+    aliases: Mapping[str, str] | None = None,
 ) -> tuple[FindingEvent, ...]:
     """history: reported findings of earlier revisions, oldest first; history[-1] is the compared one.
     evaluated: (rule ids run on base, rule ids run on head). A rule run on one side only cannot
@@ -37,11 +44,13 @@ def classify(
     version_changed: rule ids whose version differs between the audits; their new/resolved/changed
     events may come from the rule, not the model, so they are uncertain.
     partial: (base, head) rule ids with not_evaluated rows; those rows are counted but not stored,
-    so a finding of such a rule that appears or disappears may be that gap, not the model."""
+    so a finding of such a rule that appears or disappears may be that gap, not the model.
+    aliases: base to head GlobalIds applied by diff. Matching history rows must carry a model_id."""
     changed_rules = set(version_changed)
     base_partial, head_partial = partial
     base_rules, head_rules = evaluated or (None, None)
     current = list(current)
+    history = [tuple(_rekey(f, aliases) for f in rows) for rows in history] if aliases else history
     last = list(history[-1]) if history else []
     prev = {f.identity_key: f for f in last if f.status not in UNRESOLVED}
     earlier = {f.identity_key for h in history[:-1] for f in h if f.status not in UNRESOLVED}
@@ -103,6 +112,15 @@ def classify(
             note = "element_removed" if p.global_id in removed else None
             events.append(_event("uncertain" if uncertain(p) else "resolved", p, note))
     return tuple(events)
+
+
+def _rekey(finding: Finding, aliases: Mapping[str, str]) -> Finding:
+    if finding.global_id is None or (head_id := aliases.get(finding.global_id)) is None:
+        return finding
+    if not isinstance(finding, HistoryFinding):
+        raise ValueError("aliased history findings require a model_id")
+    key = identity_key(finding.model_id, finding.rule_id, head_id, finding.issue_key)
+    return finding.model_copy(update={"global_id": head_id, "identity_key": key})
 
 
 def _unresolved(findings: Iterable[Finding]) -> set[tuple[str, str | None]]:

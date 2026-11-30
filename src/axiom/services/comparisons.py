@@ -14,7 +14,7 @@ from axiom.repo import browse as browse_repo
 from axiom.repo import comparisons as repo
 from axiom.revision import DiffResult, FindingEvent, classify, diff, impact
 from axiom.revision.match import suggest_with_ambiguity
-from axiom.revision.regression import UNRESOLVED
+from axiom.revision.regression import UNRESOLVED, HistoryFinding
 from axiom.services.revisions import load_snapshot
 
 log = logging.getLogger(__name__)
@@ -45,14 +45,30 @@ def compare(engine: Engine, base_revision_id: int, head_revision_id: int) -> Com
         current = audit_repo.load_findings(conn, head_run.id)
         confirmed = _confirmed_matches(repo.match_decisions(conn, base_revision_id, head_revision_id))
     old, new = load_snapshot(engine, base_revision_id), load_snapshot(engine, head_revision_id)
-    global_id_diff = diff(old, new)
     aliases = {m.base_global_id: m.head_global_id for m in confirmed}
-    d = diff(old, new, aliases) if aliases else global_id_diff
+    d = diff(old, new, aliases)
+    applied_aliases = d.applied_aliases
+    if applied_aliases:
+        history = [
+            tuple(
+                HistoryFinding(model_id=base.model_id, **f.model_dump())
+                if f.global_id in applied_aliases
+                else f
+                for f in findings
+            )
+            for findings in history
+        ]
     suggestions, ambiguous = suggest_with_ambiguity(old, new, d)
     evaluated = (_evaluated(base_run.summary_json["counts"]), _evaluated(head_run.summary_json["counts"]))
     partial = (_partial(base_run.summary_json["counts"]), _partial(head_run.summary_json["counts"]))
     events = classify(
-        current, history, global_id_diff, evaluated, _version_changed(base_run, head_run), partial=partial
+        current,
+        history,
+        d,
+        evaluated,
+        _version_changed(base_run, head_run),
+        partial=partial,
+        aliases=applied_aliases,
     )
     summary = _summary(d, events, base_run, head_run)
     summary["identity"] = {"suggested": len(suggestions), "confirmed": len(confirmed), "ambiguous": ambiguous}

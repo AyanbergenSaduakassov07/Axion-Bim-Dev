@@ -26,7 +26,7 @@ This document records the intentional design boundaries, known trade-offs, and o
 
 ## 2. Element Identity & Matching
 
-- **Element matching** uses IFC GlobalIds and suggests likely matches for re-exported elements. A project editor must confirm a suggestion before a rerun of the same revision pair applies it. Finding events still track GlobalIds.
+- **Element matching** uses IFC GlobalIds and suggests likely matches for re-exported elements. A project editor must confirm a suggestion before a rerun of the same revision pair applies it.
 - **De-duplication Scope:**
   `GEO-002` flags duplicate GlobalIds across extracted elements and the spatial structure of a revision. Evidence
   includes the shared ID, names, IFC classes and element STEP IDs. Duplicate element IDs in either snapshot are

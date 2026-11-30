@@ -3,9 +3,10 @@ from pathlib import Path
 import pytest
 
 from axiom.extract import extract
-from axiom.findings import Finding
+from axiom.findings import Finding, identity_key
 from axiom.ids import run_ids
 from axiom.revision import classify, diff, impact
+from axiom.revision.regression import HistoryFinding
 from axiom.rules.engine import run_rules
 from tests.conftest import load_expected
 
@@ -51,6 +52,49 @@ def _f(key: str, gid: str = "g1", actual: str = "x") -> Finding:
 def test_changed_when_actual_differs():
     (e,) = classify([_f("k", actual="new")], [[_f("k", actual="old")]])
     assert e.event == "changed"
+
+
+@pytest.mark.parametrize(("gap", "expected"), [(False, "persistent"), (True, "recurring")])
+def test_classify_rekeys_all_history_for_applied_aliases(revs, gap, expected):
+    snaps, rules = revs[:2]
+    base = snaps["rev1"]
+    old = next(f for f in rules["rev1"] if (f.rule_id, f.element_name) == ("MAT-001", "C2"))
+    prior = HistoryFinding(model_id=1, **old.model_dump())
+    base_id = next(e.global_id for e in base.elements if e.name == "C2")
+    head_id = "reexported"
+    elements = tuple(
+        e.model_copy(update={"global_id": head_id}) if e.global_id == base_id else e for e in base.elements
+    )
+    head = base.model_copy(update={"elements": elements})
+    head_key = identity_key(prior.model_id, prior.rule_id, head_id, prior.issue_key)
+    current = old.model_copy(update={"global_id": head_id, "identity_key": head_key})
+    history = [[prior], []] if gap else [[prior]]
+    d = diff(base, head, {base_id: head_id})
+
+    (event,) = classify([current], history, d, aliases=d.applied_aliases)
+
+    assert (event.event, event.global_id, event.identity_key, event.note) == (
+        expected,
+        head_id,
+        head_key,
+        None,
+    )
+    assert (prior.global_id, prior.identity_key) == (old.global_id, old.identity_key)
+
+
+def test_rejected_alias_and_none_leave_events_unchanged(revs):
+    snaps, rules = revs[:2]
+    base, head = snaps["rev1"], snaps["rev2"]
+    history = [rules["rev1"]]
+    current = rules["rev2"]
+    base_id = next(e.global_id for e in base.elements if e.name == "C2")
+    baseline = diff(base, head)
+    rejected = diff(base, head, {base_id: "missing-head-id"})
+
+    assert rejected.applied_aliases == {}
+    expected = classify(current, history, baseline)
+    assert classify(current, history, baseline, aliases=None) == expected
+    assert classify(current, history, rejected, aliases=rejected.applied_aliases) == expected
 
 
 def test_first_audit_is_all_new_and_empty_history_ok():
