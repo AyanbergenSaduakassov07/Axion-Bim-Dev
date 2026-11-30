@@ -75,17 +75,17 @@ Owns: `src/axiom/report/cobie.py` (new), `src/axiom/api/cobie.py` (new) + one `i
 2. Output a zip of CSV per sheet plus `summary.json`; xlsx waits for an approved dependency (openpyxl).
 3. Gate: known-answer synthetic model with exact row counts and links.
 
-## T15 — COBie xlsx (Codex, added 2026-11-30)
+## T15 — COBie xlsx (Codex, added 2026-11-30) — merged b7c5484; lead fix a3e2c34 strips XML-illegal control characters
 
 Owns: `report/cobie.py` xlsx writer, `--format` on `axiom cobie`, `format` query on the COBie route, `tests/test_cobie.py`. openpyxl added on main (94488ee). Cells are values, never formulas.
 
-## T16 — beam bending-axis diagnosis (Claude, added 2026-11-30)
+## T16 — beam bending-axis diagnosis (Claude, added 2026-11-30) — merged f46e3e4; no placement bug, the 96 are polygon profiles rolled exactly 45°, now solved by the Mohr transform
 
 Owns: `beam_inputs.py` placement/axis code, beam tests. Diagnose the 96 Revit STR beams with an unknown axis; fix missed transforms or exact 90° rolls only; tolerance changes go to the owner.
 
 ## Open for the owner
 
-Status 2026-11-30: T10–T14 merged (T14 71a4768: Revit STR beams 0 → 208 done). Running: T15 COBie xlsx (Codex), T16 beam-axis diagnosis for the 96 axis-unknown Revit beams (Claude). Lead decided (owner away): clear-web shear area, polygon section properties, openpyxl for COBie xlsx.
+Status 2026-11-30: T10–T16 merged. Revit STR beam check end to end: 0 → 304 of 370 done (36 no section, 30 not horizontal). Lead decided (owner away): clear-web shear area, polygon section properties, openpyxl for COBie xlsx.
 
 Decisions marked for later:
 
@@ -97,3 +97,7 @@ Decisions marked for later:
 - T11: engineer review before the "engineering aid" label can be lifted.
 
 - T11: confirm whether the beam check stays in scope at all (plan critique #9, scope spread). If not, label it a demo everywhere and close Q8.
+- T16: rotated and arbitrary sections have no shear check (no width function); acceptable for an engineering aid?
+- T16: off-axis rolled parametric profiles (IfcRectangleProfileDef, IfcIShapeProfileDef) stay insufficient_data; add if real models need them.
+- T14: circular hollow sections stored as polylines understate I by ~3% (faceting; σ 444 vs 430 MPa hand-calc on CHS 88.9×5).
+- T12: imported BCF element links are history rows; a proper issue–element table needs a migration.
