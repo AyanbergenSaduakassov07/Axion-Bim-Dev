@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img">
+<style>
+text{font-family:Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif} .m{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;letter-spacing:.08em}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+
+.v,.l{opacity:0;animation:up .6s ease forwards}
+@keyframes up{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.stamp{opacity:0;transform-box:fill-box;transform-origin:center;animation:stamp .5s cubic-bezier(.3,1.6,.5,1) 2.6s forwards}
+@keyframes stamp{from{opacity:0;transform:scale(1.8)}to{opacity:1;transform:scale(1)}}
+
+</style>
+<defs>
+<pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1A1D1A" stroke-width="1"/></pattern>
+<pattern id="G" width="160" height="160" patternUnits="userSpaceOnUse"><rect width="160" height="160" fill="url(#g)"/><path d="M160 0H0V160" fill="none" stroke="#242824" stroke-width="1"/></pattern>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF5B1F" stop-opacity=".28"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF5B1F" stop-opacity="0"/><stop offset=".5" stop-color="#FF5B1F" stop-opacity=".35"/><stop offset="1" stop-color="#FF5B1F" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1280" height="400" rx="20" fill="#0F1110"/>
+<rect width="1280" height="400" rx="20" fill="url(#G)"/>
+
+<text x="40" y="58" class="m" font-size="12" fill="#FF5B1F">DELIVERY GATE</text>
+<text x="40" y="88" font-size="24" font-weight="700" fill="#ECEAE4" letter-spacing="-.6">Four verdicts. Never a false pass.</text>
+<g class="v" style="animation-delay:0.2s">
+<rect x="40" y="112" width="520" height="52" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<circle cx="66" cy="138" r="7" fill="#9BD15A"/>
+<text x="86" y="143" font-size="17" font-weight="600" fill="#ECEAE4">Accepted</text>
+<text x="540" y="143" text-anchor="end" font-size="13.5" fill="#8A8C86">every required check passed</text></g><g class="v" style="animation-delay:0.4s">
+<rect x="40" y="176" width="520" height="52" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<circle cx="66" cy="202" r="7" fill="#C9D66B"/>
+<text x="86" y="207" font-size="17" font-weight="600" fill="#ECEAE4">Accepted with comments</text>
+<text x="540" y="207" text-anchor="end" font-size="13.5" fill="#8A8C86">waived or minor findings</text></g><g class="v" style="animation-delay:0.6s">
+<rect x="40" y="240" width="520" height="52" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<circle cx="66" cy="266" r="7" fill="#FF4D3D"/>
+<text x="86" y="271" font-size="17" font-weight="600" fill="#ECEAE4">Rejected</text>
+<text x="540" y="271" text-anchor="end" font-size="13.5" fill="#8A8C86">a blocking finding</text></g><g class="v" style="animation-delay:0.8s">
+<rect x="40" y="304" width="520" height="52" rx="14" fill="#1A1C1A" stroke="#2C2F2B"/>
+<circle cx="66" cy="330" r="7" fill="#FFB224"/>
+<text x="86" y="335" font-size="17" font-weight="600" fill="#ECEAE4">Not decided</text>
+<text x="540" y="335" text-anchor="end" font-size="13.5" fill="#8A8C86">a required check had no verdict</text></g>
+<rect x="660" y="60" width="580" height="300" rx="18" fill="#1A1C1A" stroke="#2C2F2B"/>
+<text x="700" y="106" class="m" font-size="12" fill="#8A8C86">ACCEPTANCE CERTIFICATE</text>
+<text x="700" y="134" font-size="20" font-weight="700" fill="#ECEAE4">Office Building · revision 2</text>
+<g class="l" style="animation-delay:1.00s">
+<text x="700" y="168" class="m" font-size="11" fill="#8A8C86">FILE</text>
+<text x="800" y="168" class="m" font-size="12.5" fill="#ECEAE4" letter-spacing=".02em">sha256  9f2c…e41a  (example)</text></g><g class="l" style="animation-delay:1.25s">
+<text x="700" y="202" class="m" font-size="11" fill="#8A8C86">RULESET</text>
+<text x="800" y="202" class="m" font-size="12.5" fill="#ECEAE4" letter-spacing=".02em">builtin  ·  MHI config 2026.11-3</text></g><g class="l" style="animation-delay:1.50s">
+<text x="700" y="236" class="m" font-size="11" fill="#8A8C86">IDS</text>
+<text x="800" y="236" class="m" font-size="12.5" fill="#ECEAE4" letter-spacing=".02em">structural-basic.ids  sha256 4b1d…</text></g><g class="l" style="animation-delay:1.75s">
+<text x="700" y="270" class="m" font-size="11" fill="#8A8C86">POLICY</text>
+<text x="800" y="270" class="m" font-size="12.5" fill="#ECEAE4" letter-spacing=".02em">stage: design  ·  project gate v2</text></g><g class="l" style="animation-delay:2.00s">
+<text x="700" y="304" class="m" font-size="11" fill="#8A8C86">EVIDENCE</text>
+<text x="800" y="304" class="m" font-size="12.5" fill="#ECEAE4" letter-spacing=".02em">14 of 14 required checks decided</text></g>
+<g class="stamp"><g transform="rotate(-8 1150 300)">
+<rect x="1080" y="276" width="140" height="50" rx="10" fill="none" stroke="#9BD15A" stroke-width="2.5"/>
+<text x="1150" y="309" text-anchor="middle" class="m" font-size="17" font-weight="700" fill="#9BD15A">ACCEPTED</text></g></g>
+
+<rect x=".5" y=".5" width="1279" height="399" rx="19.5" fill="none" stroke="#2C2F2B"/>
+</svg>
