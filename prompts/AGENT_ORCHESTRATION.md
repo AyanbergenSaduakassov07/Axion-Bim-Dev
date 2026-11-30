@@ -101,4 +101,4 @@ After a phase passes and its private-main push succeeds, prepare the next phase 
 P14–P22 are done. P23 (standards-first engine plus track Q from the 2026-11-30 expert panel) is the only active phase.
 Wave 1 contract: [docs/p23/contract.md](../docs/p23/contract.md). T1 quantities trust and T2 withdrawn event go to
 Codex; T3 gate/score truth and T4 IDS version + CLI summary go to Claude workers; the lead merges T3 → T4 → T1 → T2.
-Wave 2 and 3 contracts are frozen only after wave 1 merges. S1 (Kazakhstan packs) waits on the official СП РК texts.
+Wave 1 merged 2026-11-30; the wave 2 contract is frozen. Wave 3 (Q7 clash, Q8 beam, S3 BCF import) is frozen after wave 2 merges. S1 (Kazakhstan packs) waits on the official СП РК texts.

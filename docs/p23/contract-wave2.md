@@ -1,4 +1,4 @@
-# P23 wave 2 contract — provenance, packs, stage, georef (draft; freeze after wave 1 merges)
+# P23 wave 2 contract — provenance, packs, stage, georef (frozen 2026-11-30)
 
 Same rules as [wave 1](contract.md): one worktree per task, owned files only, known-answer tests, green CI, lead merges.
 Base: `main` after wave 1 (T3 changed gate/MHI; T4 the audit CLI; T1 quantities; T2 events).

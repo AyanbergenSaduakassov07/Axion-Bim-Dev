@@ -13,8 +13,8 @@ architecture, standards inventory and phases S0–S5: [docs/standards/plan.md](s
 
 | Phase | Outcome | Status |
 |---|---|---|
-| **Q correctness** | Expert-panel fixes: unflagged ×1000 quantities, score that rewards unclassified/unchecked models, deletion counted as resolved, gate rejecting every real export ([panel](assessment/2026-11-30-expert-panel.md)) | **wave 1 running** ([contract](p23/contract.md)): Q1, Q2, Q3, Q4, Q6; wave 2: Q5, Q9; wave 3: Q7, Q8 |
-| S0 truth | No claim beyond code; gate blocks only on validated sources; source + clause on every finding | started: landing/README ITZ claims fixed, `standards/` packs with provenance test; **wave 1**: S0-a gate stops blocking on Axiom rules; wave 2: S0-b provenance, S0-c pack resolver, S0-d landing labels |
+| **Q correctness** | Expert-panel fixes: unflagged ×1000 quantities, score that rewards unclassified/unchecked models, deletion counted as resolved, gate rejecting every real export ([panel](assessment/2026-11-30-expert-panel.md)) | wave 1 **merged 2026-11-30** ([contract](p23/contract.md)): Q1, Q2, Q3, Q4, Q6; **wave 2 running**: Q5, Q9; wave 3: Q7, Q8 |
+| S0 truth | No claim beyond code; gate blocks only on validated sources; source + clause on every finding | started: landing/README ITZ claims fixed, `standards/` packs with provenance test; wave 1 merged: S0-a gate stops blocking on Axiom rules; **wave 2 running**: S0-b provenance, S0-c pack resolver, S0-d landing labels |
 | S1 Kazakhstan | Gosexpertiza-ready pre-check for wave-1 objects (СП РК 1.02-114 Д/Е by stage, Gosexpertiza profile, ИТЗ builder, ЭЦП signing, Qportal package) | blocked on official СП РК texts (owner) |
 | S2 validated core | buildingSMART validation rules, MVD profiles, certification | planned |
 | S3 dictionaries + process | bSDD, ISO 19650 naming/status, COBie, BCF import/API | planned |
@@ -69,4 +69,4 @@ The existing Axion-Bim GitHub repository stays public as the portfolio version. 
 
 ## Execution prompts
 
-P14–P22 are done; P19 R6/R7 first slices are in, R8 waits for an asset owner. **P23 (standards-first engine + track Q) is the active phase**; nothing else starts before its wave 1 merges. See [prompts/INDEX.md](../prompts/INDEX.md) for status. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.
+P14–P22 are done; P19 R6/R7 first slices are in, R8 waits for an asset owner. **P23 (standards-first engine + track Q) is the active phase**; wave 1 merged 2026-11-30, wave 2 running. See [prompts/INDEX.md](../prompts/INDEX.md) for status. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.
