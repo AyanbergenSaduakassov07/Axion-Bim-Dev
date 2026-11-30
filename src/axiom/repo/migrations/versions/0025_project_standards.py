@@ -10,12 +10,10 @@ depends_on = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table("projects") as batch:
-        batch.add_column(sa.Column("jurisdiction", sa.String(), nullable=True))
-        batch.add_column(sa.Column("object_type", sa.String(), nullable=True))
+    op.add_column("projects", sa.Column("jurisdiction", sa.String(), nullable=True))
+    op.add_column("projects", sa.Column("object_type", sa.String(), nullable=True))
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("projects") as batch:
-        batch.drop_column("object_type")
-        batch.drop_column("jurisdiction")
+    op.drop_column("projects", "object_type")
+    op.drop_column("projects", "jurisdiction")
