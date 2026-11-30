@@ -1,31 +1,37 @@
 """Clash runs across the latest revision of every model in a project (P18 §5 and P18b C1).
 
-Pairs are cross-model only: clashes inside one discipline model are its author's business and mostly
-intended joins. A project needs at least two models with a revision, and their georeferencing must not
+By default pairs are cross-model. A pair (m, m) in `model_pairs` runs inside one model, between two class
+selections (`a_classes`, `b_classes`); an element never pairs with itself, and two parts of one aggregate
+never pair. The default run needs at least two models with a revision, and their georeferencing must not
 disagree (the coordination check), or the run is stored as `not_evaluated` with the reason.
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from datetime import date
 from functools import partial
 from itertools import combinations
 from pathlib import Path
 from typing import Literal
 
 import ifcopenshell
-from ifcopenshell.util.element import get_container
+from ifcopenshell.util.element import get_aggregate, get_container
 from sqlalchemy import Engine
 
-from axiom.clash import Clash, Clearance, check_clearance, clash_clearance, clash_tree
+from axiom.clash import Clash, Clearance, check_clearance, clash_clearance
+from axiom.clash.insulation import clash_insulated
 from axiom.coordination import ModelFacts, check
 from axiom.jobs.runner import GENERIC_ERROR
 from axiom.repo import browse as browse_repo
 from axiom.repo import clash as repo
+from axiom.repo import issues as issues_repo
 from axiom.report.bcf import clash_to_bcf
+from axiom.services import issues
 from axiom.services.coordination import project_coordination
 
 log = logging.getLogger(__name__)
@@ -35,6 +41,7 @@ DEFAULT_TOLERANCE_M = 0.010
 MAX_TOLERANCE_M = 0.5
 MAX_SKIPPED = 200
 MAX_RESOLVED = 500
+MAX_ISSUES = 500  # clashes turned into issues per request
 DEFAULT_IGNORE_RULES = (
     {"a_class": "IfcCovering", "b_class": "*"},
     {"a_class": "IfcFurnishingElement", "b_class": "*"},
@@ -64,7 +71,7 @@ def _resolve_pairs(model_ids: Iterable[int], pairs: list[tuple[int, int]] | None
         raise ValueError("model_pairs must name at least one pair; omit it to check every pair")
     resolved = set()
     for a, b in pairs:
-        if a == b or a not in ids or b not in ids:
+        if a not in ids or b not in ids:
             raise ValueError("each pair must name two distinct project models with revisions")
         resolved.add((min(a, b), max(a, b)))
     return sorted(resolved)
@@ -103,6 +110,8 @@ def run(
     clearance_m: float | None = None,
     model_pairs: list[tuple[int, int]] | None = None,
     ignore_rules: list[dict[str, str]] | None = None,
+    a_classes: list[str] | None = None,
+    b_classes: list[str] | None = None,
 ) -> int:
     """Run the check and store it. Returns the clash run id."""
     check_tolerance(tolerance_m)
@@ -133,6 +142,7 @@ def run(
                 tolerance_m=tolerance_m,
                 clearance_m=clearance_m,
                 rules=rules,
+                classes=(tuple(a_classes or ()), tuple(b_classes or ())),
             )
     except Exception:
         log.exception("clash run failed for project %s", project_id)
@@ -147,6 +157,8 @@ def run(
         "revision_ids": list(revision_ids.values()),
         "model_pairs": pairs if status == "done" else [],
         "ignore_rules": rules,
+        "a_classes": list(a_classes or []),
+        "b_classes": list(b_classes or []),
         "ignored_count": ignored,
         "skipped_count": len(skipped),
         "skipped": skipped[:MAX_SKIPPED],
@@ -163,6 +175,11 @@ def _ignored(rules: list[dict[str, str]], a: str, b: str) -> bool:
         for rule in rules
         for left, right in ((a, b), (b, a))
     )
+
+
+def _same_aggregate(a: ifcopenshell.entity_instance, b: ifcopenshell.entity_instance) -> bool:
+    parent = get_aggregate(a)
+    return parent is not None and parent == get_aggregate(b)
 
 
 def _storey_name(element: ifcopenshell.entity_instance) -> str | None:
@@ -190,6 +207,8 @@ def _result_values(
         "b_storey": _storey_name(b),
         "clash_key": f"{a_model}:{hit.a}|{b_model}:{hit.b}",
         "depth_m": 0.0 if isinstance(hit, Clearance) else hit.depth_m,
+        "inflated_by_m": 0.0 if isinstance(hit, Clearance) else hit.inflated_by_m,
+        "insulation": "none" if isinstance(hit, Clearance) else hit.insulation,
         "distance_m": hit.distance_m if isinstance(hit, Clearance) else None,
         "x": x,
         "y": y,
@@ -206,8 +225,11 @@ def _clash(
     tolerance_m: float,
     clearance_m: float | None,
     rules: list[dict[str, str]],
+    classes: tuple[tuple[str, ...], tuple[str, ...]],
 ) -> tuple[list[dict], int, list[dict]]:
-    detect, threshold_m = (clash_tree, tolerance_m) if clearance_m is None else (clash_clearance, clearance_m)
+    detect, threshold_m = (
+        (clash_insulated, tolerance_m) if clearance_m is None else (clash_clearance, clearance_m)
+    )
     with engine.connect() as conn:
         shas = {model: browse_repo.get_revision(conn, rev).file_sha256 for model, rev in revision_ids.items()}
     files = {model: ifcopenshell.open(str(files_dir / f"{sha}.ifc")) for model, sha in shas.items()}
@@ -228,12 +250,16 @@ def _clash(
             a_file,
             b_file,
             threshold_m,
-            preserve_sides=True,
+            preserve_sides=a_model != b_model,
             on_skip_a=partial(record_skip, a_rev),
             on_skip_b=partial(record_skip, b_rev),
+            a_classes=classes[0],
+            b_classes=classes[1],
         )
         for hit in hits:
             a, b = a_file.by_guid(hit.a), b_file.by_guid(hit.b)
+            if a_model == b_model and _same_aggregate(a, b):
+                continue
             if _ignored(rules, a.is_a(), b.is_a()):
                 ignored += 1
                 continue
@@ -295,7 +321,70 @@ def results(
             filtered = [r for r in bucket if status is None or r["status"] == status]
             total = len(filtered)
             items = filtered[offset : offset + limit]
-    return {"total": total, "offset": offset, "limit": limit, "items": items}
+    return {"total": total, "offset": offset, "limit": limit, "items": _with_issues(engine, items)}
+
+
+def issue_key(clash_key: str) -> str:
+    """Identity of the issue that tracks a clash; stable across runs because the clash key is."""
+    return hashlib.sha1(f"clash:{clash_key}".encode(), usedforsecurity=False).hexdigest()
+
+
+def _with_issues(engine: Engine, items: list[dict]) -> list[dict]:
+    """Attach the issue workflow fields (state, assignee, due date) of clashes already turned into issues."""
+    by_model = defaultdict(list)
+    for row in items:
+        by_model[row["a_model_id"]].append(issue_key(row["clash_key"]))
+    with engine.connect() as conn:
+        found = {m: issues_repo.current(conn, m, keys) for m, keys in by_model.items()}
+    out = []
+    for row in items:
+        key = issue_key(row["clash_key"])
+        issue = found[row["a_model_id"]].get(key)
+        out.append(
+            {
+                **row,
+                "issue_key": key if issue else None,
+                "issue_state": issue.state if issue else None,
+                "issue_assignee": issue.assignee if issue else None,
+                "issue_due_date": issue.due_date if issue else None,
+            }
+        )
+    return out
+
+
+def to_issues(
+    engine: Engine,
+    run_id: int,
+    *,
+    clash_keys: list[str] | None = None,
+    group_by: GroupBy | None = None,
+    group: str | None = None,
+    assignee: str | None = None,
+    due_date: date | None = None,
+    author: str | None = None,
+) -> int:
+    """Open one issue per clash (on the A model) through the issues workflow; returns how many."""
+    if (group_by is None) != (group is None) or (clash_keys is None) == (group_by is None):
+        raise ValueError("name either clash_keys, or group_by with group")
+    run_row = get_run(engine, run_id)
+    with engine.connect() as conn:
+        everything = [r._asdict() for r in repo.list_results(conn, run_row)[0]]
+    if clash_keys is None:
+        rows = _grouped(everything, group_by).get(group, [])
+    else:
+        rows = [r for r in everything if r["clash_key"] in set(clash_keys)]
+        if len(rows) != len(set(clash_keys)):
+            raise LookupError("a clash key is not in this run")
+    if len(rows) > MAX_ISSUES:
+        raise ValueError(f"at most {MAX_ISSUES} clashes can become issues in one request")
+    fields = {"assignee": assignee, "due_date": due_date}
+    fields = {k: v for k, v in fields.items() if v is not None}
+    by_model = defaultdict(list)
+    for r in rows:
+        by_model[r["a_model_id"]].append(issue_key(r["clash_key"]))
+    for model_id, keys in by_model.items():
+        issues.update(engine, model_id, keys, fields, author)  # a new issue starts open
+    return len(rows)
 
 
 def groups(engine: Engine, run_id: int, by: GroupBy, *, offset: int, limit: int) -> dict:

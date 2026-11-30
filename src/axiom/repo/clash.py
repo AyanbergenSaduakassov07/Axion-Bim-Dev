@@ -81,6 +81,7 @@ def list_results(
         select(
             clash_results,
             a_model.c.name.label("a_model"),
+            a_model.c.id.label("a_model_id"),
             b_model.c.name.label("b_model"),
             state.label("status"),
         )

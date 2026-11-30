@@ -23,6 +23,8 @@ class Clash:
     b: str
     depth_m: float
     point: tuple[float, float, float]
+    inflated_by_m: float = 0.0  # insulation thickness added to the bodies, when the model records it
+    insulation: str = "none"  # applied | unknown (an insulatable element has no data) | none
 
 
 @dataclass(frozen=True)
@@ -35,7 +37,8 @@ class Clearance:
 
 Engine = Callable[[ifcopenshell.file, ifcopenshell.file, float], list[Clash]]
 OnSkip = Callable[[ifcopenshell.entity_instance, str], None]
-MAX_CLEARANCE_M = 0.5
+MAX_CLEARANCE_M = 2.0  # maintenance zones; the hard-clash tolerance stays 0-0.5 m
+Classes = tuple[str, ...] | None  # IFC classes (subtypes included); None or empty means every element
 log = logging.getLogger(__name__)
 
 
@@ -101,6 +104,24 @@ def _tree_elements(
     return elements
 
 
+def _select(elements: list[ifcopenshell.entity_instance], classes: Classes) -> list:
+    if not classes:
+        return elements
+    return [e for e in elements if any(e.is_a(c) for c in classes)]
+
+
+def _sides(
+    tree: ifcopenshell.geom.tree,
+    models: tuple[ifcopenshell.file, ifcopenshell.file],
+    classes: tuple[Classes, Classes],
+    skips: tuple[OnSkip | None, OnSkip | None],
+) -> tuple[list[ifcopenshell.entity_instance], list[ifcopenshell.entity_instance]]:
+    """Both sides of a run; inside one model they are two class selections of the same elements."""
+    first = _tree_elements(tree, models[0], skips[0])
+    second = first if models[0] is models[1] else _tree_elements(tree, models[1], skips[1])
+    return _select(first, classes[0]), _select(second, classes[1])
+
+
 def _hit_guids(hit: TreeClash, left: ifcopenshell.file, preserve_sides: bool) -> tuple[str, str]:
     a, b = hit.a.get_argument(0), hit.b.get_argument(0)
     if preserve_sides:
@@ -117,12 +138,13 @@ def clash_tree(
     preserve_sides: bool = False,
     on_skip_a: OnSkip | None = None,
     on_skip_b: OnSkip | None = None,
+    a_classes: Classes = None,
+    b_classes: Classes = None,
 ) -> list[Clash]:
     """Measure protrusion or pierce depth with IfcOpenShell's triangle BVH."""
     _check_tolerance(tolerance_m)
     tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
-    left = _tree_elements(tree, a, on_skip_a)
-    right = left if a is b else _tree_elements(tree, b, on_skip_b)
+    left, right = _sides(tree, (a, b), (a_classes, b_classes), (on_skip_a, on_skip_b))
     if not left or not right:
         return []
     hits = []
@@ -149,12 +171,13 @@ def clash_clearance(
     preserve_sides: bool = False,
     on_skip_a: OnSkip | None = None,
     on_skip_b: OnSkip | None = None,
+    a_classes: Classes = None,
+    b_classes: Classes = None,
 ) -> list[Clearance]:
     """Measure gaps between bodies, with zero for touching or overlapping bodies."""
     check_clearance(clearance_m)
     tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
-    left = _tree_elements(tree, a, on_skip_a)
-    right = left if a is b else _tree_elements(tree, b, on_skip_b)
+    left, right = _sides(tree, (a, b), (a_classes, b_classes), (on_skip_a, on_skip_b))
     if not left or not right:
         return []
 

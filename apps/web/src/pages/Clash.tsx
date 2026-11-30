@@ -9,6 +9,7 @@ import { Triage } from "./clash/Triage";
 import { clashScene, ClashViewer, type SceneRequest } from "./clash/ClashViewer";
 
 const MAX_TOLERANCE_MM = 500; // backend limit 0.5 m
+const MAX_CLEARANCE_MM = 2000; // backend MAX_CLEARANCE_M
 // shortcut: mirrors the backend L4 defaults (services/clash.DEFAULT_IGNORE_RULES); expose them via the API if they start to change
 const DEFAULT_IGNORE_RULES: ClashIgnoreRule[] = [
   { a_class: "IfcCovering", b_class: "*" },
@@ -108,6 +109,9 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const [mode, setMode] = useState<Mode>("hard");
   const [toleranceMm, setToleranceMm] = useState(10);
   const [clearanceMm, setClearanceMm] = useState(50);
+  const [scope, setScope] = useState<number | "models">("models"); // a model id: clashes inside that model
+  const [aClasses, setAClasses] = useState("");
+  const [bClasses, setBClasses] = useState("");
   const [jobId, setJobId] = useState<number>();
   const [selected, setSelected] = useState<number>();
   const job = useJob(jobId).data;
@@ -126,7 +130,9 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
     e.preventDefault();
     // clearance runs omit the hidden hard-mode tolerance so the API default applies
     const base = mode === "clearance" ? { mode, clearance_m: clearanceMm / 1000 } : { tolerance_m: toleranceMm / 1000 };
-    const body = { ...base, model_pairs: pairsOff.size ? selectedPairs(models, pairsOff) : null, ignore_rules: rules };
+    const split = (v: string) => v.split(/[\s,]+/).filter(Boolean);
+    const pairs: Pair[] | null = scope !== "models" ? [[scope, scope]] : pairsOff.size ? selectedPairs(models, pairsOff) : null;
+    const body = { ...base, model_pairs: pairs, ignore_rules: rules, a_classes: split(aClasses), b_classes: split(bClasses) };
     start.mutate(body, { onSuccess: (r) => setJobId(r.job_id) });
   };
   const busy = start.isPending || jobId != null;
@@ -172,7 +178,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
                 className={`${input} w-24 text-fg`}
                 type="number"
                 min={0.1}
-                max={MAX_TOLERANCE_MM}
+                max={MAX_CLEARANCE_MM}
                 step="any"
                 required
                 value={clearanceMm}
@@ -201,7 +207,29 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             </button>
           )}
         </form>
-        <PairPicker models={models} off={pairsOff} setOff={setPairsOff} />
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          {t("Scope")}
+          <select className={`${input} w-56 text-fg`} aria-label={t("Scope")} value={scope} onChange={(e) => setScope(e.target.value === "models" ? "models" : Number(e.target.value))}>
+            <option value="models">{t("Between models")}</option>
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>{t("Inside {name}", { name: m.name })}</option>
+            ))}
+          </select>
+        </label>
+        {scope !== "models" ? (
+          <div className="flex flex-wrap items-end gap-2 text-xs text-muted" data-testid="clash-classes">
+            <label className="flex flex-col gap-1">
+              {t("Classes A (empty = all)")}
+              <input className={`${input} w-56 text-fg`} placeholder="IfcDuctSegment" value={aClasses} onChange={(e) => setAClasses(e.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1">
+              {t("Classes B (empty = all)")}
+              <input className={`${input} w-56 text-fg`} placeholder="IfcBeam" value={bClasses} onChange={(e) => setBClasses(e.target.value)} />
+            </label>
+          </div>
+        ) : (
+          <PairPicker models={models} off={pairsOff} setOff={setPairsOff} />
+        )}
         <IgnoreRules rules={rules} setRules={setRules} />
         {start.isError && <ErrorState error={start.error} />}
         {job?.status === "error" && <p className="text-sev-critical">{job.error_message ?? t("The clash check failed.")}</p>}
@@ -223,7 +251,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
           </div>
         )}
         <p className="text-xs text-muted">
-          {t("Checks the latest revision of each selected model pair. Elements of the same model are not compared.")}
+          {t("Checks the latest revision of each selected model pair, or one model against itself by class. Parts of one aggregate are not compared.")}
         </p>
       </div>
     </Panel>

@@ -334,8 +334,24 @@ export const useRunClash = (projectId: number) =>
       clearance_m?: number;
       model_pairs?: [number, number][] | null;
       ignore_rules?: ClashIgnoreRule[];
+      a_classes?: string[] | null;
+      b_classes?: string[] | null;
     }) => postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, body),
   });
+
+/** Track one clash in the issues workflow (assignee and due date optional). */
+export function useClashToIssue(runId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { clash_key: string; assignee?: string | null; due_date?: string | null }) =>
+      postJson<{ issues: number }>(`/clash-runs/${runId}/issues`, {
+        clash_keys: [body.clash_key],
+        assignee: body.assignee || null,
+        due_date: body.due_date || null,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["clash-results"] }),
+  });
+}
 
 export const useAnalysisRuns = (revisionId: number) =>
   useQuery({ queryKey: ["analysis-runs", revisionId], queryFn: () => api<AnalysisRun[]>(`/revisions/${revisionId}/analysis-runs`) });

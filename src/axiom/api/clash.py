@@ -2,20 +2,31 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, Field, ValidationInfo, ValidatorFunctionWrapHandler, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+)
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, CurrentUser, require
 from axiom.api.routes import MAX_PAGE, Accepted, Db
+from axiom.api.schemas import IssueState
 from axiom.clash import MAX_CLEARANCE_M, check_clearance
 from axiom.repo.scope import project_of
 from axiom.services import clash
 
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
+
+
+IfcClass = Annotated[str, StringConstraints(pattern=r"^Ifc[A-Za-z0-9]+$", max_length=64)]
 
 
 class ClashIgnoreRule(BaseModel):
@@ -33,6 +44,10 @@ class ClashRunIn(BaseModel):
     )
     model_pairs: list[tuple[int, int]] | None = None
     ignore_rules: list[ClashIgnoreRule] | None = None
+    a_classes: list[IfcClass] | None = Field(
+        None, max_length=50, description="IFC classes for side A; omit for every class."
+    )
+    b_classes: list[IfcClass] | None = Field(None, max_length=50, description="IFC classes for side B.")
 
     @field_validator("clearance_m", mode="wrap")
     @classmethod
@@ -63,6 +78,8 @@ class ClashRunOut(BaseModel):
     revision_ids: list[int]
     model_pairs: list[tuple[int, int]]
     ignore_rules: list[ClashIgnoreRule]
+    a_classes: list[str] = []
+    b_classes: list[str] = []
     ignored_count: int
     skipped_count: int
     skipped: list[SkippedClashShape]
@@ -88,7 +105,13 @@ class ClashResultOut(ClashIdentity):
     b_model: str
     b_storey: str | None
     status: clash.ClashStatus
+    issue_key: str | None = None
+    issue_state: IssueState | None = None
+    issue_assignee: str | None = None
+    issue_due_date: date | None = None
     depth_m: float
+    inflated_by_m: float = 0.0
+    insulation: Literal["applied", "unknown", "none"] = "none"
     distance_m: float | None
     x: float
     y: float
@@ -228,6 +251,36 @@ def set_clash_status(db: Db, project_id: int, body: ClashStatusIn, user: Current
     project_of(db, "project", project_id)
     clash.set_status(db, project_id, body.clash_key, body.status, user.id if user else None)
     return Response(status_code=204)
+
+
+class ClashIssuesIn(BaseModel):
+    """Name the clashes by key, or by one group of the run (`group_by` and `group` as in the results)."""
+
+    clash_keys: list[str] | None = Field(None, min_length=1, max_length=clash.MAX_ISSUES)
+    group_by: clash.GroupBy | None = None
+    group: str | None = None
+    assignee: str | None = Field(None, max_length=120)
+    due_date: date | None = None
+    author: str | None = Field(None, max_length=120)
+
+
+class ClashIssuesOut(BaseModel):
+    issues: int
+
+
+@router.post(
+    "/clash-runs/{run_id}/issues",
+    response_model=ClashIssuesOut,
+    dependencies=[require("write", ("clash_run", "run_id"))],
+)
+def clash_to_issues(db: Db, run_id: int, body: ClashIssuesIn) -> dict:
+    """Track clashes in the issues workflow; each issue sits on the A model of its clash."""
+    try:
+        return {"issues": clash.to_issues(db, run_id, **body.model_dump())}
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @router.get(

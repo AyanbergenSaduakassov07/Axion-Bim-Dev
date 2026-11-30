@@ -252,6 +252,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clash-runs/{run_id}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clash To Issues
+         * @description Track clashes in the issues workflow; each issue sits on the A model of its clash.
+         */
+        post: operations["clash_to_issues_api_v1_clash_runs__run_id__issues_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clash-runs/{run_id}/results": {
         parameters: {
             query?: never;
@@ -1707,6 +1727,29 @@ export interface components {
             /** B Class */
             b_class: string;
         };
+        /**
+         * ClashIssuesIn
+         * @description Name the clashes by key, or by one group of the run (`group_by` and `group` as in the results).
+         */
+        ClashIssuesIn: {
+            /** Assignee */
+            assignee?: string | null;
+            /** Author */
+            author?: string | null;
+            /** Clash Keys */
+            clash_keys?: string[] | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Group */
+            group?: string | null;
+            /** Group By */
+            group_by?: ("element" | "storey" | "class_pair") | null;
+        };
+        /** ClashIssuesOut */
+        ClashIssuesOut: {
+            /** Issues */
+            issues: number;
+        };
         /** ClashResultOut */
         ClashResultOut: {
             /** A Global Id */
@@ -1738,6 +1781,25 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * Inflated By M
+             * @default 0
+             */
+            inflated_by_m: number;
+            /**
+             * Insulation
+             * @default none
+             * @enum {string}
+             */
+            insulation: "applied" | "unknown" | "none";
+            /** Issue Assignee */
+            issue_assignee?: string | null;
+            /** Issue Due Date */
+            issue_due_date?: string | null;
+            /** Issue Key */
+            issue_key?: string | null;
+            /** Issue State */
+            issue_state?: ("open" | "in_progress" | "disputed" | "accepted" | "closed") | null;
+            /**
              * Status
              * @enum {string}
              */
@@ -1763,8 +1825,18 @@ export interface components {
         /** ClashRunIn */
         ClashRunIn: {
             /**
+             * A Classes
+             * @description IFC classes for side A; omit for every class.
+             */
+            a_classes?: string[] | null;
+            /**
+             * B Classes
+             * @description IFC classes for side B.
+             */
+            b_classes?: string[] | null;
+            /**
              * Clearance M
-             * @description Required in clearance mode, in (0, 0.5] metres.
+             * @description Required in clearance mode, in (0, 2.0] metres.
              */
             clearance_m?: number | null;
             /** Ignore Rules */
@@ -1788,6 +1860,16 @@ export interface components {
         };
         /** ClashRunOut */
         ClashRunOut: {
+            /**
+             * A Classes
+             * @default []
+             */
+            a_classes: string[];
+            /**
+             * B Classes
+             * @default []
+             */
+            b_classes: string[];
             /** Clearance M */
             clearance_m: number | null;
             /**
@@ -3959,6 +4041,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClashGroupPage"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clash_to_issues_api_v1_clash_runs__run_id__issues_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClashIssuesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClashIssuesOut"];
                 };
             };
             /** @description A valid bearer token is required. */
