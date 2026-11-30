@@ -40,10 +40,15 @@ def classify(
     partial: tuple[set[str], set[str]] | None = None,
     aliases: Mapping[str, str] | None = None,
 ) -> tuple[FindingEvent, ...]:
-    """Classify against the last audit in oldest-first history.
-
-    `evaluated` and `partial` hold base and head rule IDs. Aliased history needs a model_id.
-    """
+    """history: reported findings of earlier revisions, oldest first; history[-1] is the compared one.
+    evaluated: (rule ids run on base, rule ids run on head). A rule run on one side only cannot
+    resolve or introduce a finding, so its events are uncertain.
+    version_changed: rule ids whose version differs between the audits; their new/resolved/changed
+    events may come from the rule, not the model, so they are uncertain.
+    partial: (base, head) rule ids with not_evaluated rows; those rows are counted but not stored,
+    so a finding of such a rule that appears or disappears may be that gap, not the model.
+    aliases: base to head GlobalIds applied by diff. Matching history rows must carry a model_id.
+    A finding on a removed element is `withdrawn`: the element left, the issue was not fixed (P23 Q4)."""
     changed_rules = set(version_changed)
     base_partial, head_partial = partial or (set(), set())
     base_rules, head_rules = evaluated or (None, None)
