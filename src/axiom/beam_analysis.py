@@ -94,7 +94,7 @@ class BeamChecks:
 def check_beam(
     result: BeamResult, w_m3: float | None, shear_area_m2: float | None, fy_pa: float | None
 ) -> BeamChecks:
-    """sigma = M/W and tau = V/A_shear (A_shear = A/1.5 rectangle, tw*d web of an I section)."""
+    """sigma = M/W and tau = V/A_shear (A_shear = A/1.5 rectangle, tw*(d-2tf) clear web of an I section)."""
     sigma = None if w_m3 is None else result.max_moment_nm / _number("w_m3", w_m3, positive=True)
     tau = None
     if shear_area_m2 is not None:

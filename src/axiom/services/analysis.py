@@ -126,11 +126,16 @@ def _evaluate(ifc: ifcopenshell.file, global_id: str, inputs: dict) -> dict:
     beam = matches[0]
     span = extract_beam_span(ifc, beam)
     span_source = None if isinstance(span, SpanUnavailable) else span.source
-    inputs = _effective_inputs(inputs, derive_beam_inputs(ifc, beam), beam, span_source)
+    derived = derive_beam_inputs(ifc, beam)
+    inputs = _effective_inputs(inputs, derived, beam, span_source)
+    if (shear := derived.get("shear_reason")) is not None and inputs.get("shear_area_m2") is None:
+        inputs = {**inputs, "shear_note": shear.evidence}
     out: dict = {"beam_step_id": beam.id(), "inputs_json": inputs}
     missing = missing_inputs(inputs)
     if inputs.get("idealization_confirmed") is True and inputs.get("i_m4") is None and "a_m2" in inputs:
         out["reason"] = AXIS_UNKNOWN  # the section is known but its bending axis is not
+    if (section := derived.get("section_reason")) is not None:
+        out["reason"] = section.evidence
     if isinstance(span, SpanUnavailable):
         missing.append("span_m")
         out["reason"] = span.reason
@@ -164,7 +169,10 @@ def _solve(span_m: float, inputs: dict) -> dict:
     return {
         **asdict(result),
         **asdict(checks),
-        "assumptions": assumptions(inputs["input_sources"], sls_separate=sls),
+        "assumptions": [
+            *assumptions(inputs["input_sources"], sls_separate=sls),
+            *([f"shear stress not computed: {inputs['shear_note']}"] if inputs.get("shear_note") else []),
+        ],
     }
 
 

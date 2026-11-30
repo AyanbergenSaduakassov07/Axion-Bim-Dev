@@ -119,6 +119,16 @@ class _Section:
     ext_y: float
     shear_y_up: float | None
     shear_x_up: float | None
+    c_y: float | None = None  # extreme fibre distance from the centroid along Y; None means ext_y / 2
+    c_x: float | None = None
+
+
+class _Unsupported(Exception):
+    """A profile that cannot be evaluated, with the reason shown to the user."""
+
+
+CURVED_REASON = "curved profile segments not supported"
+SHEAR_REASON = "shear for arbitrary sections not computed"
 
 
 def _load_section(model: file, profile: entity_instance | None, mapped_scale: float) -> _Section | None:
@@ -143,7 +153,10 @@ def _load_section(model: file, profile: entity_instance | None, mapped_scale: fl
 def _section_inputs(
     model: file, profile: entity_instance | None, mapped_scale: float, vertical: Literal["x", "y"] | None
 ) -> dict[str, IfcValue]:
-    section = _load_section(model, profile, mapped_scale)
+    try:
+        section = _load_section(model, profile, mapped_scale)
+    except _Unsupported as e:
+        return {"section_reason": IfcValue(0.0, str(e))}
     if section is None or profile is None:
         return {}
     evidence = f"{profile.is_a()} #{profile.id()}"
@@ -153,11 +166,14 @@ def _section_inputs(
         return result  # never fall back to the stronger axis
     up_y = vertical == "y"
     inertia, depth = (section.ix, section.ext_y) if up_y else (section.iy, section.ext_x)
+    fibre = (section.c_y if up_y else section.c_x) or depth / 2  # symmetric sections: half the depth
     shear = section.shear_y_up if up_y else section.shear_x_up
     result["i_m4"] = IfcValue(inertia, evidence, note)
-    result["w_m3"] = IfcValue(inertia / (depth / 2), evidence, note)  # doubly symmetric sections
+    result["w_m3"] = IfcValue(inertia / fibre, evidence, note)
     if shear is not None:
         result["shear_area_m2"] = IfcValue(shear, evidence, note)
+    elif section.c_y is not None:
+        result["shear_reason"] = IfcValue(0.0, SHEAR_REASON)
     return result
 
 
@@ -165,6 +181,8 @@ def _section(profile: entity_instance, scale: float) -> _Section | None:
     match profile.is_a():
         case "IfcIShapeProfileDef":
             return _i_section(profile, scale)
+        case "IfcArbitraryClosedProfileDef" | "IfcArbitraryProfileDefWithVoids":
+            return _arbitrary_section(profile, scale)
         case "IfcRectangleProfileDef":
             x, y = profile.XDim * scale, profile.YDim * scale
             if _positive(x) and _positive(y):
@@ -205,8 +223,73 @@ def _i_section(profile: entity_instance, scale: float) -> _Section | None:
     area = 2 * width * flange + web * clear
     ix = (2 * width * flange**3 + web * clear**3) / 12 + 2 * width * flange * ((depth - flange) / 2) ** 2
     iy = (2 * flange * width**3 + clear * web**3) / 12
-    # strong axis: tau = V / A_web with A_web = tw * d; weak axis shear is carried by the flanges, not derived
-    return _Section(area, ix, iy, width, depth, web * depth, None)
+    # strong axis: tau = V / A_web, A_web = tw * (d - 2 tf) clear web; weak axis shear is not derived
+    return _Section(area, ix, iy, width, depth, web * clear, None)
+
+
+def _curve_points(curve: entity_instance, scale: float) -> list[tuple[float, float]]:
+    """Vertices of a closed polyline or straight-segment IfcIndexedPolyCurve, scaled to metres."""
+    if curve.is_a("IfcPolyline"):
+        raw = [tuple(p.Coordinates[:2]) for p in curve.Points]
+    elif curve.is_a("IfcIndexedPolyCurve"):
+        coords = curve.Points.CoordList
+        order: list[int] = list(range(1, len(coords) + 1)) if curve.Segments is None else []
+        for seg in curve.Segments or ():
+            if seg.is_a("IfcArcIndex"):
+                raise _Unsupported(CURVED_REASON)
+            order += list(seg.wrappedValue)
+        raw = [tuple(coords[i - 1][:2]) for i in order]
+    else:
+        raise _Unsupported(f"{curve.is_a()} outline not supported")
+    points = [(x * scale, y * scale) for x, y in raw]
+    points = [p for i, p in enumerate(points) if i == 0 or p != points[i - 1]]
+    if len(points) > 1 and points[0] == points[-1]:
+        points.pop()
+    if len(points) < 3:
+        raise _Unsupported("profile outline has fewer than 3 vertices")
+    return points
+
+
+def _polygon_moments(points: list[tuple[float, float]]) -> tuple[float, float, float, float, float, float]:
+    """Shoelace sums about the origin: area, moments sx, sy, then ixx, iyy, ixy; orientation-normalised."""
+    a = sx = sy = ixx = iyy = ixy = 0.0
+    for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1], strict=True):
+        cross = x0 * y1 - x1 * y0
+        a += cross / 2
+        sx += (y0 + y1) * cross / 6
+        sy += (x0 + x1) * cross / 6
+        ixx += (y0 * y0 + y0 * y1 + y1 * y1) * cross / 12
+        iyy += (x0 * x0 + x0 * x1 + x1 * x1) * cross / 12
+        ixy += (x0 * y1 + 2 * x0 * y0 + 2 * x1 * y1 + x1 * y0) * cross / 24
+    sign = -1.0 if a < 0 else 1.0
+    return tuple(sign * v for v in (a, sx, sy, ixx, iyy, ixy))  # type: ignore[return-value]
+
+
+def _shifted(points: list[tuple[float, float]], dx: float, dy: float) -> list[tuple[float, float]]:
+    return [(x - dx, y - dy) for x, y in points]
+
+
+def _arbitrary_section(profile: entity_instance, scale: float) -> _Section | None:
+    """Polygon section: outline minus voids, I about the centroid, no shear (needs a width function).
+
+    shortcut: voids are assumed inside the outline and disjoint; self-intersecting outlines are not checked.
+    """
+    outer = _curve_points(profile.OuterCurve, scale)
+    voids = [_curve_points(c, scale) for c in getattr(profile, "InnerCurves", None) or ()]
+    # Work about the outline's mean point to keep the sums well conditioned.
+    ox = sum(p[0] for p in outer) / len(outer)
+    oy = sum(p[1] for p in outer) / len(outer)
+    total = list(_polygon_moments(_shifted(outer, ox, oy)))
+    for hole in voids:
+        total = [t - h for t, h in zip(total, _polygon_moments(_shifted(hole, ox, oy)), strict=True)]
+    area, sx, sy, ixx, iyy, _ = total
+    if not _positive(area):
+        return None
+    cx, cy = sy / area, sx / area
+    ix, iy = ixx - area * cy**2, iyy - area * cx**2
+    c_y = max(abs(y - oy - cy) for _, y in outer)
+    c_x = max(abs(x - ox - cx) for x, _ in outer)
+    return _Section(area, ix, iy, 2 * c_x, 2 * c_y, None, None, c_y, c_x)
 
 
 def _positive(value: object) -> bool:
