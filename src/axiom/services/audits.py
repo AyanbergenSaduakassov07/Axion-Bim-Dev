@@ -60,7 +60,7 @@ def run_audit(
     if geometry:
         out = _merge(out, run_qto_002(snap, volumes_for(snap.meta.file_sha256, files_dir), model_id))
     cfg = scoring_config or load_config()
-    mhi = compute_mhi(out.counts, out.findings, cfg)
+    mhi = compute_mhi(out.counts, out.findings, cfg, len(snap.elements))
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
     repro = {
         "file_sha256": snap.meta.file_sha256,

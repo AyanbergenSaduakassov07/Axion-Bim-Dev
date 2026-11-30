@@ -50,13 +50,13 @@ def test_not_evaluated_is_coverage_not_failure():
     assert r.score == 100 and r.coverage == pytest.approx(100 * 8 / 12)
 
 
-def test_warnings_only_dimension_is_null_and_noted():
+def test_warnings_only_dimension_scores_zero_and_is_not_redistributed():
     cfg = ScoringConfig(version="t", weights={"geometry": 0.6, "classification": 0.4},
                         rules={"GEO-001": "geometry", "CLS-001": "classification"})  # fmt: skip
     r = compute_mhi({"GEO-001": {"pass": 2}, "CLS-001": {"warning": 2}}, (), cfg)
-    assert r.dimensions["classification"].score is None and r.dimensions["classification"].warnings == 2
-    assert r.score == 100 and r.coverage == 100
-    assert any("classification" in n for n in r.notes)
+    assert r.dimensions["classification"].score == 0 and r.dimensions["classification"].warnings == 2
+    assert r.score == pytest.approx(60.0) and r.coverage == 100
+    assert not any("classification" in n for n in r.notes)
 
 
 def test_unmapped_rule_is_noted_not_scored():

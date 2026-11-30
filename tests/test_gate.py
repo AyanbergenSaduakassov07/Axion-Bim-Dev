@@ -78,7 +78,9 @@ def test_gate_endpoint_follows_policy_and_waivers(client, ifc_path):  # noqa: F8
     policy = {"min_score": 50, "block_severity": "high", "require_ids": False}
     assert c.put(f"{V1}/projects/{pid}/gate-policy", json=policy).status_code == 200
     g = c.get(f"{V1}/audits/{aid}/gate").json()
-    assert g["decision"] == "rejected" and g["reasons"][0] == {"code": "blocking_findings", "n": 2}
+    # MAT-001 is a project_rule: guidance, never a rejection (owner decision 2026-11-30)
+    assert g["decision"] == "accepted_with_comments" and {"code": "open_findings", "n": 2} in g["reasons"]
+    assert not any(r["code"] == "blocking_findings" for r in g["reasons"])
 
     keys = [f["identity_key"] for f in c.get(f"{V1}/audits/{aid}/findings").json()]
     c.put(f"{V1}/models/{mid}/issues", json={"identity_keys": keys, "state": "accepted"})
@@ -104,7 +106,8 @@ def test_a_delivery_is_judged_by_its_stage_policy_and_falls_back_to_the_project_
         c.put(f"{V1}/projects/{pid}/gate-policy", params={"stage": "concept"}, json=loose).status_code == 200
     )
     assert c.get(f"{V1}/projects/{pid}/gate-policy", params={"stage": "design"}).json() == strict  # default
-    assert c.get(f"{V1}/audits/{aid}/gate").json()["decision"] == "rejected"  # no stage yet: default
+    # no stage yet: project default
+    assert c.get(f"{V1}/audits/{aid}/gate").json()["decision"] == "accepted_with_comments"
 
     r = c.put(f"{V1}/revisions/{rid}/stage", json={"stage": "concept"})
     assert r.status_code == 200 and r.json()["stage"] == "concept"

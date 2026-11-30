@@ -338,15 +338,17 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.11-3",
+    "config_version": "2026.11-4",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
+        "applicable_elements": 16,
         "contribution": 5.0,
         "effective_weight": 0.05,
         "errors": 0,
         "failed": 0,
         "insufficient_data": 0,
+        "model_elements": 16,
         "not_evaluated": 0,
         "passed": 16,
         "score": 100.0,
@@ -354,11 +356,13 @@
         "weight": 0.05
       },
       "geometry_integrity": {
+        "applicable_elements": 16,
         "contribution": 15.0,
         "effective_weight": 0.15,
         "errors": 0,
         "failed": 0,
         "insufficient_data": 0,
+        "model_elements": 16,
         "not_evaluated": 0,
         "passed": 32,
         "score": 100.0,
@@ -366,11 +370,13 @@
         "weight": 0.15
       },
       "ids_compliance": {
+        "applicable_elements": 10,
         "contribution": 20.0,
         "effective_weight": 0.2,
         "errors": 0,
         "failed": 0,
         "insufficient_data": 0,
+        "model_elements": 16,
         "not_evaluated": 0,
         "passed": 23,
         "score": 100.0,
@@ -378,11 +384,13 @@
         "weight": 0.2
       },
       "material_completeness": {
+        "applicable_elements": 11,
         "contribution": 15.0,
         "effective_weight": 0.15,
         "errors": 0,
         "failed": 0,
         "insufficient_data": 0,
+        "model_elements": 16,
         "not_evaluated": 0,
         "passed": 11,
         "score": 100.0,
@@ -390,11 +398,13 @@
         "weight": 0.15
       },
       "model_consistency": {
+        "applicable_elements": 16,
         "contribution": 10.0,
         "effective_weight": 0.1,
         "errors": 0,
         "failed": 0,
         "insufficient_data": 0,
+        "model_elements": 16,
         "not_evaluated": 0,
         "passed": 17,
         "score": 100.0,
@@ -402,11 +412,13 @@
         "weight": 0.1
       },
       "property_completeness": {
+        "applicable_elements": 16,
         "contribution": 20.0,
         "effective_weight": 0.2,
         "errors": 0,
         "failed": 0,
         "insufficient_data": 0,
+        "model_elements": 16,
         "not_evaluated": 0,
         "passed": 48,
         "score": 100.0,
@@ -414,11 +426,13 @@
         "weight": 0.2
       },
       "spatial_integrity": {
+        "applicable_elements": 16,
         "contribution": 15.0,
         "effective_weight": 0.15,
         "errors": 0,
         "failed": 0,
         "insufficient_data": 0,
+        "model_elements": 16,
         "not_evaluated": 0,
         "passed": 18,
         "score": 100.0,
@@ -426,6 +440,8 @@
         "weight": 0.15
       }
     },
+    "entity_coverage": 100.0,
+    "label": null,
     "notes": [],
     "score": 100.0
   },
@@ -436,7 +452,7 @@
     "geometry": false,
     "ids_hash": "57148fa81f05d01a105f9151b7e70329a5b2ac49bbb9ac63ba3c3cbd7b52463b",
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.11-3"
+    "scoring_config": "2026.11-4"
   },
   "rules": [
     {

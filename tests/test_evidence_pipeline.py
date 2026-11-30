@@ -45,7 +45,9 @@ def test_clean_gate_requires_ids_unless_project_policy_disables_them(env: Env, i
     assert report["gate"]["decision"] == "accepted"
 
 
-def test_missing_material_is_an_element_failure_and_can_block_delivery(env: Env, ifc_path: IfcPath) -> None:
+def test_missing_material_is_an_element_failure_but_a_comment_not_a_rejection(
+    env: Env, ifc_path: IfcPath
+) -> None:
     engine, _, files = env
     source = ifc_path("missing_material")
     expected_ids = {e.global_id for e in extract(source).elements if e.name in {"C2", "C3"}}
@@ -58,7 +60,8 @@ def test_missing_material_is_an_element_failure_and_can_block_delivery(env: Env,
         browse.list_projects(engine)[0]["id"],
         GatePolicy(min_score=0, block_severity="high", require_ids=False),
     )
-    assert gate.audit_gate(engine, run.audit_run_id)["decision"] == "rejected"
+    decision = gate.audit_gate(engine, run.audit_run_id)["decision"]
+    assert decision == "accepted_with_comments"  # MAT-001 is a project_rule
 
 
 def test_stored_manifest_is_stable_but_detects_changed_config_with_reused_version(
