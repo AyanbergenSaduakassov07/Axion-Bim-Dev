@@ -43,7 +43,7 @@ def compare(engine: Engine, base_revision_id: int, head_revision_id: int) -> Com
             for r in repo.audited_revisions(conn, base.model_id, base.seq)
         ]
         current = audit_repo.load_findings(conn, head_run.id)
-        confirmed = _confirmed_matches(repo.match_decisions(conn, base_revision_id, head_revision_id))
+        confirmed, rejected = _match_decisions(repo.match_decisions(conn, base_revision_id, head_revision_id))
     old, new = load_snapshot(engine, base_revision_id), load_snapshot(engine, head_revision_id)
     aliases = {m.base_global_id: m.head_global_id for m in confirmed}
     d = diff(old, new, aliases)
@@ -58,7 +58,9 @@ def compare(engine: Engine, base_revision_id: int, head_revision_id: int) -> Com
             )
             for findings in history
         ]
-    suggestions, ambiguous = suggest_with_ambiguity(old, new, d)
+    suggestions, ambiguous = suggest_with_ambiguity(old, new, d, exclude=frozenset(rejected))
+    occupied_bases = aliases.keys() | {m.base_global_id for m in suggestions}
+    carried = confirmed + _rejections_to_copy(rejected, occupied_bases)
     evaluated = (_evaluated(base_run.summary_json["counts"]), _evaluated(head_run.summary_json["counts"]))
     partial = (_partial(base_run.summary_json["counts"]), _partial(head_run.summary_json["counts"]))
     events = classify(
@@ -82,27 +84,41 @@ def compare(engine: Engine, base_revision_id: int, head_revision_id: int) -> Com
     }
     with engine.begin() as conn:
         cid = repo.insert_comparison(conn, row, d.changes, events)
-        repo.insert_matches(conn, cid, suggestions, confirmed)
+        repo.insert_matches(conn, cid, suggestions, carried)
     log.info("comparison %s: %s", cid, summary["events"])
     return ComparisonResult(cid, base_revision_id, head_revision_id, d, events, summary)
 
 
-def _confirmed_matches(decisions: list[Row]) -> list[Row]:
+def _match_decisions(decisions: list[Row]) -> tuple[list[Row], dict[tuple[str, str], Row]]:
     """Use the latest decision per pair and resolve conflicts in favour of newer confirmations."""
     seen: set[tuple[str, str]] = set()
     base_ids: set[str] = set()
     head_ids: set[str] = set()
     confirmed = []
+    rejected = {}
     for m in decisions:
         pair = (m.base_global_id, m.head_global_id)
         if pair in seen:
             continue
         seen.add(pair)
-        if m.status == "confirmed" and m.base_global_id not in base_ids and m.head_global_id not in head_ids:
+        if m.status == "rejected":
+            rejected[pair] = m
+        elif (
+            m.status == "confirmed" and m.base_global_id not in base_ids and m.head_global_id not in head_ids
+        ):
             confirmed.append(m)
             base_ids.add(m.base_global_id)
             head_ids.add(m.head_global_id)
-    return confirmed
+    return confirmed, rejected
+
+
+def _rejections_to_copy(rejected: dict[tuple[str, str], Row], occupied_bases: set[str]) -> list[Row]:
+    """Keep the newest rejection for each available base ID."""
+    copied = {}
+    for m in rejected.values():
+        if m.base_global_id not in occupied_bases:
+            copied.setdefault(m.base_global_id, m)
+    return list(copied.values())
 
 
 def list_matches(engine: Engine, comparison_id: int) -> list[dict]:
@@ -118,7 +134,7 @@ def decide_match(
     if not (0 < comparison_id < 2**63 and 0 < match_id < 2**63):
         raise LookupError("identity match not found")
     with engine.begin() as conn:
-        # A clear is an explicit decision, so its timestamp supersedes older copied confirmations.
+        # A clear is an explicit decision, so its timestamp supersedes older copied decisions.
         row = repo.update_match(
             conn,
             comparison_id,

@@ -4,8 +4,9 @@ import ifcopenshell
 import ifcopenshell.guid
 import pytest
 
+from axiom.repo import comparisons as comparison_repo
 from axiom.repo.db import get_engine, migrate
-from axiom.services import audits, comparisons, projects, revisions
+from axiom.services import audits, auth, comparisons, projects, revisions
 
 IDS = Path(__file__).parent.parent / "examples" / "ids" / "structural-basic.ids"
 
@@ -144,3 +145,36 @@ def test_confirmed_identity_is_applied_only_to_the_same_revision_pair(audited, i
     comparisons.decide_match(engine, cleared.comparison_id, pending["id"], "reject", None)
     assert comparisons.compare(engine, base_id, head_id).diff == first.diff
     assert comparisons.list_matches(engine, cleared.comparison_id)[0]["status"] == "rejected"
+
+
+def test_rejected_identity_survives_recompare_until_cleared(audited, ifc_path, tmp_path):
+    engine, audit = audited
+    user_id = auth.create_user(engine, "Reviewer")
+    base_id = audit("rev1")
+    model = ifcopenshell.open(str(ifc_path("rev1")))
+    element = next(e for e in model.by_type("IfcColumn") if e.Name == "C2")
+    old_guid = element.GlobalId
+    new_guid = ifcopenshell.guid.new()
+    element.GlobalId = new_guid
+    head_path = tmp_path / "reexport.ifc"
+    model.write(str(head_path))
+    head_id = audit(head_path)
+
+    first = comparisons.compare(engine, base_id, head_id)
+    (match,) = comparisons.list_matches(engine, first.comparison_id)
+    rejection = comparisons.decide_match(engine, first.comparison_id, match["id"], "reject", user_id)
+
+    repeated = comparisons.compare(engine, base_id, head_id)
+    (copied,) = comparisons.list_matches(engine, repeated.comparison_id)
+    assert (copied["base_global_id"], copied["head_global_id"]) == (old_guid, new_guid)
+    assert copied["id"] != rejection["id"]
+    assert {**copied, "id": rejection["id"]} == rejection
+    assert repeated.summary["identity"] == {"suggested": 0, "confirmed": 0, "ambiguous": 0}
+    with engine.connect() as conn:
+        (row,) = comparison_repo.list_matches(conn, repeated.comparison_id)
+        assert row.decided_by == user_id
+
+    comparisons.decide_match(engine, repeated.comparison_id, copied["id"], "clear", user_id)
+    cleared = comparisons.compare(engine, base_id, head_id)
+    (suggested,) = comparisons.list_matches(engine, cleared.comparison_id)
+    assert {**suggested, "id": match["id"]} == match

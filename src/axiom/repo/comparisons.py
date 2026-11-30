@@ -96,16 +96,16 @@ def match_decisions(conn: Connection, base_revision_id: int, head_revision_id: i
 
 
 def insert_matches(
-    conn: Connection, comparison_id: int, suggestions: tuple[Candidate, ...], confirmed: list[Row]
+    conn: Connection, comparison_id: int, suggestions: tuple[Candidate, ...], carried: list[Row]
 ) -> None:
     fields = (
         "base_global_id", "head_global_id", "ifc_class", "confidence", "reasons_json",
         "status", "decided_by", "decided_at",
     )  # fmt: skip
-    if confirmed:
+    if carried:
         conn.execute(
             insert(identity_matches),
-            [{"comparison_id": comparison_id, **{f: getattr(row, f) for f in fields}} for row in confirmed],
+            [{"comparison_id": comparison_id, **{f: getattr(row, f) for f in fields}} for row in carried],
         )
     if suggestions:
         conn.execute(

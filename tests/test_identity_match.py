@@ -73,6 +73,22 @@ def test_ambiguous_top_two_are_dropped_on_either_side(pair):
         assert suggest_with_ambiguity(old, new, diff(old, new)) == ((), 1)
 
 
+def test_excluded_pair_does_not_count_toward_ambiguity(pair):
+    element, snapshots = pair
+    one = [element("a", tag="shared")]
+    two = [element("x", tag="shared"), element("y", tag="shared")]
+    for base, head, excluded, remaining in (
+        (one, two, ("a", "x"), ("a", "y")),
+        (two, one, ("x", "a"), ("y", "a")),
+    ):
+        old, new = snapshots(base, head)
+        (candidate,), ambiguous = suggest_with_ambiguity(
+            old, new, diff(old, new), exclude=frozenset({excluded})
+        )
+        assert (candidate.base_global_id, candidate.head_global_id) == remaining
+        assert ambiguous == 0
+
+
 def test_ambiguous_element_does_not_fall_back_to_a_weaker_partner(pair):
     element, snapshots = pair
     old, new = snapshots(
