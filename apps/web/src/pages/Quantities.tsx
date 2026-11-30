@@ -6,7 +6,9 @@ import { btn, fmt, input, Panel, Q, RevisionNav } from "../ui";
 import { useT } from "../i18n";
 
 const GROUPS = ["class", "storey", "material", "classification"] as const;
-const keyOf = (r: { group: string; qto: string; quantity: string }) => `${r.group}|${r.qto}|${r.quantity}`;
+const SUSPECT_LABEL = { en: "suspect", ru: "сомнительно", kk: "күмәнді" };
+const keyOf = (r: Pick<QuantityDelta, "group" | "qto" | "quantity" | "method">) =>
+  JSON.stringify([r.group, r.qto, r.quantity, r.method]);
 
 /** Grouped quantities, with changes in totals against an earlier revision. */
 export function Quantities() {
@@ -75,7 +77,7 @@ export function Quantities() {
 
 function QuantityTable({ data, prevSeq }: { data: Q_; prevSeq?: number }) {
   const deltas = new Map<string, QuantityDelta>(data.delta.map((d) => [keyOf(d), d]));
-  const { t } = useT();
+  const { t, lang } = useT();
   return (
     <table className="w-full text-sm">
       <thead className="text-left text-xs text-muted">
@@ -95,14 +97,24 @@ function QuantityTable({ data, prevSeq }: { data: Q_; prevSeq?: number }) {
           const d = deltas.get(keyOf(r));
           const change = d && d.old != null && d.new != null ? d.new - d.old : null;
           const value = fmt(r.total ?? r.min, 2);
-          const display = r.total == null && r.min !== r.max ? `${value}–${fmt(r.max, 2)}` : value;
+          const display = r.total == null && r.min != null && r.max != null && r.min !== r.max
+            ? `${value}–${fmt(r.max, 2)}`
+            : value;
           return (
             <tr key={keyOf(r)} className="border-t border-line">
               <td className="py-1">{r.group}</td>
               <td>
                 {r.qto}.{r.quantity}
+                {r.suspect && (
+                  <span className="ml-2 rounded border border-line px-1 text-xs" title={r.suspect_reason ?? undefined}>
+                    {SUSPECT_LABEL[lang]}
+                  </span>
+                )}
               </td>
-              <td>{t(r.method)}</td>
+              <td>
+                {t(r.method)}
+                {r.assumption && <div className="text-xs text-muted">{r.assumption}</div>}
+              </td>
               <td className="text-right">{display}</td>
               <td>{r.unit ?? "—"}</td>
               <td className="text-right">{r.count}</td>

@@ -4300,6 +4300,30 @@
         "title": "PropertyValue",
         "type": "object"
       },
+      "QuantitiesOut": {
+        "properties": {
+          "delta": {
+            "items": {
+              "$ref": "#/components/schemas/QuantityDelta"
+            },
+            "title": "Delta",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/QuantityRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "delta"
+        ],
+        "title": "QuantitiesOut",
+        "type": "object"
+      },
       "Quantity": {
         "additionalProperties": false,
         "properties": {
@@ -4344,6 +4368,192 @@
           "si_value"
         ],
         "title": "Quantity",
+        "type": "object"
+      },
+      "QuantityDelta": {
+        "properties": {
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "qto",
+              "geometry"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "qto": {
+            "title": "Qto",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "group",
+          "qto",
+          "quantity",
+          "method",
+          "unit",
+          "old",
+          "new"
+        ],
+        "title": "QuantityDelta",
+        "type": "object"
+      },
+      "QuantityRow": {
+        "properties": {
+          "assumption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumption"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "method": {
+            "enum": [
+              "qto",
+              "geometry"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "qto": {
+            "title": "Qto",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "suspect": {
+            "default": false,
+            "title": "Suspect",
+            "type": "boolean"
+          },
+          "suspect_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspect Reason"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "group",
+          "qto",
+          "quantity",
+          "method",
+          "unit",
+          "total",
+          "count",
+          "missing"
+        ],
+        "title": "QuantityRow",
         "type": "object"
       },
       "QueryEvidence": {
@@ -10848,8 +11058,11 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
+                "schema": {
+                  "$ref": "#/components/schemas/QuantitiesOut"
+                }
+              },
+              "text/csv": {}
             },
             "description": "Successful Response"
           },

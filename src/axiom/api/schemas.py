@@ -17,7 +17,13 @@ from pydantic import (
 
 from axiom.auth import Role
 from axiom.concept import ConceptBriefV1
+from axiom.quantities import QuantityDelta, QuantityRow
 from axiom.vocab import FieldPath
+
+
+class QuantitiesOut(BaseModel):
+    rows: tuple[QuantityRow, ...]
+    delta: tuple[QuantityDelta, ...]
 
 
 class NameIn(BaseModel):

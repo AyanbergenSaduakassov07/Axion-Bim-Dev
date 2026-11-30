@@ -281,6 +281,9 @@ def quantities_cmd(
     *,
     by: str = typer.Option("class", help="Group by class | storey | material | classification."),
     geometry: bool = GeometryOption,
+    include_suspect: bool = typer.Option(
+        False, "--include-suspect", help="Include suspect values in totals."
+    ),
     against: Path | None = typer.Option(
         None, exists=True, dir_okay=False, readable=True, help="Earlier revision: also print totals delta."
     ),
@@ -294,14 +297,16 @@ def quantities_cmd(
     head = revisions.ingest(engine, model_id, path, files_dir=files_dir).revision_id
     base = revisions.ingest(engine, model_id, against, files_dir=files_dir).revision_id if against else None
     try:
-        rows = quantities.report(engine, head, by, geometry=geometry, files_dir=files_dir)
-        delta = (
-            quantities.delta(engine, base, head, by, geometry=geometry, files_dir=files_dir) if base else ()
-        )
+        options = {"geometry": geometry, "files_dir": files_dir, "include_suspect": include_suspect}
+        rows = quantities.report(engine, head, by, **options)
+        delta = quantities.delta(engine, base, head, by, **options) if base else ()
     except ValueError as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(2) from e
-    _print_quantities(rows, {(d.group, d.qto, d.quantity, d.method): d for d in delta})
+    if not geometry and not any(r.method == "qto" for r in rows):
+        typer.echo("no Qto sets in model; rerun with --geometry")
+    else:
+        _print_quantities(rows, {(d.group, d.qto, d.quantity, d.method): d for d in delta})
     if json_out:
         report = {"rows": [asdict(r) for r in rows], "delta": [asdict(d) for d in delta]}
         json_out.write_text(json.dumps(report, indent=2))
@@ -330,20 +335,25 @@ def digest_cmd(
 
 def _print_quantities(rows, delta: dict) -> None:
     typer.echo(
-        f"{'group':<22}{'quantity':<42}{'method':<10}{'value':>14} {'unit':<5}{'n':>5}{'missing':>8}  delta"
+        f"{'group':<22} {'quantity':<42} {'method':<10}{'value':>14} {'unit':<5}{'n':>5}{'missing':>8}  delta"
     )
     for r in rows:
         d = delta.get((r.group, r.qto, r.quantity, r.method))
         change = "" if d is None or d.old == d.new else f"{(d.new or 0) - (d.old or 0):+.4g}"
-        name = f"{r.qto}.{r.quantity}"
+        name = f"{'! ' if r.suspect else ''}{r.qto}.{r.quantity}"
+        value = "—"
         if r.total is not None:
             value = f"{r.total:.4f}"
-        else:
+        elif r.min is not None and r.max is not None:
             value = f"{r.min:.4f}" if r.min == r.max else f"{r.min:.4f}–{r.max:.4f}"
         typer.echo(
-            f"{r.group[:21]:<22}{name[:41]:<42}{r.method:<10}{value:>14} {r.unit or '-':<5}"
+            f"{r.group:<22} {name:<42} {r.method:<10}{value:>14} {r.unit or '-':<5}"
             f"{r.count:>5}{len(r.missing):>8}  {change}"
         )
+        if r.suspect_reason:
+            typer.echo(f"  ! {r.suspect_reason}")
+        if r.assumption:
+            typer.echo(f"    {r.assumption}")
 
 
 def _open(project: str, model: str):
