@@ -11475,6 +11475,66 @@
         "summary": "List Audits"
       }
     },
+    "/api/v1/revisions/{revision_id}/cobie": {
+      "get": {
+        "description": "Download the revision's COBie 2.4 tables and completeness summary.",
+        "operationId": "export_cobie_api_v1_revisions__revision_id__cobie_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Cobie"
+      }
+    },
     "/api/v1/revisions/{revision_id}/comparisons": {
       "get": {
         "operationId": "list_comparisons_api_v1_revisions__revision_id__comparisons_get",

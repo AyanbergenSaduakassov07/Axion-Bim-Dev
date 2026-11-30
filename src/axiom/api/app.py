@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException
 from axiom import __version__
 from axiom.api.analysis import router as analysis_router
 from axiom.api.clash import router as clash_router
+from axiom.api.cobie import router as cobie_router
 from axiom.api.edits import router as edits_router
 from axiom.api.routes import router
 from axiom.api.team import router as team_router
@@ -74,6 +75,7 @@ def create_app(
     app.include_router(router, prefix="/api/v1")
     app.include_router(edits_router, prefix="/api/v1")
     app.include_router(clash_router, prefix="/api/v1")
+    app.include_router(cobie_router, prefix="/api/v1")
     app.include_router(analysis_router, prefix="/api/v1")
     app.include_router(team_router, prefix="/api/v1")
     return app
