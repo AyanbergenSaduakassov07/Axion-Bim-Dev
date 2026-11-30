@@ -7,13 +7,13 @@ audits, MHI and certificates and always carry NOT_FOR_DESIGN until an engineer q
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import ifcopenshell
 from sqlalchemy import Engine
 
-from axiom.beam_analysis import METHOD_VERSION, BeamInputError, Load, solve_beam
+from axiom.beam_analysis import METHOD_VERSION, BeamInputError, Load, assumptions, check_beam, solve_beam
 from axiom.beam_inputs import IfcValue, derive_beam_inputs
 from axiom.extract.beam_span import SpanUnavailable, extract_beam_span
 from axiom.repo import analysis as repo
@@ -22,6 +22,8 @@ from axiom.repo import revisions as rev_repo
 
 NOT_FOR_DESIGN = "Not for design — unverified analysis"
 _SCALARS = ("e_pa", "i_m4", "support_start", "support_end")
+_USER_OPTIONAL = ("w_m3", "fy_pa")
+AXIS_UNKNOWN = "the bending axis cannot be derived from the beam placement; enter I about the bending axis"
 
 
 class NotABeam(Exception):
@@ -49,6 +51,10 @@ def missing_inputs(inputs: dict) -> list[str]:
         missing.append("loads")
     for i, load in enumerate(loads or ()):
         missing += [f"loads[{i}].{f}" for f in ("udl_n_per_m", "factor") if load.get(f) is None]
+    if any(load.get("sls_factor") is not None for load in loads or ()):  # SLS factors are all or none
+        missing += [
+            f"loads[{i}].sls_factor" for i, load in enumerate(loads) if load.get("sls_factor") is None
+        ]
     return missing
 
 
@@ -61,14 +67,14 @@ def _effective_inputs(
 ) -> dict:
     sources = {
         field: {"source": "user"}
-        for field in (*_SCALARS, "idealization_confirmed")
+        for field in (*_SCALARS, *_USER_OPTIONAL, "idealization_confirmed")
         if inputs.get(field) is not None
     }
     sources.update(
         {
             f"loads[{index}].{field}": {"source": "user"}
             for index, load in enumerate(inputs.get("loads") or ())
-            for field in ("udl_n_per_m", "factor")
+            for field in ("udl_n_per_m", "factor", "sls_factor")
             if load.get(field) is not None
         }
     )
@@ -76,9 +82,13 @@ def _effective_inputs(
         representation = {"axis": "Axis", "body_extrusion": "Body/IfcExtrudedAreaSolid"}[span_source]
         sources["span_m"] = {"source": "ifc", "evidence": f"IfcBeam #{beam.id()} · {representation}"}
     values = {**inputs, "input_sources": sources}
-    for field in ("a_m2", "e_pa", "i_m4"):
-        if field != "a_m2" and inputs.get("idealization_confirmed") is not True:
+    # A user-entered I no longer matches the IFC section, so W and the shear area are not taken from it.
+    own_section = inputs.get("i_m4") is not None and inputs.get("w_m3") is None
+    for field in ("a_m2", "e_pa", "i_m4", "w_m3", "shear_area_m2", "fy_pa"):
+        if field in ("e_pa", "i_m4") and inputs.get("idealization_confirmed") is not True:
             continue  # Leave the existing missing-input list intact before support confirmation.
+        if own_section and field in ("w_m3", "shear_area_m2"):
+            continue
         if field in derived and values.get(field) is None:
             values[field] = derived[field].value
             sources[field] = _ifc_source(derived[field])
@@ -119,6 +129,8 @@ def _evaluate(ifc: ifcopenshell.file, global_id: str, inputs: dict) -> dict:
     inputs = _effective_inputs(inputs, derive_beam_inputs(ifc, beam), beam, span_source)
     out: dict = {"beam_step_id": beam.id(), "inputs_json": inputs}
     missing = missing_inputs(inputs)
+    if inputs.get("idealization_confirmed") is True and inputs.get("i_m4") is None and "a_m2" in inputs:
+        out["reason"] = AXIS_UNKNOWN  # the section is known but its bending axis is not
     if isinstance(span, SpanUnavailable):
         missing.append("span_m")
         out["reason"] = span.reason
@@ -127,17 +139,33 @@ def _evaluate(ifc: ifcopenshell.file, global_id: str, inputs: dict) -> dict:
     if missing:
         return {**out, "outcome": "insufficient_data", "missing_json": sorted(missing)}
     try:
-        result = solve_beam(
-            span.span_m,
-            inputs["e_pa"],
-            inputs["i_m4"],
-            inputs["support_start"],
-            inputs["support_end"],
-            [Load(load["udl_n_per_m"], load["factor"]) for load in inputs["loads"]],
-        )
+        result = _solve(span.span_m, inputs)
     except BeamInputError as e:
         return {**out, "outcome": "rejected", "reason": f"invalid input {e.field}: {e}"}
-    return {**out, "outcome": "done", "result_json": asdict(result)}
+    return {**out, "outcome": "done", "result_json": result}
+
+
+def _solve(span_m: float, inputs: dict) -> dict:
+    loads = inputs["loads"]
+    args = (inputs["support_start"], inputs["support_end"])
+    result = solve_beam(
+        span_m, inputs["e_pa"], inputs["i_m4"], *args, [Load(x["udl_n_per_m"], x["factor"]) for x in loads]
+    )
+    sls = loads[0].get("sls_factor") is not None
+    if sls:  # deflection under the stated SLS factors
+        sls_loads = [Load(x["udl_n_per_m"], x["sls_factor"]) for x in loads]
+        result = replace(
+            result,
+            max_deflection_m=solve_beam(
+                span_m, inputs["e_pa"], inputs["i_m4"], *args, sls_loads
+            ).max_deflection_m,
+        )
+    checks = check_beam(result, inputs.get("w_m3"), inputs.get("shear_area_m2"), inputs.get("fy_pa"))
+    return {
+        **asdict(result),
+        **asdict(checks),
+        "assumptions": assumptions(inputs["input_sources"], sls_separate=sls),
+    }
 
 
 def _row(row) -> dict:

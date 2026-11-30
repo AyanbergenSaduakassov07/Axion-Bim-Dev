@@ -1,16 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { download, type AnalysisRun } from "../api/client";
+import { download, type AnalysisRun, type AnalysisRunIn } from "../api/client";
 import { useAnalysisRuns, useJob, useRunAnalysis } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel } from "../ui";
 
-const DEFLECTION_LIMIT = 250; // L/250, shown as information only (L22)
-
 /** An empty field leaves the value for the worker to resolve. */
 const num = (s: string, scale: number) => (s.trim() === "" ? undefined : Number(s) * scale);
 
+type LoadIn = NonNullable<AnalysisRunIn["loads"]>[number];
 type InputSource = AnalysisRun["input_sources"][string];
 
 function NumberField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -44,14 +43,22 @@ function RunResult({ run }: { run: AnalysisRun }) {
   if (typeof e_pa === "number") rows.push([t("E, GPa"), fmt(e_pa / 1e9, 3), sources.e_pa]);
   if (typeof i_m4 === "number") rows.push([t("I, cm⁴"), fmt(i_m4 * 1e8, 3), sources.i_m4]);
   if (typeof a_m2 === "number") rows.push([t("Cross-sectional area, m²"), fmt(a_m2, 6), sources.a_m2]);
-  if (r)
+  if (r) {
+    const mpa = (pa?: number | null) => (pa == null ? t("not computed") : fmt(pa / 1e6, 3));
     rows.push(
       [t("Factored load, kN/m"), fmt(r.w_n_per_m / 1e3, 3)],
       [t("Reaction at each support, kN"), fmt(r.reaction_start_n / 1e3, 3)],
       [t("Max moment, kN·m"), fmt(r.max_moment_nm / 1e3, 3)],
+      [t("Max shear, kN"), fmt(r.max_shear_n == null ? null : r.max_shear_n / 1e3, 3)],
+      [t("Bending stress σ = M/W, MPa"), mpa(r.bending_stress_pa)],
+      [t("Shear stress τ, MPa"), mpa(r.shear_stress_pa)],
+      [t("σ / f_y (no partial factors)"), r.bending_utilisation == null ? t("not computed") : fmt(r.bending_utilisation, 3)],
       [t("Max deflection, mm"), fmt(r.max_deflection_m * 1e3, 3)],
-      [t("Deflection limit L/250, mm"), fmt((r.span_m / DEFLECTION_LIMIT) * 1e3, 3)],
+      [t("assumed L/250 (common default; set by the project)") + ", mm", fmt(r.deflection_limit_m == null ? null : r.deflection_limit_m * 1e3, 3)],
+      [t("Limit source"), r.deflection_limit_source ?? "pending_source"],
+      [t("Deflection / limit"), fmt(r.deflection_ratio, 3)],
     );
+  }
   return (
     <div className="space-y-1 text-xs" data-testid="analysis-run">
       <div className="text-muted">
@@ -70,6 +77,16 @@ function RunResult({ run }: { run: AnalysisRun }) {
           </div>
         ))}
       </dl>
+      {r && (r.assumptions ?? []).length > 0 && (
+        <div>
+          <div className="text-muted">{t("Assumptions")}</div>
+          <ul className="list-disc pl-4" data-testid="analysis-assumptions">
+            {(r.assumptions ?? []).map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <button type="button" className={btn} onClick={() => download(`/analysis-runs/${run.id}/report`, undefined, true)}>
         <FileText size={14} aria-hidden /> {t("Open report")}
       </button>
@@ -87,6 +104,8 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
   const [iCm4, setICm4] = useState("");
   const [udl, setUdl] = useState("");
   const [factor, setFactor] = useState("");
+  const [slsFactor, setSlsFactor] = useState("");
+  const [fyMpa, setFyMpa] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [selfWeightFor, setSelfWeightFor] = useState<string>();
   const [jobId, setJobId] = useState<number>();
@@ -104,15 +123,17 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const manualLoad = { udl_n_per_m: num(udl, 1e3), factor: num(factor, 1) };
-    const loads = manualLoad.udl_n_per_m == null && manualLoad.factor == null ? [] : [manualLoad];
+    const manualLoad = { udl_n_per_m: num(udl, 1e3), factor: num(factor, 1), sls_factor: num(slsFactor, 1) };
+    const loads: LoadIn[] = Object.values(manualLoad).every((v) => v == null) ? [] : [manualLoad];
     if (confirmed && includeSelfWeight && selfWeight) {
-      loads.push({ udl_n_per_m: selfWeight.udl_n_per_m, factor: 1 });
+      // the self-weight takes the SLS factor 1 whenever the user states SLS factors
+      loads.push({ udl_n_per_m: selfWeight.udl_n_per_m, factor: 1, sls_factor: manualLoad.sls_factor == null ? undefined : 1 });
     }
     const body = {
       beam_global_id: globalId,
       e_pa: num(eGpa, 1e9),
       i_m4: num(iCm4, 1e-8),
+      fy_pa: num(fyMpa, 1e6),
       support_start: "pin" as const,
       support_end: "roller" as const,
       idealization_confirmed: confirmed || undefined,
@@ -126,7 +147,7 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
     <Panel title={t("Beam check")}>
       <div className="space-y-2 text-sm">
         <p role="note" className="rounded border-2 border-sev-critical px-2 py-1 text-xs font-semibold text-sev-critical">
-          {t("Not for design — unverified analysis")}
+          {t("Not for design — unverified analysis")}. {t("Engineering aid, not a code check")}.
         </p>
         <form className="space-y-2" onSubmit={submit}>
           <div className="grid grid-cols-2 gap-2">
@@ -134,8 +155,11 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
             <NumberField label={t("I, cm⁴")} value={iCm4} onChange={setICm4} />
             <NumberField label={t("Uniform load, kN/m")} value={udl} onChange={setUdl} />
             <NumberField label={t("Load factor")} value={factor} onChange={setFactor} />
+            <NumberField label={t("f_y, MPa")} value={fyMpa} onChange={setFyMpa} />
+            <NumberField label={t("SLS factor (deflection)")} value={slsFactor} onChange={setSlsFactor} />
           </div>
-          <p className="text-xs text-muted">{t("Leave E and I blank to use IFC values. IFC inertia is taken about the strong axis.")}</p>
+          <p className="text-xs text-muted">{t("Leave E and I blank to use IFC values. I is taken about the horizontal bending axis derived from the beam placement; if that cannot be derived, enter it.")}</p>
+          <p className="text-xs text-muted">{t("No load combinations are applied: enter the loads and factors you want checked. Without SLS factors, deflection uses the load factor.")}</p>
           <p className="text-xs text-muted">{t("Supports: pin at the start, roller at the end.")}</p>
           <label className="flex items-start gap-2 text-xs">
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />

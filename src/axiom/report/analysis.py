@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from html import escape
 
+from axiom.beam_analysis import LABEL
+
 _STYLE = (
     "body{font:14px system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#111}"
     ".warn{border:2px solid #b00;color:#b00;padding:8px 12px;font-weight:600}"
@@ -30,6 +32,27 @@ def _inputs(i: dict) -> list[tuple[str, object]]:
     return pairs
 
 
+def _mpa(value: float | None) -> str:
+    return (
+        "not computed (section modulus or shear area unknown)" if value is None else f"{value / 1e6:.3f} MPa"
+    )
+
+
+def _checks(r: dict) -> list[tuple[str, object]]:
+    if r.get("deflection_ratio") is None:  # runs stored before the limits were added
+        return []
+    ratio = r["bending_utilisation"]
+    return [
+        ("Max shear V", f"{r['max_shear_n'] / 1e3:.3f} kN"),
+        ("Bending stress σ = M/W", _mpa(r["bending_stress_pa"])),
+        ("Shear stress τ", _mpa(r["shear_stress_pa"])),
+        ("σ / f_y (no partial factors)", "not computed (f_y unknown)" if ratio is None else f"{ratio:.3f}"),
+        ("Deflection limit", f"{r['deflection_limit_m'] * 1e3:.3f} mm, {r['deflection_limit_label']}"),
+        ("Limit source", r["deflection_limit_source"]),
+        ("Deflection / limit", f"{r['deflection_ratio']:.3f}"),
+    ]
+
+
 def _results(r: dict) -> list[tuple[str, object]]:
     return [
         ("Factored load w", f"{r['w_n_per_m'] / 1e3:.3f} kN/m"),
@@ -37,6 +60,7 @@ def _results(r: dict) -> list[tuple[str, object]]:
         ("Reaction, end", f"{r['reaction_end_n'] / 1e3:.3f} kN"),
         ("Max moment (midspan)", f"{r['max_moment_nm'] / 1e3:.3f} kN·m"),
         ("Max deflection (midspan)", f"{r['max_deflection_m'] * 1e3:.3f} mm"),
+        *_checks(r),
     ]
 
 
@@ -56,10 +80,14 @@ def to_html(run: dict) -> str:
         meta.append(("Reason", run["reason"]))
     if run["missing_json"]:
         meta.append(("Missing inputs", ", ".join(run["missing_json"])))
-    body = [f"<p class=warn>{escape(run['warning'])}</p>", f"<table>{_rows(meta)}</table>"]
+    body = [f"<p class=warn>{escape(run['warning'])}. {escape(LABEL)}.</p>", f"<table>{_rows(meta)}</table>"]
     body += ["<h2>Inputs</h2>", f"<table>{_rows(_inputs(run['inputs_json']))}</table>"]
     if run["result_json"]:
-        body += ["<h2>Results</h2>", f"<table>{_rows(_results(run['result_json']))}</table>"]
+        r = run["result_json"]
+        body += ["<h2>Results</h2>", f"<table>{_rows(_results(r))}</table>"]
+        if r.get("assumptions"):
+            items = "".join(f"<li>{escape(a)}</li>" for a in r["assumptions"])
+            body += ["<h2>Assumptions</h2>", f"<ul>{items}</ul>"]
     title = f"Beam analysis {run['id']}"
     return (
         f"<!doctype html><html><head><meta charset=utf-8><title>{escape(title)}</title>"

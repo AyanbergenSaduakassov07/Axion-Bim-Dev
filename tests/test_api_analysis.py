@@ -173,5 +173,5 @@ def test_self_weight_is_offered_and_can_be_submitted_as_a_separate_load(
     assert unconfirmed_with_load["missing_json"] == ["idealization_confirmed"]
     assert unconfirmed_with_load["result_json"] is None
     selected = _run(client, rev, {**body, "loads": loads})
-    assert selected["inputs_json"]["loads"] == loads
+    assert [{k: v for k, v in x.items() if v is not None} for x in selected["inputs_json"]["loads"]] == loads
     assert selected["result_json"]["w_n_per_m"] == pytest.approx(12e3 + weight)
