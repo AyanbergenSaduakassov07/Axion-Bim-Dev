@@ -8,6 +8,7 @@ import json
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import ifcopenshell
@@ -22,6 +23,7 @@ from ifcopenshell.util.element import (
     get_type,
 )
 from ifcopenshell.util.unit import get_full_unit_name
+from openpyxl import Workbook
 
 MISSING = "n/a"
 BASE = "Name CreatedBy CreatedOn"
@@ -113,6 +115,7 @@ REQUIRED = {
 REQUIRED_SHEETS = frozenset({"Contact", "Facility", "Floor"})
 Row = dict[str, str | int | float | None]
 Summary = dict[str, dict[str, int]]
+SheetRows = list[list[str | int | float]]
 
 
 def _cell(value: object) -> str | int | float:
@@ -429,34 +432,59 @@ def build_rows(model: ifcopenshell.file) -> dict[str, list[Row]]:
     }
 
 
-def export_cobie(path: Path) -> tuple[bytes, Summary]:
-    """Return the COBie archive and its per-sheet required-cell counts."""
+def _prepare_sheets(tables: dict[str, list[Row]]) -> tuple[dict[str, SheetRows], Summary]:
+    sheets: dict[str, SheetRows] = {}
+    summary: Summary = {}
+    for sheet, columns in COLUMNS.items():
+        headers = columns.split()
+        rows = [[_cell(row.get(column)) for column in headers] for row in tables.get(sheet, [])]
+        required = [headers.index(column) for column in REQUIRED.get(sheet, "").split()]
+        summary[sheet] = {
+            "rows": len(rows),
+            "missing_required_cells": sum(row[index] == MISSING for row in rows for index in required),
+            "required_sheet_empty": int(sheet in REQUIRED_SHEETS and not rows),
+        }
+        sheets[sheet] = [headers, *rows]
+    return sheets, summary
+
+
+def _write_csv(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summary) -> None:
+    with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+        for sheet, rows in sheets.items():
+            buffer = io.StringIO(newline="")
+            csv.writer(buffer).writerows(rows)
+            archive.writestr(f"{sheet}.csv", buffer.getvalue())
+        archive.writestr("summary.json", json.dumps(summary, indent=2) + "\n")
+
+
+def _write_xlsx(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summary) -> None:
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    for sheet, rows in sheets.items():
+        worksheet = workbook.create_sheet(sheet)
+        for row_number, row in enumerate(rows, start=1):
+            for column, value in enumerate(row, start=1):
+                cell = worksheet.cell(row_number, column, value)
+                # IFC strings such as "#N/A" must stay text.
+                if isinstance(value, str):
+                    cell.data_type = "s"
+
+    worksheet = workbook.create_sheet("Summary")
+    columns = ("rows", "missing_required_cells", "required_sheet_empty")
+    worksheet.append(("sheet", *columns))
+    for sheet, counts in summary.items():
+        worksheet.append((sheet, *(counts[column] for column in columns)))
+    workbook.save(output)
+
+
+def export_cobie(path: Path, *, format: Literal["csv", "xlsx"] = "csv") -> tuple[bytes, Summary]:
+    """Return the COBie file and its per-sheet required-cell counts."""
     try:
         model = ifcopenshell.open(path, format=".ifc")
     except ifcopenshell.Error as error:
         raise ValueError("could not open the IFC file") from error
-    tables = build_rows(model)
+    sheets, summary = _prepare_sheets(build_rows(model))
     output = io.BytesIO()
-    summary: Summary = {}
-    # shortcut: CSV zip, not xlsx; upgrade when openpyxl is approved.
-    with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
-        for sheet, columns in COLUMNS.items():
-            buffer = io.StringIO(newline="")
-            headers = columns.split()
-            writer = csv.DictWriter(buffer, fieldnames=headers)
-            writer.writeheader()
-            rows = tables.get(sheet, [])
-            required = REQUIRED.get(sheet, "").split()
-            missing = 0
-            for row in rows:
-                values = {column: _cell(row.get(column)) for column in headers}
-                missing += sum(values[column] == MISSING for column in required)
-                writer.writerow(values)
-            summary[sheet] = {
-                "rows": len(rows),
-                "missing_required_cells": missing,
-                "required_sheet_empty": int(sheet in REQUIRED_SHEETS and not rows),
-            }
-            archive.writestr(f"{sheet}.csv", buffer.getvalue())
-        archive.writestr("summary.json", json.dumps(summary, indent=2) + "\n")
+    writer = _write_xlsx if format == "xlsx" else _write_csv
+    writer(output, sheets, summary)
     return output.getvalue(), summary

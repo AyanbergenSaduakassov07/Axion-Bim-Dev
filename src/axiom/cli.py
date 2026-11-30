@@ -6,6 +6,7 @@ import time
 from collections import Counter
 from dataclasses import asdict
 from datetime import date
+from enum import StrEnum
 from pathlib import Path
 
 import typer
@@ -307,10 +308,16 @@ def report(
     typer.echo(f"report written to {out}")
 
 
+class _CobieFormat(StrEnum):
+    CSV = "csv"
+    XLSX = "xlsx"
+
+
 @app.command()
 def cobie(
     path: Path = ExistingFile,
-    out: Path = typer.Option(..., "-o", "--out", help="Write the COBie CSV archive here."),
+    out: Path = typer.Option(..., "-o", "--out", help="Write the COBie archive or workbook here."),
+    fmt: _CobieFormat = typer.Option(_CobieFormat.CSV, "--format"),
 ) -> None:
     """Export COBie 2.4 tables and show required-cell counts."""
     from axiom.report.cobie import export_cobie  # noqa: PLC0415
@@ -318,8 +325,8 @@ def cobie(
     try:
         if out.exists() and out.samefile(path):
             raise typer.BadParameter("output must differ from the IFC input", param_hint="--out")
-        archive, summary = export_cobie(path)
-        out.write_bytes(archive)
+        body, summary = export_cobie(path, format=fmt.value)
+        out.write_bytes(body)
     except (OSError, RuntimeError, ValueError) as error:
         typer.echo(f"error: {error}", err=True)
         raise typer.Exit(2) from error
