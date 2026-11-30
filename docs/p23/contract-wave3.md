@@ -67,7 +67,7 @@ Behaviour (EX-18):
 3. Unknown GUIDs are kept and reported as `unmatched`, never dropped.
 4. **Gate.** A round trip: export from Axiom, edit the status and add a comment, re-import; the issue state and comment survive. Fixtures come from the BCF-XML repository examples, after checking their licence; otherwise they are hand-written.
 
-## T13 — S3 COBie export (Codex, added 2026-11-30)
+## T13 — S3 COBie export (Codex, added 2026-11-30) — merged dfa1e76; lead fix 0d78f47 flags empty Contact/Facility/Floor
 
 Owns: `src/axiom/report/cobie.py` (new), `src/axiom/api/cobie.py` (new) + one `include_router` line, the `axiom cobie` CLI command, `tests/test_cobie.py`, the auth route table entry.
 
@@ -75,9 +75,17 @@ Owns: `src/axiom/report/cobie.py` (new), `src/axiom/api/cobie.py` (new) + one `i
 2. Output a zip of CSV per sheet plus `summary.json`; xlsx waits for an approved dependency (openpyxl).
 3. Gate: known-answer synthetic model with exact row counts and links.
 
+## T15 — COBie xlsx (Codex, added 2026-11-30)
+
+Owns: `report/cobie.py` xlsx writer, `--format` on `axiom cobie`, `format` query on the COBie route, `tests/test_cobie.py`. openpyxl added on main (94488ee). Cells are values, never formulas.
+
+## T16 — beam bending-axis diagnosis (Claude, added 2026-11-30)
+
+Owns: `beam_inputs.py` placement/axis code, beam tests. Diagnose the 96 Revit STR beams with an unknown axis; fix missed transforms or exact 90° rolls only; tolerance changes go to the owner.
+
 ## Open for the owner
 
-Status 2026-11-30: T10, T11 and T12 merged; T13 COBie (Codex) and T14 arbitrary sections (Claude) running. Lead decided (owner away): clear-web shear area, polygon section properties, openpyxl for COBie xlsx.
+Status 2026-11-30: T10–T14 merged (T14 71a4768: Revit STR beams 0 → 208 done). Running: T15 COBie xlsx (Codex), T16 beam-axis diagnosis for the 96 axis-unknown Revit beams (Claude). Lead decided (owner away): clear-web shear area, polygon section properties, openpyxl for COBie xlsx.
 
 Decisions marked for later:
 
