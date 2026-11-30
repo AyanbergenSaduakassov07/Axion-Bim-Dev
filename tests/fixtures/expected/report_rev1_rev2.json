@@ -450,7 +450,7 @@
     "engine_version": "0.1.0",
     "file_sha256": "<volatile>",
     "geometry": false,
-    "ids_hash": "57148fa81f05d01a105f9151b7e70329a5b2ac49bbb9ac63ba3c3cbd7b52463b",
+    "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "ruleset_version": "4ac54f9372cc721a",
     "scoring_config": "2026.11-4"
   },
@@ -721,7 +721,7 @@
         "reference": "STR-COL",
         "uri": null
       },
-      "version": "57148fa81f05"
+      "version": "72893deecf80"
     },
     {
       "applies_to": [],
@@ -744,7 +744,7 @@
         "reference": "STR-BEAM",
         "uri": null
       },
-      "version": "57148fa81f05"
+      "version": "72893deecf80"
     },
     {
       "applies_to": [],
@@ -767,7 +767,7 @@
         "reference": "STR-WALL",
         "uri": null
       },
-      "version": "57148fa81f05"
+      "version": "72893deecf80"
     },
     {
       "applies_to": [],

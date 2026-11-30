@@ -3,6 +3,7 @@
 import json
 import logging
 import time
+from collections import Counter
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
@@ -17,6 +18,7 @@ from axiom.config import load_settings
 from axiom.digest import to_markdown
 from axiom.extract import extract, profile
 from axiom.findings import CheckStatus
+from axiom.ids import ids_version_mismatch
 from axiom.repo.db import get_engine, migrate
 from axiom.score import MhiResult
 from axiom.services import audits, browse, comparisons, digest, projects, quantities, reports, revisions
@@ -28,6 +30,7 @@ app = typer.Typer(no_args_is_help=True, add_completion=False)
 user_app = typer.Typer(no_args_is_help=True, help="Manage users, API tokens and project access.")
 app.add_typer(user_app, name="user")
 STATUSES = [s.value for s in CheckStatus]
+TOP_RULES = 10
 ExistingFile = typer.Argument(..., exists=True, dir_okay=False, readable=True)
 GeometryOption = typer.Option(False, "--geometry", help="Also compute volumes from geometry (slower).")
 IdsOption = typer.Option(
@@ -188,6 +191,7 @@ def audit(
     ids: Path | None = IdsOption,
     geometry: bool = GeometryOption,
     gate: bool = typer.Option(False, "--gate", help="Exit 1 unless the delivery would be accepted."),
+    findings: bool = typer.Option(False, "--findings", help="Print the full rule table and every finding."),
 ) -> None:
     """Ingest (if new) and audit an IFC file with the built-in rules (and an IDS file, if given)."""
     engine, model_id = _open(project, model or path.stem)
@@ -196,14 +200,12 @@ def audit(
         f"revision {ingested.seq} ({'new' if ingested.created else 'already ingested'})  "
         f"audit #{result.audit_run_id}  ruleset {result.reproducibility['ruleset_version']}"
     )
-    width = max(9, *(len(k) + 1 for k in result.counts))
-    typer.echo(f"{'rule':<{width}}" + "".join(f"{s:>15}" for s in STATUSES))
-    for rule_id, counts in result.counts.items():
-        typer.echo(f"{rule_id:<{width}}" + "".join(f"{counts.get(s, 0):>15}" for s in STATUSES))
-    for f in result.findings:
-        typer.echo(f"  {f.severity:<8} {f.rule_id}  {f.element_name or f.global_id or '-':<16} {f.message}")
-        if f.expected or f.actual:
-            typer.echo(f"           expected: {f.expected or '-'}  |  actual: {f.actual or '-'}")
+    if findings:
+        _print_findings_table(result)
+    else:
+        _print_audit_summary(result)
+    if ids and (notice := ids_version_mismatch(path, ids)):
+        typer.echo(f"IDS: {notice}")
     _print_mhi(result.mhi)
     if (cmp := comparisons.compare_with_previous(engine, ingested.revision_id)) is not None:
         _print_comparison(engine, cmp, events=False)
@@ -221,6 +223,32 @@ def audit(
     typer.echo(f"delivery decision: {decision['decision']}" + (f" ({reasons})" if reasons else ""))
     if gate and not decision["decision"].startswith("accepted"):
         raise typer.Exit(1)
+
+
+def _print_findings_table(result) -> None:
+    width = max(9, *(len(k) + 1 for k in result.counts))
+    col = max(15, *(len(s) + 1 for s in STATUSES))
+    typer.echo(f"{'rule':<{width}}" + "".join(f"{s:>{col}}" for s in STATUSES))
+    for rule_id, counts in result.counts.items():
+        typer.echo(f"{rule_id:<{width}}" + "".join(f"{counts.get(s, 0):>{col}}" for s in STATUSES))
+    for f in result.findings:
+        typer.echo(f"  {f.severity:<8} {f.rule_id}  {f.element_name or f.global_id or '-':<16} {f.message}")
+        if f.expected or f.actual:
+            typer.echo(f"           expected: {f.expected or '-'}  |  actual: {f.actual or '-'}")
+
+
+def _print_audit_summary(result) -> None:
+    by_rule = Counter(f.rule_id for f in result.findings)
+    by_severity = Counter(f.severity for f in result.findings)
+    typer.echo(
+        f"findings: {len(result.findings)} ({', '.join(f'{n} {s}' for s, n in by_severity.most_common())})  "
+        f"rules: {len(result.counts)}"
+    )
+    if by_rule:
+        typer.echo(f"top rules by open findings (showing {min(TOP_RULES, len(by_rule))} of {len(by_rule)}):")
+        for rule_id, n in by_rule.most_common(TOP_RULES):
+            typer.echo(f"  {rule_id:<24}{n:>6}")
+        typer.echo("run with --findings for every finding")
 
 
 @app.command()

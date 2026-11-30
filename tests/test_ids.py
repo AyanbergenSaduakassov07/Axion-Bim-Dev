@@ -57,17 +57,15 @@ def test_cardinality_edges(ifc_path):
     assert out.counts["IDS:ifc2x3 only"] == {"not_applicable": 1}
 
 
-def test_subtype_coverage_gap_is_flagged(tmp_path, ifc_path):
+def test_wall_enumeration_checks_standard_case_without_coverage_gap(tmp_path, ifc_path):
     f = ifcopenshell.open(ifc_path("clean"))
     f.createIfcWallStandardCase(ifcopenshell.guid.new(), None, "WSC", None, None, None, None, None, None)
     path = tmp_path / "subtype.ifc"
     f.write(str(path))
     out = run_ids(path, STRUCTURAL, model_id=1)
-    hint = [x for x in out.findings if x.issue_key == "2/coverage/subtypes"]
-    assert len(hint) == 1 and hint[0].status == "warning" and hint[0].severity == "info"
-    assert hint[0].evidence["uncovered"] == {"IfcWallStandardCase": 1}
-    assert out.counts["IDS:STR-WALL"] == {"pass": 6, "warning": 1, "not_evaluated": 1}
-    assert _failed(out, "IDS:STR-WALL") == []
+    assert not [x for x in out.findings if x.issue_key.endswith("coverage/subtypes")]
+    assert out.counts["IDS:STR-WALL"] == {"pass": 6, "fail": 1}
+    assert _failed(out, "IDS:STR-WALL") == ["WSC"]
 
 
 def test_invalid_ids_is_rejected(tmp_path, ifc_path):
