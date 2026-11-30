@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -57,6 +56,7 @@ from axiom.api.schemas import (
     ModelOut,
     NameIn,
     ProjectRoleOut,
+    QuantitiesOut,
     QueryRefusal,
     RevisionOut,
     RevisionSummary,
@@ -462,7 +462,8 @@ def list_audits(db: Db, revision_id: int) -> list[dict]:
 
 @router.get(
     "/revisions/{revision_id}/quantities",
-    response_model=None,
+    response_model=QuantitiesOut,
+    responses={200: {"content": {"text/csv": {}}}},
     dependencies=[require("read", ("revision", "revision_id"))],
 )
 def get_quantities(
@@ -473,7 +474,7 @@ def get_quantities(
     by: str = "class",
     against: int | None = None,
     fmt: Annotated[Literal["json", "csv"], Query(alias="format")] = "json",
-) -> dict[str, Any] | Response:
+) -> QuantitiesOut | Response:
     """Qto totals (method=qto), plus geometry volumes cached by a geometry audit (method=geometry)."""
     if by not in GROUPS:
         raise ValueError(f"unknown grouping {by!r}; use one of {', '.join(GROUPS)}")
@@ -490,7 +491,7 @@ def get_quantities(
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
-    return {"rows": [asdict(r) for r in rows], "delta": [asdict(d) for d in deltas]}
+    return QuantitiesOut(rows=rows, delta=deltas)
 
 
 @router.get(

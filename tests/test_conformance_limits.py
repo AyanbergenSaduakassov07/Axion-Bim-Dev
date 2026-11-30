@@ -71,7 +71,7 @@ def test_lost_geometry_is_insufficient_and_cannot_resolve_an_issue(ifc_path):
         for e in elements
     }
     target = elements[0]
-    base = run_qto_002(snap, {**volumes, target.step_id: volumes[target.step_id] / 10}, 1)
+    base = run_qto_002(snap, {**volumes, target.step_id: volumes[target.step_id] / 20}, 1)  # beyond x10
     head = run_qto_002(snap, {k: v for k, v in volumes.items() if k != target.step_id}, 1)
     assert head.counts["QTO-002"] == {"insufficient_data": 1, "pass": 1}
     assert head.findings[0].evidence["missing_inputs"] == ["geometry volume"]

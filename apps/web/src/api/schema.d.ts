@@ -2686,6 +2686,13 @@ export interface components {
             /** Value */
             value: string | number | boolean | null;
         };
+        /** QuantitiesOut */
+        QuantitiesOut: {
+            /** Delta */
+            delta: components["schemas"]["QuantityDelta"][];
+            /** Rows */
+            rows: components["schemas"]["QuantityRow"][];
+        };
         /** Quantity */
         Quantity: {
             /**
@@ -2703,6 +2710,61 @@ export interface components {
             unit: string | null;
             /** Value */
             value: number;
+        };
+        /** QuantityDelta */
+        QuantityDelta: {
+            /** Group */
+            group: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "qto" | "geometry";
+            /** New */
+            new: number | null;
+            /** Old */
+            old: number | null;
+            /** Qto */
+            qto: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string | null;
+        };
+        /** QuantityRow */
+        QuantityRow: {
+            /** Assumption */
+            assumption?: string | null;
+            /** Count */
+            count: number;
+            /** Group */
+            group: string;
+            /** Max */
+            max?: number | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "qto" | "geometry";
+            /** Min */
+            min?: number | null;
+            /** Missing */
+            missing: string[];
+            /** Qto */
+            qto: string;
+            /** Quantity */
+            quantity: string;
+            /**
+             * Suspect
+             * @default false
+             */
+            suspect: boolean;
+            /** Suspect Reason */
+            suspect_reason?: string | null;
+            /** Total */
+            total: number | null;
+            /** Unit */
+            unit: string | null;
         };
         /** QueryEvidence */
         QueryEvidence: {
@@ -6949,7 +7011,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["QuantitiesOut"];
+                    "text/csv": unknown;
                 };
             };
             /** @description A valid bearer token is required. */

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from sqlalchemy import Engine
 
 from axiom.quantities import QuantityDelta, QuantityRow, aggregate, geometry_volumes, quantity_delta
+from axiom.quantities.geometry import GeometryVolumes
+from axiom.quantities.rebar import REBAR_CLASSES, load_rebar_details
 from axiom.services.revisions import load_snapshot
 
 
@@ -18,13 +21,19 @@ def report(
     *,
     geometry: bool = False,
     files_dir: Path | None = None,
+    include_suspect: bool = False,
 ) -> tuple[QuantityRow, ...]:
-    """Qto totals per group, plus `method=geometry` rows when volumes are known: computed now with
-    `geometry`, else whatever a geometry audit cached (the API never runs IFC processing itself)."""
+    """Qto totals and any geometry measurements available from this run or a previous audit."""
     snap = load_snapshot(engine, revision_id)
     sha = snap.meta.file_sha256
     volumes = volumes_for(sha, files_dir) if geometry else cached_volumes(sha, files_dir)
-    return aggregate(snap, by, volumes)
+    ifc = files_dir / f"{sha}.ifc" if files_dir else None
+    rebar = (
+        load_rebar_details(ifc, snap.meta.length_scale)
+        if ifc and any(e.ifc_class in REBAR_CLASSES for e in snap.elements) and ifc.is_file()
+        else None
+    )
+    return aggregate(snap, by, volumes, include_suspect=include_suspect, rebar=rebar)
 
 
 def delta(
@@ -35,26 +44,34 @@ def delta(
     *,
     geometry: bool = False,
     files_dir: Path | None = None,
+    include_suspect: bool = False,
 ) -> tuple[QuantityDelta, ...]:
     return quantity_delta(
-        report(engine, base, by, geometry=geometry, files_dir=files_dir),
-        report(engine, head, by, geometry=geometry, files_dir=files_dir),
+        report(engine, base, by, geometry=geometry, files_dir=files_dir, include_suspect=include_suspect),
+        report(engine, head, by, geometry=geometry, files_dir=files_dir, include_suspect=include_suspect),
     )
 
 
-def volumes_for(file_sha256: str, files_dir: Path | None) -> dict[int, float]:
+def volumes_for(file_sha256: str, files_dir: Path | None) -> GeometryVolumes:
     if files_dir is None:
         raise ValueError("files_dir is required for geometry quantities")
     volumes = geometry_volumes(files_dir / f"{file_sha256}.ifc")
-    _cache_path(file_sha256, files_dir).write_text(json.dumps(volumes))
+    with NamedTemporaryFile(mode="w", dir=files_dir, delete_on_close=False) as tmp:
+        json.dump({"volumes": volumes, "surface_areas": volumes.surface_areas}, tmp)
+        tmp.close()
+        Path(tmp.name).replace(_cache_path(file_sha256, files_dir))
     return volumes
 
 
-def cached_volumes(file_sha256: str, files_dir: Path | None) -> dict[int, float] | None:
+def cached_volumes(file_sha256: str, files_dir: Path | None) -> GeometryVolumes | None:
     path = _cache_path(file_sha256, files_dir) if files_dir else None
     if path is None or not path.exists():
         return None
-    return {int(k): v for k, v in json.loads(path.read_text()).items()}
+    data = json.loads(path.read_text())
+    return GeometryVolumes(
+        {int(k): v for k, v in data.get("volumes", data).items()},
+        {int(k): v for k, v in data.get("surface_areas", {}).items()},
+    )
 
 
 def _cache_path(file_sha256: str, files_dir: Path) -> Path:
