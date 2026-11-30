@@ -47,8 +47,8 @@ def derive_beam_inputs(model: file, beam: entity_instance) -> dict[str, IfcValue
 
 def _beam_profile(
     beam: entity_instance, members: tuple[entity_instance, ...]
-) -> tuple[entity_instance | None, float, Literal["x", "y"] | None]:
-    """The swept profile, its mapping scale and which profile axis points up (None if not derivable)."""
+) -> tuple[entity_instance | None, float, tuple[float, float] | None]:
+    """The swept profile, its mapping scale and world Z in profile (x, y) components (None if unknown)."""
     reps = getattr(beam.Representation, "Representations", ()) or ()
     bodies = [rep for rep in reps if rep.RepresentationIdentifier == "Body"]
     if not bodies and len(members) == 1:
@@ -80,8 +80,8 @@ def _directions(matrix: np.ndarray) -> np.ndarray:
 
 def _vertical_axis(
     beam: entity_instance, mapped: entity_instance | None, solid: entity_instance
-) -> Literal["x", "y"] | None:
-    """The profile axis that points along world Z, from placement, mapping, solid and profile frames."""
+) -> tuple[float, float] | None:
+    """World Z in profile x, y components, from placement, mapping, solid and profile frames."""
     if beam.ObjectPlacement is None:
         return None
     try:
@@ -94,9 +94,7 @@ def _vertical_axis(
         up = np.linalg.multi_dot([_directions(f) for f in frames])[2]
     except (AttributeError, TypeError, ValueError, AssertionError, RuntimeError, np.linalg.LinAlgError):
         return None  # shortcut: unreadable placement chains leave the bending axis unknown
-    if abs(up[1]) >= VERTICAL:
-        return "y"
-    return "x" if abs(up[0]) >= VERTICAL else None
+    return float(up[0]), float(up[1])
 
 
 def _beam_material(
@@ -121,6 +119,8 @@ class _Section:
     shear_x_up: float | None
     c_y: float | None = None  # extreme fibre distance from the centroid along Y; None means ext_y / 2
     c_x: float | None = None
+    ixy: float = 0.0  # centroidal product of inertia, integral of x*y dA
+    outline: tuple[tuple[float, float], ...] | None = None  # outer points about the centroid
 
 
 class _Unsupported(Exception):
@@ -151,10 +151,10 @@ def _load_section(model: file, profile: entity_instance | None, mapped_scale: fl
 
 
 def _section_inputs(
-    model: file, profile: entity_instance | None, mapped_scale: float, vertical: Literal["x", "y"] | None
+    model: file, profile: entity_instance | None, scale: float, up: tuple[float, float] | None
 ) -> dict[str, IfcValue]:
     try:
-        section = _load_section(model, profile, mapped_scale)
+        section = _load_section(model, profile, scale)
     except _Unsupported as e:
         return {"section_reason": IfcValue(0.0, str(e))}
     if section is None or profile is None:
@@ -162,9 +162,11 @@ def _section_inputs(
     evidence = f"{profile.is_a()} #{profile.id()}"
     note = "fillets_ignored" if profile.is_a() == "IfcIShapeProfileDef" else None
     result = {"a_m2": IfcValue(section.area, evidence, note)}
-    if vertical is None:
+    if up is None:
         return result  # never fall back to the stronger axis
-    up_y = vertical == "y"
+    if max(abs(up[0]), abs(up[1])) < VERTICAL:
+        return result | _rotated_inputs(section, up, evidence, note)
+    up_y = abs(up[1]) >= VERTICAL
     inertia, depth = (section.ix, section.ext_y) if up_y else (section.iy, section.ext_x)
     fibre = (section.c_y if up_y else section.c_x) or depth / 2  # symmetric sections: half the depth
     shear = section.shear_y_up if up_y else section.shear_x_up
@@ -175,6 +177,30 @@ def _section_inputs(
     elif section.c_y is not None:
         result["shear_reason"] = IfcValue(0.0, SHEAR_REASON)
     return result
+
+
+def _rotated_inputs(
+    section: _Section, up: tuple[float, float], evidence: str, note: Literal["fillets_ignored"] | None
+) -> dict[str, IfcValue]:
+    """I and W about the horizontal axis of a section rolled to an arbitrary angle (Mohr transform).
+
+    With u = (ux, uy) the unit vertical in profile axes, a point's bending distance is d = x*ux + y*uy, so
+    I = integral d^2 dA = Iy*ux^2 + Ix*uy^2 + 2*Ixy*ux*uy and W = I / max|d| over the outline.
+    Only a horizontal beam (u in the profile plane) with a known outline qualifies; shear is not derived.
+    """
+    norm = float(np.hypot(*up))
+    if section.outline is None or norm < VERTICAL:
+        return {}
+    ux, uy = up[0] / norm, up[1] / norm
+    inertia = section.iy * ux**2 + section.ix * uy**2 + 2 * section.ixy * ux * uy
+    fibre = max(abs(x * ux + y * uy) for x, y in section.outline)
+    if not (_positive(inertia) and _positive(fibre)):
+        return {}
+    return {
+        "i_m4": IfcValue(inertia, evidence, note),
+        "w_m3": IfcValue(inertia / fibre, evidence, note),
+        "shear_reason": IfcValue(0.0, SHEAR_REASON),
+    }
 
 
 def _section(profile: entity_instance, scale: float) -> _Section | None:
@@ -282,14 +308,16 @@ def _arbitrary_section(profile: entity_instance, scale: float) -> _Section | Non
     total = list(_polygon_moments(_shifted(outer, ox, oy)))
     for hole in voids:
         total = [t - h for t, h in zip(total, _polygon_moments(_shifted(hole, ox, oy)), strict=True)]
-    area, sx, sy, ixx, iyy, _ = total
+    area, sx, sy, ixx, iyy, ixy = total
     if not _positive(area):
         return None
     cx, cy = sy / area, sx / area
     ix, iy = ixx - area * cy**2, iyy - area * cx**2
+    pxy = ixy - area * cx * cy
+    outline = tuple((x - ox - cx, y - oy - cy) for x, y in outer)
     c_y = max(abs(y - oy - cy) for _, y in outer)
     c_x = max(abs(x - ox - cx) for x, _ in outer)
-    return _Section(area, ix, iy, 2 * c_x, 2 * c_y, None, None, c_y, c_x)
+    return _Section(area, ix, iy, 2 * c_x, 2 * c_y, None, None, c_y, c_x, pxy, outline)
 
 
 def _positive(value: object) -> bool:
