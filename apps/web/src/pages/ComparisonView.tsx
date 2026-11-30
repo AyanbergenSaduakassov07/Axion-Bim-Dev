@@ -9,13 +9,14 @@ import { IdentityMatches } from "./IdentityMatches";
 import { backendLang, tokenLabel, useT } from "../i18n";
 
 // recurring first: a finding that was fixed and came back is the regression reviewers miss
-const EVENT_ORDER = ["recurring", "new", "changed", "uncertain", "resolved"] as const;
+const EVENT_ORDER = ["recurring", "new", "changed", "uncertain", "resolved", "withdrawn"] as const;
 const EVENT_TEXT: Record<string, string> = {
   recurring: "text-sev-critical font-semibold",
   new: "text-sev-high",
   changed: "text-sev-medium",
   uncertain: "text-ne",
   resolved: "text-ok",
+  withdrawn: "text-muted",
 };
 
 export function ComparisonView({ c, head, seqs, canWrite }: { c: Comparison; head: RevisionSummary; seqs: [number, number]; canWrite: boolean }) {
@@ -102,6 +103,11 @@ function Kpis({ c, seqs, resolvedByRemoval }: { c: Comparison; seqs: [number, nu
   const { mhi, changes, events } = c.summary_json;
   const { t } = useT();
   const tone = mhi.delta == null || Math.abs(mhi.delta) < 0.05 ? "" : mhi.delta > 0 ? "text-ok" : "text-sev-high";
+  const eventDetails = [
+    events.withdrawn && t("{n} withdrawn", { n: events.withdrawn }),
+    resolvedByRemoval && t("{n} resolved only because the element was removed", { n: resolvedByRemoval }),
+    t("{p} persistent · {u} uncertain", { p: events.persistent ?? 0, u: events.uncertain ?? 0 }),
+  ].filter(Boolean).join(" · ");
   const kpi = (label: string, value: string, sub: string, cls = "") => (
     <div className="rounded border border-line bg-raised px-3 py-2">
       <dt className="text-xs text-muted">{label}</dt>
@@ -117,9 +123,7 @@ function Kpis({ c, seqs, resolvedByRemoval }: { c: Comparison; seqs: [number, nu
       {kpi(
         t("New / resolved"),
         `${events.new ?? 0} / ${events.resolved ?? 0}`,
-        // an element deleted is not an issue fixed: a reviewer must not read one as the other
-        (resolvedByRemoval ? t("{n} resolved only because the element was removed", { n: resolvedByRemoval }) + " · " : "") +
-          t("{p} persistent · {u} uncertain", { p: events.persistent ?? 0, u: events.uncertain ?? 0 }),
+        eventDetails,
       )}
     </dl>
   );

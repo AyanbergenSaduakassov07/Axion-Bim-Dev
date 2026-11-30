@@ -29,6 +29,7 @@ from axiom.query import ReadQuery, execute
 from axiom.query.models import AggregateFn, FilterOp
 from axiom.repo import edits as edit_repo
 from axiom.repo.scope import project_of
+from axiom.revision.regression import FindingEventKind
 from axiom.services import browse, edits, quantities
 from axiom.vocab import builtin_packs, get_pack
 
@@ -459,12 +460,11 @@ _IMPLS: dict[str, tuple[ToolFn, str, dict]] = {
     ),
     "finding_events": (
         finding_events,
-        "Finding events between two revisions: new, resolved, persistent, "
-        "recurring, changed, uncertain. Paginated.",
+        "Paginated finding events between two revisions. Withdrawn means the element was removed.",
         {
             "base_revision_id": _REV,
             "head_revision_id": _REV,
-            "event": _opt("Event", ["new", "resolved", "persistent", "recurring", "changed", "uncertain"]),
+            "event": _opt("Event", list(get_args(FindingEventKind))),
             "rule_id": _opt("Rule id or null"),
             "limit": _LIMIT,
             "offset": _OFFSET,

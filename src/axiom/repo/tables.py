@@ -254,9 +254,8 @@ finding_events = Table(
     metadata,
     _id(),
     _fk("comparison_id", "comparisons"),
-    Column(
-        "event", String(10), nullable=False
-    ),  # new | resolved | persistent | recurring | changed | uncertain
+    # new | resolved | withdrawn | persistent | recurring | changed | uncertain
+    Column("event", String(10), nullable=False),
     Column("identity_key", String(40), nullable=False, index=True),
     Column("rule_id", String, nullable=False),
     Column("global_id", String(22)),

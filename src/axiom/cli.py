@@ -414,7 +414,8 @@ def _print_comparison(engine, r: ComparisonResult, *, events: bool) -> None:
     changes = ", ".join(f"{k} {v}" for k, v in sorted(s["changes"].items())) or "no element changes"
     mhi = f"{_fmt(m['base'], '.1f').strip()} -> {_fmt(m['head'], '.1f').strip()} ({delta})"
     typer.echo(f"{label}  {changes}  |  MHI {mhi}")
-    typer.echo("  events: " + ", ".join(f"{k} {v}" for k, v in sorted(s["events"].items())))
+    counts = {"resolved": 0} | s["events"] if s["events"].get("withdrawn") else s["events"]
+    typer.echo("  events: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     for flag, text in (("ids_mismatch", "IDS file differs"), ("ruleset_mismatch", "rule set differs")):
         if s[flag]:
             typer.echo(f"  warning: {text} between the two audits; affected events are uncertain")
@@ -436,7 +437,10 @@ def _print_events(r: ComparisonResult) -> None:
         if e.event == "persistent":
             continue
         cause = why.get((e.global_id, e.rule_id))
-        detail = f"<- {cause} changed" if cause else (e.note or "")
+        if e.event == "withdrawn":
+            detail = "element removed"
+        else:
+            detail = f"<- {cause} changed" if cause else (e.note or "")
         typer.echo(f"  {e.event:<10} {e.rule_id:<14} {e.element_name or e.global_id or '-':<8} {detail}")
 
 

@@ -2754,6 +2754,15 @@
             "title": "Element Name"
           },
           "event": {
+            "enum": [
+              "new",
+              "resolved",
+              "withdrawn",
+              "persistent",
+              "recurring",
+              "changed",
+              "uncertain"
+            ],
             "title": "Event",
             "type": "string"
           },
