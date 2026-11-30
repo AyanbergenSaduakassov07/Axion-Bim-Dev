@@ -29,11 +29,13 @@ export function IdentityMatches({ c, canWrite }: { c: Comparison; canWrite: bool
   const { t } = useT();
   if (!matches.data?.length && !ambiguous) return null;
   return (
-    <Panel title={t("Possible re-exported elements")}>
-      <Q q={matches} rows={3}>
-        {(ms: IdentityMatch[]) => <Body c={c} matches={ms} ambiguous={ambiguous} canWrite={canWrite} />}
-      </Q>
-    </Panel>
+    <div role="region" aria-label={t("Possible re-exported elements")}>
+      <Panel title={t("Possible re-exported elements")}>
+        <Q q={matches} rows={3}>
+          {(ms: IdentityMatch[]) => <Body c={c} matches={ms} ambiguous={ambiguous} canWrite={canWrite} />}
+        </Q>
+      </Panel>
+    </div>
   );
 }
 

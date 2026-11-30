@@ -16,3 +16,12 @@ for name in ("rev1", "rev2", "rev3"):
 structure, mep, _ = build_corpus()
 structure.write(str(out / "clash-structure.ifc"))
 mep.write(str(out / "clash-mep.ifc"))
+
+# P22: rev1 re-exported with C1 under a new GlobalId, so the comparison suggests one identity match
+import ifcopenshell  # noqa: E402
+import ifcopenshell.guid  # noqa: E402
+
+reexport = ifcopenshell.open(str(out / "rev1.ifc"))
+c1 = next(e for e in reexport.by_type("IfcColumn") if e.Name == "C1")
+c1.GlobalId = ifcopenshell.guid.compress("0" * 31 + "1")
+reexport.write(str(out / "rev1-reexport.ifc"))
