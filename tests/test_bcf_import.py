@@ -5,11 +5,16 @@ import re
 import zipfile
 
 import pytest
+from fastapi.testclient import TestClient
 
+from axiom.api.app import create_app
+from axiom.config import Settings
 from axiom.report import bcf_import
 from axiom.report.bcf import AUTHOR
 from axiom.report.bcf_import import BcfError, parse_bcf
+from axiom.services import clash, issues
 from tests.test_api import V1, _model, _upload, client  # noqa: F401 - client is a fixture
+from tests.test_clash_depth import one_model_project  # noqa: F401 - fixture
 
 NEW_GUID = "11111111-2222-3333-4444-555555555555"
 
@@ -169,3 +174,16 @@ def test_rejects_oversized_xml(monkeypatch):
 
 def test_axiom_authored_comments_are_not_reimported():
     assert AUTHOR == "Axiom BIM"  # the echo filter in services.bcf_import keys on this name
+
+
+def test_clash_topic_round_trip_updates_the_clash_issue(one_model_project):  # noqa: F811
+    engine, files, project, model_id = one_model_project
+    run_id = clash.run(engine, project, files, model_pairs=[(model_id, model_id)])
+    (row,) = clash.results(engine, run_id, offset=0, limit=10)["items"]
+    changed = _edit(clash.bcf(engine, run_id), "Closed", "Duct rerouted")
+    settings = Settings(data_dir=files.parent, db_url=str(engine.url))
+    with TestClient(create_app(settings, run_jobs=False)) as c:
+        rep = _post(c, model_id, changed).json()
+    assert (rep["created"], rep["updated"], rep["comments_added"]) == (0, 1, 1)
+    (issue,) = issues.list_issues(engine, model_id)
+    assert issue["identity_key"] == clash.issue_key(row["clash_key"]) and issue["state"] == "closed"
