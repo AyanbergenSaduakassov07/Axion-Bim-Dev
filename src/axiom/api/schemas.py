@@ -500,6 +500,26 @@ class IdsEntry(BaseModel):
     created_at: datetime
 
 
+class PackOut(BaseModel):
+    id: str
+    version: str
+    jurisdiction: str
+    object_types: list[str]
+    stages: list[str]
+    status: Literal["draft", "verified"]
+    draft: bool  # True: not verified against the official text; the UI labels it as a draft
+    sha256: str  # over the pack's IDS files and sources.yaml
+
+
+class StandardsIn(BaseModel):
+    jurisdiction: str | None = Field(default=None, max_length=32)
+    object_type: str | None = Field(default=None, max_length=32)
+
+
+class StandardsOut(StandardsIn):
+    packs: list[PackOut]  # packs the selection resolves to, any stage
+
+
 class IdsSpecRef(BaseModel):
     key: str  # specification identifier, else its name
     name: str

@@ -68,3 +68,30 @@ def set_stage_policy(conn: Connection, project_id: int, stage: str, values: dict
 
 def set_revision_stage(conn: Connection, revision_id: int, stage: str | None) -> None:
     conn.execute(update(revisions).where(revisions.c.id == revision_id).values(stage=stage))
+
+
+def set_standards(
+    conn: Connection, project_id: int, jurisdiction: str | None, object_type: str | None
+) -> None:
+    conn.execute(
+        update(projects)
+        .where(projects.c.id == project_id)
+        .values(jurisdiction=jurisdiction, object_type=object_type)
+    )
+
+
+def standards_selection(conn: Connection, project_id: int) -> tuple[str | None, str | None]:
+    row = conn.execute(
+        select(projects.c.jurisdiction, projects.c.object_type).where(projects.c.id == project_id)
+    ).one()
+    return row.jurisdiction, row.object_type
+
+
+def project_and_stage_for_revision(conn: Connection, revision_id: int) -> tuple[int, str | None]:
+    q = (
+        select(models.c.project_id, revisions.c.stage)
+        .join(models, models.c.id == revisions.c.model_id)
+        .where(revisions.c.id == revision_id)
+    )
+    row = conn.execute(q).one()
+    return row.project_id, row.stage

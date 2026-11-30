@@ -44,6 +44,12 @@ def _ids_files(conn: Connection, audit) -> list[dict]:
     return [{"name": provenance.ids_name(conn, audit), "sha256": audit.ids_hash}]
 
 
+def certificate_packs(repro: dict) -> list[dict]:
+    """pack_id@version with status and hash of every pack the audit evaluated, sorted by id."""
+    rows = [{"pack": f"{p['id']}@{p['version']}", **p} for p in repro.get("packs") or []]
+    return sorted(rows, key=lambda r: r["pack"])
+
+
 def _payload(conn: Connection, audit, issued_by: str) -> dict:
     rev = repo.get_revision(conn, audit.revision_id)
     model = repo.get_model(conn, rev.model_id)
@@ -61,6 +67,7 @@ def _payload(conn: Connection, audit, issued_by: str) -> dict:
         "ids_hash": repro["ids_hash"],
         "ids_files": _ids_files(conn, audit),
         "sources": certificate_sources(summary),
+        "packs": certificate_packs(repro),
         "engine_version": repro["engine_version"],
         "scoring_config": repro["scoring_config"],
         "completeness": summary["completeness"],
