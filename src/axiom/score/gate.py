@@ -4,6 +4,11 @@ Pure: no DB, no IFC. Decision words are their own vocabulary, distinct from find
 revision events.
 A delivery is never `accepted` when the score or the client requirements (IDS) were not evaluated, or when
 too few checks reached a verdict to support one.
+
+Owner decision 2026-11-30: a fail from a `project_rule` or `heuristic` rule is Axiom guidance, not a
+standard. It stays visible and counts as a comment (`accepted_with_comments`), never `rejected`. Blocking
+sources are unchanged: ISO 16739 schema, `ifc_spec` rules, IDS, and the score floor (until the owner
+retires MHI from the gate).
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ VERDICTS = ("pass", "fail", "warning")
 # shortcut: one global floor, not per project; move into GatePolicy (migration) when a BEP needs another
 MIN_COVERAGE = 80.0  # % of checks that reached a verdict (MHI coverage)
 SCHEMA_RELAXED_STAGES = ("concept", "design")  # owner decision P20/C2 (L2); unset stage stays strict
+ADVISORY_KINDS = ("project_rule", "heuristic")  # RuleSource.kind values that never reject
 WHERE_RULE_LAYER = "express_rules"
 ALWAYS_BLOCKING_SCHEMA = ("schema:IfcRoot.UR1",)  # duplicate GlobalIds break identity at any stage
 
@@ -41,16 +47,21 @@ def decide(
     policy: GatePolicy,
     completeness: dict | None,
     report_only: set[str] = frozenset(),
+    advisory: set[str] = frozenset(),
 ) -> dict:
     """`findings` are (severity, status, identity_key); `waived` are keys the reviewer took as they are.
     `completeness` is the audit's frozen rule completeness (P15); None = legacy audit, rerun required.
     A waiver covers a raised finding only, never a check that did not reach a verdict.
-    `report_only` keys are reported and counted but never block (P20/C2)."""
+    `report_only` keys are reported and counted but never block (P20/C2); so are `advisory` keys (fails of
+    project_rule / heuristic rules, see `advisory_keys`)."""
     raised = [f for f in findings if f[1] in OPEN_STATUSES]
     open_ = [f for f in raised if f[2] not in waived]
     limit = _RANK[policy.block_severity]
+    non_blocking = report_only | advisory
     blocking = sum(
-        1 for sev, status, key in open_ if status == "fail" and _RANK[sev] <= limit and key not in report_only
+        1
+        for sev, status, key in open_
+        if status == "fail" and _RANK[sev] <= limit and key not in non_blocking
     )
     report_only_keys = sorted(key for _, status, key in open_ if status == "fail" and key in report_only)
     below = score is not None and score < policy.min_score
@@ -84,6 +95,14 @@ def decide(
     else:
         decision = "accepted_with_comments" if raised else "accepted"  # a waiver is still a comment
     return {"decision": decision, "reasons": reasons, "report_only_keys": report_only_keys}
+
+
+def advisory_keys(findings: Iterable, rule_kinds: dict[str, str]) -> set[str]:
+    """Identity keys of fails whose rule is Axiom guidance; `rule_kinds` maps rule id -> source kind.
+    A rule with no known kind stays blocking."""
+    return {
+        f.identity_key for f in findings if f.status == "fail" and rule_kinds.get(f.rule_id) in ADVISORY_KINDS
+    }
 
 
 def ids_evaluated(counts: dict[str, dict[str, int]]) -> bool:

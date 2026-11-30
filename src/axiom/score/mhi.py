@@ -1,8 +1,12 @@
 """Model Health Index v1 (PLAN §3, D-15). Pure: audit counts + findings + config -> MhiResult.
 
-s_i = passed / (passed + failed). warning / not_evaluated / error count toward coverage only;
-not_applicable is neither scored nor a coverage gap. Null dimensions give their weight to the rest.
-Any critical fail sets `blocked`, whatever the score.
+s_i = passed / (passed + failed + warnings) (config 2026.11-4: a warning is a miss, not a free pass).
+not_evaluated / error count toward coverage only; not_applicable is neither scored nor a coverage gap.
+Null dimensions give their weight to the rest. Any critical fail sets `blocked`, whatever the score.
+Each dimension reports the elements its rules applied to; `entity_coverage` is the share of model elements
+class-specific checks reached, and below 50 % the result is labelled `partial`.
+shortcut: lower bound from per-rule counts (widest class-scoped rule, capped at model size); a
+per-element applicability set needs engine.py.
 """
 
 from __future__ import annotations
@@ -20,6 +24,15 @@ from axiom.findings import Finding
 
 STATUSES = ("pass", "fail", "warning", "not_evaluated", "insufficient_data", "error")
 UNEVALUATED = ("not_evaluated", "insufficient_data", "error")  # coverage denominator only
+MODEL_LEVEL_RULES = ("IFC-SCHEMA",)  # counts are schema issues, not elements
+PARTIAL_BELOW = 50.0  # % entity coverage under which the MHI is labelled partial
+PARTIAL = "partial"
+CATCH_ALL_CLASS = "IfcElement"  # a rule on the root product class reaches nearly every element
+
+
+def class_scoped_rules(rules) -> frozenset[str]:  # noqa: ANN001 - RuleMeta-like: .id, .applies_to
+    """Ids of rules aimed at specific IFC classes (not IfcElement catch-alls, model-wide or schema rules)."""
+    return frozenset(r.id for r in rules if r.applies_to and CATCH_ALL_CLASS not in r.applies_to)
 
 
 class ScoringConfig(BaseModel):
@@ -58,6 +71,8 @@ class DimensionScore:
     effective_weight: float
     contribution: float
     insufficient_data: int = 0  # a prerequisite was absent; old summaries lack it
+    applicable_elements: int | None = None  # widest rule's elements in this dimension; None = unknown
+    model_elements: int | None = None
 
     @property
     def coverage(self) -> float | None:
@@ -75,13 +90,27 @@ class MhiResult:
     dimensions: dict[str, DimensionScore]
     notes: tuple[str, ...]
     config_version: str
+    entity_coverage: float | None = None  # share of model elements reached by class-specific checks
+    label: str | None = None  # "partial" when entity_coverage < PARTIAL_BELOW
+
+
+def _applied(c: dict[str, int], cap: int | None) -> int:
+    """Elements one rule reached: every verdict except not_applicable, capped at the model size."""
+    n = sum(v for s, v in c.items() if s != "not_applicable")
+    return n if cap is None else min(n, cap)
 
 
 def compute_mhi(
-    counts: dict[str, dict[str, int]], findings: tuple[Finding, ...], cfg: ScoringConfig
+    counts: dict[str, dict[str, int]],
+    findings: tuple[Finding, ...],
+    cfg: ScoringConfig,
+    model_elements: int | None = None,
+    class_scoped: frozenset[str] = frozenset(),
 ) -> MhiResult:
     tallies = {d: dict.fromkeys(STATUSES, 0) for d in cfg.weights}
+    reach = dict.fromkeys(cfg.weights, 0)
     notes = []
+    class_reach: int | None = None  # None = no class-scoped rule ran
     for rule_id, c in sorted(counts.items()):
         dim = cfg.dimension_of(rule_id)
         if dim is None:
@@ -89,12 +118,18 @@ def compute_mhi(
             continue
         for s in STATUSES:
             tallies[dim][s] += c.get(s, 0)
-    raw = {
-        d: (t["pass"] / (t["pass"] + t["fail"]) if t["pass"] + t["fail"] else None)
-        for d, t in tallies.items()
-    }
+        if rule_id not in MODEL_LEVEL_RULES:
+            n = _applied(c, model_elements)
+            reach[dim] = max(reach[dim], n)
+            if rule_id in class_scoped:
+                class_reach = max(class_reach or 0, n)
+    raw = {d: _s(t) for d, t in tallies.items()}
     live = sum(cfg.weights[d] for d, s in raw.items() if s is not None)
-    dims = {d: _dimension(tallies[d], raw[d], cfg.weights[d], live) for d in cfg.weights}
+    dims = {
+        d: _dimension(tallies[d], raw[d], cfg.weights[d], live, applicable=reach[d], model=model_elements)
+        for d in cfg.weights
+    }
+    cover = 100 * class_reach / model_elements if model_elements and class_reach is not None else None
     notes += [f"{d}: nothing evaluated, weight redistributed" for d, s in raw.items() if s is None]
     blocking = tuple(f.identity_key for f in findings if f.severity == "critical" and f.status == "fail")
     evaluated = sum(t["pass"] + t["fail"] + t["warning"] for t in tallies.values())
@@ -107,10 +142,19 @@ def compute_mhi(
         dimensions=dims,
         notes=tuple(notes),
         config_version=cfg.version,
+        entity_coverage=cover,
+        label=PARTIAL if cover is not None and cover < PARTIAL_BELOW else None,
     )
 
 
-def _dimension(t: dict[str, int], s: float | None, weight: float, live: float) -> DimensionScore:
+def _s(t: dict[str, int]) -> float | None:
+    scored = t["pass"] + t["fail"] + t["warning"]
+    return t["pass"] / scored if scored else None
+
+
+def _dimension(
+    t: dict[str, int], s: float | None, weight: float, live: float, *, applicable: int, model: int | None
+) -> DimensionScore:
     eff = weight / live if s is not None else 0.0
     return DimensionScore(
         score=None if s is None else 100 * s,
@@ -123,4 +167,6 @@ def _dimension(t: dict[str, int], s: float | None, weight: float, live: float) -
         effective_weight=eff,
         contribution=100 * s * eff if s is not None else 0.0,
         insufficient_data=t["insufficient_data"],
+        applicable_elements=None if model is None else applicable,
+        model_elements=model,
     )

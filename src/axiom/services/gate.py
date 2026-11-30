@@ -13,7 +13,14 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
-from axiom.score.gate import GatePolicy, decide, ids_evaluated, is_report_only_schema, schema_blocks
+from axiom.score.gate import (
+    GatePolicy,
+    advisory_keys,
+    decide,
+    ids_evaluated,
+    is_report_only_schema,
+    schema_blocks,
+)
 
 WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this finding as it is"
 
@@ -32,6 +39,11 @@ def _report_only(findings, stage: str | None) -> set[str]:
     if schema_blocks(stage):
         return set()
     return {f.identity_key for f in findings if is_report_only_schema(f.rule_id, f.issue_key, f.evidence)}
+
+
+def _rule_kinds(summary: dict) -> dict[str, str]:
+    """Rule id -> provenance kind, from the rules frozen in the audit summary."""
+    return {r["id"]: (r.get("source") or {}).get("kind") for r in summary.get("rules") or []}
 
 
 def for_audit(conn: Connection, audit) -> dict:
@@ -53,6 +65,7 @@ def for_audit(conn: Connection, audit) -> dict:
         policy=policy,
         completeness=summary["completeness"],
         report_only=_report_only(stored, rev.stage),
+        advisory=advisory_keys(stored, _rule_kinds(summary)),
     )
     return {
         **result,
