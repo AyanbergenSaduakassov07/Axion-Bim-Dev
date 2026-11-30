@@ -2227,6 +2227,8 @@ export interface components {
             base_global_id: string;
             /** Confidence */
             confidence: number;
+            /** Decided At */
+            decided_at: string | null;
             /** Head Global Id */
             head_global_id: string;
             /** Id */

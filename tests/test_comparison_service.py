@@ -112,7 +112,7 @@ def test_confirmed_identity_is_applied_only_to_the_same_revision_pair(audited, i
     assert [(change.path, change.global_id) for change in confirmed.diff.changes] == [("identity", new_guid)]
     assert first.events == confirmed.events
     (copy,) = comparisons.list_matches(engine, confirmed.comparison_id)
-    assert {**copy, "id": match["id"], "status": "suggested"} == match
+    assert {**copy, "id": match["id"], "status": "suggested", "decided_at": None} == match
     assert copy["status"] == "confirmed" and copy["id"] != match["id"]
 
     element.Description = "A separate delivery"

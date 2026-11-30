@@ -43,9 +43,9 @@ function Body({ c, matches, ambiguous, canWrite }: { c: Comparison; matches: Ide
   const decide = useDecideMatch(c.id);
   const recompare = useRequestComparison(c.base_revision_id, c.head_revision_id);
   const { t } = useT();
-  const confirmed = matches.filter((m) => m.status === "confirmed").length;
-  // this comparison already used the confirmed pairs it had; re-comparing only helps after a decision changed that set
-  const stale = confirmed !== (c.summary_json.identity?.confirmed ?? 0);
+  // this comparison already applied the confirmations made before it; only a later decision can change the result
+  const created = Date.parse(c.created_at);
+  const stale = matches.some((m) => m.decided_at != null && Date.parse(m.decided_at) > created);
   const act = (m: IdentityMatch, decision: "confirm" | "reject" | "clear", label: string) => (
     <button className={btn} disabled={decide.isPending} onClick={() => decide.mutate({ id: m.id, decision })} aria-label={`${label} ${m.base_global_id} → ${m.head_global_id}`}>
       {label}
@@ -55,7 +55,7 @@ function Body({ c, matches, ambiguous, canWrite }: { c: Comparison; matches: Ide
     <div className="space-y-3 text-sm">
       <p className="text-muted">
         {t("These elements were removed and added with new GlobalIds but look the same. Nothing is matched until someone confirms it.")}
-        {ambiguous > 0 && " " + t("{n} more had two equally likely partners and are not listed.", { n: ambiguous })}
+        {ambiguous > 0 && " " + t("{n} more elements had two equally likely partners and are not listed.", { n: ambiguous })}
       </p>
       {matches.length > 0 && (
         <div className="max-h-96 overflow-auto">

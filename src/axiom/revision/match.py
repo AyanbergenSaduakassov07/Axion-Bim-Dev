@@ -41,7 +41,7 @@ def suggest(old: Snapshot, new: Snapshot, d: DiffResult) -> tuple[Candidate, ...
 
 
 def suggest_with_ambiguity(old: Snapshot, new: Snapshot, d: DiffResult) -> tuple[tuple[Candidate, ...], int]:
-    """Return one-to-one suggestions and the number of distinct pairs discarded as ambiguous."""
+    """Return one-to-one suggestions and the number of elements left unmatched as ambiguous."""
     removed = {c.global_id for c in d.changes if c.kind == "removed"} - d.uncertain_global_ids
     added = {c.global_id for c in d.changes if c.kind == "added"} - d.uncertain_global_ids
     index: dict[tuple, list[Element]] = defaultdict(list)
@@ -63,16 +63,17 @@ def suggest_with_ambiguity(old: Snapshot, new: Snapshot, d: DiffResult) -> tuple
                 )
 
     candidates.sort(key=lambda c: (-c.confidence, c.base_global_id, c.head_global_id))
-    ambiguous = _ambiguous(candidates)
-    used_base, used_head = set(), set()
+    ambiguous_base, ambiguous_head = _ambiguous(candidates)
+    # an ambiguous element takes no partner at all, not even a weaker third one
+    used_base, used_head = set(ambiguous_base), set(ambiguous_head)
     selected = []
     for c in candidates:
-        if c in ambiguous or c.base_global_id in used_base or c.head_global_id in used_head:
+        if c.base_global_id in used_base or c.head_global_id in used_head:
             continue
         selected.append(c)
         used_base.add(c.base_global_id)
         used_head.add(c.head_global_id)
-    return tuple(selected), len(ambiguous)
+    return tuple(selected), len(ambiguous_base) + len(ambiguous_head)
 
 
 def _keys(e: Element, *, neighbours: bool) -> Iterator[tuple]:
@@ -112,19 +113,20 @@ def _score(a: Element, b: Element) -> tuple[float, tuple[str, ...]]:
     return min(1.0, math.fsum(weights.values())), tuple(weights)
 
 
-def _ambiguous(candidates: list[Candidate]) -> set[Candidate]:
-    ambiguous: set[Candidate] = set()
+def _ambiguous(candidates: list[Candidate]) -> tuple[set[str], set[str]]:
+    """Base and head ids whose best two candidates (sorted by confidence) are within the margin."""
+    sides: list[set[str]] = []
     for key in ("base_global_id", "head_global_id"):
-        best: dict[str, Candidate] = {}
-        compared: set[str] = set()
+        best: dict[str, float] = {}
+        seen_second: set[str] = set()
+        ambiguous: set[str] = set()
         for c in candidates:
             gid = getattr(c, key)
-            if gid in compared:
-                continue
-            first = best.setdefault(gid, c)
-            if first is c:
-                continue
-            compared.add(gid)
-            if round(first.confidence - c.confidence, 12) < AMBIGUITY_MARGIN:
-                ambiguous.update((first, c))
-    return ambiguous
+            if gid not in best:
+                best[gid] = c.confidence
+            elif gid not in seen_second:
+                seen_second.add(gid)
+                if round(best[gid] - c.confidence, 12) < AMBIGUITY_MARGIN:
+                    ambiguous.add(gid)
+        sides.append(ambiguous)
+    return sides[0], sides[1]

@@ -70,7 +70,20 @@ def test_ambiguous_top_two_are_dropped_on_either_side(pair):
     two = [element("x", tag="shared"), element("y", tag="shared")]
     for a, b in ((one, two), (two, one)):
         old, new = snapshots(a, b)
-        assert suggest_with_ambiguity(old, new, diff(old, new)) == ((), 2)
+        assert suggest_with_ambiguity(old, new, diff(old, new)) == ((), 1)
+
+
+def test_ambiguous_element_does_not_fall_back_to_a_weaker_partner(pair):
+    element, snapshots = pair
+    old, new = snapshots(
+        [element("a", tag="t", origin_m=(0.0, 0.0, 0.0))],
+        [
+            element("x", tag="t", origin_m=(0.0, 0.0, 0.0)),
+            element("y", tag="t", origin_m=(0.005, 0.0, 0.0)),
+            element("z", tag="t", origin_m=(0.03, 0.0, 0.0)),
+        ],
+    )
+    assert suggest_with_ambiguity(old, new, diff(old, new)) == ((), 1)
 
 
 def test_different_classes_and_uncertain_ids_are_excluded(pair):

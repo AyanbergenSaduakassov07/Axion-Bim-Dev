@@ -2938,6 +2938,18 @@
             "title": "Confidence",
             "type": "number"
           },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
           "head_global_id": {
             "title": "Head Global Id",
             "type": "string"
@@ -2974,7 +2986,8 @@
           "ifc_class",
           "confidence",
           "reasons",
-          "status"
+          "status",
+          "decided_at"
         ],
         "title": "IdentityMatchOut",
         "type": "object"
