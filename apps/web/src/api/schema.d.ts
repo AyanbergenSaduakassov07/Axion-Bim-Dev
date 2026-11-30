@@ -1423,6 +1423,8 @@ export interface components {
             } | null;
             /** Evidence Manifest Sha256 */
             evidence_manifest_sha256: string | null;
+            /** Ids Version Mismatch */
+            ids_version_mismatch?: string | null;
             /** Mhi */
             mhi: {
                 [key: string]: unknown;
@@ -2120,8 +2122,28 @@ export interface components {
             /** System */
             system?: string | null;
         };
-        /** Finding */
-        Finding: {
+        /** FindingEvent */
+        FindingEvent: {
+            /** Element Name */
+            element_name: string | null;
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "new" | "resolved" | "withdrawn" | "persistent" | "recurring" | "changed" | "uncertain";
+            /** Global Id */
+            global_id: string | null;
+            /** Identity Key */
+            identity_key: string;
+            /** Note */
+            note?: string | null;
+            /** Rule Id */
+            rule_id: string;
+            /** Severity */
+            severity: string;
+        };
+        /** FindingOut */
+        FindingOut: {
             /** Actual */
             actual: string | null;
             category: components["schemas"]["Category"];
@@ -2150,29 +2172,23 @@ export interface components {
             /** Rule Version */
             rule_version: string;
             severity: components["schemas"]["Severity"];
+            source?: components["schemas"]["FindingSource"] | null;
             status: components["schemas"]["CheckStatus"];
             /** Step Id */
             step_id: number | null;
         };
-        /** FindingEvent */
-        FindingEvent: {
-            /** Element Name */
-            element_name: string | null;
-            /**
-             * Event
-             * @enum {string}
-             */
-            event: "new" | "resolved" | "withdrawn" | "persistent" | "recurring" | "changed" | "uncertain";
-            /** Global Id */
-            global_id: string | null;
-            /** Identity Key */
-            identity_key: string;
-            /** Note */
-            note?: string | null;
-            /** Rule Id */
-            rule_id: string;
-            /** Severity */
-            severity: string;
+        /** FindingSource */
+        FindingSource: {
+            /** Clause */
+            clause: string | null;
+            /** Edition */
+            edition: string | null;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Reference */
+            reference: string | null;
         };
         /**
          * GateOut
@@ -3295,7 +3311,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Finding"][];
+                    "application/json": components["schemas"]["FindingOut"][];
                 };
             };
             /** @description A valid bearer token is required. */

@@ -13,7 +13,7 @@ from axiom import __version__
 from axiom.audit_evidence import build_manifest, runtime_identity
 from axiom.extract import file_sha256
 from axiom.findings import Finding
-from axiom.ids import run_ids
+from axiom.ids import ids_version_mismatch, run_ids
 from axiom.quantities import run_qto_002
 from axiom.repo import audits as repo
 from axiom.rules import run_rules
@@ -61,7 +61,14 @@ def run_audit(
     if geometry:
         out = _merge(out, run_qto_002(snap, volumes_for(snap.meta.file_sha256, files_dir), model_id))
     cfg = scoring_config or load_config()
-    mhi = compute_mhi(out.counts, out.findings, cfg, len(snap.elements), class_scoped_rules(out.rules))
+    mhi = compute_mhi(
+        out.counts,
+        out.findings,
+        cfg,
+        len(snap.elements),
+        class_scoped_rules(out.rules),
+        rule_kinds={m.id: m.source.kind for m in out.rules},
+    )
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
     repro = {
         "file_sha256": snap.meta.file_sha256,
@@ -82,6 +89,7 @@ def run_audit(
         "mhi": asdict(mhi),
         "completeness": completeness,
         "conformance": conformance,
+        "ids_version_mismatch": ids_version_mismatch(ifc, ids_path) if ifc and ids_path else None,
     }
     row = {
         "ruleset_version": out.ruleset_version,

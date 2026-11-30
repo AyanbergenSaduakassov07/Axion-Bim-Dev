@@ -14,7 +14,7 @@ from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import revisions as rev_repo
 from axiom.revision import FindingEvent
-from axiom.services import gate
+from axiom.services import gate, provenance
 
 FINDING_FILTERS = {"status": "status", "severity": "severity", "category": "category", "rule": "rule_id"}
 
@@ -142,6 +142,13 @@ def audit_summary(engine: Engine, audit_run_id: int) -> dict:
             **summary,
             "evidence_manifest_sha256": (summary["evidence_manifest"] or {}).get("sha256"),
         }
+
+
+def finding_sources(engine: Engine, audit_run_id: int) -> dict[str, dict]:
+    """Rule id -> provenance view for the findings of one audit."""
+    with engine.connect() as conn:
+        audit = _found(repo.get_audit(conn, audit_run_id), "audit", audit_run_id)
+        return provenance.finding_sources(conn, audit, audit_repo.load_audit_summary(conn, audit_run_id))
 
 
 TEXTS = {"message", "expected", "actual"}

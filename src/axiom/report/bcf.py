@@ -182,8 +182,9 @@ def _camera(api: _Api, origin: list[float] | None):
 
 
 def _description(f: dict, audit_id: int) -> str:
+    source = (f.get("source") or {}).get("label", "source not recorded")
     return (
-        f"{f['message']}\nExpected: {f['expected'] or '-'}\nActual: {f['actual'] or '-'}\n"
+        f"{f['message']}\nSource: {source}\nExpected: {f['expected'] or '-'}\nActual: {f['actual'] or '-'}\n"
         f"Element: {f['ifc_class'] or '-'} {f['global_id'] or '(project level)'}\n"
         f"Rule {f['rule_id']} v{f['rule_version']} · severity {f['severity']} · Axiom audit {audit_id} · "
         f"finding {f['identity_key']}"

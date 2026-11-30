@@ -17,6 +17,7 @@ from pydantic import (
 
 from axiom.auth import Role
 from axiom.concept import ConceptBriefV1
+from axiom.findings import Finding
 from axiom.quantities import QuantityDelta, QuantityRow
 from axiom.vocab import FieldPath
 
@@ -215,6 +216,18 @@ class CompletenessOut(BaseModel):
     counts: dict[str, dict[str, int]]
 
 
+class FindingSource(BaseModel):
+    kind: str
+    reference: str | None
+    edition: str | None
+    clause: str | None
+    label: str  # "Axiom guidance · <reference>", "IDS <file> · specification <id>", ...
+
+
+class FindingOut(Finding):
+    source: FindingSource | None = None  # None: the audit did not record where the rule comes from
+
+
 class AuditSummaryOut(BaseModel):
     counts: dict[str, dict[str, int]]
     rules: list[dict[str, Any]]
@@ -225,6 +238,7 @@ class AuditSummaryOut(BaseModel):
     evidence_manifest: dict[str, Any] | None
     evidence_manifest_sha256: str | None
     conformance: dict[str, Any] | None  # IFC-SCHEMA validator record; None for legacy or no file
+    ids_version_mismatch: str | None = None  # why no IDS requirement ran
 
 
 class AuditOut(BaseModel):

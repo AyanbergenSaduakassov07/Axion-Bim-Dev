@@ -56,6 +56,7 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 
 RU: dict[str, str] = {
     "Rule provenance": "Происхождение правил",
+    "IDS: {reason}": "IDS: {reason}",
     "Rule source": "Источник правила",
     "Required inputs": "Необходимые входные данные",
     "IFC specification": "Спецификация IFC",
@@ -192,6 +193,7 @@ RU: dict[str, str] = {
 KK: dict[str, str] = {
     "Concept only — not for construction.": "Тек тұжырымдама — құрылысқа арналмаған.",
     "Rule provenance": "Ережелердің шығу тегі",
+    "IDS: {reason}": "IDS: {reason}",
     "Rule source": "Ереже көзі",
     "Required inputs": "Қажетті бастапқы деректер",
     "IFC specification": "IFC спецификациясы",

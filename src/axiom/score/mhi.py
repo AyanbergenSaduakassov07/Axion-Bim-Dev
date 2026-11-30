@@ -2,7 +2,7 @@
 
 s_i = passed / (passed + failed + warnings) (config 2026.11-4: a warning is a miss, not a free pass).
 not_evaluated / error count toward coverage only; not_applicable is neither scored nor a coverage gap.
-Null dimensions give their weight to the rest. Any critical fail sets `blocked`, whatever the score.
+Null dimensions give their weight to the rest. Any critical fail of a non-advisory rule sets `blocked`.
 Each dimension reports the elements its rules applied to; `entity_coverage` is the share of model elements
 class-specific checks reached, and below 50 % the result is labelled `partial`.
 shortcut: lower bound from per-rule counts (widest class-scoped rule, capped at model size); a
@@ -21,6 +21,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from axiom.findings import Finding
+from axiom.score.gate import ADVISORY_KINDS
 
 STATUSES = ("pass", "fail", "warning", "not_evaluated", "insufficient_data", "error")
 UNEVALUATED = ("not_evaluated", "insufficient_data", "error")  # coverage denominator only
@@ -106,6 +107,8 @@ def compute_mhi(
     cfg: ScoringConfig,
     model_elements: int | None = None,
     class_scoped: frozenset[str] = frozenset(),
+    *,
+    rule_kinds: dict[str, str] | None = None,
 ) -> MhiResult:
     tallies = {d: dict.fromkeys(STATUSES, 0) for d in cfg.weights}
     reach = dict.fromkeys(cfg.weights, 0)
@@ -131,7 +134,12 @@ def compute_mhi(
     }
     cover = 100 * class_reach / model_elements if model_elements and class_reach is not None else None
     notes += [f"{d}: nothing evaluated, weight redistributed" for d, s in raw.items() if s is None]
-    blocking = tuple(f.identity_key for f in findings if f.severity == "critical" and f.status == "fail")
+    kinds = rule_kinds or {}  # advisory rules (Axiom guidance) never block; an unknown kind still does
+    blocking = tuple(
+        f.identity_key
+        for f in findings
+        if f.severity == "critical" and f.status == "fail" and kinds.get(f.rule_id) not in ADVISORY_KINDS
+    )
     evaluated = sum(t["pass"] + t["fail"] + t["warning"] for t in tallies.values())
     total = evaluated + sum(t[s] for t in tallies.values() for s in UNEVALUATED)
     return MhiResult(

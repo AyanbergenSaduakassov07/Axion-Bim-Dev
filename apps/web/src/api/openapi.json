@@ -486,6 +486,17 @@
             ],
             "title": "Evidence Manifest Sha256"
           },
+          "ids_version_mismatch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids Version Mismatch"
+          },
           "mhi": {
             "additionalProperties": true,
             "title": "Mhi",
@@ -2611,7 +2622,79 @@
         "title": "FieldPath",
         "type": "object"
       },
-      "Finding": {
+      "FindingEvent": {
+        "properties": {
+          "element_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Element Name"
+          },
+          "event": {
+            "enum": [
+              "new",
+              "resolved",
+              "withdrawn",
+              "persistent",
+              "recurring",
+              "changed",
+              "uncertain"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "global_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Id"
+          },
+          "identity_key": {
+            "title": "Identity Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "identity_key",
+          "rule_id",
+          "global_id",
+          "element_name",
+          "severity"
+        ],
+        "title": "FindingEvent",
+        "type": "object"
+      },
+      "FindingOut": {
         "additionalProperties": false,
         "properties": {
           "actual": {
@@ -2704,6 +2787,16 @@
           "severity": {
             "$ref": "#/components/schemas/Severity"
           },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/CheckStatus"
           },
@@ -2737,12 +2830,12 @@
           "message",
           "evidence"
         ],
-        "title": "Finding",
+        "title": "FindingOut",
         "type": "object"
       },
-      "FindingEvent": {
+      "FindingSource": {
         "properties": {
-          "element_name": {
+          "clause": {
             "anyOf": [
               {
                 "type": "string"
@@ -2751,22 +2844,9 @@
                 "type": "null"
               }
             ],
-            "title": "Element Name"
+            "title": "Clause"
           },
-          "event": {
-            "enum": [
-              "new",
-              "resolved",
-              "withdrawn",
-              "persistent",
-              "recurring",
-              "changed",
-              "uncertain"
-            ],
-            "title": "Event",
-            "type": "string"
-          },
-          "global_id": {
+          "edition": {
             "anyOf": [
               {
                 "type": "string"
@@ -2775,13 +2855,17 @@
                 "type": "null"
               }
             ],
-            "title": "Global Id"
+            "title": "Edition"
           },
-          "identity_key": {
-            "title": "Identity Key",
+          "kind": {
+            "title": "Kind",
             "type": "string"
           },
-          "note": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reference": {
             "anyOf": [
               {
                 "type": "string"
@@ -2790,26 +2874,17 @@
                 "type": "null"
               }
             ],
-            "title": "Note"
-          },
-          "rule_id": {
-            "title": "Rule Id",
-            "type": "string"
-          },
-          "severity": {
-            "title": "Severity",
-            "type": "string"
+            "title": "Reference"
           }
         },
         "required": [
-          "event",
-          "identity_key",
-          "rule_id",
-          "global_id",
-          "element_name",
-          "severity"
+          "kind",
+          "reference",
+          "edition",
+          "clause",
+          "label"
         ],
-        "title": "FindingEvent",
+        "title": "FindingSource",
         "type": "object"
       },
       "GateOut": {
@@ -5917,7 +5992,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Finding"
+                    "$ref": "#/components/schemas/FindingOut"
                   },
                   "title": "Response List Findings Api V1 Audits  Audit Id  Findings Get",
                   "type": "array"

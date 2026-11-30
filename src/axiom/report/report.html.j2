@@ -30,6 +30,7 @@
 <section>
   <h2>{{ _("Delivery decision") }}</h2>
   <div class="banner"><b>{{ tok(gate.decision) | capitalize }}</b></div>
+  {% if r.ids_version_mismatch %}<div class="banner">{{ _("IDS: {reason}", reason=r.ids_version_mismatch) }}</div>{% endif %}
   <ul>
   {% for x in gate.reasons %}
     <li>{% if x.code == "blocking_findings" %}{{ _("{n} open findings at severity {severity} or above block acceptance.", n=x.n, severity=tok(gate.policy.block_severity)) }}
@@ -105,7 +106,8 @@
     <thead><tr><th>{{ _("Severity") }}</th><th>{{ _("Status") }}</th><th>{{ _("Rule") }}</th><th>{{ _("Element") }}</th><th>{{ _("Expected") }}</th><th>{{ _("Actual") }}</th></tr></thead>
     <tbody>
     {% for f in r.findings %}
-      <tr><td class="sev-{{ f.severity }}">{{ tok(f.severity) }}</td><td>{{ tok(f.status) }}</td><td>{{ f.rule_id }} <span class="muted">v{{ f.rule_version }}</span></td>
+      <tr><td class="sev-{{ f.severity }}">{{ tok(f.severity) }}</td><td>{{ tok(f.status) }}</td><td>{{ f.rule_id }} <span class="muted">v{{ f.rule_version }}</span>
+            <div class="muted">{{ f.source.label if f.source else _("Source not recorded for this audit") }}</div></td>
           <td>{{ f.element_name or "—" }} <span class="muted">{{ f.ifc_class or _("model") }}</span><br><span class="mono">{{ f.global_id or "" }}</span></td>
           <td>{{ f.expected or "—" }}</td><td>{{ f.actual or "—" }}
           {% if f.status == "insufficient_data" %}<div>{{ _("Missing inputs") }}: {{ f.evidence.get("missing_inputs", []) | join(", ") }}</div>{% endif %}</td></tr>
