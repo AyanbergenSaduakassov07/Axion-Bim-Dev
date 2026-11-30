@@ -9,7 +9,7 @@
 ![Python 3.12](https://img.shields.io/badge/python-3.12-FF5B1F?labelColor=0F1110&logo=python&logoColor=white)
 ![React + TypeScript](https://img.shields.io/badge/react-typescript-ECEAE4?labelColor=0F1110&logo=react&logoColor=white)
 ![IFC4](https://img.shields.io/badge/IFC-2X3%20%C2%B7%204%20%C2%B7%204X3-FF5B1F?labelColor=0F1110)
-![Tests](https://img.shields.io/badge/tests-957%20%2B%2036%20e2e-9BD15A?labelColor=0F1110)
+![Tests](https://img.shields.io/badge/tests-1126%20%2B%2036%20e2e-9BD15A?labelColor=0F1110)
 
 **[Website](https://axiomlabs.pages.dev)** &nbsp;·&nbsp;
 **[How it works](#how-an-audit-works)** &nbsp;·&nbsp;
@@ -24,7 +24,7 @@
 
 <br>
 
-<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 957 backend tests" width="100%">
+<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 1,126 backend tests" width="100%">
 
 <br>
 
@@ -200,18 +200,20 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 |:-:|---|---|
 | 🧾 | **Extraction** | Elements, property sets, materials, classifications, quantities, units and spatial structure into versioned snapshots |
 | ✅ | **Validation** | IFC schema and EXPRESS rules, IDS 1.0 via IfcTester, and 11 deterministic rules (naming, materials, classification, containment, storeys, 3D body, placement outliers, quantities, declared vs geometric volume) |
+| 📚 | **Source on every finding** | Each finding names its source kind, reference, edition and clause; Axiom's own rules are labelled *Axiom guidance*. Certificates list every source and IDS hash. Standards packs resolve per project and jurisdiction (a draft Kazakh ИТЗ template today) |
 | 🔬 | **Evidence-grade audits** | A missing input is `insufficient_data` with the exact missing item, never a pass. Every audit freezes a hashed evidence manifest |
 | 📈 | **Model Health Index** | Seven weighted dimensions, versioned config, separate coverage |
-| 🛂 | **Delivery gate** | Per-project, per-stage policy from concept to as-built, hash-frozen certificate, CI exit code |
+| 🛂 | **Delivery gate** | Per-project, per-stage policy from concept to as-built, hash-frozen certificate, CI exit code. Axiom guidance rules add comments but never reject a delivery |
 | 🔁 | **Revisions** | Diff, finding history, MHI waterfall, recurring-issue detection, re-export matching |
-| 💥 | **Clash detection** | Hard clashes and clearance checks between discipline models, BVH tree in world metres, BCF export |
+| 💥 | **Clash detection** | Hard clashes and clearance up to 2 m, between discipline models or inside one (ducts against beams). Insulation thickness is added when the model states it. Clash groups become tracked issues. BVH tree in world metres, BCF export |
 | 🧭 | **3D viewer** | ThatOpen / web-ifc in the browser: click a finding to focus the element, colour by finding, point-to-point measure, Mac trackpad walk-through |
 | 🗂️ | **Issues** | State, assignee, due date, waivers, full history, Markdown digest per assignee |
-| 🔄 | **BCF 3.0 / 2.1** | Stable topic GUIDs; every viewpoint carries the GlobalId *and* the Revit ElementId, so issues open on the element in Revit, ACC, BIMcollab and Solibri ([Revit workflow](docs/revit.md)) |
+| 🔄 | **BCF 3.0 / 2.1** | Stable topic GUIDs; every viewpoint carries the GlobalId *and* the Revit ElementId, so issues open on the element in Revit, ACC, BIMcollab and Solibri ([Revit workflow](docs/revit.md)). Import works too: a returning topic updates its issue, comments join the history, unknown GUIDs are reported, never dropped |
+| 📋 | **COBie 2.4** | Contact, Facility, Floor, Space, Zone, Type, Component and System sheets as a CSV zip or xlsx; missing required cells and empty required sheets are counted per sheet |
 | ✏️ | **Controlled edits** | Typed property edits: preview, approval, new revision with the original hash kept, undo |
-| 📐 | **Beam check** | One simply supported beam under UDL from the IFC axis, always labelled *Not for design* |
+| 📐 | **Beam check** | One simply supported beam under UDL from the IFC axis: bending and shear stress, deflection against an assumed L/250. Rectangular, I and arbitrary polygon sections, rolled to any angle. Always labelled *engineering aid, not a code check* |
 | 🏗️ | **Concept authoring** | A structured brief becomes a one-storey IFC4 concept model that enters the audit loop |
-| 🌐 | **Coordination** | Every discipline side by side: units, georeferencing, storey levels |
+| 🌐 | **Coordination** | Every discipline side by side: units, georeferencing (IFC4 and IFC2x3), storey levels |
 | 👥 | **Team access** | Viewer, editor and owner roles; non-members get 404; backups and quotas |
 | 🗣️ | **Three languages** | App, reports and finding messages in English, Russian and Kazakh |
 | 🤖 | **Copilot** *(optional)* | Read-only assistant that answers through tools over stored results; a post-check strips any element id it didn't see |
@@ -255,7 +257,7 @@ one. Axiom is built to be the trust layer:
 
 - **Build.** Axiom as an MCP server, with generate, check, fix and sign tools any coding agent can call.
 - **Prove.** What runs today: audit, compare, clash, gate, certify. A customer's information requirements
-  (ИТЗ / EIR) are checked when written as IDS; ready-made packs for Kazakhstan's СП РК are next.
+  (ИТЗ / EIR) are checked when written as IDS; a draft Kazakh ИТЗ template pack ships today; СП РК packs follow once the official texts are in hand.
 - **Convert.** Old DWG and PDF plans back as clean, checked IFC4.
 - **Operate.** Element ids that never drift between revisions, so sensors and work orders stay on the right
   wall of the digital twin.
@@ -316,6 +318,7 @@ uv run axiom compare rev1.ifc rev2.ifc rev3.ifc --ids requirements.ids
 uv run axiom report <audit-id> --format bcf21 --out issues.bcf  # BCF 2.1 for Revit; bcf = 3.0, or html
 uv run axiom quantities model.ifc --by storey --against previous.ifc
 uv run axiom digest --project "Tower A" --out digest.md         # open issues per assignee, overdue first
+uv run axiom cobie model.ifc --format xlsx -o cobie.xlsx        # COBie 2.4 handover sheets; csv = zip of CSVs
 ```
 
 </details>
@@ -334,7 +337,7 @@ Without a key the panel is hidden and everything else works. Keys stay on the se
 
 | | |
 |---|---|
-| **Tests** | 957 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/p15/fixture-matrix.md)), 45 web unit tests and 36 Playwright end-to-end tests. CI runs them on every push |
+| **Tests** | 1,126 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/p15/fixture-matrix.md)), 46 web unit tests and 36 Playwright end-to-end tests. CI runs them on every push |
 | **Copilot safety** | Live evaluation suite, prompt-injection fixtures, citation post-check. Model output never reaches the database |
 | **Security** | Host allowlist against DNS rebinding, Origin check on writes, XML entity expansion blocked in IDS, strict CSP, non-root containers, rate limits ([release check](docs/release-check.md)) |
 | **Tooling** | uv, ruff, Alembic migrations, typed OpenAPI client generated for the frontend |
@@ -367,8 +370,8 @@ docs/           roadmap, architecture, decision log, limitations (index: docs/RE
 
 Axiom is local-first: by default it runs single-user without authentication, so keep it on a trusted network or
 start it with `AXIOM_AUTH=on` and bearer tokens for a team. Re-export matching suggests pairs; it never merges
-elements on its own. Clash detection covers hard clashes and clearance checks up to 500 mm between models.
-**No structural capacity checks, no code-compliance calculations.** Read the [limitations](docs/limitations.md)
+elements on its own. Clash detection covers hard clashes and clearance checks up to 2 m, between models or inside one.
+**No code-compliance calculations.** The beam check is an engineering aid for one simply supported beam, not structural design. Read the [limitations](docs/limitations.md)
 before using results on a project.
 
 ## Built with
