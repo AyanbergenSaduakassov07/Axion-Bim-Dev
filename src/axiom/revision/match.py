@@ -40,7 +40,9 @@ def suggest(old: Snapshot, new: Snapshot, d: DiffResult) -> tuple[Candidate, ...
     return suggest_with_ambiguity(old, new, d)[0]
 
 
-def suggest_with_ambiguity(old: Snapshot, new: Snapshot, d: DiffResult) -> tuple[tuple[Candidate, ...], int]:
+def suggest_with_ambiguity(
+    old: Snapshot, new: Snapshot, d: DiffResult, exclude: frozenset[tuple[str, str]] = frozenset()
+) -> tuple[tuple[Candidate, ...], int]:
     """Return one-to-one suggestions and the number of elements left unmatched as ambiguous."""
     removed = {c.global_id for c in d.changes if c.kind == "removed"} - d.uncertain_global_ids
     added = {c.global_id for c in d.changes if c.kind == "added"} - d.uncertain_global_ids
@@ -56,6 +58,8 @@ def suggest_with_ambiguity(old: Snapshot, new: Snapshot, d: DiffResult) -> tuple
             continue
         heads = {head.global_id: head for key in _keys(base, neighbours=True) for head in index.get(key, ())}
         for head in heads.values():
+            if (base.global_id, head.global_id) in exclude:
+                continue
             confidence, reasons = _score(base, head)
             if confidence >= MIN_CONFIDENCE:
                 candidates.append(
