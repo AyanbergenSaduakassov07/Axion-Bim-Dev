@@ -1,0 +1,35 @@
+# Provenance for standards/kz/itz-template-buildings.ids. Every specification needs an entry.
+# definition: where the IFC class/property is defined (must be a published standard).
+# requirement: who makes the requirement binding. status: verified | customer_choice | pending_source.
+pack: kz-itz-template-buildings
+version: "0.1"
+status: draft
+sources:
+  iso16739:
+    title: ISO 16739-1 (IFC 4.0.2.1) and IFC2X3 TC1 property set templates, as shipped in ifcopenshell 0.9.0
+    url: https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/
+  ids10:
+    title: buildingSMART Information Delivery Specification 1.0
+    url: https://github.com/buildingSMART/IDS
+  rds-rk-1.02-04-2018:
+    title: РДС РК 1.02-04-2018, IFC 2x3 or newer as the exchange format
+    url: https://adilet.zan.kz/rus/docs/V1800017950
+  gosexpertiza-2026-08-20:
+    title: Госэкспертиза, «Обязательный BIM» — ЭМ СО в IFC + ИТЗ; модель проверяется на соответствие ИТЗ
+    url: https://www.gosexpertiza.kz/node/316190
+  gosexpertiza-qa-lod:
+    title: Госэкспертиза Q&A — LOD 200 достаточен для коллизий; детализацию и наполнение задаёт заказчик
+    url: http://www.gosexpertiza.kz/qa?page=22
+  sp-rk-1.02-114-2018:
+    title: СП РК 1.02-114-2018, Прил. Д (LOD) и Е (LOI) по стадиям П, РП, РД — full text paywalled (prg.kz 36100670)
+    url: https://prg.kz/Document/?doc_id=36100670
+ifc_versions: {status: verified, source: rds-rk-1.02-04-2018, note: "IFC2X3, IFC4, IFC4X3_ADD2 all satisfy 'IFC 2x3 or newer'"}
+requirement_basis: {status: verified, source: [gosexpertiza-2026-08-20, gosexpertiza-qa-lod], note: "ИТЗ is set by the customer; this file is a template the customer adopts or edits"}
+specifications:
+  KZ-WALL:  {definition: iso16739, terms: [IfcWall, IfcWallStandardCase, Pset_WallCommon.FireRating, Pset_WallCommon.IsExternal, Pset_WallCommon.LoadBearing, IfcRelContainedInSpatialStructure, IfcBuildingStorey], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
+  KZ-SLAB:  {definition: iso16739, terms: [IfcSlab, Pset_SlabCommon.FireRating, Pset_SlabCommon.LoadBearing], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
+  KZ-COL:   {definition: iso16739, terms: [IfcColumn, Pset_ColumnCommon.LoadBearing], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
+  KZ-BEAM:  {definition: iso16739, terms: [IfcBeam, Pset_BeamCommon.LoadBearing], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
+  KZ-DOOR:  {definition: iso16739, terms: [IfcDoor, Pset_DoorCommon.IsExternal], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
+  KZ-WIN:   {definition: iso16739, terms: [IfcWindow, Pset_WindowCommon.IsExternal], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
+  KZ-SPACE: {definition: iso16739, terms: [IfcSpace.Name, IfcSpace.LongName], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}

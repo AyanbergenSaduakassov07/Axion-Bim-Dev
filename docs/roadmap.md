@@ -1,6 +1,24 @@
-# Axiom BIM roadmap — updated 2026-11-21
+# Axiom BIM roadmap — updated 2026-11-30
 
 This roadmap applies to Axiom BIM only. Structra and the Axion shell are outside this delivery sequence. Axiom is currently a local IFC quality and revision tool. The target is a private, evidence-based BIM engineering workbench with controlled edits, bounded analyses, and an optional agent interface. See [target architecture](architecture.md).
+
+## 🚨 URGENT — standards-first engine (P23, owner decision 2026-11-30)
+
+Axiom checks only against published, validated standards (ISO 16739, IDS, ISO 19650, bSDD, national norms such as
+СП РК 1.02-114/117) and the customer's own ИТЗ/EIR. Axiom's own rules and MHI become advisory and stop blocking by
+default. This work runs **before** further R6–R8 work and before any landing vision pillar ships. Critique,
+architecture, standards inventory and phases S0–S5: [docs/standards/plan.md](standards/plan.md). Expert-panel review:
+[docs/assessment/2026-11-30-expert-panel.md](assessment/2026-11-30-expert-panel.md). Prompt:
+[P23](../prompts/P23-standards-engine.md).
+
+| Phase | Outcome | Status |
+|---|---|---|
+| S0 truth | No claim beyond code; gate blocks only on validated sources; source + clause on every finding | started: landing/README ITZ claims fixed, `standards/` packs with provenance test |
+| S1 Kazakhstan | Gosexpertiza-ready pre-check for wave-1 objects (СП РК 1.02-114 Д/Е by stage, Gosexpertiza profile, ИТЗ builder) | blocked on official СП РК texts (owner) |
+| S2 validated core | buildingSMART validation rules, MVD profiles, certification | planned |
+| S3 dictionaries + process | bSDD, ISO 19650 naming/status, COBie, BCF import/API | planned |
+| S4 international packs | SG, UK, NL, NO, DE, US | planned |
+| S5 government deployment | on-prem, PostgreSQL, SSO, KZ hosting | with S1 pilot |
 
 ## Product rule
 
