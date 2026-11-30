@@ -51,4 +51,4 @@ Playwright step in the comparison spec.
 ## Status
 
 - 2026-11-30: frozen; T1 → Codex, T2 → Claude.
-- 2026-11-30: T2 done on `agent/p22-claude-measure` (web unit 47, smoke spec green).
+- 2026-11-30: T2 done on `agent/p22-claude-measure` (web unit 45, smoke spec green).
