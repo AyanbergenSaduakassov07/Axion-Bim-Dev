@@ -219,6 +219,23 @@ comparisons = Table(
     _created(),
 )
 
+identity_matches = Table(
+    "identity_matches",
+    metadata,
+    _id(),
+    _fk("comparison_id", "comparisons"),
+    Column("base_global_id", String(22), nullable=False),
+    Column("head_global_id", String(22), nullable=False),
+    Column("ifc_class", String, nullable=False),
+    Column("confidence", Float, nullable=False),
+    Column("reasons_json", JSON, nullable=False),
+    Column("status", Text, nullable=False, server_default="suggested"),
+    Column("decided_by", Integer, ForeignKey("users.id")),
+    Column("decided_at", DateTime(timezone=True)),
+    CheckConstraint("status IN ('suggested', 'confirmed', 'rejected')", name="ck_identity_matches_status"),
+    UniqueConstraint("comparison_id", "base_global_id"),
+)
+
 revision_changes = Table(
     "revision_changes",
     metadata,

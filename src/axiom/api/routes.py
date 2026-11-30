@@ -44,6 +44,8 @@ from axiom.api.schemas import (
     GateOut,
     GatePolicyIO,
     IdentityKey,
+    IdentityMatchDecision,
+    IdentityMatchOut,
     IdsDiff,
     IdsEntry,
     IdsOut,
@@ -76,6 +78,7 @@ from axiom.score.gate import GatePolicy
 from axiom.services import (
     browse,
     certificates,
+    comparisons,
     concepts,
     coordination,
     copilot,
@@ -603,6 +606,26 @@ def list_changes(db: Db, comparison_id: int) -> list[dict]:
 )
 def list_events(db: Db, comparison_id: int) -> tuple[FindingEvent, ...]:
     return browse.events(db, comparison_id)
+
+
+@router.get(
+    "/comparisons/{comparison_id}/matches",
+    response_model=list[IdentityMatchOut],
+    dependencies=[require("read", ("comparison", "comparison_id"))],
+)
+def list_identity_matches(db: Db, comparison_id: int) -> list[dict]:
+    return comparisons.list_matches(db, comparison_id)
+
+
+@router.post(
+    "/comparisons/{comparison_id}/matches/{match_id}",
+    response_model=IdentityMatchOut,
+    dependencies=[require("write", ("comparison", "comparison_id"))],
+)
+def decide_identity_match(
+    db: Db, comparison_id: int, match_id: int, body: IdentityMatchDecision, user: CurrentUser
+) -> dict:
+    return comparisons.decide_match(db, comparison_id, match_id, body.decision, user.id if user else None)
 
 
 @router.get("/copilot", response_model=CopilotStatus, dependencies=[require("authenticated")])

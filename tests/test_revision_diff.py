@@ -55,3 +55,35 @@ def test_duplicate_guids_are_uncertain_and_not_diffed(ifc_path):
     w1 = next(e.global_id for e in old.elements if e.name == "W1")
     assert result.uncertain_global_ids == frozenset({w1})
     assert all(c.global_id != w1 for c in result.changes)
+
+
+def test_alias_marks_identity_and_changes_under_head_global_id(ifc_path):
+    old = extract(ifc_path("clean"))
+    base = old.elements[0]
+    head = base.model_copy(update={"global_id": "reexported", "name": "Renamed"})
+    new = old.model_copy(update={"elements": (head, *old.elements[1:])})
+
+    assert diff(old, new, aliases=None) == diff(old, new)
+    result = diff(old, new, {base.global_id: head.global_id})
+    assert [(c.kind, c.global_id, c.path, c.old, c.new) for c in result.changes] == [
+        ("modified", head.global_id, "identity", base.global_id, head.global_id),
+        ("modified", head.global_id, "attr:Name", base.name, "Renamed"),
+    ]
+
+
+@pytest.mark.parametrize("invalid", ["missing_base", "missing_head", "different_class", "duplicate"])
+def test_invalid_alias_is_ignored(ifc_path, invalid):
+    old = extract(ifc_path("clean"))
+    base = old.elements[0]
+    head = base.model_copy(update={"global_id": "reexported"})
+    if invalid == "different_class":
+        head = head.model_copy(update={"ifc_class": "IfcDoor"})
+    elements = (head, *old.elements[1:])
+    if invalid == "duplicate":
+        elements += (head,)
+    new = old.model_copy(update={"elements": elements})
+    aliases = {
+        "absent" if invalid == "missing_base" else base.global_id:
+        "absent" if invalid == "missing_head" else head.global_id
+    }  # fmt: skip
+    assert diff(old, new, aliases) == diff(old, new)
