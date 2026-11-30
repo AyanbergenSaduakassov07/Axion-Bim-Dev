@@ -72,7 +72,12 @@ def test_digest_takes_the_latest_audit_skips_done_issues_and_sorts_overdue_first
 def test_digest_command_prints_markdown_and_rejects_an_unknown_project(ifc_path, tmp_path, monkeypatch):
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     runner = CliRunner()
-    assert runner.invoke(app, ["audit", str(ifc_path("rev1")), "--project", "Demo"]).exit_code == 0
+    assert (
+        runner.invoke(
+            app, ["audit", str(ifc_path("rev1")), "--stage", "design", "--project", "Demo"]
+        ).exit_code
+        == 0
+    )
     out = runner.invoke(app, ["digest", "--project", "Demo"])
     assert out.exit_code == 0 and out.output.startswith("# Open issues on ")
     assert "have no assignee" in out.output

@@ -244,7 +244,11 @@ def test_api_runs_lists_pages_and_exports(setup):
         for name, model in (("Structure", structure), ("MEP", mep)):
             model_id = c.post(f"{V1}/projects/{project}/models", json={"name": name}).json()["id"]
             body = _write(model, tmp_path / f"{name}.ifc").read_bytes()
-            r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": (f"{name}.ifc", body)})
+            r = c.post(
+                f"{V1}/models/{model_id}/revisions",
+                files={"file": (f"{name}.ifc", body)},
+                data={"stage": "unknown"},
+            )
             assert _wait(c, r.json()["job_id"])["status"] == "done"
 
         assert c.post(f"{V1}/projects/{project}/clash-runs", json={"tolerance_m": 0.7}).status_code == 422

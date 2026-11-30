@@ -64,6 +64,7 @@ from axiom.api.schemas import (
     SpatialTree,
     Stage,
     StageIn,
+    UploadStage,
     VocabPack,
 )
 from axiom.concept import ConceptBriefV1
@@ -297,14 +298,16 @@ def list_revisions(db: Db, model_id: int) -> list[dict]:
 def upload_revision(
     request: Request,
     model_id: int,
+    *,
     file: Annotated[UploadFile, File()],
+    stage: Annotated[UploadStage, Form()],
     ids_hash: Annotated[str | None, Form()] = None,
     geometry: Annotated[bool, Form()] = False,
 ) -> dict:
     s = request.app.state
     job_id = uploads.accept_revision(
         s.engine, s.settings, model_id, file.file, file.filename or "",
-        ids_hash=ids_hash, geometry=geometry, kinds=s.kinds,
+        stage=stage, ids_hash=ids_hash, geometry=geometry, kinds=s.kinds,
     )  # fmt: skip
     s.wake()
     return {"job_id": job_id}

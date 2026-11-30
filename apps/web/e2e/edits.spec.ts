@@ -19,7 +19,7 @@ test("P17: propose → approve → apply → new revision → undo, from the ele
   const project = await json<{ id: number }>(request.post(`${API}/projects`, { data: { name: "Edit Tower" } }));
   const model = await json<{ id: number }>(request.post(`${API}/projects/${project.id}/models`, { data: { name: "Structure" } }));
   const file = { name: "rev2.ifc", mimeType: "application/octet-stream", buffer: readFileSync(path.join(ROOT, "apps/web/.e2e/rev2.ifc")) };
-  const { job_id } = await json<{ job_id: number }>(request.post(`${API}/models/${model.id}/revisions`, { multipart: { file } }));
+  const { job_id } = await json<{ job_id: number }>(request.post(`${API}/models/${model.id}/revisions`, { multipart: { file, stage: "unknown" } }));
   await expect.poll(async () => (await json<{ status: string }>(request.get(`${API}/jobs/${job_id}`))).status, { timeout: 60_000 }).toBe("done");
   const revs = () => json<Rev[]>(request.get(`${API}/models/${model.id}/revisions`));
   const [base] = await revs();

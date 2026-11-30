@@ -22,6 +22,8 @@ export function reasonText(t: T, r: Gate["reasons"][number], policy: GatePolicy,
       return t("{n} required checks are unresolved: {rules}.", { n, rules: (r.rule_ids as string[]).join(", ") });
     case "schema_report_only":
       return t("{n} IFC schema where-rule findings from the exporter are reported but do not block at this stage.", { n });
+    case "stage_unset":
+      return t("Delivery stage is unset.");
     case "rerun_required":
       return t("Legacy audit — rerun required");
     default:

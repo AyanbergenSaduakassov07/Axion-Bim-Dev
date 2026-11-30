@@ -4,16 +4,20 @@ import { useEffect, useState, type DragEvent } from "react";
 import { Link, useParams } from "react-router";
 import { postForm } from "../api/client";
 import { addIds, useIdsLibrary, useJob, useModel, useProjects } from "../api/queries";
+import type { paths } from "../api/schema";
 import { useT } from "../i18n";
 import { btn, btnPrimary, ErrorState, input, Panel } from "../ui";
 
 const NONE = "";
 const NEW = "new";
+type UploadStage =
+  paths["/api/v1/models/{model_id}/revisions"]["post"]["requestBody"]["content"]["multipart/form-data"]["stage"];
 
 /** idsChoice: a library ids_hash, NONE, or NEW (then the file is added to the project library first). */
-async function upload(projectId: number, modelId: number, ifc: File, idsChoice: string, idsFile: File | null, geometry: boolean) {
+async function upload(projectId: number, modelId: number, ifc: File, stage: UploadStage, idsChoice: string, idsFile: File | null, geometry: boolean) {
   const form = new FormData();
   form.append("file", ifc);
+  form.append("stage", stage);
   form.append("geometry", String(geometry));
   const idsHash = idsChoice === NEW ? idsFile && (await addIds(projectId, idsFile)).ids_hash : idsChoice;
   if (idsHash) form.append("ids_hash", idsHash);
@@ -23,6 +27,7 @@ async function upload(projectId: number, modelId: number, ifc: File, idsChoice: 
 export function Upload() {
   const modelId = Number(useParams().modelId);
   const [ifc, setIfc] = useState<File | null>(null);
+  const [stage, setStage] = useState<UploadStage | "">("");
   const [ids, setIds] = useState<File | null>(null);
   const [picked, setPicked] = useState<string | null>(null); // null = untouched: use the project default
   const [geometry, setGeometry] = useState(true);
@@ -31,7 +36,9 @@ export function Upload() {
   const project = useProjects().data?.find((p) => p.id === model?.project_id);
   const library = useIdsLibrary(model?.project_id).data ?? [];
   const idsChoice = picked ?? library.find((e) => e.is_default)?.ids_hash ?? NONE;
-  const m = useMutation({ mutationFn: () => upload(model!.project_id, modelId, ifc!, idsChoice, ids, geometry) });
+  const m = useMutation({
+    mutationFn: (stage: UploadStage) => upload(model!.project_id, modelId, ifc!, stage, idsChoice, ids, geometry),
+  });
   const { t } = useT();
 
   const drop = (e: DragEvent) => {
@@ -42,7 +49,7 @@ export function Upload() {
   };
   const submit = (e: { preventDefault(): void }) => {
     e.preventDefault();
-    if (ifc) m.mutate();
+    if (ifc && model && stage) m.mutate(stage);
   };
 
   return (
@@ -69,6 +76,17 @@ export function Upload() {
           <span>{ifc ? `${ifc.name} (${(ifc.size / 1e6).toFixed(2)} MB)` : t("Drop an .ifc file here, or click to choose")}</span>
           <input type="file" accept=".ifc" className="sr-only" aria-label={t("IFC file")} onChange={(e) => setIfc(e.target.files?.[0] ?? null)} />
         </label>
+        <label className="block text-xs text-muted">
+          <span className="block">{t("Stage")}</span>
+          <select required className={`${input} w-full text-fg`} value={stage} onChange={(e) => setStage(e.target.value as UploadStage)}>
+            <option value="" disabled>{t("Select a stage")}</option>
+            <option value="concept">{t("Concept")}</option>
+            <option value="design">{t("Design")}</option>
+            <option value="construction">{t("Construction")}</option>
+            <option value="handover">{t("Handover")}</option>
+            <option value="unknown">{t("Unknown (strict)")}</option>
+          </select>
+        </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1 text-sm">
             <label className="block text-xs text-muted">
@@ -93,7 +111,7 @@ export function Upload() {
             {t("Compute geometry volumes (slower)")}
           </label>
         </div>
-        <button className={btnPrimary} disabled={!ifc || !model || (idsChoice === NEW && !ids) || m.isPending || m.isSuccess}>
+        <button className={btnPrimary} disabled={!ifc || !model || !stage || (idsChoice === NEW && !ids) || m.isPending || m.isSuccess}>
           {m.isPending ? t("Uploading…") : t("Upload and audit")}
         </button>
       </form>

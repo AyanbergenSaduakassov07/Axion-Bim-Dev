@@ -19,6 +19,7 @@ from axiom.auth import Role
 from axiom.concept import ConceptBriefV1
 from axiom.findings import Finding
 from axiom.quantities import QuantityDelta, QuantityRow
+from axiom.services.gate import DeliveryStage
 from axiom.vocab import FieldPath
 
 
@@ -35,6 +36,9 @@ GateDecision = Literal["accepted", "accepted_with_comments", "rejected", "undeci
 
 
 Stage = Literal["concept", "design", "working", "as_built"]  # delivery stages a policy can be set for (D-45)
+UploadStage = Annotated[
+    DeliveryStage, Field(description="Delivery stage. Choose unknown for strict validation.")
+]
 
 
 class StageIn(BaseModel):

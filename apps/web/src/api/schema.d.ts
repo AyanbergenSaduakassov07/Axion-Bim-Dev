@@ -1505,6 +1505,12 @@ export interface components {
             geometry: boolean;
             /** Ids Hash */
             ids_hash?: string | null;
+            /**
+             * Stage
+             * @description Delivery stage. Choose unknown for strict validation.
+             * @enum {string}
+             */
+            stage: "concept" | "design" | "construction" | "handover" | "unknown";
         };
         /**
          * Category

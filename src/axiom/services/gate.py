@@ -6,6 +6,7 @@ Computed at read time, so a waiver or a policy change shows at once and no IFC i
 from __future__ import annotations
 
 from dataclasses import asdict
+from typing import Literal
 
 from sqlalchemy import Connection, Engine
 
@@ -23,6 +24,8 @@ from axiom.score.gate import (
 )
 
 WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this finding as it is"
+DeliveryStage = Literal["concept", "design", "construction", "handover", "unknown"]
+_STORED_STAGES = {"construction": "working", "handover": "as_built", "unknown": None}
 
 
 def _policy(project) -> GatePolicy:
@@ -80,7 +83,10 @@ def audit_gate(engine: Engine, audit_run_id: int) -> dict:
         audit = repo.get_audit(conn, audit_run_id)
         if audit is None:
             raise LookupError(f"audit {audit_run_id} not found")
-        return for_audit(conn, audit)
+        result = for_audit(conn, audit)
+    if result["stage"] is None:
+        result["reasons"].append({"code": "stage_unset"})
+    return result
 
 
 def get_policy(engine: Engine, project_id: int, stage: str | None = None) -> dict:
@@ -101,6 +107,10 @@ def set_policy(engine: Engine, project_id: int, policy: GatePolicy, stage: str |
         else:
             project_repo.set_gate_policy(conn, project_id, values)
     return asdict(policy)
+
+
+def set_delivery_stage(engine: Engine, revision_id: int, stage: DeliveryStage) -> None:
+    set_stage(engine, revision_id, _STORED_STAGES.get(stage, stage))
 
 
 def set_stage(engine: Engine, revision_id: int, stage: str | None) -> dict:

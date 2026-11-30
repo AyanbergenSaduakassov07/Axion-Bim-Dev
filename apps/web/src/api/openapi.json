@@ -694,10 +694,23 @@
               }
             ],
             "title": "Ids Hash"
+          },
+          "stage": {
+            "description": "Delivery stage. Choose unknown for strict validation.",
+            "enum": [
+              "concept",
+              "design",
+              "construction",
+              "handover",
+              "unknown"
+            ],
+            "title": "Stage",
+            "type": "string"
           }
         },
         "required": [
-          "file"
+          "file",
+          "stage"
         ],
         "title": "Body_upload_revision_api_v1_models__model_id__revisions_post",
         "type": "object"

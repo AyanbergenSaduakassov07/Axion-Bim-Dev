@@ -31,7 +31,8 @@ def test_audit_writes_json_report_with_reproducibility(ifc_path, tmp_path, monke
     monkeypatch.delenv("AXIOM_DB_URL", raising=False)
     out = tmp_path / "report.json"
     result = runner.invoke(
-        app, ["audit", str(ifc_path("missing_material")), "--json", str(out), "--findings"]
+        app,
+        ["audit", str(ifc_path("missing_material")), "--stage", "design", "--json", str(out), "--findings"],
     )
     assert result.exit_code == 0, result.output
     assert "MAT-001" in result.output and "C2" in result.output
@@ -46,7 +47,9 @@ def test_audit_with_ids_shows_expected_vs_actual(ifc_path, tmp_path, monkeypatch
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("AXIOM_DB_URL", raising=False)
     ids = "examples/ids/structural-basic.ids"
-    result = runner.invoke(app, ["audit", str(ifc_path("missing_props")), "--ids", ids, "--findings"])
+    result = runner.invoke(
+        app, ["audit", str(ifc_path("missing_props")), "--stage", "design", "--ids", ids, "--findings"]
+    )
     assert result.exit_code == 0, result.output
     assert "IDS:STR-WALL" in result.output and "W3" in result.output
     assert "expected: FireRating data shall be provided in the dataset Pset_WallCommon" in result.output
@@ -57,7 +60,7 @@ def test_audit_with_invalid_ids_fails_cleanly(ifc_path, tmp_path, monkeypatch):
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     bad = tmp_path / "bad.ids"
     bad.write_text("<ids/>")
-    result = runner.invoke(app, ["audit", str(ifc_path("clean")), "--ids", str(bad)])
+    result = runner.invoke(app, ["audit", str(ifc_path("clean")), "--stage", "design", "--ids", str(bad)])
     assert result.exit_code == 2
     assert "invalid IDS" in result.output
 
@@ -65,7 +68,9 @@ def test_audit_with_invalid_ids_fails_cleanly(ifc_path, tmp_path, monkeypatch):
 def test_audit_prints_mhi_table_and_gate(ifc_path, tmp_path, monkeypatch):
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     out = tmp_path / "r.json"
-    result = runner.invoke(app, ["audit", str(ifc_path("duplicate_guid")), "--json", str(out)])
+    result = runner.invoke(
+        app, ["audit", str(ifc_path("duplicate_guid")), "--stage", "design", "--json", str(out)]
+    )
     assert result.exit_code == 0, result.output
     assert "MHI" in result.output and "model_consistency" in result.output
     assert "BLOCKED" in result.output
@@ -100,8 +105,8 @@ def test_compare_needs_two_files(ifc_path, tmp_path, monkeypatch):
 def test_audit_auto_compares_with_previous_revision(ifc_path, tmp_path, monkeypatch):
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("AXIOM_DB_URL", raising=False)
-    runner.invoke(app, ["audit", str(ifc_path("rev1")), "--model", "S"])
-    result = runner.invoke(app, ["audit", str(ifc_path("rev2")), "--model", "S"])
+    runner.invoke(app, ["audit", str(ifc_path("rev1")), "--stage", "design", "--model", "S"])
+    result = runner.invoke(app, ["audit", str(ifc_path("rev2")), "--stage", "design", "--model", "S"])
     assert result.exit_code == 0, result.output
     assert "vs revision 1" in result.output and "resolved 2" in result.output
 
@@ -141,7 +146,10 @@ def test_report_renders_stored_audit_with_comparison(ifc_path, tmp_path, monkeyp
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("AXIOM_DB_URL", raising=False)
     for name in ("rev1", "rev2"):
-        assert runner.invoke(app, ["audit", str(ifc_path(name)), "--model", "m"]).exit_code == 0
+        assert (
+            runner.invoke(app, ["audit", str(ifc_path(name)), "--stage", "design", "--model", "m"]).exit_code
+            == 0
+        )
     out = tmp_path / "r.html"
     result = runner.invoke(app, ["report", "2", "--format", "html", "--out", str(out)])
     assert result.exit_code == 0, result.output
@@ -159,7 +167,7 @@ def test_report_renders_stored_audit_with_comparison(ifc_path, tmp_path, monkeyp
 
 def test_audit_gate_flag_exits_nonzero_unless_the_delivery_would_be_accepted(ifc_path, tmp_path, monkeypatch):
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path))
-    plain = runner.invoke(app, ["audit", str(ifc_path("clean"))])
+    plain = runner.invoke(app, ["audit", str(ifc_path("clean")), "--stage", "design"])
     assert plain.exit_code == 0 and "delivery decision: undecided (ids_not_evaluated)" in plain.output
-    gated = runner.invoke(app, ["audit", str(ifc_path("clean")), "--gate"])
+    gated = runner.invoke(app, ["audit", str(ifc_path("clean")), "--stage", "design", "--gate"])
     assert gated.exit_code == 1 and "delivery decision: undecided" in gated.output

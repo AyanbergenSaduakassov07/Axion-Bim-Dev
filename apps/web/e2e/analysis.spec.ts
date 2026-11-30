@@ -16,7 +16,7 @@ test("P19/R6: beam check on B1 gives the known answer, flagged not for design", 
   const project = await json<{ id: number }>(request.post(`${API}/projects`, { data: { name: "Beam Tower" } }));
   const model = await json<{ id: number }>(request.post(`${API}/projects/${project.id}/models`, { data: { name: "Structure" } }));
   const file = { name: "rev1.ifc", mimeType: "application/octet-stream", buffer: readFileSync(path.join(ROOT, "apps/web/.e2e/rev1.ifc")) };
-  const { job_id } = await json<{ job_id: number }>(request.post(`${API}/models/${model.id}/revisions`, { multipart: { file } }));
+  const { job_id } = await json<{ job_id: number }>(request.post(`${API}/models/${model.id}/revisions`, { multipart: { file, stage: "unknown" } }));
   await expect.poll(async () => (await json<{ status: string }>(request.get(`${API}/jobs/${job_id}`))).status, { timeout: 60_000 }).toBe("done");
   const [rev] = await json<{ id: number }[]>(request.get(`${API}/models/${model.id}/revisions`));
   const { items } = await json<{ items: { name: string; global_id: string }[] }>(request.get(`${API}/revisions/${rev.id}/elements?limit=500`));

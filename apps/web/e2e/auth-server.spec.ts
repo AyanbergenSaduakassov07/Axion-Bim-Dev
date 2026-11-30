@@ -68,7 +68,7 @@ test("P19/R6: a viewer sees the beam check but may not run it", async ({ page })
   const auth = { authorization: `Bearer ${owner}` };
   const model = await (await page.request.post(`/api/v1/projects/${project_id}/models`, { headers: auth, data: { name: "Beams" } })).json();
   const buffer = readFileSync(path.join(ROOT, "apps/web/.e2e/rev1.ifc"));
-  const up = await page.request.post(`/api/v1/models/${model.id}/revisions`, { headers: auth, multipart: { file: { name: "rev1.ifc", mimeType: "application/octet-stream", buffer } } });
+  const up = await page.request.post(`/api/v1/models/${model.id}/revisions`, { headers: auth, multipart: { stage: "unknown", file: { name: "rev1.ifc", mimeType: "application/octet-stream", buffer } } });
   const { job_id } = await up.json();
   await expect.poll(async () => (await (await page.request.get(`/api/v1/jobs/${job_id}`, { headers: auth })).json()).status, { timeout: 60_000 }).toBe("done");
   const [rev] = await (await page.request.get(`/api/v1/models/${model.id}/revisions`, { headers: auth })).json();

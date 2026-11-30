@@ -12,7 +12,7 @@ runner = CliRunner()
 def _audit(ifc, tmp_path, monkeypatch, *args):
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("AXIOM_DB_URL", raising=False)
-    result = runner.invoke(app, ["audit", str(ifc), *args])
+    result = runner.invoke(app, ["audit", str(ifc), "--stage", "design", *args])
     assert result.exit_code == 0, result.output
     return result.output
 

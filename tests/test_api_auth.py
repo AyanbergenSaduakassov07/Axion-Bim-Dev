@@ -195,7 +195,9 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
         "put_member": {"role": "editor"},
         "create_invite": {"role": "editor"},
     }
-    if name in {"upload_revision", "upload_ids", "add_project_ids"}:
+    if name == "upload_revision":
+        return {"files": {"file": (IDS.name, IDS.read_bytes())}, "data": {"stage": "unknown"}}
+    if name in {"upload_ids", "add_project_ids"}:
         return {"files": {"file": (IDS.name, IDS.read_bytes())}}
     if name == "diff_project_ids":
         return {"params": {"against": team.ids["entry_id"]}}

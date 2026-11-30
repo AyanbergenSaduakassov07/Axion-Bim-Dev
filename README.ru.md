@@ -310,8 +310,8 @@ D=demo/real AXIOM_AUTH=off AXIOM_DATA_DIR=$D/data AXIOM_DB_URL=sqlite:///$D/data
 <br>
 
 ```bash
-uv run axiom audit model.ifc --ids requirements.ids --gate      # код 1, если поставка не принята
-uv run axiom audit model.ifc --geometry                         # плюс сверка заявленного и геометрического объёма
+uv run axiom audit model.ifc --stage design --ids requirements.ids --gate  # код 1, если поставка не принята
+uv run axiom audit model.ifc --stage unknown --geometry                    # строгая проверка схемы и сверка объёмов
 uv run axiom compare rev1.ifc rev2.ifc rev3.ifc --ids requirements.ids
 uv run axiom report <audit-id> --format bcf21 --out issues.bcf  # BCF 2.1 для Revit; bcf = 3.0 или html
 uv run axiom quantities model.ifc --by storey --against previous.ifc

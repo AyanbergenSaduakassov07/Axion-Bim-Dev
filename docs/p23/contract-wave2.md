@@ -38,7 +38,12 @@ Owns:
 - the CLI upload or audit `--stage` option;
 - tests.
 
-Behaviour: an upload asks for the stage (concept / design / construction / handover). A blank stage is allowed only through an explicit "unknown (strict)" choice, and the gate reason says the stage was unset. The existing relaxed-stage rules in `score/gate.py` are not changed.
+The web upload and CLI audit require users to choose concept, design, construction, handover, or unknown
+(strict). The upload API requires the same choice in its multipart `stage` field.
+The upload job stores the stage on the revision before auditing, including when an identical file reuses a
+revision. Construction and handover use the existing `working` and `as_built` policy stages. Unknown clears
+the stored stage, uses strict schema checks, and includes `stage_unset` in the gate reasons. Concept and design
+retain the existing relaxed-stage rules in `score/gate.py`.
 
 ## T8 — Q9 georeference (Codex)
 

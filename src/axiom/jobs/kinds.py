@@ -10,7 +10,7 @@ from axiom.conformance import validate_file
 from axiom.jobs.runner import GENERIC_ERROR, JobFailed
 from axiom.repo.db import get_engine
 from axiom.schema_check import TIMEOUT_S, conformance_record
-from axiom.services import analysis, audits, clash, comparisons, revisions
+from axiom.services import analysis, audits, clash, comparisons, gate, revisions
 
 log = logging.getLogger(__name__)
 
@@ -21,6 +21,8 @@ def pipeline(payload: dict, settings: Settings) -> dict:
     files = settings.files_dir
     ids_hash = payload.get("ids_hash")
     ingested = _ingest(engine, payload["model_id"], files / f"{payload['file_sha256']}.ifc", files)
+    if stage := payload.get("stage"):  # generated concepts and older queued jobs have no stage choice
+        gate.set_delivery_stage(engine, ingested.revision_id, stage)
     audit = audits.run_audit(
         engine,
         ingested.revision_id,
