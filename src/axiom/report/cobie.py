@@ -24,6 +24,7 @@ from ifcopenshell.util.element import (
 )
 from ifcopenshell.util.unit import get_full_unit_name
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 MISSING = "n/a"
 BASE = "Name CreatedBy CreatedOn"
@@ -463,7 +464,9 @@ def _write_xlsx(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summa
     for sheet, rows in sheets.items():
         worksheet = workbook.create_sheet(sheet)
         for row_number, row in enumerate(rows, start=1):
-            for column, value in enumerate(row, start=1):
+            for column, raw in enumerate(row, start=1):
+                # XML 1.0 forbids control characters; IFC text may carry them.
+                value = ILLEGAL_CHARACTERS_RE.sub("", raw) if isinstance(raw, str) else raw
                 cell = worksheet.cell(row_number, column, value)
                 # IFC strings such as "#N/A" must stay text.
                 if isinstance(value, str):

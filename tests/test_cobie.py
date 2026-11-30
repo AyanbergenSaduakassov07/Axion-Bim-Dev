@@ -261,3 +261,14 @@ def test_model_without_building_flags_empty_facility_and_floor(tmp_path: Path) -
     _, summary = export_cobie(path)
     assert summary["Facility"] == {"rows": 0, "missing_required_cells": 0, "required_sheet_empty": 1}
     assert summary["Floor"]["required_sheet_empty"] == 1 and summary["Contact"]["required_sheet_empty"] == 0
+
+
+def test_xlsx_drops_control_characters_from_ifc_text(tmp_path: Path) -> None:
+    model = _known_model()
+    model.by_type("IfcSpace")[0].Name = "Room\x01A"
+    path = tmp_path / "ctrl.ifc"
+    model.write(path)
+    body, _ = export_cobie(path, format="xlsx")
+    space = load_workbook(io.BytesIO(body))["Space"]
+    names = [row[0] for row in space.iter_rows(min_row=2, values_only=True)]
+    assert "RoomA" in names
