@@ -65,3 +65,12 @@ def test_changing_a_pack_hash_changes_the_certificate_digest():
     other = {**payload, "packs": [{**payload["packs"][0], "sha256": "bb" * 32}]}
     assert digest(payload) != digest(other)
     assert digest(payload) == "c99be61a33b760f760191744b49f140fc928c3bee71e3a244d726d6492f3543d"
+
+
+def test_pack_only_audit_counts_as_ids_checked(client, ifc_path):  # noqa: F811
+    c = client
+    mid = _model(c)
+    c.put(f"{V1}/projects/{_project_id(c, mid)}/standards", json=KZ)
+    aid = _upload(c, mid, ifc_path("rev1"))["result"]["audit_run_id"]
+    reasons = c.get(f"{V1}/audits/{aid}/gate").json()["reasons"]
+    assert {"code": "ids_not_evaluated"} not in reasons
