@@ -4,7 +4,9 @@ s_i = passed / (passed + failed + warnings) (config 2026.11-4: a warning is a mi
 not_evaluated / error count toward coverage only; not_applicable is neither scored nor a coverage gap.
 Null dimensions give their weight to the rest. Any critical fail sets `blocked`, whatever the score.
 Each dimension reports the elements its rules applied to; `entity_coverage` is the share of model elements
-the widest rule applied to, and below 50 % the result is labelled `partial`.
+class-specific checks reached, and below 50 % the result is labelled `partial`.
+shortcut: lower bound from per-rule counts (widest class-scoped rule, capped at model size); a
+per-element applicability set needs engine.py.
 """
 
 from __future__ import annotations
@@ -25,6 +27,12 @@ UNEVALUATED = ("not_evaluated", "insufficient_data", "error")  # coverage denomi
 MODEL_LEVEL_RULES = ("IFC-SCHEMA",)  # counts are schema issues, not elements
 PARTIAL_BELOW = 50.0  # % entity coverage under which the MHI is labelled partial
 PARTIAL = "partial"
+CATCH_ALL_CLASS = "IfcElement"  # a rule on the root product class reaches nearly every element
+
+
+def class_scoped_rules(rules) -> frozenset[str]:  # noqa: ANN001 - RuleMeta-like: .id, .applies_to
+    """Ids of rules aimed at specific IFC classes (not IfcElement catch-alls, model-wide or schema rules)."""
+    return frozenset(r.id for r in rules if r.applies_to and CATCH_ALL_CLASS not in r.applies_to)
 
 
 class ScoringConfig(BaseModel):
@@ -82,7 +90,7 @@ class MhiResult:
     dimensions: dict[str, DimensionScore]
     notes: tuple[str, ...]
     config_version: str
-    entity_coverage: float | None = None  # % of model elements the widest rule applied to
+    entity_coverage: float | None = None  # share of model elements reached by class-specific checks
     label: str | None = None  # "partial" when entity_coverage < PARTIAL_BELOW
 
 
@@ -97,10 +105,12 @@ def compute_mhi(
     findings: tuple[Finding, ...],
     cfg: ScoringConfig,
     model_elements: int | None = None,
+    class_scoped: frozenset[str] = frozenset(),
 ) -> MhiResult:
     tallies = {d: dict.fromkeys(STATUSES, 0) for d in cfg.weights}
     reach = dict.fromkeys(cfg.weights, 0)
     notes = []
+    class_reach: int | None = None  # None = no class-scoped rule ran
     for rule_id, c in sorted(counts.items()):
         dim = cfg.dimension_of(rule_id)
         if dim is None:
@@ -109,14 +119,17 @@ def compute_mhi(
         for s in STATUSES:
             tallies[dim][s] += c.get(s, 0)
         if rule_id not in MODEL_LEVEL_RULES:
-            reach[dim] = max(reach[dim], _applied(c, model_elements))
+            n = _applied(c, model_elements)
+            reach[dim] = max(reach[dim], n)
+            if rule_id in class_scoped:
+                class_reach = max(class_reach or 0, n)
     raw = {d: _s(t) for d, t in tallies.items()}
     live = sum(cfg.weights[d] for d, s in raw.items() if s is not None)
     dims = {
         d: _dimension(tallies[d], raw[d], cfg.weights[d], live, applicable=reach[d], model=model_elements)
         for d in cfg.weights
     }
-    cover = 100 * max(reach.values()) / model_elements if model_elements else None
+    cover = 100 * class_reach / model_elements if model_elements and class_reach is not None else None
     notes += [f"{d}: nothing evaluated, weight redistributed" for d, s in raw.items() if s is None]
     blocking = tuple(f.identity_key for f in findings if f.severity == "critical" and f.status == "fail")
     evaluated = sum(t["pass"] + t["fail"] + t["warning"] for t in tallies.values())
