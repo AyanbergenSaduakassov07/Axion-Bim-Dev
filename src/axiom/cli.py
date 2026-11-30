@@ -7,6 +7,7 @@ from collections import Counter
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 import typer
 from sqlalchemy import Engine
@@ -36,6 +37,8 @@ GeometryOption = typer.Option(False, "--geometry", help="Also compute volumes fr
 IdsOption = typer.Option(
     None, "--ids", exists=True, dir_okay=False, readable=True, help="Also check this IDS file."
 )
+AuditStage = Literal["concept", "design", "construction", "handover", "unknown"]
+_STORED_AUDIT_STAGES = {"construction": "working", "handover": "as_built", "unknown": None}
 
 
 @app.callback()
@@ -185,6 +188,7 @@ def inspect(path: Path = ExistingFile, as_json: bool = typer.Option(False, "--js
 def audit(
     path: Path = ExistingFile,
     *,
+    stage: AuditStage = typer.Option(..., help="Delivery stage. Choose unknown for strict validation."),
     project: str = typer.Option("local", help="Project to file the model under."),
     model: str | None = typer.Option(None, help="Model name; defaults to the file stem."),
     json_out: Path | None = typer.Option(None, "--json", help="Write the full JSON report here."),
@@ -196,6 +200,7 @@ def audit(
     """Ingest (if new) and audit an IFC file with the built-in rules (and an IDS file, if given)."""
     engine, model_id = _open(project, model or path.stem)
     ingested, result = _ingest_and_audit(engine, model_id, path, ids, geometry)
+    gate_service.set_stage(engine, ingested.revision_id, _STORED_AUDIT_STAGES.get(stage, stage))
     typer.echo(
         f"revision {ingested.seq} ({'new' if ingested.created else 'already ingested'})  "
         f"audit #{result.audit_run_id}  ruleset {result.reproducibility['ruleset_version']}"
@@ -219,8 +224,10 @@ def audit(
         json_out.write_text(json.dumps(report, indent=2))
         typer.echo(f"report written to {json_out}")
     decision = gate_service.audit_gate(engine, result.audit_run_id)
-    reasons = ", ".join(r["code"] + (f"={r['n']}" if "n" in r else "") for r in decision["reasons"])
-    typer.echo(f"delivery decision: {decision['decision']}" + (f" ({reasons})" if reasons else ""))
+    reasons = [r["code"] + (f"={r['n']}" if "n" in r else "") for r in decision["reasons"]]
+    if decision["stage"] is None:
+        reasons.append("stage_unset")
+    typer.echo(f"delivery decision: {decision['decision']}" + (f" ({', '.join(reasons)})" if reasons else ""))
     if gate and not decision["decision"].startswith("accepted"):
         raise typer.Exit(1)
 
