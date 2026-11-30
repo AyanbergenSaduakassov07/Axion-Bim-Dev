@@ -13,7 +13,8 @@ Owns: the finding row schema in `api/schemas.py`, `src/axiom/report/**`, `src/ax
 Behaviour:
 
 1. The finding API, the HTML/Markdown report and the BCF topic description show source kind, reference, edition and clause. Labels: IDS findings show the IDS file name and specification; Axiom rules are labelled "Axiom guidance".
-2. The certificate payload gains `sources`: a sorted, unique list of {kind, reference, edition, clause} over all evaluated rules, plus IDS file names and hashes. The digest covers it, and a known-answer test checks that changing a source changes the digest.
+2. From wave 1: persist the IDS version-mismatch reason (`ids_version_mismatch`, T4) in the audit summary and render it in the report; `MhiResult.blocked` / CLI "BLOCKED" stops counting advisory (`project_rule`/`heuristic`) criticals (T3 open question); show the MHI `partial` label in the web Quality page.
+3. The certificate payload gains `sources`: a sorted, unique list of {kind, reference, edition, clause} over all evaluated rules, plus IDS file names and hashes. The digest covers it, and a known-answer test checks that changing a source changes the digest.
 
 ## T6 — S0-c pack resolver (Claude, after T5)
 
