@@ -18,6 +18,8 @@
 **[Quickstart](#quickstart)** &nbsp;·&nbsp;
 **[Roadmap](docs/roadmap.md)**
 
+**English** &nbsp;|&nbsp; [Русский](README.ru.md)
+
 </div>
 
 <br>
@@ -54,9 +56,9 @@ And the deadline is real. **Kazakhstan's Order No. 114 (19 March 2026)** makes B
 
 | From | Objects |
 |---|---|
-| **August 2026** | Schools, airports, bridges, metros |
-| **January 2028** | Housing of 6+ floors, hospitals, energy |
-| **January 2030** | Every object except level 3 |
+| **1 August 2026** | Schools for 600+ pupils, airports, tunnels and metros, bridges of 100 m+, unique objects |
+| **1 January 2028** | Housing of 6+ floors, hospitals, energy, category I and II roads |
+| **1 January 2030** | Every object except responsibility level 3 |
 
 Every one of those models needs a reviewer. Axiom gives that reviewer three answers, in English, Russian or
 Kazakh:
@@ -252,8 +254,8 @@ will produce it faster than any team can review. The bottleneck moves from *maki
 one. Axiom is built to be the trust layer:
 
 - **Build.** Axiom as an MCP server, with generate, check, fix and sign tools any coding agent can call.
-- **Prove.** What runs today: audit, compare, clash, gate, certify. Checks to Kazakhstan's ITZ requirements in
-  Kazakh and Russian.
+- **Prove.** What runs today: audit, compare, clash, gate, certify. A customer's information requirements
+  (ИТЗ / EIR) are checked when written as IDS; ready-made packs for Kazakhstan's СП РК are next.
 - **Convert.** Old DWG and PDF plans back as clean, checked IFC4.
 - **Operate.** Element ids that never drift between revisions, so sensors and work orders stay on the right
   wall of the digital twin.
