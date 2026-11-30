@@ -107,7 +107,7 @@ def test_confirmed_identity_is_applied_only_to_the_same_revision_pair(audited, i
         if e.rule_id == "MAT-001" and e.element_name == "C2"
     } == {
         ("new", new_guid, None),
-        ("resolved", old_guid, "element_removed"),
+        ("withdrawn", old_guid, "element_removed"),
     }
     (match,) = comparisons.list_matches(engine, first.comparison_id)
     assert (match["base_global_id"], match["head_global_id"], match["status"]) == (
