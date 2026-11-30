@@ -122,7 +122,7 @@ def test_known_answer_cobie(tmp_path: Path) -> None:
     with ZipFile(out) as archive:
         summary = json.loads(archive.read("summary.json"))
         assert summary == {
-            sheet: {"rows": rows, "missing_required_cells": missing}
+            sheet: {"rows": rows, "missing_required_cells": missing, "required_sheet_empty": 0}
             for sheet, (rows, missing) in EXPECTED.items()
         }
         assert set(archive.namelist()) == {"summary.json", *(f"{sheet}.csv" for sheet in EXPECTED)}
@@ -191,3 +191,14 @@ def test_rev1_cobie(ifc_path: Callable[[str], Path], tmp_path: Path) -> None:
     with ZipFile(out) as archive:
         assert _read(archive, "Floor")
         assert [(row["Name"], row["Space"]) for row in _read(archive, "Component")] == [(wall.Name, "n/a")]
+
+
+def test_model_without_building_flags_empty_facility_and_floor(tmp_path: Path) -> None:
+    model = _known_model()
+    for entity in model.by_type("IfcBuildingStorey") + model.by_type("IfcBuilding"):
+        model.remove(entity)
+    path = tmp_path / "no-building.ifc"
+    model.write(path)
+    _, summary = export_cobie(path)
+    assert summary["Facility"] == {"rows": 0, "missing_required_cells": 0, "required_sheet_empty": 1}
+    assert summary["Floor"]["required_sheet_empty"] == 1 and summary["Contact"]["required_sheet_empty"] == 0

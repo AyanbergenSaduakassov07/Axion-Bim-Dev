@@ -325,7 +325,8 @@ def cobie(
         raise typer.Exit(2) from error
     typer.echo(f"{'Sheet':<12} {'Rows':>8}  Missing required cells")
     for sheet, counts in summary.items():
-        typer.echo(f"{sheet:<12} {counts['rows']:>8}  {counts['missing_required_cells']:>22}")
+        empty = "  empty, COBie requires a row" if counts["required_sheet_empty"] else ""
+        typer.echo(f"{sheet:<12} {counts['rows']:>8}  {counts['missing_required_cells']:>22}{empty}")
 
 
 @app.command(name="quantities")

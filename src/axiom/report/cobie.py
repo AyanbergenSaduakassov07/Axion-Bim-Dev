@@ -109,6 +109,8 @@ REQUIRED = {
     "Component": f"{BASE} TypeName Space Description {COMPONENT_HANDOVER}",
     "System": f"{CATEGORY} ComponentNames",
 }
+# COBie 2.4 needs at least one row on these sheets; an empty one is flagged, not passed silently.
+REQUIRED_SHEETS = frozenset({"Contact", "Facility", "Floor"})
 Row = dict[str, str | int | float | None]
 Summary = dict[str, dict[str, int]]
 
@@ -450,7 +452,11 @@ def export_cobie(path: Path) -> tuple[bytes, Summary]:
                 values = {column: _cell(row.get(column)) for column in headers}
                 missing += sum(values[column] == MISSING for column in required)
                 writer.writerow(values)
-            summary[sheet] = {"rows": len(rows), "missing_required_cells": missing}
+            summary[sheet] = {
+                "rows": len(rows),
+                "missing_required_cells": missing,
+                "required_sheet_empty": int(sheet in REQUIRED_SHEETS and not rows),
+            }
             archive.writestr(f"{sheet}.csv", buffer.getvalue())
         archive.writestr("summary.json", json.dumps(summary, indent=2) + "\n")
     return output.getvalue(), summary
