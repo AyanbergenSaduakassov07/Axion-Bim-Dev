@@ -1,4 +1,4 @@
-"""Known-answer checks for the COBie 2.4 CSV exchange."""
+"""Known-answer checks for the COBie 2.4 exchange."""
 
 import csv
 import io
@@ -9,10 +9,16 @@ from zipfile import ZipFile
 
 import ifcopenshell
 import ifcopenshell.guid
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 from typer.testing import CliRunner
 
 from axiom.cli import app
 from axiom.report.cobie import export_cobie
+from tests.test_api import V1, _model, _upload
+from tests.test_api import client as shared_client
+
+client = shared_client
 
 EXPECTED = {
     "Contact": (1, 2),
@@ -147,6 +153,59 @@ def test_known_answer_cobie(tmp_path: Path) -> None:
             "Site",
         )
         assert facility["LinearUnits"] == "meters"
+
+
+def test_cobie_xlsx_matches_csv_and_stores_ifc_text_as_values(tmp_path: Path) -> None:
+    model = _known_model()
+    model.by_type("IfcWall")[0].Description = "=1+1"
+    model.by_type("IfcWall")[1].Description = "#N/A"
+    path, out = tmp_path / "known.ifc", tmp_path / "known.xlsx"
+    model.write(path)
+
+    result = CliRunner().invoke(app, ["cobie", str(path), "--format", "xlsx", "-o", str(out)])
+    assert result.exit_code == 0, result.output
+    workbook = load_workbook(out)
+    body, _ = export_cobie(path)
+    with ZipFile(io.BytesIO(body)) as archive:
+        sheets = [name.removesuffix(".csv") for name in archive.namelist() if name.endswith(".csv")]
+        assert workbook.sheetnames == [*sheets, "Summary"]
+        for sheet in sheets:
+            csv_rows = list(csv.reader(io.StringIO(archive.read(f"{sheet}.csv").decode("utf-8"))))
+            xlsx_rows = list(workbook[sheet].values)
+            assert len(xlsx_rows) == len(csv_rows) == EXPECTED[sheet][0] + 1
+            for csv_row, xlsx_row in zip(csv_rows, xlsx_rows, strict=True):
+                assert xlsx_row == tuple(
+                    float(text) if isinstance(value, (int, float)) else text
+                    for text, value in zip(csv_row, xlsx_row, strict=True)
+                )
+
+        summary = json.loads(archive.read("summary.json"))
+        columns = ("rows", "missing_required_cells", "required_sheet_empty")
+        assert list(workbook["Summary"].values) == [
+            ("sheet", *columns),
+            *((sheet, *(summary[sheet][column] for column in columns)) for sheet in sheets),
+        ]
+
+    component = workbook["Component"]
+    description = [cell.value for cell in component[1]].index("Description") + 1
+    for row, expected in [(2, "'=1+1"), (3, "#N/A")]:
+        cell = component.cell(row, description)
+        assert (cell.value, cell.data_type) == (expected, "s")
+
+
+def test_cobie_api_downloads_xlsx(client: TestClient, ifc_path: Callable[[str], Path]) -> None:
+    revision_id = _upload(client, _model(client), ifc_path("rev1"))["result"]["revision_id"]
+    path = f"{V1}/revisions/{revision_id}/cobie"
+    response = client.get(path, params={"format": "xlsx"})
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="axiom-revision-{revision_id}-cobie.xlsx"'
+    )
+    assert "Summary" in load_workbook(io.BytesIO(response.content)).sheetnames
+    assert client.get(path, params={"format": "pdf"}).status_code == 422
 
 
 def test_group_rows_reference_each_distinct_exported_member(tmp_path: Path) -> None:

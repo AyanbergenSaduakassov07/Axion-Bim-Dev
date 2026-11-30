@@ -7304,7 +7304,9 @@ export interface operations {
     };
     export_cobie_api_v1_revisions__revision_id__cobie_get: {
         parameters: {
-            query?: never;
+            query?: {
+                format?: "csv" | "xlsx";
+            };
             header?: never;
             path: {
                 revision_id: number;
@@ -7319,6 +7321,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                     "application/zip": string;
                 };
             };
