@@ -84,6 +84,21 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
     .toBe(gid); // a pick made while the viewer loads is applied once it is ready
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/explorer.png`, fullPage: true });
 
+  // P22 T2: two picks on the focused column give a point-to-point distance; Esc leaves measure mode
+  const probe = () => page.evaluate((g) => (window as any).__axiomViewer.inspect({ revisionId: -1, globalId: g }), gid);
+  await expect.poll(async () => (await probe())?.inView, { timeout: 20_000 }).toBe(true); // any surface under the column centre will do
+  const spot = await probe();
+  await page.getByRole("button", { name: "Measure" }).click();
+  await page.mouse.click(spot.mouse[0], spot.mouse[1]);
+  await expect(page.getByText("Click two points on the model. Esc stops.")).toBeVisible();
+  await page.mouse.click(spot.mouse[0], spot.mouse[1] + 6);
+  const result = page.getByTestId("measure-result");
+  await expect(result).toContainText(/Distance\s*\d+\.\d{3} m/);
+  expect(Number((await result.locator("dd").first().textContent())!.replace(/[^\d.]/g, ""))).toBeGreaterThan(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/measure.png`, fullPage: true });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Measure" })).toHaveAttribute("aria-pressed", "false");
+
   // project page: decision per timeline row and for the whole project (D-38, D-39)
   await page.goto(projectUrl);
   await expect(page.getByTestId("timeline-decision")).toHaveText("Accepted with comments");

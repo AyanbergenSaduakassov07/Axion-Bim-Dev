@@ -7,6 +7,7 @@ import { authFetch } from "../api/client";
 import { wheelIntent } from "./trackpad";
 import { boxCorners, elementKey, fitBounds, MIN_ORBIT_DISTANCE, sectionBounds, sectionPlanes } from "./scene";
 import type { ElementRef, Extent, RevisionFile } from "./scene";
+import { measure, type Measurement } from "./measure";
 
 export type FocusResult = "ok" | "no_geometry" | "not_found";
 export type LoadStats = { ms: number; cached: boolean; bytes: number };
@@ -23,6 +24,8 @@ export type Viewer = {
   isolate(globalIds: string[] | null): Promise<void>;
   setClassVisibility(ifcClass: string, visible: boolean): Promise<void>;
   onSelect(cb: (globalId: string | null) => void): () => void;
+  /** While a callback is set, clicks pick surface points instead of elements; it gets each pair (null after one pick). */
+  setMeasuring(cb: ((m: Measurement | null) => void) | null): void;
   /** Camera steps for button/keyboard navigation (trackpads make drag-orbit and pan awkward). */
   orbit(azimuthDeg: number, polarDeg: number): Promise<void>;
   /** factor > 1 moves closer, < 1 moves away; proportional to the current distance. */
@@ -260,7 +263,56 @@ export function createViewer(el: HTMLElement): Viewer {
   }
 
   const canvas = renderer.domElement;
+  let measuring: ((m: Measurement | null) => void) | null = null;
+  let picked: THREE.Vector3[] = [];
+  const marks = new THREE.Group();
+  world.scene.three.add(marks);
+  const markMaterial = new THREE.MeshBasicMaterial({ color: FOCUS_COLOR, depthTest: false });
+  const lineMaterial = new THREE.LineBasicMaterial({ color: FOCUS_COLOR, depthTest: false });
+  const clearMarks = () => {
+    marks.children.forEach((o) => (o as THREE.Mesh | THREE.Line).geometry.dispose());
+    marks.clear();
+    picked = [];
+  };
+  const addMark = (o: THREE.Object3D) => {
+    o.renderOrder = 999; // drawn over the model so both ends stay visible
+    marks.add(o);
+  };
+
+  async function pickPoint(mouse: THREE.Vector2) {
+    let best: { point: THREE.Vector3; d: number } | null = null;
+    for (const { model } of models.values()) {
+      const hit = await model.raycast({ camera: world.camera.three, mouse, dom: canvas });
+      const d = hit && (hit.rayDistance ?? hit.distance);
+      if (hit && d != null && (!best || d < best.d)) best = { point: hit.point.clone(), d };
+    }
+    return best?.point ?? null;
+  }
+
+  async function addMeasurePoint(e: MouseEvent) {
+    const p = await pickPoint(new THREE.Vector2(e.clientX, e.clientY));
+    const cb = measuring;
+    if (!p || !cb || abort.signal.aborted) return;
+    if (picked.length === 2) clearMarks();
+    picked.push(p);
+    const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() * 0.002, 0.01);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), markMaterial);
+    dot.position.copy(p);
+    addMark(dot);
+    if (picked.length === 2) {
+      addMark(new THREE.Line(new THREE.BufferGeometry().setFromPoints(picked), lineMaterial));
+      cb(measure(picked[0].toArray(), picked[1].toArray()));
+    } else cb(null);
+    await render();
+  }
+
   const onClick = async (e: MouseEvent) => {
+    if (measuring) {
+      await addMeasurePoint(e).catch((err: unknown) => {
+        if (!abort.signal.aborted) console.warn("[viewer] measure pick failed", err);
+      });
+      return;
+    }
     const m = models.get(SINGLE_REVISION);
     if (!m) return;
     try {
@@ -394,10 +446,19 @@ export function createViewer(el: HTMLElement): Viewer {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
+    setMeasuring(cb) {
+      measuring = cb;
+      clearMarks();
+      void render();
+    },
     dispose() {
       if (abort.signal.aborted) return;
       abort.abort();
       canvas.removeEventListener("click", onClick);
+      clearMarks();
+      marks.removeFromParent();
+      markMaterial.dispose();
+      lineMaterial.dispose();
       offWheel();
       world.camera.controls.removeEventListener("update", onCameraUpdate);
       listeners.clear();
@@ -448,7 +509,7 @@ function exposeTestHook(
       const inView = boxCorners(box).every((corner) => corner.project(camera).toArray().every((n) => Math.abs(n) < 1));
       const hit = inView && (await m.model.raycast({ camera, mouse, dom: canvas }))?.localId === id;
       const highlighted = (await m.model.getHighlightItemIds()).includes(id);
-      return { center: center.toArray(), inView, hit, highlighted };
+      return { center: center.toArray(), mouse: [mouse.x, mouse.y], inView, hit, highlighted };
     },
     lastFocused,
     distance,

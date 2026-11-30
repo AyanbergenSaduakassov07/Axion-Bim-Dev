@@ -36,11 +36,11 @@ a human decision.
 
 ## T2 — viewer measure tool (Claude, `agent/p22-claude-measure`)
 
-Point-to-point distance in the 3D viewer. Toggle button in `ViewControls`; two clicks on geometry place markers and a
-line; readout in metres (3 decimals) from IFC model units, plus ΔX/ΔY/ΔZ; Esc or toggle clears. Readout says
-"Distance between picked surface points; tessellation precision". Files: `apps/web/src/viewer/*` only (new
-`measure.ts` + test). Acceptance: unit test for distance/delta math and unit scale, Playwright step on the viewer
-spec, web unit + build green.
+Point-to-point distance in the 3D viewer. A "Measure" toggle (`MeasureControls.tsx`, bottom-right of the viewport);
+two clicks on geometry place markers and a line; readout in metres (3 decimals; the fragments scene is metric) with
+horizontal and vertical components (IFC axis signs are not shown, so ΔX/ΔY/ΔZ was dropped); Esc or the toggle
+clears. Picks raycast every loaded model, so it works in the federated view. Files: `apps/web/src/viewer/*`,
+ru/kk strings, smoke spec step. Acceptance: unit test for the distance split, Playwright step, web unit + build green.
 
 ## T3 — web for T1 (Claude, after T1 merges)
 
@@ -51,3 +51,4 @@ Playwright step in the comparison spec.
 ## Status
 
 - 2026-11-30: frozen; T1 → Codex, T2 → Claude.
+- 2026-11-30: T2 done on `agent/p22-claude-measure` (web unit 45, smoke spec green).

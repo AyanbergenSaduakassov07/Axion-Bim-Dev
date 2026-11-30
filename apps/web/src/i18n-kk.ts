@@ -305,6 +305,12 @@ export const kk: Record<string, string> = {
   "Minimum {axis}": "{axis} бойынша минимум",
   "Maximum {axis}": "{axis} бойынша максимум",
   "Reset section box": "Қию қорабын қалпына келтіру",
+  "Measure": "Өлшеу",
+  "Distance": "Қашықтық",
+  "Horizontal": "Көлденең",
+  "Vertical": "Тік",
+  "Click two points on the model. Esc stops.": "Модельдегі екі нүктені басыңыз. Esc — шығу.",
+  "Between picked surface points; precision follows the display mesh.": "Таңдалған беттік нүктелер арасында; дәлдік көрсету торына байланысты.",
   "3D navigation": "3D навигация",
   "Preparing 3D model…": "3D модель дайындалуда…",
   "3D model viewer. Arrow keys orbit, Shift+arrows pan, plus and minus zoom, F fits the model.":

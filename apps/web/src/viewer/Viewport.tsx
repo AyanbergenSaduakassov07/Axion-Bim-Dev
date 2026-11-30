@@ -4,6 +4,7 @@ import { createViewer, type FocusResult, type Viewer } from "./viewer";
 import { useT } from "../i18n";
 import { handleViewKey, ViewControls } from "./ViewControls";
 import { SectionControls } from "./SectionControls";
+import { MeasureControls } from "./MeasureControls";
 import type { ElementRef, RevisionFile } from "./scene";
 
 export type { FocusResult, Viewer } from "./viewer";
@@ -87,6 +88,7 @@ export function Viewport({ fileUrl, sha, files, focus, onViewer, onFocus, classN
       )}
       {state.kind === "ready" && overlay}
       {viewer && <ViewControls viewer={viewer} />}
+      {viewer && <MeasureControls viewer={viewer} />}
       {viewer && extent && <SectionControls viewer={viewer} extent={extent} />}
     </div>
   );
