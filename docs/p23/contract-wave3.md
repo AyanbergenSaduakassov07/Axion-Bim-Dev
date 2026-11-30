@@ -69,4 +69,15 @@ Behaviour (EX-18):
 
 ## Open for the owner
 
+Status 2026-11-30: T10 and T11 merged; **T12 paused, not started** (worktree `../axiom-bim-dev-p23-t12`, branch `agent/p23-claude-bcf`, empty). Resume by relaunching T12 from this section.
+
+Decisions marked for later:
+
+- T6: KZ pack `stages: [design, working]` was chosen by the worker; no source defines it.
+- T10: should issue state replace the clash `approved` flag (needs a migration and a rule for existing approvals)?
+- T10 item 4 (spaces as zones): bounding box or true containment?
+- T11: section properties for `IfcArbitraryClosedProfileDef` (all Revit STR beams are `insufficient_data` without them)?
+- T11: I-section shear area by overall depth (now) or clear web height (more conservative)?
+- T11: engineer review before the "engineering aid" label can be lifted.
+
 - T11: confirm whether the beam check stays in scope at all (plan critique #9, scope spread). If not, label it a demo everywhere and close Q8.
