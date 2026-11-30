@@ -67,6 +67,14 @@ Behaviour (EX-18):
 3. Unknown GUIDs are kept and reported as `unmatched`, never dropped.
 4. **Gate.** A round trip: export from Axiom, edit the status and add a comment, re-import; the issue state and comment survive. Fixtures come from the BCF-XML repository examples, after checking their licence; otherwise they are hand-written.
 
+## T13 — S3 COBie export (Codex, added 2026-11-30)
+
+Owns: `src/axiom/report/cobie.py` (new), `src/axiom/api/cobie.py` (new) + one `include_router` line, the `axiom cobie` CLI command, `tests/test_cobie.py`, the auth route table entry.
+
+1. COBie 2.4 sheets Contact, Facility, Floor, Space, Zone, Type, Component, System from the IFC model; missing required cells are "n/a" and counted per sheet (the check).
+2. Output a zip of CSV per sheet plus `summary.json`; xlsx waits for an approved dependency (openpyxl).
+3. Gate: known-answer synthetic model with exact row counts and links.
+
 ## Open for the owner
 
 Status 2026-11-30: T10 and T11 merged; **T12 paused, not started** (worktree `../axiom-bim-dev-p23-t12`, branch `agent/p23-claude-bcf`, empty). Resume by relaunching T12 from this section.
