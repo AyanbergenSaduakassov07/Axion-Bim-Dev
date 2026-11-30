@@ -1,10 +1,10 @@
-# P23 wave 3 contract — clash depth, beam limits, BCF import (draft; freeze after wave 2 merges)
+# P23 wave 3 contract — clash depth, beam limits, BCF import (frozen 2026-11-30)
 
 Same rules as [wave 1](contract.md): one worktree per task, owned files only, known-answer tests, green CI, lead merges.
 Source: [expert panel](../assessment/2026-11-30-expert-panel.md) EX-15, EX-16, EX-18 and EX-20.
 Base: `main` after wave 2 (T5 provenance and certificate `sources`, T6 packs, T7 stage, T8 georef).
 
-## T10 — Q7 clash depth (Codex)
+## T10 — Q7 clash depth (Claude; Codex quota out)
 
 Owns: `src/axiom/clash/**`, `src/axiom/services/clash.py`, the clash part of `api/schemas.py`, `apps/web/src/pages/ClashPanel.tsx`, tests.
 
@@ -29,7 +29,7 @@ Behaviour:
    - A known-answer fixture per behaviour (synthetic ifcopenshell boxes).
    - On the Schependomlaan pair from the corpus, the clash count and run time are reported before and after.
 
-## T11 — Q8 beam check limits (Claude)
+## T11 — Q8 beam check limits (Claude) — merged c1fb6ef
 
 Owns: `src/axiom/beam_analysis.py`, `src/axiom/beam_inputs.py`, the beam API route and schema part, the beam panel in `AnalysisPanel.tsx`, tests.
 
