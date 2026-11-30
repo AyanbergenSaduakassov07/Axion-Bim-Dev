@@ -20,7 +20,10 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   await page.getByLabel("IFC file").setInputFiles(REV1);
   await page.getByLabel("IDS requirements (optional)").selectOption("new"); // new file joins the project library
   await page.getByLabel("IDS file").setInputFiles(IDS);
-  await page.getByRole("button", { name: "Upload and audit" }).click();
+  const submit = page.getByRole("button", { name: "Upload and audit" });
+  await expect(submit).toBeDisabled();
+  await page.getByRole("combobox", { name: "Stage", exact: true }).selectOption({ label: "Unknown (strict)" });
+  await submit.click();
   await page.getByRole("link", { name: "Open Quality Center" }).click({ timeout: 45_000 });
 
   // rev1 golden: MAT-001 on C2, C3 + IDS STR-COL material facet on C2, C3

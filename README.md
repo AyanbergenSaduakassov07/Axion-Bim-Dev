@@ -310,8 +310,8 @@ To rebuild it, download the public models listed there and run
 <br>
 
 ```bash
-uv run axiom audit model.ifc --ids requirements.ids --gate      # exit 1 unless the delivery is accepted
-uv run axiom audit model.ifc --geometry                         # adds declared-vs-geometric volume check
+uv run axiom audit model.ifc --stage design --ids requirements.ids --gate  # exit 1 unless accepted
+uv run axiom audit model.ifc --stage unknown --geometry                    # strict schema checks and volume comparison
 uv run axiom compare rev1.ifc rev2.ifc rev3.ifc --ids requirements.ids
 uv run axiom report <audit-id> --format bcf21 --out issues.bcf  # BCF 2.1 for Revit; bcf = 3.0, or html
 uv run axiom quantities model.ifc --by storey --against previous.ifc

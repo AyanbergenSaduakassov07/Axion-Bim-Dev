@@ -38,12 +38,60 @@ def _model(c: TestClient) -> int:
     return c.post(f"{V1}/projects/{project['id']}/models", json={"name": "Structure"}).json()["id"]
 
 
-def _upload(c: TestClient, model_id: int, path: Path, ids_hash: str | None = None) -> dict:
-    data = {"ids_hash": ids_hash} if ids_hash else {}
+def _upload(
+    c: TestClient, model_id: int, path: Path, ids_hash: str | None = None, *, stage: str = "unknown"
+) -> dict:
+    data = {"stage": stage}
+    if ids_hash:
+        data["ids_hash"] = ids_hash
     with path.open("rb") as fh:
         r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": (path.name, fh)}, data=data)
     assert r.status_code == 202, r.text
     return _wait(c, r.json()["job_id"])
+
+
+@pytest.mark.parametrize("data", [{}, {"stage": ""}, {"stage": "tender"}])
+def test_upload_requires_a_valid_stage(client, ifc_path, data):
+    model_id = _model(client)
+    with ifc_path("clean").open("rb") as fh:
+        response = client.post(
+            f"{V1}/models/{model_id}/revisions", files={"file": ("clean.ifc", fh)}, data=data
+        )
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize(
+    ("choice", "stored_stage", "schema_blocks"),
+    [
+        ("concept", "concept", False),
+        ("design", "design", False),
+        ("construction", "working", True),
+        ("handover", "as_built", True),
+    ],
+)
+def test_upload_persists_stage_used_by_the_gate(client, ifc_path, choice, stored_stage, schema_blocks):
+    model_id = _model(client)
+    job = _upload(client, model_id, ifc_path("clean"), stage=choice)
+    assert job["status"] == "done", job
+    (revision,) = client.get(f"{V1}/models/{model_id}/revisions").json()
+    assert revision["stage"] == stored_stage
+    gate = client.get(f"{V1}/audits/{job['result']['audit_run_id']}/gate").json()
+    assert (gate["stage"], gate["schema_blocks"]) == (stored_stage, schema_blocks)
+    assert {"code": "stage_unset"} not in gate["reasons"]
+
+
+def test_upload_unknown_stage_clears_design_on_identical_file(client, ifc_path):
+    model_id, path = _model(client), ifc_path("clean")
+    design = _upload(client, model_id, path, stage="design")
+    unknown = _upload(client, model_id, path, stage="unknown")
+    assert design["status"] == unknown["status"] == "done", (design, unknown)
+    assert unknown["result"]["created"] is False
+    assert unknown["result"]["revision_id"] == design["result"]["revision_id"]
+    (revision,) = client.get(f"{V1}/models/{model_id}/revisions").json()
+    assert revision["stage"] is None
+    gate = client.get(f"{V1}/audits/{unknown['result']['audit_run_id']}/gate").json()
+    assert gate["stage"] is None and gate["schema_blocks"] is True
+    assert {"code": "stage_unset"} in gate["reasons"]
 
 
 def _assert_conformance_reaches_api(c, audit_id: int) -> None:
@@ -183,18 +231,19 @@ def test_serves_stored_ifc_and_spatial_tree(client, ifc_path):
 def test_rejects_non_ifc_oversized_and_bad_ids(client, tmp_path):
     c = client
     model_id = _model(c)
+    stage = {"stage": "unknown"}
     fake = tmp_path / "x.ifc"
     fake.write_text("hello")
     with fake.open("rb") as fh:
-        r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": ("x.ifc", fh)})
+        r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": ("x.ifc", fh)}, data=stage)
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_request"
     assert str(tmp_path) not in r.text
     big = tmp_path / "big.ifc"
     big.write_bytes(b"ISO-10303-21;\n" + b"x" * (2 * 1024 * 1024))
     with big.open("rb") as fh:
-        r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": ("big.ifc", fh)})
+        r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": ("big.ifc", fh)}, data=stage)
     assert r.status_code == 413
-    r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": ("x.txt", b"ISO-10303-21;")})
+    r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": ("x.txt", b"ISO-10303-21;")}, data=stage)
     assert r.status_code == 400
     for body in (b"<ids/>", b"not xml <<"):
         r = c.post(f"{V1}/ids", files={"file": ("bad.ids", body)})

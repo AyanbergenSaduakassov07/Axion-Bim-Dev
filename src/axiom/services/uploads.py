@@ -13,7 +13,7 @@ from sqlalchemy import Engine
 from axiom.config import Settings
 from axiom.ids import load_ids
 from axiom.repo import revisions
-from axiom.services import browse, jobs
+from axiom.services import browse, gate, jobs
 
 IFC_MAGIC = b"ISO-10303-21;"
 CHUNK = 1024 * 1024
@@ -35,6 +35,7 @@ def accept_revision(
     src: BinaryIO,
     filename: str,
     *,
+    stage: gate.DeliveryStage,
     ids_hash: str | None = None,
     geometry: bool = False,
     kinds: dict[str, str] = jobs.KINDS,
@@ -46,7 +47,8 @@ def accept_revision(
     ):
         raise ValueError("unknown ids_hash; upload the IDS file first")
     sha = store_ifc(engine, settings, project_id, src, filename)
-    return jobs.enqueue(engine, "pipeline", pipeline_payload(model_id, sha, ids_hash, geometry), kinds=kinds)
+    payload = pipeline_payload(model_id, sha, ids_hash, geometry) | {"stage": stage}
+    return jobs.enqueue(engine, "pipeline", payload, kinds=kinds)
 
 
 def store_ifc(engine: Engine, settings: Settings, project_id: int, src: BinaryIO, filename: str) -> str:

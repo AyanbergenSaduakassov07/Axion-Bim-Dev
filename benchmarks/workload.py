@@ -77,7 +77,9 @@ def _wait(c: httpx.Client, job_id: int) -> dict:
 def _upload(c: httpx.Client, model_id: int, path: Path, nonce: int = 0) -> int:
     # a trailing STEP comment changes the hash, so every upload is a real ingest + audit, not a dedup hit
     body = path.read_bytes() + (f"/* workload {nonce} */\n".encode() if nonce else b"")
-    r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": (path.name, body)})
+    r = c.post(
+        f"{V1}/models/{model_id}/revisions", files={"file": (path.name, body)}, data={"stage": "unknown"}
+    )
     r.raise_for_status()
     return r.json()["job_id"]
 

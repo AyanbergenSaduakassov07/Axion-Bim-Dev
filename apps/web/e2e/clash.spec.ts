@@ -15,7 +15,7 @@ async function upload(request: APIRequestContext, projectId: number, name: strin
   const model = await json<{ id: number }>(request.post(`${API}/projects/${projectId}/models`, { data: { name } }));
   const buffer = readFileSync(path.join(ROOT, "apps/web/.e2e", file));
   const { job_id } = await json<{ job_id: number }>(
-    request.post(`${API}/models/${model.id}/revisions`, { multipart: { file: { name: file, mimeType: "application/octet-stream", buffer } } }),
+    request.post(`${API}/models/${model.id}/revisions`, { multipart: { stage: "unknown", file: { name: file, mimeType: "application/octet-stream", buffer } } }),
   );
   await expect.poll(async () => (await json<{ status: string }>(request.get(`${API}/jobs/${job_id}`))).status, { timeout: 60_000 }).toBe("done");
 }

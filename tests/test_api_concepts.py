@@ -212,7 +212,9 @@ def test_generated_file_uploaded_elsewhere_stays_concept(client: TestClient) -> 
     rev = _wait(client, _create(client, pid).json()["job_id"])["result"]["revision_id"]
     data = client.get(f"{V1}/revisions/{rev}/file").content
     plain = client.post(f"{V1}/projects/{pid}/models", json={"name": "Uploaded"}).json()
-    up = client.post(f"{V1}/models/{plain['id']}/revisions", files={"file": ("copy.ifc", data)})
+    up = client.post(
+        f"{V1}/models/{plain['id']}/revisions", files={"file": ("copy.ifc", data)}, data={"stage": "unknown"}
+    )
     audit_id = _wait(client, up.json()["job_id"])["result"]["audit_run_id"]
     report = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "json"}).json()
     assert report["audit"]["concept"] is True

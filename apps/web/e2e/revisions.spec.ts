@@ -18,7 +18,7 @@ async function json<T>(r: ReturnType<APIRequestContext["get"]>): Promise<T> {
 async function upload(request: APIRequestContext, modelId: number, name: string, idsHash?: string): Promise<void> {
   const file = { name: `${name}.ifc`, mimeType: "application/octet-stream", buffer: readFileSync(IFC(name)) };
   const { job_id } = await json<{ job_id: number }>(
-    request.post(`${API}/models/${modelId}/revisions`, { multipart: { file, ...(idsHash && { ids_hash: idsHash }) } }),
+    request.post(`${API}/models/${modelId}/revisions`, { multipart: { file, stage: "unknown", ...(idsHash && { ids_hash: idsHash }) } }),
   );
   await expect
     .poll(async () => (await json<{ status: string }>(request.get(`${API}/jobs/${job_id}`))).status, { timeout: 60_000 })

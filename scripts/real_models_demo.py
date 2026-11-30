@@ -227,7 +227,9 @@ def main():
                 continue
             for f in files:
                 path = (M / f).resolve()
-                fields = {"geometry": "true"} | ({"ids_hash": ids_hash} if ids_hash else {})
+                fields = {"geometry": "true", "stage": "unknown"}
+                if ids_hash:
+                    fields["ids_hash"] = ids_hash
                 job = step(
                     f"{scope} / {path.name}",
                     "upload + ingest + audit + compare",
