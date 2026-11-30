@@ -689,7 +689,7 @@ export const ru: Record<string, string> = {
   "Read on this server (no model used).": "Распознано на этом сервере (без модели).",
   "Possible re-exported elements": "Возможно переэкспортированные элементы",
   "These elements were removed and added with new GlobalIds but look the same. Nothing is matched until someone confirms it.": "Эти элементы удалены и добавлены с новыми GlobalId, но выглядят одинаково. Пара не сопоставляется, пока её не подтвердят.",
-  "{n} more had two equally likely partners and are not listed.": "Ещё {n} имели двух равновероятных кандидатов и не показаны.",
+  "{n} more elements had two equally likely partners and are not listed.": "Ещё {n} элементов имели двух равновероятных кандидатов и не показаны.",
   "Removed": "Удалён",
   "Confidence": "Уверенность",
   "Why": "Почему",

@@ -125,6 +125,7 @@ def _match_out(row: Row) -> dict:
         "confidence": row.confidence,
         "reasons": row.reasons_json,
         "status": row.status,
+        "decided_at": row.decided_at,
     }
 
 

@@ -346,6 +346,7 @@ def test_identity_match_decisions_are_scoped_persisted_and_audited(team):
             "confidence": 0.75,
             "reasons": ["tag", "origin_near", "name"],
             "status": "suggested",
+            "decided_at": None,
         }
     ]
     with engine.begin() as conn:

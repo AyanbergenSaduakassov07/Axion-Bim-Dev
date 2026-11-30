@@ -260,6 +260,7 @@ class IdentityMatchOut(BaseModel):
     confidence: float
     reasons: list[str]
     status: Literal["suggested", "confirmed", "rejected"]
+    decided_at: datetime | None
 
 
 class IdentityMatchDecision(BaseModel):

@@ -662,7 +662,7 @@ export const kk: Record<string, string> = {
   "Read on this server (no model used).": "Осы серверде оқылды (модель қолданылмады).",
   "Possible re-exported elements": "Қайта экспортталған болуы мүмкін элементтер",
   "These elements were removed and added with new GlobalIds but look the same. Nothing is matched until someone confirms it.": "Бұл элементтер жойылып, жаңа GlobalId-мен қосылған, бірақ бірдей көрінеді. Біреу растамайынша жұп сәйкестендірілмейді.",
-  "{n} more had two equally likely partners and are not listed.": "Тағы {n} элементтің екі бірдей ықтимал жұбы болды, олар көрсетілмеген.",
+  "{n} more elements had two equally likely partners and are not listed.": "Тағы {n} элементтің екі бірдей ықтимал жұбы болды, олар көрсетілмеген.",
   "Removed": "Жойылған",
   "Confidence": "Сенімділік",
   "Why": "Неге",
