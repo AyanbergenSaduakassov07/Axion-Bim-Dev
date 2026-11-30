@@ -1,7 +1,7 @@
 import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
+import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
 import type { AnalysisRun, AnalysisRunIn, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
@@ -217,6 +217,19 @@ export function useIdsMutations(projectId: number) {
       onSuccess: refresh,
     }),
   };
+}
+
+export const useStandardsPacks = () => useQuery({ queryKey: ["standards-packs"], queryFn: () => api<StandardsPack[]>("/standards/packs"), staleTime: Infinity });
+
+export const useStandards = (projectId: number) =>
+  useQuery({ queryKey: ["standards", projectId], queryFn: () => api<Standards>(`/projects/${projectId}/standards`) });
+
+export function useSetStandards(projectId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sel: { jurisdiction: string | null; object_type: string | null }) => putJson<Standards>(`/projects/${projectId}/standards`, sel),
+    onSuccess: (d) => qc.setQueryData(["standards", projectId], d),
+  });
 }
 
 export const useGate = (auditId: number) => useQuery({ queryKey: ["gate", auditId], queryFn: () => api<Gate>(`/audits/${auditId}/gate`) });

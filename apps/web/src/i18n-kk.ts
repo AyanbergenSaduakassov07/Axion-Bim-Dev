@@ -387,6 +387,13 @@ export const kk: Record<string, string> = {
   "No active issues.": "Белсенді мәселе жоқ.",
   "Upload revision to {model}": "Ревизия жүктеу: {model}",
   "See changes since the previous revision": "Алдыңғы ревизиядан бергі өзгерістер",
+  "Jurisdiction": "Юрисдикция",
+  "Not selected": "Таңдалмаған",
+  "Object type": "Объект түрі",
+  "Building": "Ғимарат",
+  "Draft": "Жоба нұсқасы",
+  "Not verified against the official text": "Ресми мәтінмен салыстырылмаған",
+  "No pack matches this selection": "Бұл таңдауға пакет жоқ",
   "Requirements (IDS)": "Талаптар (IDS)",
   "Add IDS file": "IDS файлын қосу",
   "No requirement files yet. Add the client's IDS once; every upload can then check against it.":

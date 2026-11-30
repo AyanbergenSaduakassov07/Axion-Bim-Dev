@@ -1,7 +1,7 @@
 import { FileCheck2, Pencil, Star, Trash2 } from "lucide-react";
 import type { IdsEntry } from "../api/client";
 import { useState } from "react";
-import { useIdsDiff, useIdsLibrary, useIdsMutations } from "../api/queries";
+import { useIdsDiff, useIdsLibrary, useIdsMutations, useSetStandards, useStandards, useStandardsPacks } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, date, ErrorState, input, Panel, Q } from "../ui";
 
@@ -75,6 +75,7 @@ export function IdsLibrary({ projectId }: { projectId: number }) {
           </ul>
         )}
       </Q>
+      <StandardsPicker projectId={projectId} />
       {(q.data?.length ?? 0) > 1 && <IdsCompare projectId={projectId} entries={q.data!} />}
     </Panel>
   );
@@ -129,6 +130,49 @@ function IdsCompare({ projectId, entries }: { projectId: number; entries: IdsEnt
           <p className="text-xs text-muted">{t("{n} specifications unchanged", { n: d.unchanged })}</p>
         </>
       )}
+    </div>
+  );
+}
+
+/** Standards pack selection (P23/S0-c): jurisdiction and object type; the revision's stage picks the packs. */
+function StandardsPicker({ projectId }: { projectId: number }) {
+  const { t } = useT();
+  const catalog = useStandardsPacks().data ?? [];
+  const sel = useStandards(projectId).data;
+  const set = useSetStandards(projectId);
+  const jurisdictions = [...new Set(catalog.map((p) => p.jurisdiction))];
+  const types = (j: string | null | undefined) => [...new Set(catalog.filter((p) => p.jurisdiction === j).flatMap((p) => p.object_types))];
+  const choose = (jurisdiction: string, object_type?: string) =>
+    set.mutate(jurisdiction ? { jurisdiction, object_type: object_type ?? types(jurisdiction)[0] ?? null } : { jurisdiction: null, object_type: null });
+  return (
+    <div className="space-y-2 border-t border-line px-3 py-2 text-sm" data-testid="standards-picker">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
+        <label className="flex items-center gap-2">
+          {t("Jurisdiction")}
+          <select className={`${input} text-fg`} value={sel?.jurisdiction ?? ""} onChange={(e) => choose(e.target.value)}>
+            <option value="">{t("Not selected")}</option>
+            {jurisdictions.map((j) => (
+              <option key={j} value={j}>{j}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          {t("Object type")}
+          <select className={`${input} text-fg`} value={sel?.object_type ?? ""} disabled={!sel?.jurisdiction} onChange={(e) => choose(sel!.jurisdiction!, e.target.value)}>
+            {types(sel?.jurisdiction).map((o) => (
+              <option key={o} value={o}>{t(o === "building" ? "Building" : o)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {set.isError && <ErrorState error={set.error} />}
+      {sel?.packs.map((p) => (
+        <p key={p.id} className="text-xs">
+          <span className="font-medium">{p.id}@{p.version}</span>{" "}
+          {p.draft && <span className="rounded bg-line px-1.5 py-0.5 text-muted" title={t("Not verified against the official text")}>{t("Draft")}</span>}
+        </p>
+      ))}
+      {sel?.jurisdiction && sel.packs.length === 0 && <p className="text-xs text-muted">{t("No pack matches this selection")}</p>}
     </div>
   );
 }

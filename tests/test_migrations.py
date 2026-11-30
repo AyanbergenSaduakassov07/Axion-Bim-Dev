@@ -56,7 +56,8 @@ def test_revisions_unique_names_preserve_existing_rows(tmp_path: Path) -> None:
         "stage": "design",
     }
     tables = (projects, models, revisions, comparisons)
-    added_later = {"concept_manifest_json"}  # columns from migrations after 0016 do not exist at 0015
+    # columns from migrations after 0016 do not exist at 0015
+    added_later = {"concept_manifest_json", "jurisdiction", "object_type"}
     queries = [
         select(*(c for c in table.c if c.name not in added_later)).order_by(table.c.id) for table in tables
     ]

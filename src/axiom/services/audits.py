@@ -24,6 +24,8 @@ from axiom.score.completeness import rule_completeness
 from axiom.score.mhi import class_scoped_rules
 from axiom.services.quantities import volumes_for
 from axiom.services.revisions import load_snapshot, store_file
+from axiom.services.standards import packs_for_revision, run_packs
+from axiom.standards import Pack, pack_refs
 
 log = logging.getLogger(__name__)
 
@@ -47,15 +49,20 @@ def run_audit(
     files_dir: Path | None = None,
     scoring_config: ScoringConfig | None = None,
     geometry: bool = False,
+    packs: list[Pack] | None = None,
 ) -> AuditResult:
     """Built-in rules and IFC schema validation, plus IDS checks when `ids_path` is given and QTO-002
     when `geometry` is set. Schema, IDS and QTO-002 read the IFC in `files_dir`; without it the schema
-    layer is not_evaluated."""
+    layer is not_evaluated. `packs` None = the packs the project's standards selection resolves for the
+    revision's stage; they run as IDS too."""
     snap = load_snapshot(engine, revision_id)
     with engine.connect() as conn:
         model_id = repo.model_id_for_revision(conn, revision_id)
     out, ids_hash = _with_ids(run_rules(snap, model_id), snap.meta.file_sha256, model_id, ids_path, files_dir)
     ifc = files_dir / f"{snap.meta.file_sha256}.ifc" if files_dir else None
+    packs = (packs_for_revision(engine, revision_id) if packs is None else packs) if ifc else []
+    for pack_out in run_packs(packs, ifc, model_id) if packs else []:
+        out = _merge(out, pack_out)
     schema_out, conformance = run_schema_check(snap, ifc, model_id) if ifc else (not_evaluated(), None)
     out = _merge(out, schema_out)
     if geometry:
@@ -74,6 +81,7 @@ def run_audit(
         "file_sha256": snap.meta.file_sha256,
         "ruleset_version": out.ruleset_version,
         "ids_hash": ids_hash,
+        "packs": [r.as_dict() for r in pack_refs(packs)],
         "geometry": geometry,
         "engine_version": __version__,
         "scoring_config": cfg.version,

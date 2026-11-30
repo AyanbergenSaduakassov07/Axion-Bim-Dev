@@ -1,0 +1,67 @@
+"""Project pack selection, audits on resolved packs, pack record in reproducibility and certificate."""
+
+from axiom.certificate import digest
+from tests.test_api import V1, _model, _upload, client  # noqa: F401 - client is a fixture
+
+KZ = {"jurisdiction": "KZ", "object_type": "building"}
+
+
+def _project_id(c, mid: int) -> int:
+    return c.get(f"{V1}/models/{mid}").json()["project_id"]
+
+
+def test_catalog_and_selection_roundtrip(client):  # noqa: F811
+    c = client
+    pid = _project_id(c, _model(c))
+    (pack,) = c.get(f"{V1}/standards/packs").json()
+    assert pack["id"] == "kz-itz-template-buildings" and pack["draft"] is True
+    assert c.get(f"{V1}/projects/{pid}/standards").json() == {
+        "jurisdiction": None, "object_type": None, "packs": [],
+    }  # fmt: skip
+    r = c.put(f"{V1}/projects/{pid}/standards", json=KZ)
+    assert r.status_code == 200 and r.json()["packs"][0]["status"] == "draft"
+    assert c.get(f"{V1}/projects/{pid}/standards").json()["jurisdiction"] == "KZ"
+    assert c.put(f"{V1}/projects/{pid}/standards", json={}).json()["packs"] == []
+
+
+def test_selection_rejects_unknown_or_half_set(client):  # noqa: F811
+    c = client
+    pid = _project_id(c, _model(c))
+    for body in ({"jurisdiction": "XX", "object_type": "building"}, {"jurisdiction": "KZ"}):
+        assert c.put(f"{V1}/projects/{pid}/standards", json=body).status_code == 400
+
+
+def test_audit_runs_pack_and_certificate_records_it(client, ifc_path):  # noqa: F811
+    c = client
+    mid = _model(c)
+    pid = _project_id(c, mid)
+    c.put(f"{V1}/projects/{pid}/standards", json=KZ)
+    c.put(
+        f"{V1}/projects/{pid}/gate-policy",
+        json={"min_score": 0, "block_severity": "critical", "require_ids": False},
+    )
+    aid = _upload(c, mid, ifc_path("rev1"))["result"]["audit_run_id"]
+    summary = c.get(f"{V1}/audits/{aid}").json()
+    (rec,) = summary["reproducibility"]["packs"]
+    assert rec["id"] == "kz-itz-template-buildings" and rec["status"] == "draft"
+    kz_rules = [r for r in summary["rules"] if r["id"].startswith("IDS:KZ-")]
+    assert len(kz_rules) == 7
+    assert all("kz-itz-template-buildings@0.1 [draft]" in r["source"]["reference"] for r in kz_rules)
+
+    cert = c.post(f"{V1}/audits/{aid}/certificates", json={"issued_by": "t"}).json()
+    (p,) = cert["payload"]["packs"]
+    assert p["pack"] == "kz-itz-template-buildings@0.1" and p["sha256"] == rec["sha256"]
+    assert cert["valid"] is True
+
+
+def test_unselected_project_audit_has_no_packs(client, ifc_path):  # noqa: F811
+    c = client
+    aid = _upload(c, _model(c), ifc_path("rev1"))["result"]["audit_run_id"]
+    assert c.get(f"{V1}/audits/{aid}").json()["reproducibility"]["packs"] == []
+
+
+def test_changing_a_pack_hash_changes_the_certificate_digest():
+    payload = {"decision": "accepted", "packs": [{"pack": "p@1", "status": "draft", "sha256": "aa" * 32}]}
+    other = {**payload, "packs": [{**payload["packs"][0], "sha256": "bb" * 32}]}
+    assert digest(payload) != digest(other)
+    assert digest(payload) == "c99be61a33b760f760191744b49f140fc928c3bee71e3a244d726d6492f3543d"

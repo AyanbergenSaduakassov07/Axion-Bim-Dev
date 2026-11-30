@@ -1067,6 +1067,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/standards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Standards */
+        get: operations["get_project_standards_api_v1_projects__project_id__standards_get"];
+        /** Set Project Standards */
+        put: operations["set_project_standards_api_v1_projects__project_id__standards_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}": {
         parameters: {
             query?: never;
@@ -1236,6 +1254,23 @@ export interface paths {
          * @description Spatial structure + every element's container, for the explorer tree (no IFC processing).
          */
         get: operations["spatial_tree_api_v1_revisions__revision_id__tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/standards/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Standards Packs */
+        get: operations["list_standards_packs_api_v1_standards_packs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2586,6 +2621,28 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PackOut */
+        PackOut: {
+            /** Draft */
+            draft: boolean;
+            /** Id */
+            id: string;
+            /** Jurisdiction */
+            jurisdiction: string;
+            /** Object Types */
+            object_types: string[];
+            /** Sha256 */
+            sha256: string;
+            /** Stages */
+            stages: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "verified";
+            /** Version */
+            version: string;
+        };
         /** PasswordChangeIn */
         PasswordChangeIn: {
             /** Current */
@@ -3047,6 +3104,22 @@ export interface components {
         StageIn: {
             /** Stage */
             stage: ("concept" | "design" | "working" | "as_built") | null;
+        };
+        /** StandardsIn */
+        StandardsIn: {
+            /** Jurisdiction */
+            jurisdiction?: string | null;
+            /** Object Type */
+            object_type?: string | null;
+        };
+        /** StandardsOut */
+        StandardsOut: {
+            /** Jurisdiction */
+            jurisdiction?: string | null;
+            /** Object Type */
+            object_type?: string | null;
+            /** Packs */
+            packs: components["schemas"]["PackOut"][];
         };
         /** ToolCallOut */
         ToolCallOut: {
@@ -6633,6 +6706,102 @@ export interface operations {
             };
         };
     };
+    get_project_standards_api_v1_projects__project_id__standards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardsOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_project_standards_api_v1_projects__project_id__standards_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandardsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardsOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     revision_summary_api_v1_revisions__revision_id__get: {
         parameters: {
             query?: never;
@@ -7159,6 +7328,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_standards_packs_api_v1_standards_packs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackOut"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

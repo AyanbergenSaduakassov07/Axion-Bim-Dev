@@ -33,6 +33,7 @@ def test_reproducibility_block_is_complete(ingested):
         "file_sha256",
         "ruleset_version",
         "ids_hash",
+        "packs",
         "geometry",
         "engine_version",
         "scoring_config",

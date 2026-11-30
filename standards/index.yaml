@@ -1,0 +1,12 @@
+# Registry of standards packs the resolver offers. status: draft | verified (others are never resolved).
+# A pack's files live in standards/<path>/: the IDS files listed in `ids` plus sources.yaml.
+# stages use the project delivery stages: concept | design | working | as_built.
+packs:
+  - id: kz-itz-template-buildings
+    version: "0.1"
+    jurisdiction: KZ
+    object_types: [building]
+    stages: [design, working]
+    status: draft
+    path: kz
+    ids: [itz-template-buildings.ids]

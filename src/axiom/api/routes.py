@@ -56,6 +56,7 @@ from axiom.api.schemas import (
     JobOut,
     ModelOut,
     NameIn,
+    PackOut,
     ProjectRoleOut,
     QuantitiesOut,
     QueryRefusal,
@@ -64,6 +65,8 @@ from axiom.api.schemas import (
     SpatialTree,
     Stage,
     StageIn,
+    StandardsIn,
+    StandardsOut,
     UploadStage,
     VocabPack,
 )
@@ -92,6 +95,7 @@ from axiom.services import (
     quantities,
     query,
     reports,
+    standards,
     uploads,
 )
 
@@ -375,6 +379,29 @@ def rename_project_ids(db: Db, project_id: int, entry_id: int, body: NameIn) -> 
 )
 def delete_project_ids(db: Db, project_id: int, entry_id: int) -> None:
     ids_library.remove(db, project_id, entry_id)
+
+
+@router.get("/standards/packs", response_model=list[PackOut], dependencies=[require("authenticated")])
+def list_standards_packs() -> list[dict]:
+    return standards.catalog()
+
+
+@router.get(
+    "/projects/{project_id}/standards",
+    response_model=StandardsOut,
+    dependencies=[require("read", ("project", "project_id"))],
+)
+def get_project_standards(db: Db, project_id: int) -> dict:
+    return standards.get_selection(db, project_id)
+
+
+@router.put(
+    "/projects/{project_id}/standards",
+    response_model=StandardsOut,
+    dependencies=[require("write", ("project", "project_id"))],
+)
+def set_project_standards(db: Db, project_id: int, body: StandardsIn) -> dict:
+    return standards.set_selection(db, project_id, body.jurisdiction, body.object_type)
 
 
 @router.post("/ids", response_model=IdsOut, status_code=201, dependencies=[require("authenticated")])
