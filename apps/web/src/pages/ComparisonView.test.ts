@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { runnerImport } from "vite";
+import type { Comparison, FindingEvent, RevisionSummary } from "../api/client";
+
+test("the comparison shows withdrawn findings separately from the resolved KPI", async () => {
+  const viewPath = fileURLToPath(new URL("ComparisonView.tsx", import.meta.url));
+  const { module: { ComparisonView } } = await runnerImport<typeof import("./ComparisonView")>(viewPath, { configFile: false });
+  const c: Comparison = {
+    id: 3, base_revision_id: 1, head_revision_id: 2, base_audit_run_id: 1, head_audit_run_id: 2,
+    identity_unstable: false, created_at: "2026-01-01T00:00:00Z",
+    summary_json: {
+      changes: { removed: 1 }, changes_by_class: { IfcColumn: { removed: 1 } }, events: { withdrawn: 1 },
+      mhi: { base: 96, head: 98, delta: 2, dimensions: {} }, impact: [],
+      ids_mismatch: false, ruleset_mismatch: false, unstable_classes: [], uncertain_global_ids: [],
+    },
+  };
+  const head: RevisionSummary = {
+    id: 2, model_id: 1, model_name: "Structure", project_id: 1, project_name: "Test", seq: 2,
+    file_size: 0, file_sha256: "", schema_name: "IFC4", status: "ready", class_counts: {},
+    metadata: {}, latest_audit_id: 2,
+  };
+  const events: FindingEvent[] = [{
+    event: "withdrawn", rule_id: "MAT-001", global_id: "C2-id", element_name: "C2", severity: "high",
+    identity_key: "material-C2", note: "element_removed",
+  }];
+  const client = new QueryClient();
+  client.setQueryData(["events", c.id], events);
+  client.setQueryData(["changes", c.id], []);
+  const html = renderToStaticMarkup(createElement(QueryClientProvider, {
+    client, children: createElement(ComparisonView, { c, head, seqs: [1, 2], canWrite: false }),
+  }));
+
+  assert.match(html, /aria-label="withdrawn findings"/);
+  assert.match(html, /aria-label="withdrawn MAT-001 C2"/);
+  assert.match(html, /New \/ resolved<\/dt><dd[^>]*>0 \/ 0<\/dd>/);
+  assert.match(html, /1 withdrawn/);
+});

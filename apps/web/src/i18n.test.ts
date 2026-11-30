@@ -11,7 +11,7 @@ const SRC = new URL(".", import.meta.url).pathname;
 const INDIRECT = [
   ...["critical", "high", "medium", "low", "info"],
   ...["pass", "fail", "warning", "error", "not evaluated", "not applicable"],
-  ...["new", "resolved", "persistent", "recurring", "changed", "uncertain"],
+  ...["new", "resolved", "withdrawn", "persistent", "recurring", "changed", "uncertain"],
   ...["property completeness", "ids compliance", "geometry integrity", "spatial integrity"],
   ...["material completeness", "classification quality", "model consistency"],
   ...["element removed", "rule version changed"],

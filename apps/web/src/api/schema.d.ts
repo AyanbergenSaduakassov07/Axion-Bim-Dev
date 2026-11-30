@@ -2158,8 +2158,11 @@ export interface components {
         FindingEvent: {
             /** Element Name */
             element_name: string | null;
-            /** Event */
-            event: string;
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "new" | "resolved" | "withdrawn" | "persistent" | "recurring" | "changed" | "uncertain";
             /** Global Id */
             global_id: string | null;
             /** Identity Key */

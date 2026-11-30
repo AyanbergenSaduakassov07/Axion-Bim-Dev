@@ -178,6 +178,7 @@ RU: dict[str, str] = {
     "pass": "выполнено", "fail": "нарушение", "warning": "предупреждение", "error": "ошибка",
     "not evaluated": "не проверено", "not applicable": "неприменимо",
     "new": "новое", "resolved": "устранено", "persistent": "сохраняется", "recurring": "повторное",
+    "withdrawn": "снято",
     "changed": "изменено", "uncertain": "неоднозначно", "added": "добавлено", "removed": "удалено",
     "modified": "изменено", "element removed": "элемент удалён", "rule version changed": "изменилась версия правила",
     "property completeness": "полнота свойств", "ids compliance": "соответствие IDS",
@@ -221,6 +222,7 @@ KK: dict[str, str] = {
     "fail": "өтпеді",
     "warning": "ескерту",
     "not applicable": "қолданылмайды",
+    "withdrawn": "қайтарып алынды",
     "{n} IFC schema where-rule findings from the exporter are reported but do not block at this stage.": "Экспорттаушының IFC схемасының WHERE ережелері бойынша ескертулер: {n}. Бұл кезеңде олар көрсетіледі, бірақ қабылдауды бұғаттамайды.",
 }
 
