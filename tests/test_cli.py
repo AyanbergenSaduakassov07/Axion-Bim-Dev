@@ -30,7 +30,9 @@ def test_audit_writes_json_report_with_reproducibility(ifc_path, tmp_path, monke
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("AXIOM_DB_URL", raising=False)
     out = tmp_path / "report.json"
-    result = runner.invoke(app, ["audit", str(ifc_path("missing_material")), "--json", str(out)])
+    result = runner.invoke(
+        app, ["audit", str(ifc_path("missing_material")), "--json", str(out), "--findings"]
+    )
     assert result.exit_code == 0, result.output
     assert "MAT-001" in result.output and "C2" in result.output
     report = json.loads(out.read_text())
@@ -44,7 +46,7 @@ def test_audit_with_ids_shows_expected_vs_actual(ifc_path, tmp_path, monkeypatch
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("AXIOM_DB_URL", raising=False)
     ids = "examples/ids/structural-basic.ids"
-    result = runner.invoke(app, ["audit", str(ifc_path("missing_props")), "--ids", ids])
+    result = runner.invoke(app, ["audit", str(ifc_path("missing_props")), "--ids", ids, "--findings"])
     assert result.exit_code == 0, result.output
     assert "IDS:STR-WALL" in result.output and "W3" in result.output
     assert "expected: FireRating data shall be provided in the dataset Pset_WallCommon" in result.output

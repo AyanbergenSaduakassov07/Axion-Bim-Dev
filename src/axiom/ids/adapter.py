@@ -50,6 +50,7 @@ class IdsResult:
     expected: str | None = None
     actual: str | None = None
     evidence: dict[str, Any] = field(default_factory=dict)
+    reason: str | None = None  # spec-level explanation, e.g. an IFC version mismatch
 
 
 def load_ids(ids_path: Path) -> ids.Ids:
@@ -94,6 +95,16 @@ def run_ids(ifc_path: Path, ids_path: Path, model_id: int) -> AuditOutput:
     return AuditOutput(tuple(findings), counts, version, tuple(metas))
 
 
+def ids_version_mismatch(ifc_path: Path, ids_path: Path) -> str | None:
+    """Explanation when every specification targets another IFC version than the model, else None."""
+    specs = load_ids(ids_path).specifications
+    schema = ifcopenshell.open(str(ifc_path)).schema
+    declared = {v.replace("IFC4X3_ADD2", "IFC4X3") for s in specs for v in s.ifcVersion}
+    if not specs or schema.replace("IFC4X3_ADD2", "IFC4X3") in declared:
+        return None
+    return f"IDS targets {' '.join(sorted(declared))}; model is {schema} — no requirement was checked"
+
+
 def _meta(spec: ids.Specification, version: str) -> RuleMeta:
     return RuleMeta(
         id=f"IDS:{spec.identifier or spec.name}",
@@ -112,7 +123,8 @@ def _meta(spec: ids.Specification, version: str) -> RuleMeta:
 
 def _spec_results(i: int, spec: ids.Specification, model: ifcopenshell.file) -> Iterator[IdsResult]:
     if not spec.is_ifc_version:
-        yield IdsResult(CheckStatus.NOT_APPLICABLE, f"{i}/ifc_version")
+        reason = f"IDS targets {' '.join(spec.ifcVersion)}; model is {model.schema}"
+        yield IdsResult(CheckStatus.NOT_APPLICABLE, f"{i}/ifc_version", reason=reason)
         return
     if spec.status is None:
         yield IdsResult(CheckStatus.NOT_EVALUATED, f"{i}/not_evaluated")
