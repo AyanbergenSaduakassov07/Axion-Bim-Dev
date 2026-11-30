@@ -141,6 +141,8 @@ export const kk: Record<string, string> = {
   Elements: "Элементтер",
   "{n} classes": "{n} класс",
   "{n}% of checks ran": "Тексерулердің {n}% орындалды",
+  "{n}% of elements reached": "Элементтердің {n}% қамтылды",
+  "Partial": "Ішінара бағалау",
   reported: "есепте",
   "Findings by severity": "Маңыздылығы бойынша ескертпелер",
   "Not audited.": "Тексерілмеген.",

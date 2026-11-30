@@ -12,7 +12,7 @@ from axiom.repo import comparisons as cmp_repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
 from axiom.report import FORMAT_VERSION, render  # noqa: F401  (render re-exported for callers)
-from axiom.services import gate
+from axiom.services import gate, provenance
 from axiom.services.issues import EDITABLE
 
 REVISION_META = ("project_name", "authoring_app")
@@ -47,12 +47,15 @@ def build(engine: Engine, audit_run_id: int, comparison_id: int | None = None) -
             "gate": gate.for_audit(conn, audit),
             "counts": summary["counts"],
             "rules": summary["rules"],
-            "findings": _findings(conn, audit_run_id, audit.revision_id),
+            "ids_version_mismatch": summary.get("ids_version_mismatch"),
+            "findings": _findings(
+                conn, audit_run_id, audit.revision_id, provenance.finding_sources(conn, audit, summary)
+            ),
             "comparison": _comparison(conn, cmp) if cmp else None,
         }
 
 
-def _findings(conn: Connection, audit_run_id: int, revision_id: int) -> list[dict]:
+def _findings(conn: Connection, audit_run_id: int, revision_id: int, sources: dict[str, dict]) -> list[dict]:
     locators = repo.element_locators(conn, revision_id)  # for BCF viewpoints
     model_id = repo.get_revision(conn, revision_id).model_id
     triage = {
@@ -62,6 +65,7 @@ def _findings(conn: Connection, audit_run_id: int, revision_id: int) -> list[dic
     return [
         {
             **f.model_dump(),
+            "source": sources.get(f.rule_id),
             "origin_m": locators.get(f.step_id, (None, None))[0],
             "authoring_tool_id": locators.get(f.step_id, (None, None))[1],
             "issue": triage.get(f.identity_key),

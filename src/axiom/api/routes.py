@@ -40,6 +40,7 @@ from axiom.api.schemas import (
     Dashboard,
     DefaultIn,
     ElementPage,
+    FindingOut,
     GateOut,
     GatePolicyIO,
     IdentityKey,
@@ -67,7 +68,6 @@ from axiom.api.schemas import (
 )
 from axiom.concept import ConceptBriefV1
 from axiom.extract.snapshot import Element
-from axiom.findings import Finding
 from axiom.i18n import Lang
 from axiom.quantities import GROUPS
 from axiom.quantities.export import to_csv
@@ -515,7 +515,7 @@ def audit_summary(db: Db, audit_id: int) -> dict[str, Any]:
 
 @router.get(
     "/audits/{audit_id}/findings",
-    response_model=list[Finding],
+    response_model=list[FindingOut],
     dependencies=[require("read", ("audit", "audit_id"))],
 )
 def list_findings(
@@ -527,9 +527,13 @@ def list_findings(
     category: str | None = None,
     rule: str | None = None,
     lang: Lang = "en",
-) -> list[Finding]:
+) -> list[FindingOut]:
     filters = {"status": status, "severity": severity, "category": category, "rule": rule}
-    return browse.findings(db, audit_id, filters, lang)
+    sources = browse.finding_sources(db, audit_id)
+    return [
+        FindingOut(**f.model_dump(), source=sources.get(f.rule_id))
+        for f in browse.findings(db, audit_id, filters, lang)
+    ]
 
 
 @router.get(

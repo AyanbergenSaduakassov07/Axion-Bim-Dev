@@ -7,7 +7,7 @@ export type Model = S["ModelOut"];
 export type Revision = S["RevisionOut"];
 export type RevisionSummary = S["RevisionSummary"];
 export type Audit = S["AuditOut"];
-export type Finding = S["Finding"];
+export type Finding = S["FindingOut"];
 export type Job = S["JobOut"];
 export type SpatialTree = S["SpatialTree"];
 export type Me = S["MeOut"];
@@ -95,6 +95,8 @@ export type Mhi = {
   dimensions: Record<string, Dimension>;
   notes: string[];
   config_version: string;
+  entity_coverage?: number | null; // share of model elements reached by class-specific checks; absent in legacy audits
+  label?: string | null; // "partial" when entity_coverage is below 50 %
 };
 export type RuleMeta = {
   id: string; version: string; name: string; description: string; dimension: string;
@@ -114,6 +116,7 @@ export type AuditSummary = {
   evidence_manifest: Record<string, unknown> | null;
   evidence_manifest_sha256: string | null;
   conformance: Record<string, unknown> | null;
+  ids_version_mismatch?: string | null;
 };
 
 export class ApiError extends Error {

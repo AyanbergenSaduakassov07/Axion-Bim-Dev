@@ -11,7 +11,10 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import certificates as cert_repo
 from axiom.repo import projects as project_repo
-from axiom.services import gate
+from axiom.score.gate import VERDICTS
+from axiom.services import gate, provenance
+
+SOURCE_KEYS = ("kind", "reference", "edition", "clause")
 
 
 def _audit(conn: Connection, audit_run_id: int):
@@ -19,6 +22,26 @@ def _audit(conn: Connection, audit_run_id: int):
     if audit is None:
         raise LookupError(f"audit {audit_run_id} not found")
     return audit
+
+
+def certificate_sources(summary: dict) -> list[dict]:
+    """Sorted, unique {kind, reference, edition, clause} of the rules that reached a verdict. A rule with no
+    recorded source stays `unknown`."""
+    counts = summary["counts"]
+    seen = {
+        tuple((r.get("source") or {}).get(k) for k in SOURCE_KEYS)
+        for r in summary["rules"]
+        if any(counts.get(r["id"], {}).get(s) for s in VERDICTS)
+    }
+    rows = [dict(zip(SOURCE_KEYS, v, strict=True)) for v in seen]
+    rows = [r | {"kind": r["kind"] or "unknown"} for r in rows]
+    return sorted(rows, key=lambda r: [r[k] or "" for k in SOURCE_KEYS])
+
+
+def _ids_files(conn: Connection, audit) -> list[dict]:
+    if audit.ids_hash is None:
+        return []
+    return [{"name": provenance.ids_name(conn, audit), "sha256": audit.ids_hash}]
 
 
 def _payload(conn: Connection, audit, issued_by: str) -> dict:
@@ -36,6 +59,8 @@ def _payload(conn: Connection, audit, issued_by: str) -> dict:
         "file_sha256": repro["file_sha256"],
         "ruleset_version": repro["ruleset_version"],
         "ids_hash": repro["ids_hash"],
+        "ids_files": _ids_files(conn, audit),
+        "sources": certificate_sources(summary),
         "engine_version": repro["engine_version"],
         "scoring_config": repro["scoring_config"],
         "completeness": summary["completeness"],

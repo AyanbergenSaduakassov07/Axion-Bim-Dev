@@ -232,7 +232,7 @@ export function FindingsTable({
                   >
                     <Cell w="w-24"><Severity value={f.severity} /></Cell>
                     <Cell w="w-28"><Status value={f.status} /></Cell>
-                    <Cell w="w-40">{f.rule_id}</Cell>
+                    <Cell w="w-40" title={f.source?.label}>{f.rule_id}</Cell>
                     <Cell w="w-28">{f.ifc_class ?? "—"}</Cell>
                     <Cell w="w-28" title={f.element_name ?? undefined}>{f.element_name ?? "—"}</Cell>
                     <Cell w="w-52" mono>{f.global_id ?? t("model")}</Cell>

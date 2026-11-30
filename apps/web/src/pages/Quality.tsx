@@ -151,9 +151,19 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
         <div className="text-4xl font-semibold" data-testid="mhi-score">
           {fmt(mhi.score)}
         </div>
+        {mhi.label && (
+          <div className="mt-1 inline-block rounded border border-line px-2 py-0.5 text-xs" data-testid="mhi-label">
+            {mhi.label === "partial" ? t("Partial") : mhi.label}
+          </div>
+        )}
         <div className="mt-1 text-xs text-muted">
           {t("{n}% of checks ran", { n: fmt(mhi.coverage, 0) })} · {t("config {v}", { v: mhi.config_version })}
         </div>
+        {mhi.entity_coverage != null && (
+          <div className="text-xs text-muted" data-testid="mhi-entity-coverage">
+            {t("{n}% of elements reached", { n: fmt(mhi.entity_coverage, 0) })}
+          </div>
+        )}
         {(hasCriticalFindings || reportOnlyNote) && (
           <div className={`mt-2 inline-flex items-start gap-1 rounded border px-2 py-0.5 text-xs ${badgeTone}`}>
             {hasCriticalFindings && <TriangleAlert size={12} className="mt-0.5 shrink-0" aria-hidden />}

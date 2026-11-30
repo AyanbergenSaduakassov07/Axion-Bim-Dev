@@ -149,6 +149,8 @@ export const ru: Record<string, string> = {
   Elements: "Элементы",
   "{n} classes": "классов: {n}",
   "{n}% of checks ran": "выполнено {n}% проверок",
+  "{n}% of elements reached": "охвачено {n}% элементов",
+  "Partial": "Частичная оценка",
   reported: "выявлено",
   "Findings by severity": "Замечания по критичности",
   "Not audited.": "Проверка не выполнялась.",
