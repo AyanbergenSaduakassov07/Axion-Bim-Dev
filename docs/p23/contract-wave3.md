@@ -53,7 +53,7 @@ Behaviour (EX-16):
    - Known-answer tests against hand calculations, for one rectangular and one I section.
    - Engineer review is the owner's gate.
 
-## T12 — S3 BCF import (Claude or Codex, after T10)
+## T12 — S3 BCF import (Claude) — merged 8cd47f9; element links stored as history rows, no migration
 
 Owns: `src/axiom/report/bcf_import.py` (new), a BCF upload API route, issue mapping in `services/issues.py`, tests, plus an upload control on the issues page.
 
@@ -77,7 +77,7 @@ Owns: `src/axiom/report/cobie.py` (new), `src/axiom/api/cobie.py` (new) + one `i
 
 ## Open for the owner
 
-Status 2026-11-30: T10 and T11 merged; **T12 paused, not started** (worktree `../axiom-bim-dev-p23-t12`, branch `agent/p23-claude-bcf`, empty). Resume by relaunching T12 from this section.
+Status 2026-11-30: T10, T11 and T12 merged; T13 COBie (Codex) and T14 arbitrary sections (Claude) running. Lead decided (owner away): clear-web shear area, polygon section properties, openpyxl for COBie xlsx.
 
 Decisions marked for later:
 
