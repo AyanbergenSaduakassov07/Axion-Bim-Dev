@@ -5,7 +5,15 @@ from __future__ import annotations
 from sqlalchemy import Connection, Row, func, select
 from sqlalchemy.dialects.sqlite import insert
 
-from axiom.repo.tables import issue_events, issues
+from axiom.repo.tables import (
+    audit_runs,
+    clash_results,
+    elements,
+    findings,
+    issue_events,
+    issues,
+    revisions,
+)
 
 COLUMNS = (
     issues.c.identity_key,
@@ -60,3 +68,52 @@ def history(conn: Connection, model_id: int, identity_key: str) -> list[Row]:
         e.model_id == model_id, e.identity_key == identity_key
     )
     return list(conn.execute(q.order_by(e.id)))
+
+
+def finding_keys(conn: Connection, model_id: int) -> list[str]:
+    """Identity keys of every finding ever recorded on the model (BCF topic GUIDs derive from them)."""
+    q = (
+        select(findings.c.identity_key)
+        .join(audit_runs, audit_runs.c.id == findings.c.audit_run_id)
+        .join(revisions, revisions.c.id == audit_runs.c.revision_id)
+        .where(revisions.c.model_id == model_id)
+        .distinct()
+    )
+    return list(conn.scalars(q))
+
+
+def clash_pairs(conn: Connection, model_id: int) -> list[Row]:
+    """Clash keys and element pairs whose A side is on this model (where clash issues live)."""
+    r = clash_results.c
+    q = (
+        select(r.clash_key, r.a_global_id, r.b_global_id)
+        .join(revisions, revisions.c.id == r.a_revision_id)
+        .where(revisions.c.model_id == model_id)
+        .distinct()
+    )
+    return list(conn.execute(q))
+
+
+def known_global_ids(conn: Connection, model_id: int, ids: list[str]) -> set[str]:
+    found: set[str] = set()
+    for i in range(0, len(ids), 500):
+        q = (
+            select(elements.c.global_id)
+            .join(revisions, revisions.c.id == elements.c.revision_id)
+            .where(revisions.c.model_id == model_id, elements.c.global_id.in_(ids[i : i + 500]))
+        )
+        found.update(conn.scalars(q))
+    return found
+
+
+def events_of(conn: Connection, model_id: int, key: str, fields: tuple[str, ...]) -> list[Row]:
+    e = issue_events.c
+    q = select(e.field, e.new, e.author).where(
+        e.model_id == model_id, e.identity_key == key, e.field.in_(fields)
+    )
+    return list(conn.execute(q))
+
+
+def event_count(conn: Connection, model_id: int, key: str) -> int:
+    e = issue_events.c
+    return conn.scalar(select(func.count()).where(e.model_id == model_id, e.identity_key == key)) or 0

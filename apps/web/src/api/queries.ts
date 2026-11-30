@@ -1,7 +1,7 @@
 import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
+import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
 import type { AnalysisRun, AnalysisRunIn, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
@@ -338,6 +338,21 @@ export const useRunClash = (projectId: number) =>
       b_classes?: string[] | null;
     }) => postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, body),
   });
+
+/** Import a BCF 2.1 / 3.0 zip into the model's issues. */
+export function useImportBcf(modelId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      if (authorName()) form.append("author", authorName());
+      return postForm<BcfImported>(`/models/${modelId}/issues/bcf`, form);
+    },
+    onSuccess: () =>
+      Promise.all(["issues", "issue-history", "dashboard", "gate"].map((k) => qc.invalidateQueries({ queryKey: k === "issues" ? [k, modelId] : [k] }))),
+  });
+}
 
 /** Track one clash in the issues workflow (assignee and due date optional). */
 export function useClashToIssue(runId: number) {

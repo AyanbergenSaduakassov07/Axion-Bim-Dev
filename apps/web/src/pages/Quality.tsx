@@ -12,7 +12,7 @@ import { GateDecision } from "./Gate";
 import { countCriticalFindings } from "./critical-findings";
 import { reasonText } from "./gate-reasons";
 import { ruleSource } from "./rule-source";
-import { BulkIssueBar, IssueEditor } from "./IssueControls";
+import { BcfImport, BulkIssueBar, IssueEditor } from "./IssueControls";
 
 export function Quality() {
   const revisionId = Number(useParams().revisionId);
@@ -59,6 +59,7 @@ export function Quality() {
                   <>
                     <HighlightAll viewer={viewer} rows={rows} />
                     {modelId != null && <BulkIssueBar modelId={modelId} rows={rows} />}
+                    {modelId != null && <BcfImport modelId={modelId} />}
                   </>
                 )}
               />

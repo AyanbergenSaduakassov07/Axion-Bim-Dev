@@ -568,6 +568,91 @@
         "title": "AuditSummaryOut",
         "type": "object"
       },
+      "BcfImported": {
+        "properties": {
+          "comments_added": {
+            "title": "Comments Added",
+            "type": "integer"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "topics": {
+            "title": "Topics",
+            "type": "integer"
+          },
+          "unknown_status": {
+            "items": {
+              "$ref": "#/components/schemas/BcfUnknownStatus"
+            },
+            "title": "Unknown Status",
+            "type": "array"
+          },
+          "unmatched_elements": {
+            "items": {
+              "$ref": "#/components/schemas/BcfUnmatched"
+            },
+            "title": "Unmatched Elements",
+            "type": "array"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "topics",
+          "created",
+          "updated",
+          "comments_added",
+          "unmatched_elements",
+          "unknown_status"
+        ],
+        "title": "BcfImported",
+        "type": "object"
+      },
+      "BcfUnknownStatus": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "status"
+        ],
+        "title": "BcfUnknownStatus",
+        "type": "object"
+      },
+      "BcfUnmatched": {
+        "properties": {
+          "ifc_guid": {
+            "title": "Ifc Guid",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "ifc_guid"
+        ],
+        "title": "BcfUnmatched",
+        "type": "object"
+      },
       "BeamGeometryOut": {
         "properties": {
           "end_m": {
@@ -792,6 +877,32 @@
           "file"
         ],
         "title": "Body_add_project_ids_api_v1_projects__project_id__ids_post",
+        "type": "object"
+      },
+      "Body_import_bcf_api_v1_models__model_id__issues_bcf_post": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_bcf_api_v1_models__model_id__issues_bcf_post",
         "type": "object"
       },
       "Body_upload_ids_api_v1_ids_post": {
@@ -3772,7 +3883,9 @@
               "state",
               "assignee",
               "due_date",
-              "note"
+              "note",
+              "comment",
+              "element"
             ],
             "title": "Field",
             "type": "string"
@@ -9034,6 +9147,75 @@
           }
         ],
         "summary": "Update Issues"
+      }
+    },
+    "/api/v1/models/{model_id}/issues/bcf": {
+      "post": {
+        "description": "Topics become issues, comments history; a topic Axiom exported updates its issue. Nothing dropped.",
+        "operationId": "import_bcf_api_v1_models__model_id__issues_bcf_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_bcf_api_v1_models__model_id__issues_bcf_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BcfImported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Bcf"
       }
     },
     "/api/v1/models/{model_id}/issues/{identity_key}/history": {

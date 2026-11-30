@@ -1,7 +1,7 @@
 import { CalendarClock, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { Finding, Issue, IssueUpdate } from "../api/client";
-import { authorName, setAuthorName, useIssueHistory, useUpdateIssues } from "../api/queries";
+import { authorName, setAuthorName, useImportBcf, useIssueHistory, useUpdateIssues } from "../api/queries";
 import { tokenLabel, useT } from "../i18n";
 import { btn, btnPrimary, date, fmtDate, input } from "../ui";
 import { ISSUE_STATES, isOverdue, stateOf, todayIso } from "./issues";
@@ -76,6 +76,38 @@ export function BulkIssueBar({ modelId, rows }: { modelId: number; rows: Finding
   );
 }
 
+/** Upload a BCF zip: topics become issues, comments go to the history, unmatched element GUIDs are reported. */
+export function BcfImport({ modelId }: { modelId: number }) {
+  const { t } = useT();
+  const imp = useImportBcf(modelId);
+  const r = imp.data;
+  return (
+    <label className="text-xs text-muted">
+      <span className="block">{t("Import BCF")}</span>
+      <input
+        type="file"
+        accept=".bcf,.bcfzip,application/zip"
+        className="text-fg"
+        disabled={imp.isPending}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) imp.mutate(f);
+          e.target.value = "";
+        }}
+      />
+      {imp.isError && <span role="alert" className="block text-sev-critical">{t("Could not import the BCF file")}</span>}
+      {r && (
+        <span role="status" className="block">
+          {t("BCF imported: {created} new, {updated} updated, {comments} comments, {unmatched} unmatched elements", {
+            created: r.created, updated: r.updated, comments: r.comments_added, unmatched: r.unmatched_elements.length,
+          })}
+          {r.unknown_status.length > 0 && ` · ${t("Unknown status kept as is: {n}", { n: r.unknown_status.length })}`}
+        </span>
+      )}
+    </label>
+  );
+}
+
 /** Single-finding triage in the detail panel. */
 export function IssueEditor({ modelId, identityKey, issue }: { modelId: number; identityKey: string; issue: Issue | undefined }) {
   const { t } = useT();
@@ -143,7 +175,11 @@ function IssueHistory({ modelId, identityKey }: { modelId: number; identityKey: 
           <li key={i} className="flex gap-2">
             <span className="shrink-0 text-muted">{date(e.at)}</span>
             <span>
-              {t(e.field === "state" ? "State" : e.field === "assignee" ? "Assignee" : e.field === "due_date" ? "Due date" : "Note")}: {shown(e.field, e.old)} → {shown(e.field, e.new)}
+              {e.field === "comment" || e.field === "element" ? (
+                <>{t(e.field === "comment" ? "Comment" : "Element")}: {e.new}</>
+              ) : (
+                <>{t(e.field === "state" ? "State" : e.field === "assignee" ? "Assignee" : e.field === "due_date" ? "Due date" : "Note")}: {shown(e.field, e.old)} → {shown(e.field, e.new)}</>
+              )}
               {e.author && <span className="text-muted"> · {e.author}</span>}
             </span>
           </li>

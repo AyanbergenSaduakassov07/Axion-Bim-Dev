@@ -40,6 +40,7 @@ export type Issue = S["IssueOut"];
 export type Dashboard = S["Dashboard"];
 export type IssueUpdate = S["IssueUpdate"];
 export type IssueEvent = S["IssueEvent"];
+export type BcfImported = S["BcfImported"];
 export type CertificateOut = S["CertificateOut"];
 export type IdsEntry = S["IdsEntry"];
 export type StandardsPack = S["PackOut"];
