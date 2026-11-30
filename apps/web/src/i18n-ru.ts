@@ -331,6 +331,12 @@ export const ru: Record<string, string> = {
   "Minimum {axis}": "Минимум по {axis}",
   "Maximum {axis}": "Максимум по {axis}",
   "Reset section box": "Сбросить секущую рамку",
+  "Measure": "Измерить",
+  "Distance": "Расстояние",
+  "Horizontal": "По горизонтали",
+  "Vertical": "По вертикали",
+  "Click two points on the model. Esc stops.": "Щёлкните две точки на модели. Esc — выход.",
+  "Between picked surface points; precision follows the display mesh.": "Между выбранными точками поверхности; точность зависит от сетки отображения.",
   "3D navigation": "Навигация в 3D",
   "Preparing 3D model…": "Подготовка 3D-модели…",
   "3D model viewer. Arrow keys orbit, Shift+arrows pan, plus and minus zoom, F fits the model.":
