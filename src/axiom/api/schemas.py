@@ -252,6 +252,20 @@ class CompareIn(BaseModel):
     head_revision_id: int
 
 
+class IdentityMatchOut(BaseModel):
+    id: int
+    base_global_id: str
+    head_global_id: str
+    ifc_class: str
+    confidence: float
+    reasons: list[str]
+    status: Literal["suggested", "confirmed", "rejected"]
+
+
+class IdentityMatchDecision(BaseModel):
+    decision: Literal["confirm", "reject", "clear"]
+
+
 class ChangeOut(BaseModel):
     kind: str
     global_id: str

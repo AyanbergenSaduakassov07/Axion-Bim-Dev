@@ -1,10 +1,10 @@
-"""Element-level diff of two snapshots, matched by GlobalId (D-03). Pure; no IFC or DB access."""
+"""Element-level diff by GlobalId and optional confirmed aliases. Pure; no IFC or DB access."""
 
 from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,19 +42,45 @@ class DiffResult:
     uncertain_global_ids: frozenset[str]  # duplicated GlobalIds in either snapshot: not diffed
 
 
-def diff(old: Snapshot, new: Snapshot) -> DiffResult:
+def diff(old: Snapshot, new: Snapshot, aliases: Mapping[str, str] | None = None) -> DiffResult:
     a, dup_a = _index(old)
     b, dup_b = _index(new)
     uncertain = dup_a | dup_b
     changes: list[Change] = []
+    pairs = _alias_pairs(a, b, uncertain, aliases)
+    for base, head in pairs:
+        del a[base.global_id]
+        del b[head.global_id]
     for gid in sorted(a.keys() - b.keys() - uncertain):
         changes.append(Change("removed", gid, a[gid].ifc_class))
     for gid in sorted(b.keys() - a.keys() - uncertain):
         changes.append(Change("added", gid, b[gid].ifc_class))
     for gid in sorted((a.keys() & b.keys()) - uncertain):
         changes.extend(_modified(a[gid], b[gid]))
+    for base, head in pairs:
+        changes.append(
+            Change("modified", head.global_id, head.ifc_class, "identity", base.global_id, head.global_id)
+        )
+        changes.extend(_modified(base, head))
     unstable = _unstable_classes(old, changes)
     return DiffResult(tuple(changes), bool(unstable), unstable, frozenset(uncertain))
+
+
+def _alias_pairs(
+    a: dict[str, Element],
+    b: dict[str, Element],
+    uncertain: set[str],
+    aliases: Mapping[str, str] | None,
+) -> list[tuple[Element, Element]]:
+    pairs: list[tuple[Element, Element]] = []
+    used: set[str] = set()
+    for base, head in sorted(aliases.items()) if aliases else ():
+        if base in uncertain or head in uncertain or head in used:
+            continue
+        if base in a and head in b and a[base].ifc_class == b[head].ifc_class:
+            pairs.append((a[base], b[head]))
+            used.add(head)
+    return pairs
 
 
 def _index(snap: Snapshot) -> tuple[dict[str, Element], set[str]]:

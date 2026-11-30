@@ -3,11 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import datetime
 
-from sqlalchemy import Connection, Row, insert, select
+from sqlalchemy import Connection, Row, insert, or_, select, update
 
-from axiom.repo.tables import audit_runs, comparisons, finding_events, revision_changes, revisions
+from axiom.repo.tables import (
+    audit_runs,
+    comparisons,
+    finding_events,
+    identity_matches,
+    revision_changes,
+    revisions,
+)
 from axiom.revision import Change, FindingEvent
+from axiom.revision.match import Candidate
 
 
 def revision_row(conn: Connection, revision_id: int) -> Row:
@@ -69,3 +78,66 @@ def load_events(conn: Connection, comparison_id: int) -> tuple[FindingEvent, ...
     cols = [finding_events.c[f] for f in FindingEvent.__dataclass_fields__]
     q = select(*cols).where(finding_events.c.comparison_id == comparison_id).order_by(finding_events.c.id)
     return tuple(FindingEvent(**r) for r in conn.execute(q).mappings())
+
+
+def match_decisions(conn: Connection, base_revision_id: int, head_revision_id: int) -> list[Row]:
+    m = identity_matches.c
+    q = (
+        select(identity_matches)
+        .select_from(identity_matches.join(comparisons))
+        .where(
+            comparisons.c.base_revision_id == base_revision_id,
+            comparisons.c.head_revision_id == head_revision_id,
+        )
+        .where(or_(m.status != "suggested", m.decided_at.is_not(None)))
+        .order_by(m.decided_at.desc().nulls_last(), m.id.desc())
+    )
+    return list(conn.execute(q))
+
+
+def insert_matches(
+    conn: Connection, comparison_id: int, suggestions: tuple[Candidate, ...], confirmed: list[Row]
+) -> None:
+    fields = (
+        "base_global_id", "head_global_id", "ifc_class", "confidence", "reasons_json",
+        "status", "decided_by", "decided_at",
+    )  # fmt: skip
+    if confirmed:
+        conn.execute(
+            insert(identity_matches),
+            [{"comparison_id": comparison_id, **{f: getattr(row, f) for f in fields}} for row in confirmed],
+        )
+    if suggestions:
+        conn.execute(
+            insert(identity_matches),
+            [
+                {
+                    "comparison_id": comparison_id,
+                    "base_global_id": c.base_global_id,
+                    "head_global_id": c.head_global_id,
+                    "ifc_class": c.ifc_class,
+                    "confidence": c.confidence,
+                    "reasons_json": c.reasons,
+                }
+                for c in suggestions
+            ],
+        )
+
+
+def list_matches(conn: Connection, comparison_id: int) -> list[Row]:
+    m = identity_matches.c
+    q = select(identity_matches).where(m.comparison_id == comparison_id).order_by(m.confidence.desc(), m.id)
+    return list(conn.execute(q))
+
+
+def update_match(
+    conn: Connection, comparison_id: int, match_id: int, *, status: str, user_id: int | None, at: datetime
+) -> Row | None:
+    m = identity_matches.c
+    q = (
+        update(identity_matches)
+        .where(m.comparison_id == comparison_id, m.id == match_id)
+        .values(status=status, decided_by=user_id, decided_at=at)
+        .returning(*m)
+    )
+    return conn.execute(q).one_or_none()
