@@ -36,7 +36,7 @@ def test_tree_has_no_false_positives_or_negatives() -> None:
         assert len(hits) == len(expected)
 
 
-@pytest.mark.parametrize("threshold", [0.020, 0.030, 0.050, 0.5])
+@pytest.mark.parametrize("threshold", [0.020, 0.030, 0.050, 0.5, 2.0])
 @pytest.mark.parametrize("millimetres", [False, True])
 def test_clearance_known_answers(threshold: float, millimetres: bool) -> None:
     structure, mep, mep_mm = build_corpus()
@@ -50,7 +50,7 @@ def test_clearance_known_answers(threshold: float, millimetres: bool) -> None:
         assert hit.distance_m == pytest.approx(distance, abs=0.0005 if distance else 0.0)
 
 
-@pytest.mark.parametrize("threshold", [-0.001, 0, 0.501, float("nan")])
+@pytest.mark.parametrize("threshold", [-0.001, 0, 2.001, float("nan")])
 def test_clearance_rejects_invalid_thresholds(threshold: float) -> None:
     model = build_grid(1)
     with pytest.raises(ValueError, match="clearance"):

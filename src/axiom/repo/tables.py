@@ -450,6 +450,8 @@ clash_runs = Table(  # P18 R4: one hard-clash check over the latest revision of 
     Column("revision_ids", JSON, nullable=False),
     Column("model_pairs", JSON, nullable=False, server_default="[]"),
     Column("ignore_rules", JSON, nullable=False, server_default="[]"),
+    Column("a_classes", JSON, nullable=False, server_default="[]"),  # P23 T10: [] = every class
+    Column("b_classes", JSON, nullable=False, server_default="[]"),
     Column("ignored_count", Integer, nullable=False, server_default="0"),
     Column("skipped_count", Integer, nullable=False, server_default="0"),
     Column("skipped", JSON, nullable=False, server_default="[]"),
@@ -475,6 +477,8 @@ clash_results = Table(
     Column("b_storey", Text),
     Column("depth_m", Float, nullable=False),
     Column("distance_m", Float),  # clearance runs only
+    Column("inflated_by_m", Float, nullable=False, server_default="0"),  # P23 T10: insulation offset applied
+    Column("insulation", Text, nullable=False, server_default="none"),  # applied | unknown | none
     Column("x", Float, nullable=False),
     Column("y", Float, nullable=False),
     Column("z", Float, nullable=False),

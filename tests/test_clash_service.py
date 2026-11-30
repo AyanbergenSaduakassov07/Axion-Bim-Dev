@@ -295,7 +295,7 @@ def test_api_rejects_missing_or_invalid_clearance(tmp_path: Path) -> None:
             {"clearance_m": None},
             {"clearance_m": 0},
             {"clearance_m": -0.01},
-            {"clearance_m": 0.501},
+            {"clearance_m": 2.001},
             {"clearance_m": "NaN"},
         ):
             assert c.post(url, json={"mode": "clearance", **extra}).status_code == 422
@@ -612,14 +612,13 @@ def test_groups_keep_exact_counts_order_and_pagination(setup, grouped_runs: tupl
         }
 
 
-@pytest.mark.parametrize("invalid", ["other_project", "same_model", "no_revision", "wrong_length"])
+@pytest.mark.parametrize("invalid", ["other_project", "no_revision", "wrong_length"])
 def test_model_pairs_reject_invalid_models_before_enqueue(setup, invalid) -> None:
     engine, _, project, _, _, mep, _ = setup
     other = projects.ensure_model(engine, "Other", "Model")
     empty = projects.ensure_model(engine, "Tower", "Empty")
     pair = {
         "other_project": [mep, other],
-        "same_model": [mep, mep],
         "no_revision": [mep, empty],
         "wrong_length": [mep],
     }[invalid]

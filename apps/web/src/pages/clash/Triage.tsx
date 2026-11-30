@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { ClashGroupBy, ClashResult, ClashRun, ClashStatus } from "../../api/client";
-import { useClashCompare, useClashGroups, useClashResults, useSetClashStatus, type ClashFilter } from "../../api/queries";
+import { useClashCompare, useClashGroups, useClashResults, useClashToIssue, useSetClashStatus, type ClashFilter } from "../../api/queries";
 import { useT } from "../../i18n";
 import { btn, ErrorState, fmt, input } from "../../ui";
 
@@ -53,8 +53,45 @@ function Pager({ offset, total, setOffset }: { offset: number; total: number; se
   );
 }
 
-function ResultRow({ r, mode, projectId, canWrite, onOpenClash }: {
-  r: ClashResult; mode: Mode; projectId: number; canWrite: boolean; onOpenClash: OpenClash;
+const ISSUE_STATE = {
+  open: "open", in_progress: "in progress", disputed: "disputed", accepted: "accepted", closed: "closed",
+} as const;
+
+function IssueCell({ r, runId, canWrite }: { r: ClashResult; runId: number; canWrite: boolean }) {
+  const { t } = useT();
+  const create = useClashToIssue(runId);
+  const [assignee, setAssignee] = useState("");
+  const [due, setDue] = useState("");
+  if (r.issue_state)
+    return (
+      <div className="text-xs" data-testid="clash-issue">
+        <span className="rounded border border-line px-1.5 py-0.5">{t(ISSUE_STATE[r.issue_state])}</span>
+        {r.issue_assignee && <span className="ml-1">{r.issue_assignee}</span>}
+        {r.issue_due_date && <span className="ml-1 text-muted">{r.issue_due_date}</span>}
+      </div>
+    );
+  if (!canWrite) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-xs">
+      <input className={`${input} w-24`} aria-label={t("Assignee")} placeholder={t("Assignee")} value={assignee} onChange={(e) => setAssignee(e.target.value)} />
+      <input className={`${input} w-32`} type="date" aria-label={t("Due date")} value={due} onChange={(e) => setDue(e.target.value)} />
+      <button type="button" className={btn} disabled={create.isPending} onClick={() => create.mutate({ clash_key: r.clash_key, assignee, due_date: due })}>
+        {t("Track as issue")}
+      </button>
+      {create.isError && <ErrorState error={create.error} />}
+    </div>
+  );
+}
+
+const insulationNote = (t: (s: string, v?: Record<string, string | number>) => string, r: ClashResult) =>
+  r.insulation === "applied"
+    ? t("includes {mm} mm insulation", { mm: fmt(r.inflated_by_m * 1000, 0) })
+    : r.insulation === "unknown"
+      ? t("insulation unknown")
+      : null;
+
+function ResultRow({ r, mode, projectId, runId, canWrite, onOpenClash }: {
+  r: ClashResult; mode: Mode; projectId: number; runId: number; canWrite: boolean; onOpenClash: OpenClash;
 }) {
   const { t } = useT();
   const set = useSetClashStatus(projectId);
@@ -64,7 +101,10 @@ function ResultRow({ r, mode, projectId, canWrite, onOpenClash }: {
       <td className="py-1 pr-3">
         {r.a_ifc_class} × {r.b_ifc_class}
       </td>
-      <td className="py-1 pr-3 text-right tabular-nums">{mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}</td>
+      <td className="py-1 pr-3 text-right tabular-nums">
+        {mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}
+        {mode === "hard" && <div className="text-xs text-muted">{insulationNote(t, r)}</div>}
+      </td>
       <td className="space-y-0.5 py-1 pr-3">
         <div>
           <ElementLink revisionId={r.a_revision_id} model={r.a_model} globalId={r.a_global_id} />
@@ -88,6 +128,7 @@ function ResultRow({ r, mode, projectId, canWrite, onOpenClash }: {
           )}
         </div>
         {set.isError && <ErrorState error={set.error} />}
+        <IssueCell r={r} runId={runId} canWrite={canWrite} />
       </td>
     </tr>
   );
@@ -123,7 +164,7 @@ function Results({ run, filter, canWrite, onOpenClash }: {
         </thead>
         <tbody>
           {q.data.items.map((r) => (
-            <ResultRow key={r.id} r={r} mode={run.mode} projectId={run.project_id} canWrite={canWrite} onOpenClash={onOpenClash} />
+            <ResultRow key={r.id} r={r} mode={run.mode} projectId={run.project_id} runId={run.id} canWrite={canWrite} onOpenClash={onOpenClash} />
           ))}
         </tbody>
       </table>

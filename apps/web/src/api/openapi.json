@@ -1175,6 +1175,105 @@
         "title": "ClashIgnoreRule",
         "type": "object"
       },
+      "ClashIssuesIn": {
+        "description": "Name the clashes by key, or by one group of the run (`group_by` and `group` as in the results).",
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "clash_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clash Keys"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "group_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "element",
+                  "storey",
+                  "class_pair"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group By"
+          }
+        },
+        "title": "ClashIssuesIn",
+        "type": "object"
+      },
+      "ClashIssuesOut": {
+        "properties": {
+          "issues": {
+            "title": "Issues",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issues"
+        ],
+        "title": "ClashIssuesOut",
+        "type": "object"
+      },
       "ClashResultOut": {
         "properties": {
           "a_global_id": {
@@ -1254,6 +1353,73 @@
             "title": "Id",
             "type": "integer"
           },
+          "inflated_by_m": {
+            "default": 0.0,
+            "title": "Inflated By M",
+            "type": "number"
+          },
+          "insulation": {
+            "default": "none",
+            "enum": [
+              "applied",
+              "unknown",
+              "none"
+            ],
+            "title": "Insulation",
+            "type": "string"
+          },
+          "issue_assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Assignee"
+          },
+          "issue_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Due Date"
+          },
+          "issue_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Key"
+          },
+          "issue_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "disputed",
+                  "accepted",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue State"
+          },
           "status": {
             "enum": [
               "new",
@@ -1332,6 +1498,42 @@
       },
       "ClashRunIn": {
         "properties": {
+          "a_classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "pattern": "^Ifc[A-Za-z0-9]+$",
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IFC classes for side A; omit for every class.",
+            "title": "A Classes"
+          },
+          "b_classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "pattern": "^Ifc[A-Za-z0-9]+$",
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IFC classes for side B.",
+            "title": "B Classes"
+          },
           "clearance_m": {
             "anyOf": [
               {
@@ -1341,7 +1543,7 @@
                 "type": "null"
               }
             ],
-            "description": "Required in clearance mode, in (0, 0.5] metres.",
+            "description": "Required in clearance mode, in (0, 2.0] metres.",
             "title": "Clearance M"
           },
           "ignore_rules": {
@@ -1404,6 +1606,22 @@
       },
       "ClashRunOut": {
         "properties": {
+          "a_classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "A Classes",
+            "type": "array"
+          },
+          "b_classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "B Classes",
+            "type": "array"
+          },
           "clearance_m": {
             "anyOf": [
               {
@@ -7041,6 +7259,75 @@
           }
         ],
         "summary": "List Clash Groups"
+      }
+    },
+    "/api/v1/clash-runs/{run_id}/issues": {
+      "post": {
+        "description": "Track clashes in the issues workflow; each issue sits on the A model of its clash.",
+        "operationId": "clash_to_issues_api_v1_clash_runs__run_id__issues_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClashIssuesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClashIssuesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clash To Issues"
       }
     },
     "/api/v1/clash-runs/{run_id}/results": {

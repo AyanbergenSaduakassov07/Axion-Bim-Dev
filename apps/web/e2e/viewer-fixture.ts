@@ -68,7 +68,7 @@ export const explorerUrl = (revision: number) => `/revisions/${revision}/explore
 function result(id: number, bGlobalId: string): ClashResult {
   return {
     id, clash_key: `1:${SHARED}|2:${bGlobalId}`, status: "new", depth_m: 0.1, distance_m: null, x: 0, y: 0, z: 0,
-    a_revision_id: 11, a_model: "Structure", a_ifc_class: "IfcBuildingElementProxy", a_global_id: SHARED, a_storey: null,
+    a_revision_id: 11, a_model: "Structure", a_ifc_class: "IfcBuildingElementProxy", a_global_id: SHARED, a_storey: null, inflated_by_m: 0, insulation: "none", issue_key: null, issue_state: null, issue_assignee: null, issue_due_date: null,
     b_revision_id: 12, b_model: "Services", b_ifc_class: "IfcBuildingElementProxy", b_global_id: bGlobalId, b_storey: null,
   };
 }
@@ -98,7 +98,7 @@ export async function viewerApi(page: Page, {
     id: 21, project_id: PROJECT, created_at: "2026-01-01T00:00:00Z", status: "done",
     engine: "fixture", mode: "hard", tolerance_m: 0.01, clearance_m: null, duration_s: 0.1, reason: null,
     result_count: 2, ignored_count: 0, ignore_rules: [], skipped_count: 0, skipped: [],
-    model_pairs: [[1, 2]], revision_ids: [11, 12],
+    model_pairs: [[1, 2]], revision_ids: [11, 12], a_classes: [], b_classes: [],
   };
   const tree: SpatialTree = {
     nodes: [{ global_id: "level", ifc_class: "IfcBuildingStorey", name: "Ground", parent_global_id: null, elevation_m: 0 }],

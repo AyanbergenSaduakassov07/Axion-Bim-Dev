@@ -113,3 +113,14 @@ def test_downgrade_0020_refuses_while_concept_models_exist(tmp_path: Path) -> No
         conn.execute(models.delete().where(models.c.id == 2))
         config.attributes["connection"] = conn
         command.downgrade(config, "0019")  # plain models only: allowed
+
+
+def test_clash_depth_columns_round_trip(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    config = alembic_config(engine)
+    for revision, present in [("0026", True), ("0025", False), ("0026", True)]:
+        with engine.begin() as conn:
+            config.attributes["connection"] = conn
+            (command.upgrade if present else command.downgrade)(config, revision)
+            columns = {c["name"] for c in inspect(conn).get_columns("clash_runs")}
+            assert ({"a_classes", "b_classes"} <= columns) is present

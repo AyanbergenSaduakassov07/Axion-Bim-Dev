@@ -70,6 +70,8 @@ def clash_check(payload: dict, settings: Settings) -> dict:
         clearance_m=payload.get("clearance_m"),
         model_pairs=payload.get("model_pairs"),
         ignore_rules=payload.get("ignore_rules"),
+        a_classes=payload.get("a_classes"),
+        b_classes=payload.get("b_classes"),
     )
     return {"clash_run_id": run_id}
 
