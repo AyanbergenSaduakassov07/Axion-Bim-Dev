@@ -153,16 +153,22 @@ def _comments(m: ModuleType, history: list[dict], note: str | None, topic: str, 
             guid=str(uuid.uuid5(NAMESPACE, f"{topic}:event:{i}")),
             date=XmlDateTime.from_datetime(_aware(e["at"])),
             author=e["author"] or AUTHOR,
-            comment=f"{FIELD_LABEL[e['field']]}: {_shown(e['field'], e['old'])} → "
-            f"{_shown(e['field'], e['new'])}",
+            comment=_event_text(e),
         )
         for i, e in enumerate(history)
+        if e["field"] != "element"  # links to elements travel as viewpoint components, not as comments
     ]
     if note:
         out.append(
             m.Comment(guid=str(uuid.uuid5(NAMESPACE, f"{topic}:note")), date=now, author=AUTHOR, comment=note)
         )
     return out
+
+
+def _event_text(e: dict) -> str:
+    if e["field"] == "comment":  # imported from BCF: keep the original words
+        return e["new"]
+    return f"{FIELD_LABEL[e['field']]}: {_shown(e['field'], e['old'])} → {_shown(e['field'], e['new'])}"
 
 
 def _shown(field: str, value: str | None) -> str:

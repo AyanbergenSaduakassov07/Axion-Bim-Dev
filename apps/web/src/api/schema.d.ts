@@ -700,6 +700,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/{model_id}/issues/bcf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Bcf
+         * @description Topics become issues, comments history; a topic Axiom exported updates its issue. Nothing dropped.
+         */
+        post: operations["import_bcf_api_v1_models__model_id__issues_bcf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/{model_id}/issues/{identity_key}/history": {
         parameters: {
             query?: never;
@@ -1507,6 +1527,37 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** BcfImported */
+        BcfImported: {
+            /** Comments Added */
+            comments_added: number;
+            /** Created */
+            created: number;
+            /** Topics */
+            topics: number;
+            /** Unknown Status */
+            unknown_status: components["schemas"]["BcfUnknownStatus"][];
+            /** Unmatched Elements */
+            unmatched_elements: components["schemas"]["BcfUnmatched"][];
+            /** Updated */
+            updated: number;
+            /** Version */
+            version: string;
+        };
+        /** BcfUnknownStatus */
+        BcfUnknownStatus: {
+            /** Status */
+            status: string;
+            /** Topic */
+            topic: string;
+        };
+        /** BcfUnmatched */
+        BcfUnmatched: {
+            /** Ifc Guid */
+            ifc_guid: string;
+            /** Topic */
+            topic: string;
+        };
         /** BeamGeometryOut */
         BeamGeometryOut: {
             /** End M */
@@ -1585,6 +1636,13 @@ export interface components {
              * @default
              */
             name: string;
+        };
+        /** Body_import_bcf_api_v1_models__model_id__issues_bcf_post */
+        Body_import_bcf_api_v1_models__model_id__issues_bcf_post: {
+            /** Author */
+            author?: string | null;
+            /** File */
+            file: string;
         };
         /** Body_upload_ids_api_v1_ids_post */
         Body_upload_ids_api_v1_ids_post: {
@@ -2566,7 +2624,7 @@ export interface components {
              * Field
              * @enum {string}
              */
-            field: "state" | "assignee" | "due_date" | "note";
+            field: "state" | "assignee" | "due_date" | "note" | "comment" | "element";
             /** New */
             new: string | null;
             /** Old */
@@ -5378,6 +5436,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuesUpdated"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_bcf_api_v1_models__model_id__issues_bcf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_bcf_api_v1_models__model_id__issues_bcf_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BcfImported"];
                 };
             };
             /** @description A valid bearer token is required. */

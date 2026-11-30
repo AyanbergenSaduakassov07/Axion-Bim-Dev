@@ -408,7 +408,7 @@ class IssueUpdate(BaseModel):
 
 
 class IssueEvent(BaseModel):
-    field: Literal["state", "assignee", "due_date", "note"]
+    field: Literal["state", "assignee", "due_date", "note", "comment", "element"]
     old: str | None
     new: str | None
     author: str | None
