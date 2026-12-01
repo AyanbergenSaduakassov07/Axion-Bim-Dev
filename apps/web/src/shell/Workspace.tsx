@@ -1,6 +1,6 @@
 import {
-  Bot, Box, Calculator, ChevronRight, ClipboardList, CircleUser, FileText, FolderOpen, History, LayoutDashboard,
-  PanelLeft, PanelRight, Search, ShieldCheck, Sigma, Terminal, Upload, Users, Waypoints, type LucideIcon,
+  Bot, Box, Calculator, ChevronRight, ClipboardList, CircleUser, FolderOpen, History, LayoutDashboard,
+  NotebookText, PanelLeft, PanelRight, Search, ShieldCheck, Sigma, Terminal, Upload, Users, Waypoints, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -65,7 +65,7 @@ export function Workspace() {
           </nav>
         )}
         <div className="min-w-0 flex-1 overflow-auto p-4">
-          <Outlet />
+          <Outlet context={ctx} />
         </div>
         {right && (
           <aside aria-label={t("Properties")} className="w-72 shrink-0 overflow-auto border-l border-line bg-panel p-3 text-xs">
@@ -80,7 +80,7 @@ export function Workspace() {
 }
 
 type Item = { label: string; icon: LucideIcon; to: string | null; reason: string };
-type Tab = { id: string; label: string; items: Item[]; note?: string };
+type Tab = { id: string; label: string; items: Item[] };
 
 function tabs(t: T, { projectId: p, modelId: m, revisionId: r }: RouteContext): Tab[] {
   const project = t("Open a project first.");
@@ -108,7 +108,7 @@ function tabs(t: T, { projectId: p, modelId: m, revisionId: r }: RouteContext): 
       it(t("Calculations"), ClipboardList, p ? `/projects/${p}/calculations` : null, project),
       it(t("Beam check"), Calculator, r ? `/revisions/${r}/explorer` : null, revision),
     ] },
-    { id: "docs", label: t("Docs"), items: [], note: t("Project pages: coming in wave 2.") },
+    { id: "docs", label: t("Docs"), items: [it(t("Pages"), NotebookText, p ? `/projects/${p}/pages` : null, project)] },
   ];
 }
 
@@ -171,7 +171,6 @@ function Ribbon({ ctx, left, right, dock, onLeft, onRight, onDock }: {
             </span>
           ),
         )}
-        {tab.note && <p className="flex items-center gap-2 px-3 text-xs text-muted"><FileText size={14} aria-hidden />{tab.note}</p>}
       </div>
     </div>
   );

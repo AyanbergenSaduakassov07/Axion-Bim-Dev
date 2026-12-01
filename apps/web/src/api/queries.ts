@@ -2,7 +2,7 @@ import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
-import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
+import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, ProjectPage, ProjectPageIn, ProjectPagePatch, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
@@ -455,6 +455,25 @@ export function useCalculationMutations(projectId: number) {
       onSuccess: refresh,
     }),
     attach: useMutation({ mutationFn: ({ id, file }: { id: number; file: File }) => attach(id, file), onSuccess: refresh }),
+  };
+}
+
+// P24 project pages (T9)
+export const usePages = (projectId: number) =>
+  useQuery({ queryKey: ["pages", projectId], queryFn: () => api<ProjectPage[]>(`/projects/${projectId}/pages`) });
+
+export function usePageMutations(projectId: number) {
+  const qc = useQueryClient();
+  const base = `/projects/${projectId}/pages`;
+  const refresh = () => qc.invalidateQueries({ queryKey: ["pages", projectId] });
+  return {
+    create: useMutation({ mutationFn: (body: ProjectPageIn) => postJson<ProjectPage>(base, body), onSuccess: refresh }),
+    update: useMutation({
+      mutationFn: ({ id, patch }: { id: number; patch: ProjectPagePatch }) =>
+        api<ProjectPage>(`${base}/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: number) => del(`${base}/${id}`), onSuccess: refresh }),
   };
 }
 

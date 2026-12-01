@@ -23,6 +23,7 @@ from axiom.api.edits import router as edits_router
 from axiom.api.routes import router
 from axiom.api.routes_calculations import router as calculations_router
 from axiom.api.routes_inspect import router as inspect_router
+from axiom.api.routes_pages import router as pages_router
 from axiom.api.team import router as team_router
 from axiom.config import DEFAULT_HOSTS, Settings, load_settings
 from axiom.edit.writer import PreconditionError, UnsupportedEdit
@@ -85,6 +86,7 @@ def create_app(
     app.include_router(team_router, prefix="/api/v1")
     app.include_router(calculations_router, prefix="/api/v1")
     app.include_router(inspect_router, prefix="/api/v1")
+    app.include_router(pages_router, prefix="/api/v1")
     return app
 
 
