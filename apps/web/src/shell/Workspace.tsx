@@ -79,7 +79,7 @@ export function Workspace() {
             <Outlet context={{ ...ctx, showModelTree: showLeft }} />
           </OpenPages>
         </div>
-        {right && (
+        {right && route.revisionId != null && ( // project-level pages have no properties to show
           <aside aria-label={t("Properties")} className="panel-enter absolute inset-y-0 right-0 z-10 w-72 max-w-full shrink-0 overflow-auto border-l border-line/60 bg-panel p-3 text-[13px] leading-6 sm:static sm:z-auto">
             <PropertiesPanel revisionId={route.revisionId} />
           </aside>

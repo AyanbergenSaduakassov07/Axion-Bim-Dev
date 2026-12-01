@@ -50,7 +50,7 @@ export function Quality() {
           </>
         )}
       </Q>
-      <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[1fr_400px]">
+      <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
         <section className="flex min-h-0 min-w-0 flex-col rounded border border-line bg-panel">
           <Q q={findings} rows={8}>
             {(fs: Finding[]) => (

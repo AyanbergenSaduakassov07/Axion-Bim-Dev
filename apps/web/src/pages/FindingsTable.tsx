@@ -191,7 +191,7 @@ export function FindingsTable({
         </span>
       </div>
       <div role="grid" aria-rowcount={ft.rows.length + 1} aria-label={t("Findings")} className="flex min-h-0 flex-1 flex-col overflow-x-auto text-[13px]">
-        <div role="row" className={`sticky top-0 z-10 flex shrink-0 border-b border-line/60 bg-panel text-muted ${minW}`}>
+        <div role="row" className={`flex shrink-0 border-b border-line/60 bg-panel text-muted ${minW}`}>
           {cols.map(([key, label, w]) => {
             const on = ft.sort.key === key;
             return (
