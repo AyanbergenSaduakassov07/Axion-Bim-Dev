@@ -845,4 +845,8 @@ export const kk: Record<string, string> = {
   "No boreholes in this revision.": "Бұл ревизияда ұңғымалар жоқ.",
   "Select an element in the 3D view or the tree to inspect it.": "Қасиеттерін көру үшін 3D-де немесе ағашта элементті таңдаңыз.",
   "Left panel": "Сол жақ панель",
+  "Stop": "Тоқтату",
+  "Copilot dock": "Copilot панелі",
+  "Close Copilot": "Copilot жабу",
+  "Open a project to ask Copilot about it.": "Copilot-тан сұрау үшін жобаны ашыңыз.",
 };

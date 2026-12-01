@@ -10,6 +10,7 @@ import { fmt } from "../ui";
 import { selectElement, useActiveViewer } from "./activeViewer";
 import { SystemsPanel } from "./InspectorSystems";
 import { PropertiesPanel } from "./PropertiesPanel";
+import { CopilotDock } from "./CopilotDock";
 import { carryContext, commandPath, parseCommand, routeContext, sectionCut, suggest, type RouteContext } from "./commands";
 
 // Fixed chrome heights so pages sized to the viewport (Explorer, Quality, Copilot) fit between ribbon and command line.
@@ -31,11 +32,22 @@ export function Workspace() {
   const [right, setRight] = useState(wide);
   const [leftTab, setLeftTab] = useState<"tree" | "systems">("tree");
   useEffect(() => selectElement(null), [route.revisionId]); // a selection belongs to one revision
+  const [dock, setDock] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setDock((d) => !d);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const { t } = useT();
 
   return (
     <div className="-m-4 flex h-[calc(100dvh-2.75rem)] flex-col" style={pageHeight}>
-      <Ribbon ctx={ctx} left={left} right={right} onLeft={() => setLeft(!left)} onRight={() => setRight(!right)} />
+      <Ribbon ctx={ctx} left={left} right={right} dock={dock} onLeft={() => setLeft(!left)} onRight={() => setRight(!right)} onDock={() => setDock(!dock)} />
       <div className="flex min-h-0 flex-1">
         {left && (
           <nav aria-label={t("Model tree")} className="w-60 shrink-0 overflow-auto border-r border-line bg-panel py-2 text-sm">
@@ -60,6 +72,7 @@ export function Workspace() {
             <PropertiesPanel revisionId={route.revisionId} />
           </aside>
         )}
+        {dock && <CopilotDock ctx={ctx} onClose={() => setDock(false)} />}
       </div>
       <CommandLine ctx={ctx} />
     </div>
@@ -99,7 +112,9 @@ function tabs(t: T, { projectId: p, modelId: m, revisionId: r }: RouteContext): 
   ];
 }
 
-function Ribbon({ ctx, left, right, onLeft, onRight }: { ctx: RouteContext; left: boolean; right: boolean; onLeft: () => void; onRight: () => void }) {
+function Ribbon({ ctx, left, right, dock, onLeft, onRight, onDock }: {
+  ctx: RouteContext; left: boolean; right: boolean; dock: boolean; onLeft: () => void; onRight: () => void; onDock: () => void;
+}) {
   const { t } = useT();
   const all = tabs(t, ctx);
   const [active, setActive] = useState("home");
@@ -127,7 +142,10 @@ function Ribbon({ ctx, left, right, onLeft, onRight }: { ctx: RouteContext; left
             </button>
           ))}
         </div>
-        <button type="button" className={`ml-auto ${toggle}`} aria-expanded={right} aria-label={t("Properties")} onClick={onRight}>
+        <button type="button" className={`ml-auto ${toggle}`} aria-expanded={dock} aria-label={t("Copilot dock")} title={`${t("Copilot dock")} (Ctrl/Cmd+J)`} onClick={onDock}>
+          <Bot size={14} aria-hidden />
+        </button>
+        <button type="button" className={toggle} aria-expanded={right} aria-label={t("Properties")} onClick={onRight}>
           <PanelRight size={14} aria-hidden />
         </button>
       </div>

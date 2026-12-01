@@ -872,4 +872,8 @@ export const ru: Record<string, string> = {
   "No boreholes in this revision.": "В этой ревизии нет скважин.",
   "Select an element in the 3D view or the tree to inspect it.": "Выберите элемент в 3D или в дереве, чтобы посмотреть его свойства.",
   "Left panel": "Левая панель",
+  "Stop": "Остановить",
+  "Copilot dock": "Панель Copilot",
+  "Close Copilot": "Закрыть Copilot",
+  "Open a project to ask Copilot about it.": "Откройте проект, чтобы спросить о нём Copilot.",
 };
