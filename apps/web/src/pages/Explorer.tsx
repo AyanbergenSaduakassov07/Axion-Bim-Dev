@@ -14,7 +14,7 @@ export function Explorer() {
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const linkedElement = useSearchParams()[0].get("focus"); // copilot citation deep link
   const { selected } = useActiveViewer();
-  const showModelTree = useOutletContext<boolean>();
+  const { showModelTree } = useOutletContext<{ showModelTree: boolean }>();
   const [target, setTarget] = useState<string | null>(linkedElement); // tree picks fly the camera; 3D clicks only select
   const focus = useFocus(viewer, target);
   const { t } = useT();

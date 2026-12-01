@@ -251,6 +251,9 @@ export type CalculationPatch = S["CalculationPatch"];
 export type CalculationResult = S["CalculationResult"];
 export type Discipline = CalculationIn["discipline"];
 export type CalcStatus = Calculation["status"];
+export type ProjectPage = S["PageOut"];
+export type ProjectPageIn = S["PageIn"];
+export type ProjectPagePatch = S["PagePatch"];
 
 // P24 IFC inspector (D1–D3): read on demand from the stored file
 export type Inspection = S["StructuralInspection"]; // T4: the inspection plus linked analysis members

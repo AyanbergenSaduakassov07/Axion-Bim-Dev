@@ -90,7 +90,8 @@ test("the ribbon reaches every page", async ({ page }) => {
     await expect(page).toHaveURL(url);
   }
   await page.getByRole("tab", { name: "Docs", exact: true }).click();
-  await expect(panel).toContainText("coming in wave 2");
+  await panel.getByRole("link", { name: "Pages", exact: true }).click();
+  await expect(page).toHaveURL(`/projects/${project}/pages`);
   await page.getByRole("tab", { name: "Model", exact: true }).click();
   await expect(panel.getByRole("link", { name: "3D view", exact: true })).toBeVisible(); // the open revision stays open on "/"
 });
