@@ -92,6 +92,19 @@ def test_registry_cites_source_commit_and_licence():
 def test_clean_model_has_no_bsi_findings(tmp_path):
     f, p = _new()
     _clean(f, p)
+    crs = f.create_entity("IfcProjectedCRS", Name="EPSG:32642")  # GRF003: a building needs a CRS
+    ctx = API("context.add_context", f, context_type="Model")  # IFC106: the CRS is reached from the project
+    API(
+        "context.add_context",
+        f,
+        context_type="Model",
+        context_identifier="Body",
+        target_view="MODEL_VIEW",
+        parent=ctx,
+    )
+    f.create_entity(
+        "IfcMapConversion", SourceCRS=ctx, TargetCRS=crs, Eastings=0.0, Northings=0.0, OrthogonalHeight=0.0
+    )
     path = tmp_path / "c.ifc"
     f.write(str(path))
     assert [x.rule_id for x in run_bsi(path, 1).findings] == []
