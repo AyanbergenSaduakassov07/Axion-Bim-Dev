@@ -17,6 +17,8 @@ from axiom.rules.bsi_alignment import BSI_ALIGNMENT_RULES
 
 ROOT = os.environ.get("AXIOM_BSI_RULES_DIR")
 pytestmark = pytest.mark.skipif(not ROOT, reason="AXIOM_BSI_RULES_DIR not set")
+# Wave 5 tasks add their ruleset here (one line each).
+ALL_RULES = (*BSI_RULES, *BSI_ALIGNMENT_RULES)
 ALIGNMENT_IDS = {m.id for m, _ in BSI_ALIGNMENT_RULES}
 
 
@@ -25,7 +27,7 @@ def _cases() -> list[tuple[str, Path]]:
         return []
     files = Path(ROOT) / "test" / "files"
     cases = []
-    for meta, _ in (*BSI_RULES, *BSI_ALIGNMENT_RULES):
+    for meta, _ in ALL_RULES:
         rid = meta.id.removeprefix("bSI-")
         for f in sorted((files / rid[:3] / rid.lower()).glob("*.ifc")):
             if f.name.split("-")[0] in {"pass", "fail", "na"}:
@@ -38,7 +40,7 @@ def test_outcome_matches_the_bsi_label(rule_id: str, path: Path) -> None:
     model = ifcopenshell.open(str(path))
     if rule_id in ALIGNMENT_IDS and model.schema != "IFC4X3":
         pytest.skip("alignment rules run on IFC4X3 only (run_bsi)")
-    fn = dict((m.id, f) for m, f in (*BSI_RULES, *BSI_ALIGNMENT_RULES))[rule_id]
+    fn = dict((m.id, f) for m, f in ALL_RULES)[rule_id]
     statuses = {r.status.value for _, r in fn(model)}
     failed = bool(statuses & {"fail", "warning"})
     assert failed is path.name.startswith("fail-"), f"{statuses} at bSI {PINNED_SHA[:7]}"
