@@ -15,11 +15,12 @@ import pytest
 from axiom.rules.bsi import BSI_RULES, PINNED_SHA, run_bsi
 from axiom.rules.bsi_alignment import BSI_ALIGNMENT_RULES
 from axiom.rules.bsi_georef import BSI_GEOREF_RULES
+from axiom.rules.bsi_semantics import BSI_SEMANTICS_RULES
 
 ROOT = os.environ.get("AXIOM_BSI_RULES_DIR")
 pytestmark = pytest.mark.skipif(not ROOT, reason="AXIOM_BSI_RULES_DIR not set")
 # Wave 5 tasks add their ruleset here (one line each).
-ALL_RULES = (*BSI_RULES, *BSI_ALIGNMENT_RULES, *BSI_GEOREF_RULES)
+ALL_RULES = (*BSI_RULES, *BSI_ALIGNMENT_RULES, *BSI_GEOREF_RULES, *BSI_SEMANTICS_RULES)
 ALIGNMENT_IDS = {m.id for m, _ in BSI_ALIGNMENT_RULES}
 
 
