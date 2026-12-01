@@ -1413,6 +1413,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/structural": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Structural
+         * @description Read structural analysis values in their IFC source units.
+         */
+        get: operations["read_structural_api_v1_revisions__revision_id__structural_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/systems": {
         parameters: {
             query?: never;
@@ -1503,6 +1523,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Activity */
+        Activity: {
+            applied_load: components["schemas"]["AppliedLoad"] | null;
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Global Or Local */
+            global_or_local: string | null;
+            /** Name */
+            name: string | null;
+            /** Step Id */
+            step_id: number;
+            target: components["schemas"]["EntityRef"] | null;
+        };
         /** Aggregate */
         Aggregate: {
             /** Field */
@@ -1512,6 +1547,11 @@ export interface components {
              * @enum {string}
              */
             fn: "count" | "sum" | "min" | "max";
+        };
+        /** Analysis */
+        Analysis: {
+            /** Models */
+            models: components["schemas"]["Model"][];
         };
         /** AnalysisRunIn */
         AnalysisRunIn: {
@@ -1596,6 +1636,27 @@ export interface components {
             self_weight: components["schemas"]["SelfWeightOut"] | null;
             /** Warning */
             warning: string;
+        };
+        /** AppliedLoad */
+        AppliedLoad: {
+            /** Class */
+            class: string;
+            /** Components */
+            components: {
+                [key: string]: components["schemas"]["Component"];
+            };
+            /** Global Id */
+            global_id?: string;
+            /** Location Unit */
+            location_unit?: string | null;
+            /** Locations */
+            locations?: number[][] | null;
+            /** Name */
+            name: string | null;
+            /** Step Id */
+            step_id: number;
+            /** Values */
+            values?: components["schemas"]["AppliedLoad"][] | null;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -1963,6 +2024,12 @@ export interface components {
             unit: string;
             /** Value */
             value: number | string;
+        };
+        /** CaseFactor */
+        CaseFactor: {
+            case: components["schemas"]["EntityRef"];
+            /** Factor */
+            factor: number | null;
         };
         /**
          * Category
@@ -2344,6 +2411,13 @@ export interface components {
             n?: number | null;
             /** Rule Id */
             rule_id: string;
+        };
+        /** Component */
+        Component: {
+            /** Unit */
+            unit: string | null;
+            /** Value */
+            value: number | boolean | null;
         };
         /** ConceptAccepted */
         ConceptAccepted: {
@@ -2876,35 +2950,6 @@ export interface components {
              */
             source: "user" | "ifc";
         };
-        /** Inspection */
-        Inspection: {
-            /** Aggregate Children */
-            aggregate_children: components["schemas"]["EntityRef"][];
-            aggregate_parent: components["schemas"]["EntityRef"] | null;
-            /** Attributes */
-            attributes: {
-                [key: string]: unknown;
-            };
-            /** Class */
-            class: string;
-            /** Classification Refs */
-            classification_refs: components["schemas"]["axiom__inspect__ClassificationRef"][];
-            /** Global Id */
-            global_id?: string;
-            material: components["schemas"]["Material"] | null;
-            /** Ports */
-            ports: components["schemas"]["Port"][];
-            /** Psets */
-            psets: components["schemas"]["PropertySet"][];
-            /** Qtos */
-            qtos: components["schemas"]["PropertySet"][];
-            spatial_container: components["schemas"]["EntityRef"] | null;
-            /** Step Id */
-            step_id: number;
-            /** Systems */
-            systems: components["schemas"]["EntityRef"][];
-            type: components["schemas"]["EntityRef"] | null;
-        };
         /** InviteAccepted */
         InviteAccepted: {
             /**
@@ -3071,6 +3116,43 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Load */
+        Load: {
+            applied_load: components["schemas"]["AppliedLoad"] | null;
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Global Or Local */
+            global_or_local: string | null;
+            load_group: components["schemas"]["EntityRef"] | null;
+            /** Name */
+            name: string | null;
+            /** Step Id */
+            step_id: number;
+            target: components["schemas"]["EntityRef"] | null;
+        };
+        /** LoadGroup */
+        LoadGroup: {
+            /** Action Source */
+            action_source: string | null;
+            /** Action Type */
+            action_type: string | null;
+            /** Cases */
+            cases: components["schemas"]["CaseFactor"][];
+            /** Class */
+            class: string;
+            /** Coefficient */
+            coefficient: number | null;
+            /** Global Id */
+            global_id?: string;
+            /** Name */
+            name: string | null;
+            /** Predefined Type */
+            predefined_type: string | null;
+            /** Step Id */
+            step_id: number;
+        };
         /** LoadIn */
         LoadIn: {
             /**
@@ -3140,6 +3222,65 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Member */
+        Member: {
+            /** Class */
+            class: string;
+            /** Connections */
+            connections: components["schemas"]["EntityRef"][];
+            /** End Nodes */
+            end_nodes: (number[] | null)[] | null;
+            /** Global Id */
+            global_id?: string;
+            length: components["schemas"]["Component"] | null;
+            material: components["schemas"]["Material"] | null;
+            /** Name */
+            name: string | null;
+            physical_element: components["schemas"]["EntityRef"] | null;
+            /** Profile */
+            profile: components["schemas"]["EntityData"][] | null;
+            /** Step Id */
+            step_id: number;
+        };
+        /** MemberReaction */
+        MemberReaction: {
+            applied_load: components["schemas"]["AppliedLoad"] | null;
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Global Or Local */
+            global_or_local: string | null;
+            load_group: components["schemas"]["EntityRef"] | null;
+            /** Name */
+            name: string | null;
+            result_group: components["schemas"]["NamedEntity"];
+            /** Step Id */
+            step_id: number;
+            target: components["schemas"]["EntityRef"] | null;
+        };
+        /** MemberResults */
+        MemberResults: {
+            /** Class */
+            class: string;
+            /** Connections */
+            connections: components["schemas"]["EntityRef"][];
+            /** End Nodes */
+            end_nodes: (number[] | null)[] | null;
+            /** Global Id */
+            global_id?: string;
+            length: components["schemas"]["Component"] | null;
+            material: components["schemas"]["Material"] | null;
+            /** Name */
+            name: string | null;
+            physical_element: components["schemas"]["EntityRef"] | null;
+            /** Profile */
+            profile: components["schemas"]["EntityData"][] | null;
+            /** Reactions */
+            reactions: components["schemas"]["MemberReaction"][];
+            /** Step Id */
+            step_id: number;
+        };
         /** MemberRoleIn */
         MemberRoleIn: {
             /**
@@ -3147,6 +3288,32 @@ export interface components {
              * @enum {string}
              */
             role: "viewer" | "editor" | "owner";
+        };
+        /** Model */
+        Model: {
+            /** Class */
+            class: string;
+            /** Connections */
+            connections: components["schemas"]["PointConnection"][];
+            /** Global Id */
+            global_id?: string;
+            /** Length Unit */
+            length_unit: string | null;
+            /** Load Groups */
+            load_groups: components["schemas"]["LoadGroup"][];
+            /** Loads */
+            loads: components["schemas"]["Load"][];
+            /** Members */
+            members: components["schemas"]["Member"][];
+            /** Name */
+            name: string | null;
+            orientation: components["schemas"]["Orientation"] | null;
+            /** Predefined Type */
+            predefined_type: string | null;
+            /** Results */
+            results: components["schemas"]["ResultGroup"][];
+            /** Step Id */
+            step_id: number;
         };
         /** ModelDelivery */
         ModelDelivery: {
@@ -3197,6 +3364,26 @@ export interface components {
         NameIn: {
             /** Name */
             name: string;
+        };
+        /** NamedEntity */
+        NamedEntity: {
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Name */
+            name: string | null;
+            /** Step Id */
+            step_id: number;
+        };
+        /** Orientation */
+        Orientation: {
+            /** Axis */
+            axis: number[] | null;
+            /** Origin */
+            origin: number[] | null;
+            /** Ref Direction */
+            ref_direction: number[] | null;
         };
         /** PackOut */
         PackOut: {
@@ -3263,6 +3450,23 @@ export interface components {
             label: string | null;
             /** Last Used At */
             last_used_at: string | null;
+        };
+        /** PointConnection */
+        PointConnection: {
+            /** Boundary Conditions */
+            boundary_conditions: {
+                [key: string]: components["schemas"]["Component"];
+            } | null;
+            /** Class */
+            class: string;
+            /** Coordinates */
+            coordinates: number[] | null;
+            /** Global Id */
+            global_id?: string;
+            /** Name */
+            name: string | null;
+            /** Step Id */
+            step_id: number;
         };
         /** Port */
         Port: {
@@ -3551,6 +3755,20 @@ export interface components {
             /** Where */
             where?: components["schemas"]["Predicate"][];
         };
+        /** ResultGroup */
+        ResultGroup: {
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            load_group: components["schemas"]["EntityRef"] | null;
+            /** Name */
+            name: string | null;
+            /** Reactions */
+            reactions: components["schemas"]["Activity"][];
+            /** Step Id */
+            step_id: number;
+        };
         /** RevisionOut */
         RevisionOut: {
             /** Blocked */
@@ -3734,6 +3952,37 @@ export interface components {
             object_type?: string | null;
             /** Packs */
             packs: components["schemas"]["PackOut"][];
+        };
+        /** StructuralInspection */
+        StructuralInspection: {
+            /** Aggregate Children */
+            aggregate_children: components["schemas"]["EntityRef"][];
+            aggregate_parent: components["schemas"]["EntityRef"] | null;
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Classification Refs */
+            classification_refs: components["schemas"]["axiom__inspect__ClassificationRef"][];
+            /** Global Id */
+            global_id?: string;
+            material: components["schemas"]["Material"] | null;
+            /** Ports */
+            ports: components["schemas"]["Port"][];
+            /** Psets */
+            psets: components["schemas"]["PropertySet"][];
+            /** Qtos */
+            qtos: components["schemas"]["PropertySet"][];
+            spatial_container: components["schemas"]["EntityRef"] | null;
+            /** Step Id */
+            step_id: number;
+            /** Structural */
+            structural: components["schemas"]["MemberResults"][];
+            /** Systems */
+            systems: components["schemas"]["EntityRef"][];
+            type: components["schemas"]["EntityRef"] | null;
         };
         /** System */
         System: {
@@ -8310,7 +8559,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Inspection"];
+                    "application/json": components["schemas"]["StructuralInspection"];
                 };
             };
             /** @description A valid bearer token is required. */
@@ -8528,6 +8777,59 @@ export interface operations {
             };
             /** @description The project role does not allow this action. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_structural_api_v1_revisions__revision_id__structural_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analysis"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or IFC element not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

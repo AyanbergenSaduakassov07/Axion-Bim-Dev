@@ -32,6 +32,74 @@
         "title": "AccountUser",
         "type": "object"
       },
+      "Activity": {
+        "properties": {
+          "applied_load": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppliedLoad"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "global_or_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Or Local"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "target",
+          "global_or_local",
+          "applied_load"
+        ],
+        "title": "Activity",
+        "type": "object"
+      },
       "Aggregate": {
         "additionalProperties": false,
         "properties": {
@@ -55,6 +123,22 @@
           "field"
         ],
         "title": "Aggregate",
+        "type": "object"
+      },
+      "Analysis": {
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/Model"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "Analysis",
         "type": "object"
       },
       "AnalysisRunIn": {
@@ -314,6 +398,90 @@
           "warning"
         ],
         "title": "AnalysisRunOut",
+        "type": "object"
+      },
+      "AppliedLoad": {
+        "properties": {
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "components": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Component"
+            },
+            "title": "Components",
+            "type": "object"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "location_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Unit"
+          },
+          "locations": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locations"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AppliedLoad"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "components"
+        ],
+        "title": "AppliedLoad",
         "type": "object"
       },
       "ApproveIn": {
@@ -1451,6 +1619,30 @@
         "title": "CalculationResult",
         "type": "object"
       },
+      "CaseFactor": {
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Factor"
+          }
+        },
+        "required": [
+          "case",
+          "factor"
+        ],
+        "title": "CaseFactor",
+        "type": "object"
+      },
       "Category": {
         "enum": [
           "geometry",
@@ -2565,6 +2757,41 @@
           "code"
         ],
         "title": "CompletenessReason",
+        "type": "object"
+      },
+      "Component": {
+        "properties": {
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ],
+        "title": "Component",
         "type": "object"
       },
       "ConceptAccepted": {
@@ -4292,126 +4519,6 @@
         "title": "InputSourceOut",
         "type": "object"
       },
-      "Inspection": {
-        "properties": {
-          "aggregate_children": {
-            "items": {
-              "$ref": "#/components/schemas/EntityRef"
-            },
-            "title": "Aggregate Children",
-            "type": "array"
-          },
-          "aggregate_parent": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EntityRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "attributes": {
-            "additionalProperties": true,
-            "title": "Attributes",
-            "type": "object"
-          },
-          "class": {
-            "title": "Class",
-            "type": "string"
-          },
-          "classification_refs": {
-            "items": {
-              "$ref": "#/components/schemas/axiom__inspect__ClassificationRef"
-            },
-            "title": "Classification Refs",
-            "type": "array"
-          },
-          "global_id": {
-            "title": "Global Id",
-            "type": "string"
-          },
-          "material": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Material"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ports": {
-            "items": {
-              "$ref": "#/components/schemas/Port"
-            },
-            "title": "Ports",
-            "type": "array"
-          },
-          "psets": {
-            "items": {
-              "$ref": "#/components/schemas/PropertySet"
-            },
-            "title": "Psets",
-            "type": "array"
-          },
-          "qtos": {
-            "items": {
-              "$ref": "#/components/schemas/PropertySet"
-            },
-            "title": "Qtos",
-            "type": "array"
-          },
-          "spatial_container": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EntityRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "step_id": {
-            "title": "Step Id",
-            "type": "integer"
-          },
-          "systems": {
-            "items": {
-              "$ref": "#/components/schemas/EntityRef"
-            },
-            "title": "Systems",
-            "type": "array"
-          },
-          "type": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EntityRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "class",
-          "step_id",
-          "attributes",
-          "type",
-          "psets",
-          "qtos",
-          "material",
-          "classification_refs",
-          "spatial_container",
-          "aggregate_parent",
-          "aggregate_children",
-          "systems",
-          "ports"
-        ],
-        "title": "Inspection",
-        "type": "object"
-      },
       "InviteAccepted": {
         "properties": {
           "expires_at": {
@@ -4906,6 +5013,175 @@
         "title": "JobOut",
         "type": "object"
       },
+      "Load": {
+        "properties": {
+          "applied_load": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppliedLoad"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "global_or_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Or Local"
+          },
+          "load_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "target",
+          "global_or_local",
+          "applied_load",
+          "load_group"
+        ],
+        "title": "Load",
+        "type": "object"
+      },
+      "LoadGroup": {
+        "properties": {
+          "action_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Source"
+          },
+          "action_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Type"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CaseFactor"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "coefficient": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coefficient"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "predefined_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predefined Type"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "predefined_type",
+          "action_type",
+          "action_source",
+          "coefficient",
+          "cases"
+        ],
+        "title": "LoadGroup",
+        "type": "object"
+      },
       "LoadIn": {
         "additionalProperties": false,
         "properties": {
@@ -5098,6 +5374,327 @@
         "title": "MeOut",
         "type": "object"
       },
+      "Member": {
+        "properties": {
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "end_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Nodes"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "length": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Component"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "material": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Material"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "physical_element": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EntityData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "end_nodes",
+          "connections",
+          "length",
+          "profile",
+          "material",
+          "physical_element"
+        ],
+        "title": "Member",
+        "type": "object"
+      },
+      "MemberReaction": {
+        "properties": {
+          "applied_load": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppliedLoad"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "global_or_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Or Local"
+          },
+          "load_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "result_group": {
+            "$ref": "#/components/schemas/NamedEntity"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "target",
+          "global_or_local",
+          "applied_load",
+          "result_group",
+          "load_group"
+        ],
+        "title": "MemberReaction",
+        "type": "object"
+      },
+      "MemberResults": {
+        "properties": {
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "end_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Nodes"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "length": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Component"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "material": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Material"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "physical_element": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EntityData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "reactions": {
+            "items": {
+              "$ref": "#/components/schemas/MemberReaction"
+            },
+            "title": "Reactions",
+            "type": "array"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "end_nodes",
+          "connections",
+          "length",
+          "profile",
+          "material",
+          "physical_element",
+          "reactions"
+        ],
+        "title": "MemberResults",
+        "type": "object"
+      },
       "MemberRoleIn": {
         "properties": {
           "role": {
@@ -5114,6 +5711,115 @@
           "role"
         ],
         "title": "MemberRoleIn",
+        "type": "object"
+      },
+      "Model": {
+        "properties": {
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/PointConnection"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "length_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Unit"
+          },
+          "load_groups": {
+            "items": {
+              "$ref": "#/components/schemas/LoadGroup"
+            },
+            "title": "Load Groups",
+            "type": "array"
+          },
+          "loads": {
+            "items": {
+              "$ref": "#/components/schemas/Load"
+            },
+            "title": "Loads",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "orientation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Orientation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "predefined_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predefined Type"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ResultGroup"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "predefined_type",
+          "orientation",
+          "length_unit",
+          "members",
+          "connections",
+          "load_groups",
+          "loads",
+          "results"
+        ],
+        "title": "Model",
         "type": "object"
       },
       "ModelDelivery": {
@@ -5272,6 +5978,93 @@
           "name"
         ],
         "title": "NameIn",
+        "type": "object"
+      },
+      "NamedEntity": {
+        "properties": {
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name"
+        ],
+        "title": "NamedEntity",
+        "type": "object"
+      },
+      "Orientation": {
+        "properties": {
+          "axis": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Axis"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "ref_direction": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Direction"
+          }
+        },
+        "required": [
+          "origin",
+          "axis",
+          "ref_direction"
+        ],
+        "title": "Orientation",
         "type": "object"
       },
       "PackOut": {
@@ -5473,6 +6266,70 @@
           "expires_at"
         ],
         "title": "PersonalTokenOut",
+        "type": "object"
+      },
+      "PointConnection": {
+        "properties": {
+          "boundary_conditions": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Component"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary Conditions"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "coordinates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coordinates"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "coordinates",
+          "boundary_conditions"
+        ],
+        "title": "PointConnection",
         "type": "object"
       },
       "Port": {
@@ -6332,6 +7189,59 @@
         "title": "ReadQuery",
         "type": "object"
       },
+      "ResultGroup": {
+        "properties": {
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "load_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reactions": {
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            },
+            "title": "Reactions",
+            "type": "array"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "name",
+          "load_group",
+          "reactions"
+        ],
+        "title": "ResultGroup",
+        "type": "object"
+      },
       "RevisionOut": {
         "properties": {
           "blocked": {
@@ -6910,6 +7820,134 @@
           "packs"
         ],
         "title": "StandardsOut",
+        "type": "object"
+      },
+      "StructuralInspection": {
+        "properties": {
+          "aggregate_children": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "title": "Aggregate Children",
+            "type": "array"
+          },
+          "aggregate_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "classification_refs": {
+            "items": {
+              "$ref": "#/components/schemas/axiom__inspect__ClassificationRef"
+            },
+            "title": "Classification Refs",
+            "type": "array"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Material"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/Port"
+            },
+            "title": "Ports",
+            "type": "array"
+          },
+          "psets": {
+            "items": {
+              "$ref": "#/components/schemas/PropertySet"
+            },
+            "title": "Psets",
+            "type": "array"
+          },
+          "qtos": {
+            "items": {
+              "$ref": "#/components/schemas/PropertySet"
+            },
+            "title": "Qtos",
+            "type": "array"
+          },
+          "spatial_container": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "structural": {
+            "items": {
+              "$ref": "#/components/schemas/MemberResults"
+            },
+            "title": "Structural",
+            "type": "array"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "title": "Systems",
+            "type": "array"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "attributes",
+          "type",
+          "psets",
+          "qtos",
+          "material",
+          "classification_refs",
+          "spatial_container",
+          "aggregate_parent",
+          "aggregate_children",
+          "systems",
+          "ports",
+          "structural"
+        ],
+        "title": "StructuralInspection",
         "type": "object"
       },
       "System": {
@@ -13544,7 +14582,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Inspection"
+                  "$ref": "#/components/schemas/StructuralInspection"
                 }
               }
             },
@@ -13869,6 +14907,68 @@
           }
         ],
         "summary": "Set Revision Stage"
+      }
+    },
+    "/api/v1/revisions/{revision_id}/structural": {
+      "get": {
+        "description": "Read structural analysis values in their IFC source units.",
+        "operationId": "read_structural_api_v1_revisions__revision_id__structural_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "404": {
+            "description": "Revision or IFC element not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Structural"
       }
     },
     "/api/v1/revisions/{revision_id}/systems": {
