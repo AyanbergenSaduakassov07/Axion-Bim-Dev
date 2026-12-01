@@ -31,8 +31,8 @@ def _snapshot_with_size(path: Path, size_mib: int) -> Snapshot:
 
 @pytest.mark.parametrize(
     ("size_mib", "job_timeout_s", "expected_timeout_s"),
-    [(40, "120", 120), (201, "900", 301.5), (200, "300", 180), (40, "60", 60)],
-    ids=["floor", "scaling", "reserve-cap", "job-shorter-than-floor"],
+    [(40, "120", 120), (201, "900", 301.5), (200, "300", 180), (500, "900", 600), (40, "60", 60)],
+    ids=["floor", "scaling", "reserve-cap", "reserve-scales-with-size", "job-shorter-than-floor"],
 )
 def test_schema_timeout_scales_within_job_budget(
     ifc_path, monkeypatch: pytest.MonkeyPatch, size_mib: int, job_timeout_s: str, expected_timeout_s: float

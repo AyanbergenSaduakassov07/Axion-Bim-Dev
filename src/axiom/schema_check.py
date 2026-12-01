@@ -43,16 +43,20 @@ TIMEOUT_S = 120.0  # 7x the slowest demo model measured (docs/validation-adapter
 SECONDS_PER_MIB = 1.5  # 2x the measured rate in docs/benchmarks/large-models.md
 BYTES_PER_MIB = 1024**2
 JOB_RESERVE_S = 120.0
+# ingest + audit + quantities share the job: 0.46 s/MiB measured at 500 MiB on Linux, with margin
+RESERVE_SECONDS_PER_MIB = 0.6
 JOB_LIMIT_REASON = "IFC file is too large for the configured job time limit (AXIOM_JOB_TIMEOUT_S)."
 MAX_EXAMPLES = 3
 
 
 def run_schema_check(snap: Snapshot, ifc_path: Path, model_id: int) -> tuple[AuditOutput, dict]:
     """Returns the rule output and the conformance record (adapter, status, layers, resources)."""
-    requested_s = max(TIMEOUT_S, SECONDS_PER_MIB * snap.meta.file_size / BYTES_PER_MIB)
+    mib = snap.meta.file_size / BYTES_PER_MIB
+    requested_s = max(TIMEOUT_S, SECONDS_PER_MIB * mib)
     job_timeout_s = load_settings().job_timeout_s
+    reserve_s = max(JOB_RESERVE_S, RESERVE_SECONDS_PER_MIB * mib)
     # Preserve the validator floor wherever the full job budget can accommodate it.
-    job_cap_s = max(TIMEOUT_S, job_timeout_s - JOB_RESERVE_S)
+    job_cap_s = max(TIMEOUT_S, job_timeout_s - reserve_s)
     timeout_s = min(requested_s, job_cap_s, job_timeout_s)
     result = validate_file(ifc_path, timeout_s=timeout_s)
     budget_limited = (
