@@ -2,9 +2,10 @@
 
 from fastapi import APIRouter, Request, Response
 
+from axiom import structural
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, require
 from axiom.api.routes import Db
-from axiom.inspect import Borehole, Inspection, System
+from axiom.inspect import Borehole, System
 from axiom.services import inspect
 
 router = APIRouter(
@@ -18,10 +19,12 @@ router = APIRouter(
 @router.get("/elements/{global_id}/inspect")
 def inspect_element(
     request: Request, response: Response, db: Db, revision_id: int, global_id: str
-) -> Inspection:
+) -> structural.StructuralInspection:
     """Read direct IFC attributes and relationships for a GlobalId."""
     response.headers["Cache-Control"] = "no-store"
-    return inspect.inspect_element(db, request.app.state.settings.files_dir, revision_id, global_id)
+    return structural.inspect_revision_element(
+        db, request.app.state.settings.files_dir, revision_id, global_id
+    )
 
 
 @router.get("/systems")
@@ -36,3 +39,10 @@ def list_geotechnics(request: Request, response: Response, db: Db, revision_id: 
     """List IFC4X3 boreholes and strata with explicit levels in IFC source units."""
     response.headers["Cache-Control"] = "no-store"
     return inspect.list_geotechnics(db, request.app.state.settings.files_dir, revision_id)
+
+
+@router.get("/structural")
+def read_structural(request: Request, response: Response, db: Db, revision_id: int) -> structural.Analysis:
+    """Read structural analysis values in their IFC source units."""
+    response.headers["Cache-Control"] = "no-store"
+    return structural.read_revision(db, request.app.state.settings.files_dir, revision_id)
