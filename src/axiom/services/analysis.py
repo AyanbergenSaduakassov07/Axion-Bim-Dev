@@ -24,6 +24,7 @@ NOT_FOR_DESIGN = "Not for design — unverified analysis"
 _SCALARS = ("e_pa", "i_m4", "support_start", "support_end")
 _USER_OPTIONAL = ("w_m3", "fy_pa")
 AXIS_UNKNOWN = "the bending axis cannot be derived from the beam placement; enter I about the bending axis"
+MISSING_INPUTS_REASON = "required beam inputs are missing"
 
 
 class NotABeam(Exception):
@@ -132,16 +133,18 @@ def _evaluate(ifc: ifcopenshell.file, global_id: str, inputs: dict) -> dict:
         inputs = {**inputs, "shear_note": shear.evidence}
     out: dict = {"beam_step_id": beam.id(), "inputs_json": inputs}
     missing = missing_inputs(inputs)
-    if inputs.get("idealization_confirmed") is True and inputs.get("i_m4") is None and "a_m2" in inputs:
-        out["reason"] = AXIS_UNKNOWN  # the section is known but its bending axis is not
-    if (section := derived.get("section_reason")) is not None:
-        out["reason"] = section.evidence
+    if inputs.get("i_m4") is None:
+        if (section := derived.get("section_reason")) is not None:
+            out["reason"] = section.evidence
+        elif inputs.get("idealization_confirmed") is True and "a_m2" in inputs:
+            out["reason"] = AXIS_UNKNOWN
     if isinstance(span, SpanUnavailable):
         missing.append("span_m")
         out["reason"] = span.reason
     else:
         out["geometry_json"] = asdict(span)
     if missing:
+        out.setdefault("reason", MISSING_INPUTS_REASON)
         return {**out, "outcome": "insufficient_data", "missing_json": sorted(missing)}
     try:
         result = _solve(span.span_m, inputs)
