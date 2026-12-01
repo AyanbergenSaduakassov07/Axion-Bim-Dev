@@ -14,6 +14,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -211,12 +212,13 @@ def pjs101(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
     )
 
 
-def _conversion_units(model: ifcopenshell.file) -> Iterable[Any]:
+def _conversion_units(model: ifcopenshell.file) -> Iterable[tuple[Any, Any]]:
+    """(project, unit): the project anchors the finding, so equal units in two projects stay distinct."""
     for project in model.by_type("IfcProject"):
         context = project.UnitsInContext
         for unit in (context.Units or ()) if context else ():
             if unit.is_a() == "IfcConversionBasedUnit":  # exact: IfcConversionBasedUnitWithOffset is not it
-                yield unit
+                yield project, unit
 
 
 def _expected_factor(row: tuple, si_unit: Any) -> float | None:  # noqa: ANN401
@@ -260,13 +262,13 @@ def _unit_problems(unit: Any) -> list[tuple[str, str, str]]:  # noqa: ANN401
 
 def pjs001(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
     """All four scenarios: names per UnitType (case-insensitive), factor table, SI based, SI unit."""
-    for unit in _conversion_units(model):
+    for project, unit in _conversion_units(model):
         problems = _unit_problems(unit)
         if not problems:
-            yield None, PASS
+            yield project, PASS
         for key, expected, actual in problems:
             msg = f"IfcConversionBasedUnit {unit.Name!r} ({unit.UnitType}): {key}"
-            yield None, _fail(f"units:{unit.UnitType}:{unit.Name}:{key}", expected, actual, msg)
+            yield project, _fail(f"units:{unit.UnitType}:{unit.Name}:{key}", expected, actual, msg)
 
 
 def pjs002(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
@@ -354,7 +356,8 @@ def _aggregation_problems(el: Any) -> list[tuple[str, str]]:  # noqa: ANN401
                 if part is None or _expected_classes(part, COMPOSITION_PARTS):
                     continue  # a part with its own table row reports the violation itself
                 if not any(_is(part, c) for c in parts):
-                    problems.append((f"whole:{part.is_a()}", part.is_a()))
+                    # the part GlobalId keeps one finding per part (issue state and BCF GUID are per key)
+                    problems.append((f"whole:{part.is_a()}:{_get(part, 'GlobalId')}", part.is_a()))
     return problems
 
 
@@ -549,13 +552,21 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
             ]
         if not results:  # explicit applicability: an empty rule is not proof it ran
             results = [(None, CheckResult(CheckStatus.NOT_APPLICABLE, "population:empty"))]
-        for inst, res in results:
+        for inst, raw in results:
+            res = as_rule_severity(meta, raw)
             tally[res.status.value] += 1
             if res.status in REPORTED:
                 findings.append(_finding(model_id, meta, inst, res))
         counts[meta.id] = dict(tally)
     version = f"bsi@{PINNED_SHA[:12]}"
     return AuditOutput(tuple(findings), counts, version, tuple(m for m, _ in rules))
+
+
+def as_rule_severity(meta: RuleMeta, res: CheckResult) -> CheckResult:
+    """An industry-practice rule (MEDIUM, bSI @industry-practice) reports WARNING, never FAIL."""
+    if meta.severity == Severity.MEDIUM and res.status == CheckStatus.FAIL:
+        return replace(res, status=CheckStatus.WARNING)
+    return res
 
 
 def _finding(model_id: int, meta: RuleMeta, inst: Any, res: CheckResult) -> Finding:  # noqa: ANN401

@@ -133,15 +133,21 @@ def _radius(params: entity_instance) -> CheckResult | None:
             "radius:undefined",
             message="Cannot calculate the parabolic radius from horizontal length and gradient difference",
         )
-    if start == end:
+    if start == end:  # bSI labels this a failure (fail-alb012-scenario02-equal_gradients)
         return _fail(
             "radius:parabolic",
             "a calculable parabolic radius",
             "equal start and end gradients",
             "Equal gradients make the parabolic radius undefined",
         )
+    if radius is None:  # the bSI step raises on None, so it gives no verdict either
+        return CheckResult(
+            CheckStatus.ERROR,
+            "radius:parabolic_unset",
+            message="RadiusOfCurvature is unset on a parabolic arc",
+        )
     expected = length / (end - start)
-    ok = radius is not None and math.isclose(radius, expected, rel_tol=0, abs_tol=RADIUS_TOLERANCE)
+    ok = math.isclose(radius, expected, rel_tol=0, abs_tol=RADIUS_TOLERANCE)
     return _verdict(ok, "radius:parabolic", f"{expected:g} within {RADIUS_TOLERANCE:g}", radius)
 
 

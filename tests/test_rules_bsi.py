@@ -301,7 +301,7 @@ def test_sps002_fails_wall_aggregated_by_project(tmp_path):
     f, p = _new()
     _aggregate(f, _wall(f), p)
     _, found = _run(tmp_path, f, "SPS002")
-    assert [(x.ifc_class, x.issue_key) for x in found] == [
+    assert [(x.ifc_class, _no_guid(x.issue_key)) for x in found] == [
         ("IfcProject", "aggregation:IfcProject:whole:IfcWall")
     ]
 
@@ -328,7 +328,9 @@ def test_sps002_checks_only_the_first_aggregation_like_the_bsi_step(tmp_path, as
         guid = ifcopenshell.guid.new()
         f.create_entity("IfcRelAggregates", GlobalId=guid, RelatingObject=railway, RelatedObjects=[child])
     _, found = _run(tmp_path, f, "SPS002")
-    assert ("aggregation:IfcRailway:whole:IfcElementAssembly" in [x.issue_key for x in found]) is fails
+    assert (
+        "aggregation:IfcRailway:whole:IfcElementAssembly" in [_no_guid(x.issue_key) for x in found]
+    ) is fails
 
 
 def test_sps002_unset_relating_object_keeps_other_findings(tmp_path):
@@ -337,7 +339,7 @@ def test_sps002_unset_relating_object_keeps_other_findings(tmp_path):
     f.create_entity("IfcRelAggregates", GlobalId=ifcopenshell.guid.new(), RelatedObjects=[s])
     _aggregate(f, _wall(f), p)
     counts, found = _run(tmp_path, f, "SPS002")
-    assert [x.issue_key for x in found] == ["aggregation:IfcProject:whole:IfcWall"]
+    assert [_no_guid(x.issue_key) for x in found] == ["aggregation:IfcProject:whole:IfcWall"]
     assert "error" not in counts
 
 
@@ -446,3 +448,17 @@ def test_audit_persists_a_bsi_sps007_finding_for_an_uncontained_wall(audit_env, 
 def test_rule_without_population_reports_not_applicable(tmp_path):
     f, _ = _new()
     assert _run(tmp_path, f, "PJS002")[0] == {"not_applicable": 1}
+
+
+def _no_guid(issue_key: str) -> str:
+    return issue_key.rsplit(":", 1)[0] if ":whole:" in issue_key else issue_key
+
+
+def test_sps002_two_bad_parts_give_two_distinct_findings(tmp_path):
+    f, p = _new()
+    storey = API("root.create_entity", f, ifc_class="IfcBuildingStorey", name="S")
+    _aggregate(f, storey, p)
+    API("aggregate.assign_object", f, products=[_wall(f), _wall(f)], relating_object=storey)
+    _, found = _run(tmp_path, f, "SPS002")
+    keys = [x.identity_key for x in found if ":whole:IfcWall:" in x.issue_key]
+    assert len(keys) == 2 and len(set(keys)) == 2

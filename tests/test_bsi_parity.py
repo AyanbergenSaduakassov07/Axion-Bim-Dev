@@ -12,7 +12,7 @@ from pathlib import Path
 import ifcopenshell
 import pytest
 
-from axiom.rules.bsi import BSI_RULES, PINNED_SHA
+from axiom.rules.bsi import BSI_RULES, PINNED_SHA, run_bsi
 from axiom.rules.bsi_alignment import BSI_ALIGNMENT_RULES
 
 ROOT = os.environ.get("AXIOM_BSI_RULES_DIR")
@@ -42,6 +42,7 @@ def test_outcome_matches_the_bsi_label(rule_id: str, path: Path) -> None:
         pytest.skip("alignment rules run on IFC4X3 only (run_bsi)")
     fn = dict((m.id, f) for m, f in ALL_RULES)[rule_id]
     statuses = {r.status.value for _, r in fn(model)}
+    assert "error" not in statuses, f"rule errored where bSI gives a verdict: {path.name}"
     failed = bool(statuses & {"fail", "warning"})
     assert failed is path.name.startswith("fail-"), f"{statuses} at bSI {PINNED_SHA[:7]}"
 
@@ -50,3 +51,17 @@ def test_the_checkout_is_at_the_pinned_sha() -> None:
     assert ROOT
     head = (Path(ROOT) / ".git" / "HEAD").read_text().strip()  # detached checkout stores the sha
     assert head == PINNED_SHA
+
+
+@pytest.mark.parametrize("meta", [m for m, _ in ALL_RULES], ids=lambda m: m.id)
+def test_severity_follows_the_feature_tag(meta) -> None:
+    assert ROOT
+    feature = (Path(ROOT) / "features" / "rules" / meta.source.uri.split("features/rules/")[1]).read_text()
+    industry = "@industry-practice" in feature
+    assert (meta.severity == "medium") is industry, f"{meta.id}: tag says industry-practice={industry}"
+
+
+@pytest.mark.parametrize(("rule_id", "path"), _cases(), ids=lambda v: getattr(v, "name", v))
+def test_identity_keys_are_unique(rule_id: str, path: Path) -> None:
+    keys = [f.identity_key for f in run_bsi(path, 1).findings if f.rule_id == rule_id]
+    assert len(keys) == len(set(keys))
