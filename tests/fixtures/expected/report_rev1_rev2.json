@@ -255,6 +255,30 @@
       },
       "SPA-002": {
         "pass": 2
+      },
+      "bSI-PJS001": {
+        "not_applicable": 1
+      },
+      "bSI-PJS002": {
+        "not_applicable": 1
+      },
+      "bSI-PJS003": {
+        "pass": 97
+      },
+      "bSI-PJS101": {
+        "pass": 1
+      },
+      "bSI-SPS001": {
+        "not_applicable": 1
+      },
+      "bSI-SPS002": {
+        "pass": 5
+      },
+      "bSI-SPS005": {
+        "pass": 16
+      },
+      "bSI-SPS007": {
+        "pass": 20
       }
     },
     "reasons": [],
@@ -272,7 +296,15 @@
       "QTO-001",
       "QTO-003",
       "SPA-001",
-      "SPA-002"
+      "SPA-002",
+      "bSI-PJS001",
+      "bSI-PJS002",
+      "bSI-PJS003",
+      "bSI-PJS101",
+      "bSI-SPS001",
+      "bSI-SPS002",
+      "bSI-SPS005",
+      "bSI-SPS007"
     ],
     "unresolved_rule_ids": []
   },
@@ -318,6 +350,30 @@
     },
     "SPA-002": {
       "pass": 2
+    },
+    "bSI-PJS001": {
+      "not_applicable": 1
+    },
+    "bSI-PJS002": {
+      "not_applicable": 1
+    },
+    "bSI-PJS003": {
+      "pass": 97
+    },
+    "bSI-PJS101": {
+      "pass": 1
+    },
+    "bSI-SPS001": {
+      "not_applicable": 1
+    },
+    "bSI-SPS002": {
+      "pass": 5
+    },
+    "bSI-SPS005": {
+      "pass": 16
+    },
+    "bSI-SPS007": {
+      "pass": 20
     }
   },
   "evidence_manifest_sha256": "<volatile>",
@@ -339,7 +395,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.11-4",
+    "config_version": "2026.12-1",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -407,7 +463,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 17,
+        "passed": 115,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.1
@@ -435,7 +491,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 18,
+        "passed": 59,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.15
@@ -454,7 +510,7 @@
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.11-4"
+    "scoring_config": "2026.12-1"
   },
   "rules": [
     {
@@ -791,6 +847,174 @@
         "uri": null
       },
       "version": "0.9.0.post1+express_rules"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Default-unit IfcConversionBasedUnit names (area, length, volume, plane angle) are in the table of recommended names, are based on the matching IfcSIUnit and have the table conversion factor (relative tolerance 1e-6).",
+      "dimension": "metadata",
+      "id": "bSI-PJS001",
+      "name": "Correct conversion based units",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "PJS001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/PJS/PJS001_Correct-conversion-based-units.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PJS/PJS001_Correct-conversion-based-units.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "identity",
+      "description": "IfcRelDeclares from the IfcProject only declares types listed in valid_ProjectDeclaration.",
+      "dimension": "identity",
+      "id": "bSI-PJS002",
+      "name": "Correct elements related to project",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "PJS002",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/PJS/PJS002_Correct-elements-related-to-project.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PJS/PJS002_Correct-elements-related-to-project.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "identity",
+      "description": "IfcRoot.GlobalId has 22 characters from the official character set, first character 0, 1, 2 or 3.",
+      "dimension": "identity",
+      "id": "bSI-PJS003",
+      "name": "Globally Unique Identifiers",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "PJS003",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/PJS/PJS003_Globally-Unique-Identifiers.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PJS/PJS003_Globally-Unique-Identifiers.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "identity",
+      "description": "Exactly one IfcProject (industry practice: a warning, not an invalid model).",
+      "dimension": "identity",
+      "id": "bSI-PJS101",
+      "name": "Project presence",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "PJS101",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/PJS/PJS101_Project-presence.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PJS/PJS101_Project-presence.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "IFC2X3 Coordination View 2.0: at most one IfcSite, at least one IfcBuilding, each assigned to the IfcSite (or the IfcProject when there is no site).",
+      "dimension": "spatial",
+      "id": "bSI-SPS001",
+      "name": "Basic spatial structure for buildings",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "SPS001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS001_Basic-spatial-structure-for-buildings.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS001_Basic-spatial-structure-for-buildings.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "IFC4 and IFC4X3: each spatial element in the composition table is aggregated by an allowed parent and aggregates only allowed parts (Decomposes and IsDecomposedBy, including the IfcProject). Classes without a table row are not applicable.",
+      "dimension": "spatial",
+      "id": "bSI-SPS002",
+      "name": "Correct spatial breakdown",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "SPS002",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS002_Correct-spatial-breakdown.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS002_Correct-spatial-breakdown.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "Each IfcElement has exactly one non-empty relationship of Nests, Decomposes, ContainedInStructure, AdheresToElement, VoidsElements.",
+      "dimension": "spatial",
+      "id": "bSI-SPS005",
+      "name": "Simultaneous spatial relationships",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "SPS005",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS005_Simultaneous-spatial-relationships.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS005_Simultaneous-spatial-relationships.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "IfcRelContainedInSpatialStructure follows the Spatial Containment concept template: grids, annotations and elements are contained; aggregated parts and other products are not.",
+      "dimension": "spatial",
+      "id": "bSI-SPS007",
+      "name": "Spatial containment",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "SPS007",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS007_Spatial-containment.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS007_Spatial-containment.feature"
+      },
+      "version": "1"
     }
   ]
 }

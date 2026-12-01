@@ -8,6 +8,7 @@ from axiom.findings import CheckStatus
 from axiom.repo.db import get_engine, migrate
 from axiom.repo.tables import audit_runs
 from axiom.rules import RuleMeta, Scope, builtin_rules, run_rules
+from axiom.rules.bsi import BSI_RULES
 from axiom.rules.engine import CheckResult
 from axiom.score import ScoringConfig, compute_mhi
 from axiom.score.completeness import rule_completeness
@@ -161,7 +162,7 @@ def test_audit_freezes_the_required_set_and_its_completeness(audit_env):
     run = audits.run_audit(engine, rev, files_dir=files)
     c = audits.load_audit_summary(engine, run.audit_run_id)["completeness"]
     assert c["complete"] is True
-    assert set(c["required_rule_ids"]) == set(BUILTIN) | {"IFC-SCHEMA"}
+    assert set(c["required_rule_ids"]) == set(BUILTIN) | {"IFC-SCHEMA"} | {m.id for m, _ in BSI_RULES}
     assert run.completeness == c
 
 

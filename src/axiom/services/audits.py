@@ -17,6 +17,7 @@ from axiom.ids import ids_version_mismatch, run_ids
 from axiom.quantities import run_qto_002
 from axiom.repo import audits as repo
 from axiom.rules import run_rules
+from axiom.rules.bsi import run_bsi
 from axiom.rules.engine import AuditOutput
 from axiom.schema_check import not_evaluated, run_schema_check
 from axiom.score import MhiResult, ScoringConfig, compute_mhi, load_config
@@ -65,6 +66,8 @@ def run_audit(
         out = _merge(out, pack_out)
     schema_out, conformance = run_schema_check(snap, ifc, model_id) if ifc else (not_evaluated(), None)
     out = _merge(out, schema_out)
+    if ifc and ifc.exists():
+        out = _merge(out, run_bsi(ifc, model_id))
     if geometry:
         out = _merge(out, run_qto_002(snap, volumes_for(snap.meta.file_sha256, files_dir), model_id))
     cfg = scoring_config or load_config()
