@@ -53,7 +53,7 @@ test("viewer commands explain themselves without a 3D view, unknown text is refu
   await command(page, "FIT");
   await expect(output(page)).toHaveText("FIT needs an open 3D view: open the 3D model first.");
   await page.getByRole("tab", { name: "Model", exact: true }).click();
-  await expect(page.getByRole("tabpanel").getByText("3D view")).toHaveAttribute("aria-disabled", "true"); // nothing open yet
+  await expect(page.getByRole("tabpanel", { name: "Model", exact: true }).getByText("3D view")).toHaveAttribute("aria-disabled", "true"); // nothing open yet
   await command(page, "explode");
   await expect(output(page)).toHaveText("Unknown command: explode. Press Ctrl+K for the list.");
 });
@@ -68,7 +68,7 @@ test("the ribbon reaches every page", async ({ page }) => {
   const r = await openSeededRevision(page);
   const project = await page.evaluate(async (id) => (await (await fetch(`/api/v1/revisions/${id}`)).json()).project_id, r);
   const model = await page.evaluate(async (id) => (await (await fetch(`/api/v1/revisions/${id}`)).json()).model_id, r);
-  const panel = page.getByRole("tabpanel");
+  const panel = (name: string) => page.getByRole("tabpanel", { name, exact: true });
   const stops: [string, string, string | RegExp][] = [
     ["Model", "3D view", `/revisions/${r}/explorer`],
     ["Model", "Takeoff", `/revisions/${r}/quantities`],
@@ -86,12 +86,32 @@ test("the ribbon reaches every page", async ({ page }) => {
   ];
   for (const [tab, button, url] of stops) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
-    await panel.getByRole("link", { name: button, exact: true }).click();
+    await panel(tab).getByRole("link", { name: button, exact: true }).click();
     await expect(page).toHaveURL(url);
   }
   await page.getByRole("tab", { name: "Docs", exact: true }).click();
-  await panel.getByRole("link", { name: "Pages", exact: true }).click();
+  await panel("Docs").getByRole("link", { name: "Pages", exact: true }).click();
   await expect(page).toHaveURL(`/projects/${project}/pages`);
   await page.getByRole("tab", { name: "Model", exact: true }).click();
-  await expect(panel.getByRole("link", { name: "3D view", exact: true })).toBeVisible(); // the open revision stays open on "/"
+  await expect(panel("Model").getByRole("link", { name: "3D view", exact: true })).toBeVisible(); // the open revision stays open on "/"
+});
+
+test("browser tabs persist and closing the selected tab opens its neighbour", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("axiom.lang", "en"));
+  await page.goto("/");
+  const tabs = page.getByRole("tablist", { name: "Open pages" });
+  const projects = tabs.getByRole("tab", { name: "Projects", exact: true });
+  const account = tabs.getByRole("tab", { name: "Account", exact: true });
+  await expect(projects).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tabpanel", { name: "Home" }).getByRole("link", { name: "Account" }).click();
+  await expect(account).toHaveAttribute("aria-selected", "true");
+  await page.reload();
+  await expect(tabs.getByRole("tab")).toHaveCount(2);
+  await account.press("ArrowLeft");
+  await expect(projects).toBeFocused();
+  await projects.press("Enter");
+  await expect(page).toHaveURL("/");
+  await projects.click({ button: "middle" });
+  await expect(projects).toHaveCount(0);
+  await expect(page).toHaveURL("/account");
 });

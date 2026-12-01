@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useOutletContext, useParams, useSearchParams } from "react-router";
 import type { SpatialTree, TreeElement } from "../api/client";
@@ -29,7 +30,7 @@ export function Explorer() {
     <div className="flex h-[var(--page-h,calc(100dvh-4.5rem))] flex-col gap-3">
       <RevisionNav revisionId={revisionId} title={t("Model Explorer")} />
       <div className={`grid min-h-0 flex-1 gap-3 ${showModelTree ? "" : "lg:grid-cols-[260px_minmax(0,1fr)]"}`}>
-        <section aria-label={t("Spatial structure")} hidden={showModelTree} className="min-h-0 overflow-auto rounded border border-line bg-panel">
+        <section aria-label={t("Spatial structure")} hidden={showModelTree} className="panel-enter min-h-0 overflow-auto rounded-md border border-line/60 bg-panel text-[13px] leading-6">
           <Q q={tree} rows={10}>
             {(st: SpatialTree) => <TreePanel tree={st} selected={selected} onPick={selectElement} viewer={viewer} />}
           </Q>
@@ -75,16 +76,18 @@ function TreePanel({ tree, selected, onPick, viewer }: { tree: SpatialTree; sele
     const els = (byContainer.get(gid) ?? []).filter((e) => !hidden.has(e.ifc_class));
     return (
       <details key={gid} open={depth < 4} className="pl-2">
-        <summary className="cursor-pointer py-0.5 text-sm">
-          <span className="text-muted">{n.ifc_class.replace("Ifc", "")}</span> {n.name ?? "—"}
-          {n.elevation_m != null && <span className="text-xs text-muted"> · {fmt(n.elevation_m, 2)} m</span>}
+        <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1 transition-colors hover:bg-raised">
+          <ChevronRight size={12} aria-hidden className="disclosure-chevron shrink-0 text-muted transition-transform" />
+          <span className="min-w-0 truncate"><span className="text-muted">{n.ifc_class.replace("Ifc", "")}</span> {n.name ?? "—"}
+            {n.elevation_m != null && <span className="text-xs text-muted"> · {fmt(n.elevation_m, 2)} m</span>}
+          </span>
         </summary>
         {(children.get(gid) ?? []).map((c) => node(c, depth + 1))}
         <ul className="pl-3">
           {els.map((e) => (
             <li key={`${e.global_id}-${e.step_id}`} className="[contain-intrinsic-size:auto_1.25rem] [content-visibility:auto]">
               <button
-                className={`w-full truncate rounded px-1 text-left text-sm hover:bg-raised ${e.global_id === selected ? "bg-raised text-accent" : ""}`}
+                className={`w-full truncate rounded-md px-1 text-left transition-colors hover:bg-raised ${e.global_id === selected ? "bg-raised font-medium" : ""}`}
                 onClick={() => onPick(e.global_id)}
                 aria-current={e.global_id === selected || undefined}
               >
@@ -99,10 +102,10 @@ function TreePanel({ tree, selected, onPick, viewer }: { tree: SpatialTree; sele
 
   return (
     <div className="space-y-2 p-2">
-      <fieldset className="border-b border-line pb-2">
+      <fieldset className="border-b border-line/60 pb-2">
         <legend className="mb-1 text-xs text-muted">{t("Classes")}</legend>
         {classes.map(([cls, n]) => (
-          <label key={cls} className="flex items-center gap-2 text-sm">
+          <label key={cls} className="flex items-center gap-2 rounded-md px-1 transition-colors hover:bg-raised">
             <input type="checkbox" checked={!hidden.has(cls)} onChange={() => toggle(cls)} disabled={!viewer} />
             {cls} <span className="text-xs text-muted">{n}</span>
           </label>

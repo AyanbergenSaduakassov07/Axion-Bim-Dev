@@ -79,7 +79,7 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
 
   // Explorer: tree pick shows the properties palette with its findings
   await page.getByRole("tab", { name: "Model", exact: true }).click();
-  await page.getByRole("tabpanel").getByRole("link", { name: "3D view", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "Model", exact: true }).getByRole("link", { name: "3D view", exact: true }).click();
   await page.getByRole("button", { name: /^C3 IfcColumn/ }).click();
   const properties = page.getByRole("complementary", { name: "Properties" });
   await expect(properties.getByText(gid, { exact: true }).filter({ visible: true })).toBeVisible();

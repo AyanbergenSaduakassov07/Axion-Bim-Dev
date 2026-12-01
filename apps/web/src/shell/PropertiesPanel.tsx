@@ -23,19 +23,19 @@ export function PropertiesPanel({ revisionId }: { revisionId?: number }) {
   ];
   return (
     <div className="space-y-3">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted">{t("Properties")}</h2>
+      <h2 className="text-xs font-medium text-muted">{t("Properties")}</h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         {fields.map(([k, v]) => (
-          <div key={k} className="contents">
+          <div key={k} className="col-span-2 grid grid-cols-subgrid rounded-md px-1 transition-colors hover:bg-raised">
             <dt className="text-muted">{k}</dt>
             <dd className="truncate">{v}</dd>
           </div>
         ))}
       </dl>
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted">{t("Elements by class")}</h3>
+      <h3 className="border-t border-line/60 pt-2 text-xs font-medium text-muted">{t("Elements by class")}</h3>
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
         {top.map(([cls, n]) => (
-          <div key={cls} className="contents">
+          <div key={cls} className="col-span-2 grid grid-cols-subgrid rounded-md px-1 transition-colors hover:bg-raised">
             <dt className="truncate font-mono">{cls}</dt>
             <dd className="text-right font-mono">{fmt(n, 0)}</dd>
           </div>

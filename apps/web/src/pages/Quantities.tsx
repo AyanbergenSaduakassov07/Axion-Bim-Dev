@@ -40,7 +40,7 @@ export function Quantities() {
         revisionId={revisionId}
         title={t("Quantities")}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
             {groupBy}
             {earlier.length > 1 && (
               <label className="flex items-center gap-2 text-sm">
@@ -63,7 +63,7 @@ export function Quantities() {
       />
       <Panel>
         <Q q={q} empty={(d) => d.rows.length === 0 && t("No quantity sets (Qto_*) in this revision.")}>
-          {(d: Q_) => <QuantityTable data={d} prevSeq={prev?.seq} />}
+          {(d: Q_) => <div className="max-h-[66dvh] overflow-auto"><QuantityTable data={d} prevSeq={prev?.seq} /></div>}
         </Q>
       </Panel>
       <p className="text-xs text-muted">
@@ -79,10 +79,10 @@ function QuantityTable({ data, prevSeq }: { data: Q_; prevSeq?: number }) {
   const deltas = new Map<string, QuantityDelta>(data.delta.map((d) => [keyOf(d), d]));
   const { t, lang } = useT();
   return (
-    <table className="w-full text-sm">
-      <thead className="text-left text-xs text-muted">
+    <table className="data-table">
+      <thead>
         <tr>
-          <th className="py-1">{t("Group")}</th>
+          <th>{t("Group")}</th>
           <th>{t("Quantity")}</th>
           <th>{t("Method")}</th>
           <th className="text-right">{t("Value")}</th>
@@ -101,8 +101,8 @@ function QuantityTable({ data, prevSeq }: { data: Q_; prevSeq?: number }) {
             ? `${value}–${fmt(r.max, 2)}`
             : value;
           return (
-            <tr key={keyOf(r)} className="border-t border-line">
-              <td className="py-1">{r.group}</td>
+            <tr key={keyOf(r)}>
+              <td>{r.group}</td>
               <td>
                 {r.qto}.{r.quantity}
                 {r.suspect && (

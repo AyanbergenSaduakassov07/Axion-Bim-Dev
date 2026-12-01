@@ -15,7 +15,7 @@ test("P19: generate a concept model from a brief, see the label and its audit", 
   await form.getByLabel("Concept name").fill("Pavilion");
   await form.getByRole("button", { name: "Generate concept model" }).click();
 
-  const tab = page.getByRole("tab", { name: /Pavilion/ });
+  const tab = page.getByRole("tablist", { name: "Models", exact: true }).getByRole("tab", { name: /Pavilion/ });
   await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(tab).toContainText("Concept only");
 
@@ -25,7 +25,7 @@ test("P19: generate a concept model from a brief, see the label and its audit", 
   await expect(latest).toContainText("Elements5"); // 4 walls + slab
   await latest.getByRole("link", { name: "Open 3D model" }).click();
   await page.getByRole("tab", { name: "Quality", exact: true }).click();
-  await page.getByRole("tabpanel").getByRole("link", { name: "Audit report", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "Quality", exact: true }).getByRole("link", { name: "Audit report", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("Concept only", { exact: true }).first()).toBeVisible();
 

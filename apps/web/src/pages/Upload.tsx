@@ -7,7 +7,7 @@ import { addIds, useIdsLibrary, useJob, useModel, useProjects } from "../api/que
 import type { paths } from "../api/schema";
 import { useT } from "../i18n";
 import { disciplineMismatch } from "./discipline";
-import { btn, btnPrimary, ErrorState, input, Panel } from "../ui";
+import { btn, btnPrimary, ErrorState, input, PageHeader, Panel } from "../ui";
 
 const NONE = "";
 const NEW = "new";
@@ -57,14 +57,11 @@ export function Upload() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      {model && (
-        <nav className="text-sm text-muted">
-          <Link className="hover:text-fg hover:underline" to={`/projects/${model.project_id}?model=${model.id}`}>
-            {project?.name ?? ""} / {model.name}
-          </Link>
-        </nav>
-      )}
-      <h1 className="text-lg font-semibold">{model ? t("Upload revision to {model}", { model: model.name }) : t("Upload revision")}</h1>
+      <PageHeader title={model ? t("Upload revision to {model}", { model: model.name }) : t("Upload revision")}
+        items={model ? [
+          { label: project?.name ?? t("Project {id}", { id: model.project_id }), to: `/projects/${model.project_id}` },
+          { label: model.name, to: `/projects/${model.project_id}?model=${model.id}` },
+        ] : [{ label: t("Projects"), to: "/" }]} />
       <form onSubmit={submit} className="space-y-4">
         <label
           onDragOver={(e) => {

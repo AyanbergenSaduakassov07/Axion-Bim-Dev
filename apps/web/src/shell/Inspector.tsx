@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ApiError, type Element, type EntityRef, type Inspection, type PropertySet } from "../api/client";
@@ -191,14 +191,15 @@ function Ref({ r, revisionId }: { r: EntityRef; revisionId: number }) {
 
 function Group({ title, rows = [], open = true, children }: { title: ReactNode; rows?: Rows; open?: boolean; children?: ReactNode }) {
   return (
-    <details open={open} className="border-b border-line pb-1">
-      <summary className="cursor-pointer select-none bg-raised px-1 py-0.5 text-[11px] font-semibold uppercase tracking-wide">
-        {title} <span className="font-normal text-muted">{rows.length || ""}</span>
+    <details open={open} className="group border-b border-line/60 pb-1 last:border-b-0">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-1 py-0.5 text-xs font-medium text-muted transition-colors select-none hover:bg-raised hover:text-fg">
+        <ChevronRight size={12} aria-hidden className="shrink-0 transition-transform group-open:rotate-90" />
+        {title} <span className="ml-auto font-normal text-muted">{rows.length || ""}</span>
       </summary>
       {rows.length > 0 && (
-        <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-2 gap-y-0.5 px-1 pt-1">
+        <dl className="panel-enter grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-2 pt-1">
           {rows.map(([k, v], i) => (
-            <div key={i} className="contents">
+            <div key={i} className="col-span-2 grid grid-cols-subgrid rounded-md px-1 transition-colors hover:bg-raised">
               <dt className="truncate text-muted" title={typeof k === "string" ? k : undefined}>{k}</dt>
               <dd className="min-w-0 break-words">{v}</dd>
             </div>

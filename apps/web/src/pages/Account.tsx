@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError, putJson, type PersonalToken, type PersonalTokenCreated } from "../api/client";
 import { useMe, useMyTokens, useTokenActions } from "../api/queries";
 import { useT, type T } from "../i18n";
-import { btn, btnPrimary, date, Empty, input, Panel, Q } from "../ui";
+import { btn, btnPrimary, date, Empty, input, PageHeader, Panel, Q } from "../ui";
 
 function passwordError(e: unknown, t: T): string {
   if (e instanceof ApiError && e.status === 401) return t("The current password is wrong.");
@@ -160,7 +160,7 @@ export function Account() {
   const me = useMe();
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="text-lg font-semibold">{t("Account")}</h1>
+      <PageHeader title={t("Account")} items={[{ label: t("Projects"), to: "/" }]} />
       <Q q={me}>
         {(m) =>
           m.auth === "off" ? (

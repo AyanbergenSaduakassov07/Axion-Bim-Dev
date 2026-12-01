@@ -185,7 +185,7 @@ export const dashboardQuery = (projectId: number) => ({
 });
 export const useDashboard = (projectId: number) => useQuery(dashboardQuery(projectId));
 
-export const useModel = (modelId: number) => useQuery({ queryKey: ["model", modelId], queryFn: () => api<Model>(`/models/${modelId}`) });
+export const useModel = (modelId: number, enabled = true) => useQuery({ queryKey: ["model", modelId], queryFn: () => api<Model>(`/models/${modelId}`), enabled });
 
 export const useIdsLibrary = (projectId: number | undefined) =>
   useQuery({ queryKey: ["ids", projectId], queryFn: () => api<IdsEntry[]>(`/projects/${projectId}/ids`), enabled: projectId != null });
@@ -459,21 +459,27 @@ export function useCalculationMutations(projectId: number) {
 }
 
 // P24 project pages (T9)
-export const usePages = (projectId: number) =>
-  useQuery({ queryKey: ["pages", projectId], queryFn: () => api<ProjectPage[]>(`/projects/${projectId}/pages`) });
+export const usePages = (projectId: number, enabled = true) =>
+  useQuery({ queryKey: ["pages", projectId], queryFn: () => api<ProjectPage[]>(`/projects/${projectId}/pages`), enabled });
 
 export function usePageMutations(projectId: number) {
   const qc = useQueryClient();
   const base = `/projects/${projectId}/pages`;
-  const refresh = () => qc.invalidateQueries({ queryKey: ["pages", projectId] });
+  const queryKey = ["pages", projectId];
+  const refresh = () => qc.invalidateQueries({ queryKey });
+  const scope = { id: `pages:${projectId}` }; // pending writes finish in order, even when the editor unmounts
   return {
     create: useMutation({ mutationFn: (body: ProjectPageIn) => postJson<ProjectPage>(base, body), onSuccess: refresh }),
     update: useMutation({
+      scope,
       mutationFn: ({ id, patch }: { id: number; patch: ProjectPagePatch }) =>
         api<ProjectPage>(`${base}/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }),
-      onSuccess: refresh,
+      onSuccess: (page) => {
+        qc.setQueryData<ProjectPage[]>(queryKey, (pages) => pages?.map((p) => p.id === page.id ? page : p));
+        return refresh();
+      },
     }),
-    remove: useMutation({ mutationFn: (id: number) => del(`${base}/${id}`), onSuccess: refresh }),
+    remove: useMutation({ scope, mutationFn: (id: number) => del(`${base}/${id}`), onSuccess: refresh }),
   };
 }
 

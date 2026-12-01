@@ -4,6 +4,8 @@
 @theme {
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: ease-out;
 
   --color-bg: #f7f6f2;
   --color-panel: #ffffff;
@@ -59,6 +61,39 @@ body {
     var(--color-ne) 0 2px,
     transparent 2px 6px
   );
+}
+
+@keyframes panel-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.panel-enter {
+  animation: panel-in var(--default-transition-duration) var(--default-transition-timing-function);
+}
+
+details[open] > summary > .disclosure-chevron {
+  rotate: 90deg;
+}
+
+@utility data-table {
+  @apply w-full text-left text-[13px] leading-5;
+
+  & thead {
+    @apply sticky top-0 z-10 bg-panel text-muted;
+  }
+
+  & th, & td {
+    @apply border-b border-line/60 px-2 py-1.5;
+  }
+
+  & th {
+    @apply font-medium;
+  }
+
+  & tbody tr {
+    @apply transition-colors hover:bg-raised;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

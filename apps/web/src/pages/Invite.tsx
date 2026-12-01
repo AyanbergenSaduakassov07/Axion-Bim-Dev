@@ -57,7 +57,7 @@ export function Invite() {
 
   return (
     <div className="mx-auto mt-10 max-w-md space-y-4 text-sm">
-      <h1 className="text-base font-semibold">{t("Project invite")}</h1>
+      <h1 className="text-[24px] leading-tight font-semibold tracking-tight">{t("Project invite")}</h1>
       <Panel>
         <Q q={invite}>
           {(inv) => (

@@ -12,7 +12,7 @@ test("P24 T5: register a calculation with a CSV, try to check it, find it in the
   // the ribbon reaches the register from the project
   await page.goto(`/projects/${id}`);
   await page.getByRole("tab", { name: "Calculate", exact: true }).click();
-  await page.getByRole("tabpanel").getByRole("link", { name: "Calculations", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "Calculate", exact: true }).getByRole("link", { name: "Calculations", exact: true }).click();
   await expect(page).toHaveURL(`/projects/${id}/calculations`);
   await expect(page.getByRole("note")).toContainText("They never change the gate, the score or the findings.");
 

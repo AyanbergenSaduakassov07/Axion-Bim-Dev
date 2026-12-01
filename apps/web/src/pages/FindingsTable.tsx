@@ -1,4 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { ChevronDown } from "lucide-react";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Finding, Issue } from "../api/client";
 import { tokenLabel, useT } from "../i18n";
@@ -189,17 +190,17 @@ export function FindingsTable({
           {t("{n} of {total} findings", { n: ft.rows.length, total: findings.length })}
         </span>
       </div>
-      <div role="grid" aria-rowcount={ft.rows.length + 1} aria-label={t("Findings")} className="flex min-h-0 flex-1 flex-col overflow-x-auto text-sm">
-        <div role="row" className={`flex border-b border-line bg-raised text-xs text-muted ${minW}`}>
+      <div role="grid" aria-rowcount={ft.rows.length + 1} aria-label={t("Findings")} className="flex min-h-0 flex-1 flex-col overflow-x-auto text-[13px]">
+        <div role="row" className={`sticky top-0 z-10 flex shrink-0 border-b border-line/60 bg-panel text-muted ${minW}`}>
           {cols.map(([key, label, w]) => {
             const on = ft.sort.key === key;
             return (
               <div key={key} role="columnheader" aria-sort={on ? (ft.sort.dir === 1 ? "ascending" : "descending") : "none"} className={`${w} shrink-0`}>
                 <button
-                  className="w-full cursor-pointer px-2 py-1.5 text-left font-medium hover:text-fg"
+                  className="flex w-full cursor-pointer items-center gap-1 px-2 py-1.5 text-left font-medium transition-colors hover:bg-raised hover:text-fg"
                   onClick={() => ft.setSort({ key, dir: on ? (-ft.sort.dir as 1 | -1) : 1 })}
                 >
-                  {t(label)} {on ? (ft.sort.dir === 1 ? "▲" : "▼") : ""}
+                  {t(label)} {on && <ChevronDown size={12} aria-hidden className={`transition-transform ${ft.sort.dir === 1 ? "rotate-180" : ""}`} />}
                 </button>
               </div>
             );
@@ -228,7 +229,7 @@ export function FindingsTable({
                     aria-selected={on}
                     onClick={() => onSelect(f.identity_key)}
                     style={{ height: ROW_H, transform: `translateY(${it.start}px)` }}
-                    className={`absolute inset-x-0 top-0 flex cursor-pointer items-center border-b border-line ${on ? "bg-raised outline outline-1 -outline-offset-1 outline-accent" : "hover:bg-raised"}`}
+                    className={`absolute inset-x-0 top-0 flex cursor-pointer items-center border-b border-line/60 transition-colors ${on ? "bg-raised outline outline-1 -outline-offset-1 outline-accent" : "hover:bg-raised"}`}
                   >
                     <Cell w="w-24"><Severity value={f.severity} /></Cell>
                     <Cell w="w-28"><Status value={f.status} /></Cell>
@@ -251,7 +252,7 @@ export function FindingsTable({
 
 function Cell({ w, mono, title, children }: { w: string; mono?: boolean; title?: string; children: ReactNode }) {
   return (
-    <div role="gridcell" title={title} className={`${w} min-w-0 shrink-0 truncate px-2 ${mono ? "font-mono text-xs" : ""}`}>
+    <div role="gridcell" title={title} className={`${w} min-w-0 shrink-0 truncate px-2 ${mono ? "font-mono" : ""}`}>
       {children}
     </div>
   );
