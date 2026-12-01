@@ -316,6 +316,21 @@ def test_sps002_ifc4x3_bridge_may_aggregate_road_through_ifcfacility(tmp_path):
     assert not found and counts["pass"] == 3
 
 
+@pytest.mark.parametrize(("assembly_first", "fails"), [(False, False), (True, True)])
+def test_sps002_checks_only_the_first_aggregation_like_the_bsi_step(tmp_path, assembly_first, fails):
+    f, p = _new("IFC4X3")
+    railway = API("root.create_entity", f, ifc_class="IfcRailway", name="R")
+    _aggregate(f, railway, p)
+    part = API("root.create_entity", f, ifc_class="IfcRailwayPart", name="P")
+    assembly = API("root.create_entity", f, ifc_class="IfcElementAssembly", name="A")
+    order = [assembly, part] if assembly_first else [part, assembly]
+    for child in order:  # one relationship each, in this order
+        guid = ifcopenshell.guid.new()
+        f.create_entity("IfcRelAggregates", GlobalId=guid, RelatingObject=railway, RelatedObjects=[child])
+    _, found = _run(tmp_path, f, "SPS002")
+    assert ("aggregation:IfcRailway:whole:IfcElementAssembly" in [x.issue_key for x in found]) is fails
+
+
 def test_sps002_unset_relating_object_keeps_other_findings(tmp_path):
     f, p = _new()
     s = API("root.create_entity", f, ifc_class="IfcBuildingStorey", name="X")

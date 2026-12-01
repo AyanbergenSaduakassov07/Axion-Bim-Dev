@@ -331,20 +331,25 @@ def _expected_classes(inst: Any, table: dict[str, tuple[str, ...]]) -> list[str]
 
 
 def _aggregation_problems(el: Any) -> list[tuple[str, str]]:  # noqa: ANN401
-    """(key, observed) per violation, over both IfcRelAggregates directions of the relationship."""
+    """(key, observed) per violation, over both IfcRelAggregates directions.
+
+    Like the bSI step (thens/relations.py), only the first relationship per direction is checked,
+    so a later aggregation is not evaluated (upstream behaviour at the pinned sha).
+    """
     problems = []
     wholes = _expected_classes(el, COMPOSITION_PARTS)
     if wholes:  # the part side: must be aggregated by an allowed whole
         rels = [r for r in (_get(el, "Decomposes") or ()) if r.is_a("IfcRelAggregates")]
         if not rels:
             problems.append(("part:not_aggregated", "not aggregated"))
-        for rel in rels:
+        for rel in rels[:1]:
             whole = rel.RelatingObject
             if whole is not None and not any(_is(whole, c) for c in wholes):
                 problems.append((f"part:{whole.is_a()}", whole.is_a()))
     parts = _expected_classes(el, COMPOSITION_WHOLES)
     if parts:  # the whole side: every aggregated part must be an allowed part
-        for rel in (r for r in (_get(el, "IsDecomposedBy") or ()) if r.is_a("IfcRelAggregates")):
+        rels = [r for r in (_get(el, "IsDecomposedBy") or ()) if r.is_a("IfcRelAggregates")]
+        for rel in rels[:1]:
             for part in rel.RelatedObjects or ():
                 if part is None or _expected_classes(part, COMPOSITION_PARTS):
                     continue  # a part with its own table row reports the violation itself
