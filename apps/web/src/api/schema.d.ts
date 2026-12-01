@@ -1032,6 +1032,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/frame-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Frame Analysis
+         * @description Engineering aid, not a code check. Linear elastic, small displacements, no buckling, no load combinations unless entered.
+         */
+        post: operations["run_frame_analysis_api_v1_projects__project_id__frame_analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/gate-policy": {
         parameters: {
             query?: never;
@@ -2694,6 +2714,15 @@ export interface components {
             /** Storey Global Id */
             storey_global_id: string | null;
         };
+        /** EndForces */
+        EndForces: {
+            /** M Nm */
+            m_nm: number;
+            /** N N */
+            n_n: number;
+            /** V N */
+            v_n: number;
+        };
         /** EntityData */
         EntityData: {
             /** Attributes */
@@ -2796,6 +2825,125 @@ export interface components {
             label: string;
             /** Reference */
             reference: string | null;
+        };
+        /** FrameFormIn */
+        FrameFormIn: {
+            /** Loads */
+            loads: (components["schemas"]["NodalLoad"] | components["schemas"]["MemberLoad"])[];
+            /** Members */
+            members: components["schemas"]["FrameMember"][];
+            /** Nodes */
+            nodes: components["schemas"]["FrameNode"][];
+            /** Supports */
+            supports: components["schemas"]["FrameSupport"][];
+        };
+        /** FrameIfcIn */
+        FrameIfcIn: {
+            /** Load Group Step Id */
+            load_group_step_id?: number | null;
+            /** Loads */
+            loads?: (components["schemas"]["NodalLoad"] | components["schemas"]["MemberLoad"])[] | null;
+            /** Member Properties */
+            member_properties?: components["schemas"]["FrameMemberProperties"][];
+            /** Model Step Id */
+            model_step_id: number;
+            /** Revision Id */
+            revision_id: number;
+        };
+        /** FrameMember */
+        FrameMember: {
+            /** A M2 */
+            a_m2: number;
+            /** E Pa */
+            e_pa: number;
+            /** End Node */
+            end_node: number;
+            /** I M4 */
+            i_m4: number;
+            /** Id */
+            id: number;
+            /** Start Node */
+            start_node: number;
+        };
+        /** FrameMemberProperties */
+        FrameMemberProperties: {
+            /** A M2 */
+            a_m2?: number | null;
+            /** E Pa */
+            e_pa?: number | null;
+            /** I M4 */
+            i_m4?: number | null;
+            /** Member Id */
+            member_id: number;
+        };
+        /** FrameNode */
+        FrameNode: {
+            /** Id */
+            id: number;
+            /** X M */
+            x_m: number;
+            /** Y M */
+            y_m: number;
+        };
+        /**
+         * FramePlane
+         * @description Plane axes in the source analysis model's coordinate system.
+         */
+        FramePlane: {
+            /** Origin M */
+            origin_m: number[];
+            /** X Axis */
+            x_axis: number[];
+            /** Y Axis */
+            y_axis: number[];
+        };
+        /** FrameResult */
+        FrameResult: {
+            /** Displacements */
+            displacements: {
+                [key: string]: components["schemas"]["NodeDisplacement"];
+            };
+            /** Element Global Ids */
+            element_global_ids?: string[];
+            /** Member Forces */
+            member_forces: {
+                [key: string]: components["schemas"]["MemberForces"];
+            };
+            /**
+             * Method Version
+             * @default frame2d-v1
+             */
+            method_version: string;
+            plane?: components["schemas"]["FramePlane"] | null;
+            /** Reactions */
+            reactions: {
+                [key: string]: components["schemas"]["Reaction"];
+            };
+            /**
+             * Warning
+             * @default Engineering aid, not a code check. Linear elastic, small displacements, no buckling, no load combinations unless entered.
+             */
+            warning: string;
+        };
+        /** FrameSupport */
+        FrameSupport: {
+            /**
+             * Fix Rz
+             * @default false
+             */
+            fix_rz: boolean;
+            /**
+             * Fix X
+             * @default false
+             */
+            fix_x: boolean;
+            /**
+             * Fix Y
+             * @default false
+             */
+            fix_y: boolean;
+            /** Node Id */
+            node_id: number;
         };
         /**
          * GateOut
@@ -3242,6 +3390,26 @@ export interface components {
             /** Step Id */
             step_id: number;
         };
+        /** MemberForces */
+        MemberForces: {
+            end: components["schemas"]["EndForces"];
+            /** Max M Nm */
+            max_m_nm: number;
+            /** Max N N */
+            max_n_n: number;
+            /** Max Transverse Displacement M */
+            max_transverse_displacement_m: number;
+            /** Max V N */
+            max_v_n: number;
+            start: components["schemas"]["EndForces"];
+        };
+        /** MemberLoad */
+        MemberLoad: {
+            /** Member Id */
+            member_id: number;
+            /** Udl N Per M */
+            udl_n_per_m: number;
+        };
         /** MemberReaction */
         MemberReaction: {
             applied_load: components["schemas"]["AppliedLoad"] | null;
@@ -3375,6 +3543,35 @@ export interface components {
             name: string | null;
             /** Step Id */
             step_id: number;
+        };
+        /** NodalLoad */
+        NodalLoad: {
+            /**
+             * Fx N
+             * @default 0
+             */
+            fx_n: number;
+            /**
+             * Fy N
+             * @default 0
+             */
+            fy_n: number;
+            /**
+             * Mz Nm
+             * @default 0
+             */
+            mz_nm: number;
+            /** Node Id */
+            node_id: number;
+        };
+        /** NodeDisplacement */
+        NodeDisplacement: {
+            /** Rz Rad */
+            rz_rad: number;
+            /** Ux M */
+            ux_m: number;
+            /** Uy M */
+            uy_m: number;
         };
         /** Orientation */
         Orientation: {
@@ -3725,6 +3922,15 @@ export interface components {
             items: components["schemas"]["QueryItem"][];
             /** Total */
             total: number;
+        };
+        /** Reaction */
+        Reaction: {
+            /** Fx N */
+            fx_n: number;
+            /** Fy N */
+            fy_n: number;
+            /** Mz Nm */
+            mz_nm: number;
         };
         /** ReadQuery */
         ReadQuery: {
@@ -7441,6 +7647,63 @@ export interface operations {
             };
             /** @description The project role does not allow this action. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_frame_analysis_api_v1_projects__project_id__frame_analysis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrameFormIn"] | components["schemas"]["FrameIfcIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameResult"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Project, revision or analysis model not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
