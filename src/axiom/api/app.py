@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
@@ -188,6 +189,11 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(EditConflict)
     async def edit_conflict(_: Request, e: EditConflict) -> JSONResponse:
         return _error(409, e.code, str(e))
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_conflict(_: Request, e: IntegrityError) -> JSONResponse:
+        log.info("integrity conflict: %s", e.orig)  # SQL stays in the log, not in the response
+        return _error(409, "conflict", "a record with this name already exists")
 
     @app.exception_handler(ConceptConflict)
     async def concept_conflict(_: Request, e: ConceptConflict) -> JSONResponse:

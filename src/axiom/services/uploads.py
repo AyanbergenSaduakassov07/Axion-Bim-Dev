@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 from typing import BinaryIO
 
+from ifcopenshell import ifcopenshell_wrapper
 from sqlalchemy import Engine
 
 from axiom.config import Settings
@@ -16,6 +17,8 @@ from axiom.repo import revisions
 from axiom.services import browse, gate, jobs
 
 IFC_MAGIC = b"ISO-10303-21;"
+FILE_SCHEMA = re.compile(rb"FILE_SCHEMA\s*\(\s*\(\s*'([A-Za-z0-9_]+)'")
+HEADER_BYTES = 64 * 1024
 CHUNK = 1024 * 1024
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -57,6 +60,7 @@ def store_ifc(engine: Engine, settings: Settings, project_id: int, src: BinaryIO
     try:
         if not _has_step_header(tmp):
             raise ValueError("not an IFC file: missing the ISO-10303-21 header")
+        _check_schema(tmp)
         _check_quota(engine, settings, project_id, tmp.stat().st_size)
         _commit(tmp, settings.files_dir / f"{sha}.ifc")
     finally:
@@ -116,6 +120,24 @@ def _has_step_header(path: Path) -> bool:
     with path.open("rb") as fh:
         head = fh.read(64).lstrip(b"\xef\xbb\xbf \t\r\n")
     return head.startswith(IFC_MAGIC)
+
+
+def _check_schema(path: Path) -> None:
+    """Reject a schema IfcOpenShell cannot open (e.g. the IFC4X2 draft) before a job fails on it."""
+    with path.open("rb") as fh:
+        found = FILE_SCHEMA.search(fh.read(HEADER_BYTES))
+    if not found:
+        return  # no readable FILE_SCHEMA: the pipeline reports the header problem
+    name = found.group(1).decode("ascii", "replace").upper()
+    if name.startswith("IFC4X3"):
+        return  # IfcOpenShell opens IFC4X3 and IFC4X3_ADD2 files with the ADD2 schema
+    try:
+        ifcopenshell_wrapper.schema_by_name(name)
+    except RuntimeError:
+        raise ValueError(
+            f"unsupported IFC schema {name}: export as IFC2X3, IFC4 or IFC4X3 "
+            "(IFC4X1 and IFC4X2 were drafts, superseded by IFC4X3)"
+        ) from None
 
 
 def _commit(tmp: Path, dest: Path) -> None:

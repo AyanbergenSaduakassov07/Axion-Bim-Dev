@@ -228,6 +228,13 @@ def test_serves_stored_ifc_and_spatial_tree(client, ifc_path):
     assert c.get(f"{V1}/revisions/999/tree").status_code == 404
 
 
+def test_duplicate_project_name_is_a_conflict_not_a_server_error(client):
+    assert client.post(f"{V1}/projects", json={"name": "Tower"}).status_code in (200, 201)
+    r = client.post(f"{V1}/projects", json={"name": "Tower"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
+    assert "UNIQUE" not in r.text
+
+
 def test_rejects_non_ifc_oversized_and_bad_ids(client, tmp_path):
     c = client
     model_id = _model(c)
@@ -238,6 +245,11 @@ def test_rejects_non_ifc_oversized_and_bad_ids(client, tmp_path):
         r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": ("x.ifc", fh)}, data=stage)
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_request"
     assert str(tmp_path) not in r.text
+    draft = tmp_path / "bridge.ifc"
+    draft.write_text("ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4X2'));\nENDSEC;\nDATA;\nENDSEC;\n")
+    with draft.open("rb") as fh:
+        r = c.post(f"{V1}/models/{model_id}/revisions", files={"file": ("bridge.ifc", fh)}, data=stage)
+    assert r.status_code == 400 and "IFC4X2" in r.json()["error"]["message"]
     big = tmp_path / "big.ifc"
     big.write_bytes(b"ISO-10303-21;\n" + b"x" * (2 * 1024 * 1024))
     with big.open("rb") as fh:
