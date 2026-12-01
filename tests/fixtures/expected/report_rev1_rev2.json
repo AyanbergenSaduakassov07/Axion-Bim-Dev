@@ -395,7 +395,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.12-1",
+    "config_version": "2026.12-2",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -510,7 +510,7 @@
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.12-1"
+    "scoring_config": "2026.12-2"
   },
   "rules": [
     {
