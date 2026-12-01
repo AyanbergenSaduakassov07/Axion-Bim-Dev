@@ -40,4 +40,10 @@ Rules: GEM002, GEM003, GEM004, GEM011, GEM051, GEM052, GEM111, GEM112, GEM113, B
 
 ## Open for the owner
 
-- (filled at merge)
+- **Ported (29 rules, merged 2026-12-01).** T22 GRF001, GRF003, GRF006, GRF008 (`bsi_georef.py`); T23 IFC102, IFC106, OJT001, OJP001, BLT001–003, GRP001, SWE002, MPD001 (`bsi_semantics.py`); T24 PSE001, PSE002, QTY001 (`bsi_psets.py`, pinned pset/qto CSVs); T25 GEM002–004, GEM011, GEM051, GEM052, GEM111–113, BBX001, IFC430, IFC431 (`bsi_representation.py`). T25 GEM004/GEM052 were finished by the lead after Codex hit its usage limit.
+- **Parity (S2).** All 492 labelled bSI test files for the 54 ported rules agree with their labels (303 new in wave 5: 21 GRF, 118 semantics, 67 PSE/QTY, 97 GEM/BBX/IFC43x).
+- **Skipped, with reason.** GRF004, GRF005, GRF007: need pyproj's EPSG database, which is not a dependency (adding it is an owner decision). IFC101: its fail fixtures do not parse in the installed ifcopenshell, so parity cannot be shown. LIP002: needs the geometry kernel. Plus every `*000` activation-only and `@disabled` rule.
+- **Upstream bug handled.** PSE001's step code calls `.strip()` on a property whose pinned definition has no data type and crashes; Axiom reports that property as not evaluated (`error`) and keeps checking the rest. Found on three IFC4 corpus models.
+- **Score shift (scoring 2026.12-3).** `bSI-GRF*` → spatial integrity, the T23 ids per dimension in `default.yaml`, `bSI-PSE*`/`QTY*` → property completeness, `bSI-GEM*`/`BBX001` → geometry integrity, `bSI-IFC43[01]` → model consistency. Real exports now carry many bSI findings: Chesapeake (IFC4X3) 17,557 PSE/QTY fails (13,600 are Qto_ sets whose MethodOfMeasurement is not `BaseQuantities`) and 17,470 OJT001 fails; Archicad/Revit IFC4 exports 300–900 PSE/QTY fails each. These match bSI's own verdicts. Decide whether vendor `Qto_*` sets should weigh on the MHI or be advisory.
+- **Audit time.** Measured on the 27 local corpus models (`demo/real/data/files`, `AXIOM_CORPUS_DIR` was unset): T23 is the slowest group at up to 3.3 s on a 62 MiB IFC2X3 model; T24 ≤ 0.3 s, T22 ≈ 0 s.
+- **Test fixtures.** The synthetic clean model is now georeferenced (EPSG:32642, zero offsets) so GRF003 passes; georef tests use the `clean_local`/`weird_units_local` variants. `.gitignore` no longer hides `src/axiom/rules/data/`.

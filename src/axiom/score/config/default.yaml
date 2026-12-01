@@ -1,5 +1,5 @@
 # MHI scoring config (PLAN §3 "MHI (v1)", D-15). Bump `version` on any change: it is stored with every audit.
-version: "2026.12-2"
+version: "2026.12-3"
 weights:
   property_completeness: 0.20
   ids_compliance: 0.20

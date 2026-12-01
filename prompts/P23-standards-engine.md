@@ -12,6 +12,7 @@ Wave 1 is frozen in [docs/p23/contract.md](../docs/p23/contract.md) (Q1, Q2, Q3,
 | 2 | S0-b provenance · S0-c pack resolver · S0-d landing labels · Q5 stage · Q9 georef | split at contract | after wave 1 |
 | 3 | Q7 clash · Q8 beam · S3 BCF import ([draft contract](../docs/p23/contract-wave3.md)) | T10 Codex, T11 Claude, T12 after T10 | after wave 2 |
 | 4 | T17 bSI rules · T18 beam reasons + BCF e2e · T19 large-model benchmark · T20 schema timeout · T21 bSI alignment ([contract](../docs/p23/contract-wave4.md)) | T17 Claude, T18–T21 Codex | merged |
+| 5 | T22 bSI georef · T23 header/semantics · T24 psets/qtos · T25 representation/MVD ([contract](../docs/p23/contract-wave5.md)) | Codex (T25 finished by Claude) | merged |
 | — | S1 Kazakhstan | — | blocked on СП РК texts |
 
 | Task | Deliverable | Gate |
