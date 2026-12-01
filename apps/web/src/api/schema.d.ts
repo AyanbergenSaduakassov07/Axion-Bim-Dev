@@ -1685,7 +1685,7 @@ export interface components {
              * @description Delivery stage. Choose unknown for strict validation.
              * @enum {string}
              */
-            stage: "concept" | "design" | "construction" | "handover" | "unknown";
+            stage: "concept" | "design" | "construction" | "handover" | "working" | "as_built" | "unknown";
         };
         /**
          * Category

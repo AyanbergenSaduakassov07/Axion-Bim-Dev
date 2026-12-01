@@ -949,6 +949,8 @@
               "design",
               "construction",
               "handover",
+              "working",
+              "as_built",
               "unknown"
             ],
             "title": "Stage",

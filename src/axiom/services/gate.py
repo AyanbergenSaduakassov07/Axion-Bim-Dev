@@ -24,7 +24,8 @@ from axiom.score.gate import (
 )
 
 WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this finding as it is"
-DeliveryStage = Literal["concept", "design", "construction", "handover", "unknown"]
+# Upload names; "working"/"as_built" are the gate-policy names for the same stages (pilot P7).
+DeliveryStage = Literal["concept", "design", "construction", "handover", "working", "as_built", "unknown"]
 _STORED_STAGES = {"construction": "working", "handover": "as_built", "unknown": None}
 
 

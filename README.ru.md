@@ -298,11 +298,17 @@ cd apps/web && npm run dev                # откройте «Office Building �
 с `examples/ids/structural-basic.ids`. Без папки команда `uv run python scripts/e2e_fixtures.py /tmp/axiom-models`
 создаёт небольшой детерминированный набор. [Сценарий демо](docs/demo-script.md) проводит по шагам.
 
-Корпоративное демо в `demo/real/` содержит 6 проектов из [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md):
+Корпоративное демо в `demo/real/` содержит проекты из [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md) и сложные
+модели из [пилотного теста](docs/assessment/2026-12-01-pilot-e2e.md): больница Revit на 73 МБ и школа с проверкой по пакету
+ИТЗ РК, офис Revit с АР, КР и ИОС (около 2 400 коллизий), виадук Viadotto Acerno (IFC4X3), сцена buildingSMART IFC4.3
+(дорога, ж/д, мост), стальной каркас Tekla в двух ревизиях, замок и офис Archicad с моделью FM. Запуск:
 
 ```bash
 D=demo/real AXIOM_AUTH=off AXIOM_DATA_DIR=$D/data AXIOM_DB_URL=sqlite:///$D/data/axiom.db uv run axiom serve --port 8000
 ```
+
+Пересборка: скачайте публичные модели из обоих документов (пилотные — в `demo/real/pilot-models/`) и запустите
+`uv run python scripts/real_models_demo.py MODELS_DIR OUT.json` на работающем API. Уже существующие проекты пропускаются (409).
 
 </details>
 

@@ -67,6 +67,8 @@ def test_upload_requires_a_valid_stage(client, ifc_path, data):
         ("design", "design", False),
         ("construction", "working", True),
         ("handover", "as_built", True),
+        ("working", "working", True),  # gate-policy names are accepted too (pilot P7)
+        ("as_built", "as_built", True),
     ],
 )
 def test_upload_persists_stage_used_by_the_gate(client, ifc_path, choice, stored_stage, schema_blocks):

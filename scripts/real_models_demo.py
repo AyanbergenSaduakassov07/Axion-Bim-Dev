@@ -17,6 +17,9 @@ API = "http://127.0.0.1:8000/api/v1"
 M = Path(sys.argv[1]).expanduser()
 OUT = Path(sys.argv[2])
 IDS = Path("examples/ids/structural-basic.ids")
+# Pilot e2e models (docs/assessment/2026-12-01-pilot-e2e.md), kept in the gitignored demo folder.
+PILOT = Path(__file__).resolve().parents[1] / "demo" / "real" / "pilot-models"
+KZ = {"jurisdiction": "KZ", "object_type": "building"}
 LOG: list[dict] = []
 
 PROJECTS = {
@@ -37,10 +40,6 @@ PROJECTS = {
         "Structure": ["../Clinic_Structural.ifc"],
         "HVAC": ["../Clinic_HVAC.ifc"],
     },
-    "Autodesk Revit sample projects (IFC export)": {
-        "Advanced Sample Project": ["Revit_AdvancedProject.ifc"],
-        "Basic Sample House": ["Revit_BasicHouse.ifc"],
-    },
     "buildingSMART Revit office (fire-rating revision)": {
         "Architecture": ["../Ifc4_Revit_ARC.ifc", "../Ifc4_Revit_ARC_FireRatingAdded.ifc"],
         "Structure": ["../Ifc4_Revit_STR.ifc"],
@@ -53,6 +52,47 @@ PROJECTS = {
     },
     "Chesapeake Bay Bridge-Tunnel (IFC4x3, 28 km)": {
         "Bridge-tunnel": ["../chesapeake_bay_bridge_tunnel_4x3.ifc"],
+    },
+    # "_std" selects a standards pack instead of the structural IDS.
+    "Hospital R8, Norway (Revit 2022, 73 MB, KZ ITZ pack)": {
+        "_std": KZ,
+        "Architecture": [str(PILOT / "ISSUE_098_R8_F1_MAB_AR_M3_XX_XXX_MO_7000.ifc")],
+    },
+    "School building NUS, Norway (Revit, 57 MB, KZ ITZ pack)": {
+        "_std": KZ,
+        "Architecture": [str(PILOT / "ISSUE_068_ARK_NUS_skolebygg.ifc")],
+    },
+    "Revit office ARC + STR + MEP (clash coordination)": {
+        "Architecture": [str(PILOT / "Ifc4_Revit_ARC.ifc")],
+        "Structure": [str(PILOT / "Ifc4_Revit_STR.ifc")],
+        "MEP": [str(PILOT / "Ifc4_Revit_MEP.ifc")],
+    },
+    "Viadotto Acerno, Italy (IFC4X3 viaduct)": {
+        "Viaduct": [str(PILOT / "Viadotto Acerno.ifc")],
+    },
+    "buildingSMART IFC4.3 infrastructure scene (road, rail, bridge, utilities)": {
+        name: [str(PILOT / "infra43" / f"{file}.ifc")]
+        for name, file in {
+            "Road": "Infra-Road",
+            "Rail": "Infra-Rail",
+            "Bridge": "Infra-Bridge",
+            "Plumbing": "Infra-Plumbing",
+            "Electrical": "Infra-Electrical",
+            "Landscaping": "Infra-Landscaping",
+            "Building ARC": "Building-Architecture",
+            "Building STR": "Building-Structural",
+            "Building HVAC": "Building-Hvac",
+        }.items()
+    },
+    "Industrial steel structure (Tekla, 2 revisions)": {
+        "Steel": [str(PILOT / "ISSUE_102_M3D-CON.ifc"), str(PILOT / "ISSUE_102_M3D-CON-CD.ifc")],
+    },
+    "Heritage castle (Archicad, 49 MB)": {
+        "Architecture": [str(PILOT / "Ifc2x3_SampleCastle.ifc")],
+    },
+    "Archicad integrated office + FM Digital Hub (IFC4)": {
+        "Office ARC": [str(PILOT / "S_Office_Integrated Design Archi.ifc")],
+        "Digital Hub FM": [str(PILOT / "FM_ARC_DigitalHub.ifc")],
     },
 }
 
@@ -197,7 +237,9 @@ def probe_revision(scope, pid, rev_id, audit_id):
 
 def main():
     ids_hash = None
-    for title, models in PROJECTS.items():
+    for title, spec in PROJECTS.items():
+        std = spec.get("_std")
+        models = {k: v for k, v in spec.items() if k != "_std"}
         pid = step(
             title, "create project", lambda title=title: call("POST", "/projects", {"name": title})["id"]
         )
@@ -213,6 +255,12 @@ def main():
                 fields={"name": "Structural basic"},
             ),
         )
+        if std:
+            step(
+                title,
+                "select standards",
+                lambda pid=pid, std=std: call("PUT", f"/projects/{pid}/standards", std),
+            )
         if ids_hash is None:
             up = step(title, "upload IDS", lambda: call("POST", "/ids", files=(IDS.name, IDS.read_bytes())))
             ids_hash = (up or {}).get("ids_hash") or (up or {}).get("sha256") or (up or {}).get("hash")
@@ -228,7 +276,7 @@ def main():
             for f in files:
                 path = (M / f).resolve()
                 fields = {"geometry": "true", "stage": "unknown"}
-                if ids_hash:
+                if ids_hash and not std:
                     fields["ids_hash"] = ids_hash
                 job = step(
                     f"{scope} / {path.name}",

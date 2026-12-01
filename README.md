@@ -295,14 +295,19 @@ The best story: upload `Ifc4_Revit_ARC.ifc`, then `Ifc4_Revit_ARC_FireRatingAdde
 `examples/ids/structural-basic.ids`. Without the folder, `uv run python scripts/e2e_fixtures.py /tmp/axiom-models`
 generates a small deterministic set. The [demo script](docs/demo-script.md) walks through it.
 
-The enterprise demo in `demo/real/` holds the 6 projects of [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md):
+The enterprise demo in `demo/real/` holds the projects of [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md) plus the
+complex models from the [pilot test](docs/assessment/2026-12-01-pilot-e2e.md): a 73 MB Revit hospital and a school
+checked against the KZ ИТЗ pack, a Revit office with ARC, STR and MEP (about 2,400 clashes), the IFC4X3 Viadotto
+Acerno, the buildingSMART IFC4.3 road/rail/bridge scene, a Tekla steel structure with two revisions, a heritage castle
+and an Archicad office with its FM model. Start it with:
 
 ```bash
 D=demo/real AXIOM_AUTH=off AXIOM_DATA_DIR=$D/data AXIOM_DB_URL=sqlite:///$D/data/axiom.db uv run axiom serve --port 8000
 ```
 
-To rebuild it, download the public models listed there and run
-`uv run python scripts/real_models_demo.py MODELS_DIR OUT.json` against an empty API.
+To rebuild it, download the public models listed in both documents (pilot models go in `demo/real/pilot-models/`) and run
+`uv run python scripts/real_models_demo.py MODELS_DIR OUT.json` against an empty API. Existing project names are
+skipped (409), so a rerun only adds what is missing.
 
 </details>
 
