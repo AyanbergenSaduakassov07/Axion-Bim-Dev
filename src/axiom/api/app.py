@@ -21,6 +21,7 @@ from axiom.api.clash import router as clash_router
 from axiom.api.cobie import router as cobie_router
 from axiom.api.edits import router as edits_router
 from axiom.api.routes import router
+from axiom.api.routes_calculations import router as calculations_router
 from axiom.api.team import router as team_router
 from axiom.config import DEFAULT_HOSTS, Settings, load_settings
 from axiom.edit.writer import PreconditionError, UnsupportedEdit
@@ -81,6 +82,7 @@ def create_app(
     app.include_router(cobie_router, prefix="/api/v1")
     app.include_router(analysis_router, prefix="/api/v1")
     app.include_router(team_router, prefix="/api/v1")
+    app.include_router(calculations_router, prefix="/api/v1")
     return app
 
 
