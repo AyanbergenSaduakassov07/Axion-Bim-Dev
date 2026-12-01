@@ -40,3 +40,24 @@ Owns: `scripts/bench_large.py` (new), `docs/benchmarks/large-models.md` (new), `
 ## Open for the owner
 
 - (filled at merge)
+
+## T20 — schema validation timeout scales with file size (Codex, added 2026-12-01)
+
+Source: T19 benchmark (`docs/benchmarks/large-models.md`): schema validation takes ~0.75 s/MiB and times out at 120 s from 200 MiB, so large audits are always incomplete.
+
+Owns: `src/axiom/schema_check.py`, its tests, `docs/benchmarks/large-models.md` (new row).
+
+1. The validator timeout is `max(120 s, SECONDS_PER_MIB × file size)`, with `SECONDS_PER_MIB = 1.5` (2× the measured rate), named constants. It never exceeds the job budget: cap it at `job_timeout_s − 120 s` so ingest and the rest of the audit still fit, and leave the 120 s floor intact.
+2. When the cap binds, the not-evaluated reason says the file is too large for the configured job time limit and names `AXIOM_JOB_TIMEOUT_S`.
+3. Unit tests for the floor, the scaling and the cap (no real large file).
+4. Re-run `scripts/bench_large.py --target-mb 200` and append the row; the lead runs 500.
+
+## T21 — bSI alignment rules for IFC4X3 infrastructure (Codex, after T17 merges)
+
+Source: same pinned ifc-gherkin-rules commit. Answers EX-06 (IFC4X3 bridge scored with no infrastructure checks) with sourced rules only.
+
+Owns: `src/axiom/rules/bsi_alignment.py` (new), registration beside T17's `BSI_RULES`, `tests/test_rules_bsi_alignment.py`, the scoring-config line for the new ids.
+
+1. Read every feature under `features/rules/ALB`, `ALS`, `AXG` and `VRT` (alignment) at the pinned commit. Port those that need no geometry kernel, using T17's module as the pattern (ids, provenance, severity mapping, `not_applicable` on an empty population, per-relationship error handling).
+2. Skipped rules are listed with the reason; nothing is approximated.
+3. Passing and failing synthetic IFC4X3 model per rule.
