@@ -527,10 +527,13 @@ BSI_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
 
 
 def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
+    from axiom.rules.bsi_alignment import BSI_ALIGNMENT_RULES  # noqa: PLC0415 - shares this module's helpers
+
     model = ifcopenshell.open(str(ifc_path))
+    rules = (*BSI_RULES, *BSI_ALIGNMENT_RULES) if _schema(model) == "IFC4X3" else BSI_RULES
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
-    for meta, fn in BSI_RULES:
+    for meta, fn in rules:
         tally: Counter = Counter()
         try:
             results = list(fn(model))
@@ -547,7 +550,7 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
                 findings.append(_finding(model_id, meta, inst, res))
         counts[meta.id] = dict(tally)
     version = f"bsi@{PINNED_SHA[:12]}"
-    return AuditOutput(tuple(findings), counts, version, tuple(m for m, _ in BSI_RULES))
+    return AuditOutput(tuple(findings), counts, version, tuple(m for m, _ in rules))
 
 
 def _finding(model_id: int, meta: RuleMeta, inst: Any, res: CheckResult) -> Finding:  # noqa: ANN401
