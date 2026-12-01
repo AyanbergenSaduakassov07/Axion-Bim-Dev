@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import ifcopenshell
 
+from axiom.config import load_settings
 from axiom.conformance import EXPRESS_ERROR_LAYER, ConformanceResult, validate_file
 from axiom.extract.snapshot import Element, Snapshot
 from axiom.findings import CheckStatus
@@ -39,15 +40,31 @@ META = RuleMeta(
     required_inputs=("IFC file",),
 )
 TIMEOUT_S = 120.0  # 7x the slowest demo model measured (docs/validation-adapter-decision.md)
+SECONDS_PER_MIB = 1.5  # 2x the measured rate in docs/benchmarks/large-models.md
+BYTES_PER_MIB = 1024**2
+JOB_RESERVE_S = 120.0
+JOB_LIMIT_REASON = "IFC file is too large for the configured job time limit (AXIOM_JOB_TIMEOUT_S)."
 MAX_EXAMPLES = 3
 
 
 def run_schema_check(snap: Snapshot, ifc_path: Path, model_id: int) -> tuple[AuditOutput, dict]:
     """Returns the rule output and the conformance record (adapter, status, layers, resources)."""
-    result = validate_file(ifc_path, timeout_s=TIMEOUT_S)
+    requested_s = max(TIMEOUT_S, SECONDS_PER_MIB * snap.meta.file_size / BYTES_PER_MIB)
+    job_timeout_s = load_settings().job_timeout_s
+    # Preserve the validator floor wherever the full job budget can accommodate it.
+    job_cap_s = max(TIMEOUT_S, job_timeout_s - JOB_RESERVE_S)
+    timeout_s = min(requested_s, job_cap_s, job_timeout_s)
+    result = validate_file(ifc_path, timeout_s=timeout_s)
+    budget_limited = (
+        timeout_s < requested_s
+        and result.status == "error"
+        and result.error == f"exceeded the time limit of {timeout_s:g} s"
+    )
+    if budget_limited:
+        result = replace(result, error=JOB_LIMIT_REASON)
 
     def check(_ctx: ModelContext) -> Iterable[tuple[Element | None, CheckResult]]:
-        yield from _results(result)
+        yield from _results(result, budget_limited=budget_limited)
 
     return run_rules(snap, model_id, rules=[Rule(META, check)]), conformance_record(result)
 
@@ -62,24 +79,26 @@ def not_evaluated() -> AuditOutput:
     return AuditOutput((), {META.id: {CheckStatus.NOT_EVALUATED.value: 1}}, META.version, (META,))
 
 
-def _results(r: ConformanceResult) -> Iterable[tuple[None, CheckResult]]:
+def _incomplete(r: ConformanceResult, *, budget_limited: bool) -> CheckResult:
+    outcome = CheckStatus.NOT_EVALUATED.value if budget_limited else r.status
+    status = CheckStatus.ERROR if outcome == "error" else CheckStatus.NOT_EVALUATED
+    return CheckResult(
+        status,
+        f"schema:{outcome}",
+        expected="the validator completes on this file",
+        actual=outcome,
+        message=f"IFC schema validation did not complete ({outcome}): {r.error}",
+        evidence={
+            "error": r.error,
+            "schema": r.schema,
+            "layers_not_checked": list(r.layers_not_checked),
+        },
+    )
+
+
+def _results(r: ConformanceResult, *, budget_limited: bool = False) -> Iterable[tuple[None, CheckResult]]:
     if r.status != "completed":
-        status = CheckStatus.ERROR if r.status == "error" else CheckStatus.NOT_EVALUATED
-        yield (
-            None,
-            CheckResult(
-                status,
-                f"schema:{r.status}",
-                expected="the validator completes on this file",
-                actual=r.status,
-                message=f"IFC schema validation did not complete ({r.status}): {r.error}",
-                evidence={
-                    "error": r.error,
-                    "schema": r.schema,
-                    "layers_not_checked": list(r.layers_not_checked),
-                },
-            ),
-        )
+        yield None, _incomplete(r, budget_limited=budget_limited)
         return
     groups: dict[tuple[str, str | None], list] = defaultdict(list)
     for a in r.assertions:
