@@ -7,6 +7,13 @@ The CSVs are verbatim copies from buildingSMART/ifc-gherkin-rules at
 `features/resources/{IFC2X3,IFC4,IFC4X3}/valid_ShapeRepresentationType.csv`,
 `valid_TopologyRepresentationType.csv` and `{IFC4,IFC4X3}/valid_ShapeRepresentationIdentifier.csv`.
 
+**Local deviation (2026-12-01).** Two upstream rows in `IFC2X3/pset_definitions.csv` are not valid
+Python literals and made PSE001 report every `Pset_ElementShading` / `Pset_SpaceThermalPHistory` as
+not evaluated (6,868 errors on one Revit hospital model, so the gate could never decide). Fixed quoting only:
+`Pset_ElementShading` Azimuth/Inclination `'instance': IfcPositivePlaneAngleMeasure'` → `'instance': 'IfcPositivePlaneAngleMeasure'`;
+`Pset_SpaceThermalPHistory` `[IfcPositiveRatioMeasure]` → `['IfcPositiveRatioMeasure']`.
+`tests/test_rules_bsi_psets.py::test_every_pinned_definition_parses` guards it.
+
 MIT License
 
 Copyright (c) buildingSMART International Ltd

@@ -77,7 +77,16 @@ def test_occurrence_uses_assigned_type_when_unset(
     assert _run(tmp_path, model).counts["bSI-PSE001"] == {expected: 1}
 
 
-def test_malformed_source_row_preserves_other_set_results(tmp_path: Path) -> None:
+def test_malformed_source_row_preserves_other_set_results(tmp_path: Path, monkeypatch) -> None:
+    import axiom.rules.bsi_psets as psets  # noqa: PLC0415
+
+    real = psets._definitions("IFC2X3", "pset")
+    broken = {**real["Pset_ElementShading"], "property_definitions": "[{'instance': Unquoted'}]"}
+    monkeypatch.setattr(
+        psets,
+        "_definitions",
+        lambda schema, table: {**real, "Pset_ElementShading": broken} if table == "pset" else {},
+    )
     model = file(schema="IFC2X3")
     _root(model, "PropertySet", Name="Pset_ElementShading")
     member = model.create_entity("IfcPropertySingleValue", Name="IsExternal")
@@ -172,3 +181,17 @@ def test_definition_without_data_type_is_not_evaluated_not_a_crash():
     )
     (res,) = _value_checks(member, "member:X", {"instance": None})
     assert res.status.value == "error"
+
+
+def test_every_pinned_definition_parses():
+    """Upstream quoting typos (see data/bsi/README.md) must not turn whole sets into execution errors."""
+    from axiom.rules.bsi_psets import _definitions, _members  # noqa: PLC0415
+
+    tables = [(s, "pset") for s in ("IFC2X3", "IFC4", "IFC4X3")] + [(s, "qto") for s in ("IFC4", "IFC4X3")]
+    bad = [
+        (schema, name)
+        for schema, table in tables
+        for name, row in _definitions(schema, table).items()
+        if _members(schema, name, row["property_definitions"]) is None
+    ]
+    assert bad == []
