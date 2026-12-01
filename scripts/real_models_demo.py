@@ -235,6 +235,41 @@ def probe_revision(scope, pid, rev_id, audit_id):
             LOG[-1]["detail"] = res
 
 
+def _structural(model_name: str) -> bool:
+    """Models whose discipline the structural IDS fits (pilot e2e: IDS:STR-WALL ran on every AR model)."""
+    return any(w in model_name.lower() for w in ("structur", "steel", "slab", "precast", " str"))
+
+
+def _configure(title: str, pid: int, std: dict | None, models: dict) -> None:
+    """IDS library entry, gate policy and standards selection for one demo project."""
+    step(
+        title,
+        "add IDS to library",
+        lambda pid=pid: call(
+            "POST",
+            f"/projects/{pid}/ids",
+            files=(IDS.name, IDS.read_bytes()),
+            fields={"name": "Structural basic"},
+        ),
+    )
+    if not std and not all(_structural(m) for m in models):
+        step(  # no customer IDS exists for these disciplines; the gate must not wait for one
+            title,
+            "gate policy without required IDS",
+            lambda pid=pid: call(
+                "PUT",
+                f"/projects/{pid}/gate-policy",
+                {"min_score": 80, "block_severity": "critical", "require_ids": False},
+            ),
+        )
+    if std:
+        step(
+            title,
+            "select standards",
+            lambda pid=pid, std=std: call("PUT", f"/projects/{pid}/standards", std),
+        )
+
+
 def main():
     ids_hash = None
     for title, spec in PROJECTS.items():
@@ -245,22 +280,7 @@ def main():
         )
         if pid is None:
             continue
-        step(
-            title,
-            "add IDS to library",
-            lambda pid=pid: call(
-                "POST",
-                f"/projects/{pid}/ids",
-                files=(IDS.name, IDS.read_bytes()),
-                fields={"name": "Structural basic"},
-            ),
-        )
-        if std:
-            step(
-                title,
-                "select standards",
-                lambda pid=pid, std=std: call("PUT", f"/projects/{pid}/standards", std),
-            )
+        _configure(title, pid, std, models)
         if ids_hash is None:
             up = step(title, "upload IDS", lambda: call("POST", "/ids", files=(IDS.name, IDS.read_bytes())))
             ids_hash = (up or {}).get("ids_hash") or (up or {}).get("sha256") or (up or {}).get("hash")
@@ -276,7 +296,7 @@ def main():
             for f in files:
                 path = (M / f).resolve()
                 fields = {"geometry": "true", "stage": "unknown"}
-                if ids_hash and not std:
+                if ids_hash and not std and _structural(mname):  # structural IDS; ARC/MEP get none
                     fields["ids_hash"] = ids_hash
                 job = step(
                     f"{scope} / {path.name}",

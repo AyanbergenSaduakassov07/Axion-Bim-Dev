@@ -36,6 +36,8 @@ def test_dashboard_endpoint(client, ifc_path):  # noqa: F811
     (m,) = d["models"]
     assert m["model_id"] == mid and [p["seq"] for p in m["trend"]] == [1]
     assert 0 <= m["trend"][0]["score"] <= 100 and m["findings"] == len(findings)
+    gate = client.get(f"{V1}/audits/{job['result']['audit_run_id']}/gate").json()["decision"]
+    assert m["decision"] == gate
     assert d["issues"]["states"]["open"] == len(findings) and d["issues"]["overdue"] == 1
     assert d["issues"]["by_assignee"] == [{"assignee": "Dana", "active": 1, "overdue": 1}]
     assert client.get(f"{V1}/projects/999/dashboard").status_code == 404

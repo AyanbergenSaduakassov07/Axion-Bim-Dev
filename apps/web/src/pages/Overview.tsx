@@ -130,7 +130,7 @@ function TimelineRow({ r }: { r: Revision }) {
           {decisionLabel(t, r.decision)}
         </span>
       )}
-      {r.blocked && <ShieldAlert size={14} className="text-sev-critical" aria-label={t("blocked")} />}
+      {r.blocked && !r.decision && <ShieldAlert size={14} className="text-sev-critical" aria-label={t("Score withheld")} />}
       <Link className="text-accent hover:underline" to={`/revisions/${r.id}/quality`}>
         {t("Quality")}
       </Link>
@@ -162,7 +162,7 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label={t("Revision")} value={`r${r.seq}`} sub={`${r.schema_name} · ${bytes(r.file_size)}`} />
         <Stat label={t("Elements")} value={String(elements)} sub={t("{n} classes", { n: counts.length })} />
-        <Stat label={t("Health index")} value={fmt(mhi?.score)} sub={mhi?.blocked ? t("blocked") : t("{n}% of checks ran", { n: fmt(mhi?.coverage, 0) })} />
+        <Stat label={t("Health index")} value={fmt(mhi?.score)} sub={mhi?.blocked ? t("Score withheld") : t("{n}% of checks ran", { n: fmt(mhi?.coverage, 0) })} />
         <Stat label={t("Findings")} value={findings.data ? String(findings.data.length) : "—"} sub={t("reported")} />
       </dl>
       <div className="grid gap-4 sm:grid-cols-2">

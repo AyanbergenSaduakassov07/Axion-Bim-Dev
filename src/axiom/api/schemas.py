@@ -432,6 +432,7 @@ class ModelHealth(BaseModel):
     name: str
     trend: list[TrendPoint]
     findings: int
+    decision: GateDecision | None  # acceptance gate of the latest audit; leads the portfolio (pilot P4)
 
 
 class AssigneeLoad(BaseModel):

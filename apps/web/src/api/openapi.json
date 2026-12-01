@@ -4407,6 +4407,23 @@
       },
       "ModelHealth": {
         "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accepted",
+                  "accepted_with_comments",
+                  "rejected",
+                  "undecided"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
           "findings": {
             "title": "Findings",
             "type": "integer"
@@ -4431,7 +4448,8 @@
           "model_id",
           "name",
           "trend",
-          "findings"
+          "findings",
+          "decision"
         ],
         "title": "ModelHealth",
         "type": "object"

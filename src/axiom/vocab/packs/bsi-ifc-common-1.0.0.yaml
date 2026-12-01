@@ -1,0 +1,580 @@
+# IFC common vocabulary from buildingSMART definitions. It maps everyday words to IFC classes and to the
+# Pset_*Common / Qto_*BaseQuantities entries that buildingSMART publishes for IFC4. It encodes no national or
+# project requirement: it only says where a value lives in a model, never what the value must be.
+# "verified" means the pset/qto and property name exist in the pinned bSI definitions
+# (src/axiom/rules/data/bsi/IFC4/, ifc-gherkin-rules 893f827); tests/test_vocab.py re-checks every path.
+# IFC2X3 exports carry the Pset_*Common sets but usually not Qto_* sets, so quantity fields read as missing there.
+# ru/kk labels are working translations, not yet reviewed by a native-speaking engineer.
+
+schema: axiom-vocab/1
+id: bsi-ifc-common
+version: 1.0.0
+title: IFC common vocabulary (buildingSMART IFC4 property and quantity sets)
+source:
+  kind: standard
+  reference: buildingSMART IFC4 ADD2 TC1, Pset_*Common and Qto_*BaseQuantities definitions
+  edition: IFC4 ADD2 TC1
+  uri: https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/
+terms:
+- id: wall
+  labels:
+    en:
+    - wall
+    - walls
+    ru:
+    - стена
+    - стены
+    kk:
+    - қабырға
+    - қабырғалар
+  ifc_classes:
+  - IfcWall
+  - IfcWallStandardCase
+  - IfcWallElementedCase
+  verified: true
+- id: slab
+  labels:
+    en:
+    - slab
+    - slabs
+    ru:
+    - плита
+    - плиты
+    kk:
+    - плита
+    - плиталар
+  ifc_classes:
+  - IfcSlab
+  - IfcSlabStandardCase
+  - IfcSlabElementedCase
+  verified: true
+- id: column
+  labels:
+    en:
+    - column
+    - columns
+    ru:
+    - колонна
+    - колонны
+    kk:
+    - бағана
+    - бағаналар
+  ifc_classes:
+  - IfcColumn
+  - IfcColumnStandardCase
+  verified: true
+- id: beam
+  labels:
+    en:
+    - beam
+    - beams
+    ru:
+    - балка
+    - балки
+    kk:
+    - арқалық
+    - арқалықтар
+  ifc_classes:
+  - IfcBeam
+  - IfcBeamStandardCase
+  verified: true
+- id: door
+  labels:
+    en:
+    - door
+    - doors
+    ru:
+    - дверь
+    - двери
+    kk:
+    - есік
+    - есіктер
+  ifc_classes:
+  - IfcDoor
+  - IfcDoorStandardCase
+  verified: true
+- id: window
+  labels:
+    en:
+    - window
+    - windows
+    ru:
+    - окно
+    - окна
+    kk:
+    - терезе
+    - терезелер
+  ifc_classes:
+  - IfcWindow
+  - IfcWindowStandardCase
+  verified: true
+fields:
+- id: name
+  labels:
+    en:
+    - name
+    ru:
+    - наименование
+    - имя
+    kk:
+    - атауы
+  path:
+    kind: attribute
+    name: name
+  applies_to: &id001
+  - wall
+  - slab
+  - column
+  - beam
+  - door
+  - window
+  value_type: string
+  verified: true
+  checks:
+  - MET-001
+- id: material
+  labels:
+    en:
+    - material
+    ru:
+    - материал
+    kk:
+    - материал
+  path:
+    kind: material
+  applies_to: *id001
+  value_type: string
+  verified: true
+  checks:
+  - MAT-001
+- id: classification
+  labels:
+    en:
+    - classification
+    ru:
+    - классификация
+    kk:
+    - жіктеу
+  path:
+    kind: classification
+  applies_to: *id001
+  value_type: string
+  verified: true
+  checks:
+  - CLS-001
+- id: wall_load_bearing
+  labels:
+    en:
+    - wall load bearing
+    ru:
+    - несущая стена
+    kk:
+    - жүк көтергіш қабырға
+  path:
+    kind: property
+    pset: Pset_WallCommon
+    name: LoadBearing
+  applies_to:
+  - wall
+  value_type: boolean
+  verified: true
+- id: wall_external
+  labels:
+    en:
+    - wall external
+    ru:
+    - наружная стена
+    kk:
+    - сыртқы қабырға
+  path:
+    kind: property
+    pset: Pset_WallCommon
+    name: IsExternal
+  applies_to:
+  - wall
+  value_type: boolean
+  verified: true
+- id: wall_fire_rating
+  labels:
+    en:
+    - wall fire rating
+    ru:
+    - предел огнестойкости стены
+    kk:
+    - қабырғаның отқа төзімділік шегі
+  path:
+    kind: property
+    pset: Pset_WallCommon
+    name: FireRating
+  applies_to:
+  - wall
+  value_type: string
+  verified: true
+- id: wall_length
+  labels:
+    en:
+    - wall length
+    ru:
+    - длина стены
+    kk:
+    - қабырға ұзындығы
+  path:
+    kind: quantity
+    qto: Qto_WallBaseQuantities
+    name: Length
+  applies_to:
+  - wall
+  value_type: number
+  verified: true
+- id: wall_height
+  labels:
+    en:
+    - wall height
+    ru:
+    - высота стены
+    kk:
+    - қабырға биіктігі
+  path:
+    kind: quantity
+    qto: Qto_WallBaseQuantities
+    name: Height
+  applies_to:
+  - wall
+  value_type: number
+  verified: true
+- id: wall_net_side_area
+  labels:
+    en:
+    - wall net side area
+    ru:
+    - площадь боковой поверхности (нетто) стены
+    kk:
+    - қабырға бүйір бетінің таза ауданы
+  path:
+    kind: quantity
+    qto: Qto_WallBaseQuantities
+    name: NetSideArea
+  applies_to:
+  - wall
+  value_type: number
+  verified: true
+- id: wall_net_volume
+  labels:
+    en:
+    - wall net volume
+    ru:
+    - объём (нетто) стены
+    kk:
+    - қабырға таза көлемі
+  path:
+    kind: quantity
+    qto: Qto_WallBaseQuantities
+    name: NetVolume
+  applies_to:
+  - wall
+  value_type: number
+  verified: true
+- id: slab_load_bearing
+  labels:
+    en:
+    - slab load bearing
+    ru:
+    - несущая плита
+    kk:
+    - жүк көтергіш плита
+  path:
+    kind: property
+    pset: Pset_SlabCommon
+    name: LoadBearing
+  applies_to:
+  - slab
+  value_type: boolean
+  verified: true
+- id: slab_fire_rating
+  labels:
+    en:
+    - slab fire rating
+    ru:
+    - предел огнестойкости плиты
+    kk:
+    - плитаның отқа төзімділік шегі
+  path:
+    kind: property
+    pset: Pset_SlabCommon
+    name: FireRating
+  applies_to:
+  - slab
+  value_type: string
+  verified: true
+- id: slab_net_area
+  labels:
+    en:
+    - slab net area
+    ru:
+    - площадь (нетто) плиты
+    kk:
+    - плита таза ауданы
+  path:
+    kind: quantity
+    qto: Qto_SlabBaseQuantities
+    name: NetArea
+  applies_to:
+  - slab
+  value_type: number
+  verified: true
+- id: slab_net_volume
+  labels:
+    en:
+    - slab net volume
+    ru:
+    - объём (нетто) плиты
+    kk:
+    - плита таза көлемі
+  path:
+    kind: quantity
+    qto: Qto_SlabBaseQuantities
+    name: NetVolume
+  applies_to:
+  - slab
+  value_type: number
+  verified: true
+- id: column_load_bearing
+  labels:
+    en:
+    - column load bearing
+    ru:
+    - несущая колонна
+    kk:
+    - жүк көтергіш бағана
+  path:
+    kind: property
+    pset: Pset_ColumnCommon
+    name: LoadBearing
+  applies_to:
+  - column
+  value_type: boolean
+  verified: true
+- id: column_fire_rating
+  labels:
+    en:
+    - column fire rating
+    ru:
+    - предел огнестойкости колонны
+    kk:
+    - бағананың отқа төзімділік шегі
+  path:
+    kind: property
+    pset: Pset_ColumnCommon
+    name: FireRating
+  applies_to:
+  - column
+  value_type: string
+  verified: true
+- id: column_length
+  labels:
+    en:
+    - column length
+    ru:
+    - длина колонны
+    kk:
+    - бағана ұзындығы
+  path:
+    kind: quantity
+    qto: Qto_ColumnBaseQuantities
+    name: Length
+  applies_to:
+  - column
+  value_type: number
+  verified: true
+- id: column_net_volume
+  labels:
+    en:
+    - column net volume
+    ru:
+    - объём (нетто) колонны
+    kk:
+    - бағана таза көлемі
+  path:
+    kind: quantity
+    qto: Qto_ColumnBaseQuantities
+    name: NetVolume
+  applies_to:
+  - column
+  value_type: number
+  verified: true
+- id: beam_load_bearing
+  labels:
+    en:
+    - beam load bearing
+    ru:
+    - несущая балка
+    kk:
+    - жүк көтергіш арқалық
+  path:
+    kind: property
+    pset: Pset_BeamCommon
+    name: LoadBearing
+  applies_to:
+  - beam
+  value_type: boolean
+  verified: true
+- id: beam_fire_rating
+  labels:
+    en:
+    - beam fire rating
+    ru:
+    - предел огнестойкости балки
+    kk:
+    - арқалықтың отқа төзімділік шегі
+  path:
+    kind: property
+    pset: Pset_BeamCommon
+    name: FireRating
+  applies_to:
+  - beam
+  value_type: string
+  verified: true
+- id: beam_length
+  labels:
+    en:
+    - beam length
+    ru:
+    - длина балки
+    kk:
+    - арқалық ұзындығы
+  path:
+    kind: quantity
+    qto: Qto_BeamBaseQuantities
+    name: Length
+  applies_to:
+  - beam
+  value_type: number
+  verified: true
+- id: beam_net_volume
+  labels:
+    en:
+    - beam net volume
+    ru:
+    - объём (нетто) балки
+    kk:
+    - арқалық таза көлемі
+  path:
+    kind: quantity
+    qto: Qto_BeamBaseQuantities
+    name: NetVolume
+  applies_to:
+  - beam
+  value_type: number
+  verified: true
+- id: door_external
+  labels:
+    en:
+    - door external
+    ru:
+    - наружная дверь
+    kk:
+    - сыртқы есік
+  path:
+    kind: property
+    pset: Pset_DoorCommon
+    name: IsExternal
+  applies_to:
+  - door
+  value_type: boolean
+  verified: true
+- id: door_fire_rating
+  labels:
+    en:
+    - door fire rating
+    ru:
+    - предел огнестойкости двери
+    kk:
+    - есіктің отқа төзімділік шегі
+  path:
+    kind: property
+    pset: Pset_DoorCommon
+    name: FireRating
+  applies_to:
+  - door
+  value_type: string
+  verified: true
+- id: door_width
+  labels:
+    en:
+    - door width
+    ru:
+    - ширина двери
+    kk:
+    - есік ені
+  path:
+    kind: quantity
+    qto: Qto_DoorBaseQuantities
+    name: Width
+  applies_to:
+  - door
+  value_type: number
+  verified: true
+- id: door_height
+  labels:
+    en:
+    - door height
+    ru:
+    - высота двери
+    kk:
+    - есік биіктігі
+  path:
+    kind: quantity
+    qto: Qto_DoorBaseQuantities
+    name: Height
+  applies_to:
+  - door
+  value_type: number
+  verified: true
+- id: window_external
+  labels:
+    en:
+    - window external
+    ru:
+    - наружное окно
+    kk:
+    - сыртқы терезе
+  path:
+    kind: property
+    pset: Pset_WindowCommon
+    name: IsExternal
+  applies_to:
+  - window
+  value_type: boolean
+  verified: true
+- id: window_width
+  labels:
+    en:
+    - window width
+    ru:
+    - ширина окна
+    kk:
+    - терезе ені
+  path:
+    kind: quantity
+    qto: Qto_WindowBaseQuantities
+    name: Width
+  applies_to:
+  - window
+  value_type: number
+  verified: true
+- id: window_height
+  labels:
+    en:
+    - window height
+    ru:
+    - высота окна
+    kk:
+    - терезе биіктігі
+  path:
+    kind: quantity
+    qto: Qto_WindowBaseQuantities
+    name: Height
+  applies_to:
+  - window
+  value_type: number
+  verified: true

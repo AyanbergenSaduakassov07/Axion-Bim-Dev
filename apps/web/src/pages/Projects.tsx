@@ -66,7 +66,11 @@ function health(d: Dashboard): number | undefined {
   const last = d.models.map((m) => m.trend.filter((p) => p.score != null).at(-1)?.score).filter((v): v is number => v != null);
   return last.length ? last.reduce((a, b) => a + b, 0) / last.length : undefined;
 }
-const active = (d: Dashboard) => d.issues.states.open + d.issues.states.in_progress + d.issues.states.disputed;
+// lead with delivery decisions; the raw finding count stays on the project dashboard (pilot P4)
+const decided = (d: Dashboard, ...ds: string[]) => d.models.filter((m) => m.decision && ds.includes(m.decision)).length;
+const accepted = (d: Dashboard) => decided(d, "accepted", "accepted_with_comments");
+const rejected = (d: Dashboard) => decided(d, "rejected");
+const audited = (d: Dashboard) => d.models.filter((m) => m.decision).length;
 
 export function Projects() {
   const q = useProjects();
@@ -93,8 +97,8 @@ export function Projects() {
         <dl className="grid grid-cols-2 overflow-hidden rounded-md border border-line bg-panel md:grid-cols-4">
           <Figure label={t("Projects")} value={fmt(cards.length, 0)} />
           <Figure label={t("Models")} value={fmt(sum((d) => d.models.length), 0)} />
-          <Figure label={t("Active issues")} value={fmt(sum(active), 0)} />
-          <Figure label={t("Overdue")} value={fmt(sum((d) => d.issues.overdue), 0)} alert={(sum((d) => d.issues.overdue) ?? 0) > 0} />
+          <Figure label={t("Deliveries accepted")} value={`${fmt(sum(accepted), 0)} / ${fmt(sum(audited), 0)}`} />
+          <Figure label={t("Deliveries rejected")} value={fmt(sum(rejected), 0)} alert={(sum(rejected) ?? 0) > 0} />
         </dl>
       )}
       <Q q={q} empty={(d) => d.length === 0 && t("No projects yet. Create one above.")}>
@@ -139,7 +143,7 @@ function ProjectCard({ c: { project: p, d } }: { c: Card }) {
         <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-line pt-3 text-sm">
           <Mini label={t("Models")} value={d ? fmt(d.models.length, 0) : "—"} />
           <Mini label={t("Health index")} value={fmt(mhi)} />
-          <Mini label={t("Active issues")} value={d ? fmt(active(d), 0) : "—"} alert={!!d && d.issues.overdue > 0} />
+          <Mini label={t("Accepted")} value={d ? `${accepted(d)} / ${audited(d)}` : "—"} alert={!!d && rejected(d) > 0} />
         </dl>
       </div>
       <ArrowUpRight size={16} aria-hidden className="absolute top-4 right-4 text-muted transition-colors group-hover:text-accent" />

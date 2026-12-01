@@ -25,6 +25,7 @@ const INDIRECT = [
   ...["proposed", "approved", "applied", "rejected", "stale", "failed"],
   ...["Zoom in", "Zoom out", "Fit model", "Tilt up", "Rotate left", "Rotate right", "Tilt down"],
   ...["Pan up", "Pan left", "Pan right", "Pan down", "Orbit", "Pan"],
+  ...["Walk forward", "Walk left", "Walk right", "Walk back", "Walk", "Move up", "Move down"],
   "What changed between the last two revisions?",
   "Why did the health index change?",
   "Which elements are missing a material?",

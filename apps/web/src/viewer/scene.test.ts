@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Box3, PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { elementKey, fitBounds, sectionPlanes } from "./scene.ts";
+import { elementKey, fitBounds, navBounds, sectionPlanes, walkStride } from "./scene.ts";
 
 test("element identity keeps a shared GlobalId distinct across revisions", () => {
   const a = { revisionId: 10, globalId: "shared" };
@@ -55,4 +55,21 @@ test("fit frames all corners of a long corridor in portrait after a local focus"
   assert.ok(camera.far > 28_000);
   applyFit(corridor, camera.quaternion);
   assert.ok(camera.position.distanceTo(corridor.getCenter(new Vector3())) > 10_000);
+});
+
+test("walk stride is about one room on a building and capped on long infrastructure", () => {
+  const building = new Box3(new Vector3(0, 0, 0), new Vector3(60, 40, 20));
+  assert.ok(walkStride(building) > 2 && walkStride(building) < 4);
+  assert.equal(walkStride(new Box3(new Vector3(0, 0, 0), new Vector3(28_000, 50, 30))), 10);
+  assert.equal(walkStride(new Box3(new Vector3(0, 0, 0), new Vector3(1, 1, 1))), 1);
+  assert.equal(walkStride(new Box3()), 1);
+});
+
+test("navigation bounds leave room around the scene but stop one stride below its floor", () => {
+  const building = new Box3(new Vector3(0, -5, 0), new Vector3(60, 40, 20));
+  const nav = navBounds(building);
+  assert.ok(nav.containsBox(building));
+  assert.equal(nav.min.y, -5 - walkStride(building));
+  assert.ok(nav.max.x > 90 && nav.min.x < -30);
+  assert.ok(navBounds(new Box3()).isEmpty());
 });

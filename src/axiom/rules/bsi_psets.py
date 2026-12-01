@@ -127,8 +127,12 @@ def _value_checks(member: entity_instance, key: str, data: _DataType) -> Iterabl
     if member.is_a("IfcPropertySingleValue"):
         value = _get(member, "NominalValue")
         if not (expected := (data.get("instance") or "").strip()):  # the bSI step raises here (None.strip())
+            # no data type is defined, so no value-type requirement applies; an error here left the gate
+            # undecided on every IFC4 export carrying Pset_*.Reference (pilot e2e 2026-12-02, 45 on Revit ARC)
             yield CheckResult(
-                CheckStatus.ERROR, f"{key}:definition", message="bSI definition has no data type"
+                CheckStatus.NOT_APPLICABLE,
+                f"{key}:definition",
+                message="bSI definition sets no data type for this property; value type not checked",
             )
             return
         if value is not None and not _is(value, expected):

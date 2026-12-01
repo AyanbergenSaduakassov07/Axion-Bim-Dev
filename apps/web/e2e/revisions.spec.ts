@@ -93,6 +93,7 @@ test("query reads a selected revision and requires opt-in to unverified evidence
   await page.goto(`/revisions/${r1.id}/quantities`);
   await page.getByRole("link", { name: "Query", exact: true }).click();
   await page.getByRole("combobox", { name: "Revision", exact: true }).selectOption(String(r2.id));
+  await page.getByRole("combobox", { name: "Vocabulary pack" }).selectOption("synthetic-structural@1.0.0"); // the bSI pack sorts first
   await page.getByRole("checkbox", { name: "material", exact: true }).check();
   await page.getByRole("button", { name: "Add filter" }).click();
   await page.getByLabel("Value", { exact: true }).fill("C1");

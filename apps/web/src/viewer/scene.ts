@@ -7,6 +7,26 @@ export const FULL_SECTION: Extent = { min: [0, 0, 0], max: [100, 100, 100] };
 export const MIN_ORBIT_DISTANCE = 1;
 const FIT_PADDING = 1.2;
 const DEPTH_RATIO = 1e5;
+const STRIDE_FRACTION = 0.03; // about one room on a building-sized model
+const STRIDE_MAX = 10; // long infrastructure would otherwise jump hundreds of metres
+
+/** Closest orbit distance and walking step for this scene. camera-controls moves in fractions of that distance,
+ * so a 1 m floor made pinch and pan crawl by centimetres once the camera was inside a building. */
+export function walkStride(scene: Box3): number {
+  const diagonal = scene.isEmpty() ? 0 : scene.getSize(new Vector3()).length();
+  return MathUtils.clamp(diagonal * STRIDE_FRACTION, MIN_ORBIT_DISTANCE, STRIDE_MAX);
+}
+
+/** Where the orbit target may go: the scene plus half its size around it, but barely below its lowest point.
+ * Pinching toward the cursor carries the target along, so without a limit it ran through the ground or out of
+ * the far side into an empty view. */
+export function navBounds(scene: Box3): Box3 {
+  if (scene.isEmpty()) return new Box3();
+  const margin = scene.getSize(new Vector3()).length() * 0.5;
+  const out = scene.clone().expandByScalar(margin);
+  out.min.y = scene.min.y - walkStride(scene);
+  return out;
+}
 
 export function elementKey({ revisionId, globalId }: ElementRef): string {
   return `${revisionId}:${globalId}`;

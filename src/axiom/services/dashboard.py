@@ -12,6 +12,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import issues as issue_repo
+from axiom.services import gate
 from axiom.services.issues import STATES
 
 DONE = frozenset({"accepted", "closed"})
@@ -81,7 +82,9 @@ def project_dashboard(engine: Engine, project_id: int, today: date) -> dict:
                 i.identity_key: (i.state, i.assignee, i.due_date) for i in issue_repo.list_issues(conn, m.id)
             }
             rows += keys
-            models.append({"model_id": m.id, "name": m.name, "trend": trend, "findings": len(keys)})
+            decision = gate.for_audit(conn, audit)["decision"] if audit else None
+            row = {"model_id": m.id, "name": m.name, "trend": trend, "findings": len(keys)}
+            models.append({**row, "decision": decision})
     return {
         "project_id": project_id,
         "name": project.name,

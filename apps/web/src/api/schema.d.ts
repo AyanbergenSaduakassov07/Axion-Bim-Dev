@@ -2795,6 +2795,8 @@ export interface components {
         };
         /** ModelHealth */
         ModelHealth: {
+            /** Decision */
+            decision: ("accepted" | "accepted_with_comments" | "rejected" | "undecided") | null;
             /** Findings */
             findings: number;
             /** Model Id */

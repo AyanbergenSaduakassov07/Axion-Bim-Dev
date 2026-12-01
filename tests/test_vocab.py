@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import csv
 from pathlib import Path
 
 import pytest
@@ -168,16 +170,45 @@ def test_non_mapping_and_unparseable_files_rejected(tmp_path: Path) -> None:
         load_pack(bad)
 
 
-def test_builtin_synthetic_pack_is_valid_and_labelled_synthetic() -> None:
+def test_builtin_packs_are_synthetic_or_cite_a_standard() -> None:
     packs = builtin_packs()
     assert packs, "at least one built-in pack ships"
     for pack in packs:
-        assert pack.source.kind == "synthetic"  # no real standard is encoded (contract non-goal)
+        assert pack.source.kind in {"synthetic", "standard"}
+        if pack.source.kind == "standard":  # P23: a standard pack names its document and where to read it
+            assert pack.source.reference and pack.source.uri
         assert get_pack(pack.ref) == pack
     pack = get_pack("synthetic-structural@1.0.0")
     assert any(not f.verified for f in pack.fields), "an unverified mapping exercises refusal"
     for term in pack.terms:
         assert {"en", "ru", "kk"} <= set(term.labels)
+
+
+def test_bsi_pack_paths_exist_in_the_pinned_bsi_definitions() -> None:
+    """Every verified pset/qto path of the bSI pack names a set and property buildingSMART defines."""
+    root = Path(__file__).parents[1] / "src/axiom/rules/data/bsi/IFC4"
+
+    def defined(name: str) -> dict[str, set[str]]:
+        with (root / name).open(encoding="utf-8") as f:
+            rows = csv.DictReader(f)
+            return {
+                r["Name"]: {p["property_name"] for p in ast.literal_eval(r["property_definitions"])}
+                for r in rows
+            }
+
+    psets, qtos = defined("pset_definitions.csv"), defined("qto_definitions.csv")
+    pack = get_pack("bsi-ifc-common@1.0.0")
+    checked = 0
+    for f in pack.fields:
+        if f.path.kind == "property":
+            assert f.path.name in psets[f.path.pset], f.id
+        elif f.path.kind == "quantity":
+            assert f.path.name in qtos[f.path.qto], f.id
+        else:
+            continue
+        assert f.verified
+        checked += 1
+    assert checked == 26
 
 
 def test_get_pack_unknown_ref() -> None:

@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { getCached, putCached } from "./cache";
 import { authFetch } from "../api/client";
 import { wheelIntent } from "./trackpad";
-import { boxCorners, elementKey, fitBounds, MIN_ORBIT_DISTANCE, sectionBounds, sectionPlanes } from "./scene";
+import { boxCorners, elementKey, fitBounds, MIN_ORBIT_DISTANCE, navBounds, sectionBounds, sectionPlanes, walkStride } from "./scene";
 import type { ElementRef, Extent, RevisionFile } from "./scene";
 import { measure, type Measurement } from "./measure";
 
@@ -32,6 +32,8 @@ export type Viewer = {
   zoom(factor: number): Promise<void>;
   /** Steps in fractions of the current distance: x right, y up. */
   pan(x: number, y: number): Promise<void>;
+  /** Walks in steps of a quarter stride: forward along the floor, right, up. Moves camera and pivot together. */
+  walk(forward: number, right: number, up: number): Promise<void>;
   fitAll(): Promise<void>;
   dispose(): void;
 };
@@ -44,7 +46,8 @@ const DEG = Math.PI / 180;
 // camera-controls ACTION values; it is ThatOpen's dependency, not ours
 const ACTION_TRUCK = 0b10;
 const ACTION_DOLLY = 0b10000;
-const PINCH_GAIN = 1.5; // a full pinch then walks about one room depth, not through the building
+const PINCH_GAIN = 1.5;
+const WALK_STEP = 0.25; // of the stride per key press; key repeat makes holding W a steady walk
 
 const material = (color: string): FRAGS.MaterialDefinition => ({
   color: new THREE.Color(color),
@@ -135,6 +138,9 @@ type LoadedModel = {
   geometry: Set<number>;
 };
 
+const EYE_HEIGHT = 1.6; // m (fragments geometry is in metres)
+const FIT_CLASSES = [/^IFC(WALL|WALLSTANDARDCASE|CURTAINWALL|SLAB|ROOF|COLUMN|BEAM|DOOR|WINDOW|STAIR|STAIRFLIGHT)$/i];
+
 async function hideSpaces(model: FRAGS.FragmentsModel) {
   // IfcSpace volumes hide the elements inside them.
   const byCat = await model.getItemsOfCategories([/^IFCSPACE$/i]);
@@ -184,6 +190,15 @@ export function createViewer(el: HTMLElement): Viewer {
   const abort = new AbortController();
   const models = new Map<number, LoadedModel>();
   const bounds = new THREE.Box3();
+  const focus = new THREE.Box3();
+  // The target boundary alone let a pinch at the ground carry the camera below every model into a blank view:
+  // keep it at eye height above the lowest building element.
+  const camPos = new THREE.Vector3();
+  world.camera.controls.addEventListener("update", () => {
+    const c = world.camera.controls;
+    const dy = focus.isEmpty() ? 0 : focus.min.y + EYE_HEIGHT - c.getPosition(camPos).y;
+    if (dy > 0) c.elevate(dy, false);
+  });
   const painted = new Map<number, string>();
   let focused: { id: number; guid: string } | null = null;
   let clashHighlights: { m: LoadedModel; id: number }[] = [];
@@ -230,7 +245,13 @@ export function createViewer(el: HTMLElement): Viewer {
       const box = geometry.size ? await model.getMergedBox([...geometry]) : new THREE.Box3();
       models.set(file.revisionId, { model, geometry });
       bounds.union(box);
+      // Fit frames the building, not the terrain: a site surface with trees made the house a speck in the middle.
+      // MEP and infrastructure models have no envelope classes and fall back to the whole model.
+      const envelope = Object.values(await model.getItemsOfCategories(FIT_CLASSES)).flat().filter((id) => geometry.has(id));
+      focus.union(envelope.length ? await model.getMergedBox(envelope) : box);
     }
+    if (focus.isEmpty()) focus.copy(bounds);
+    world.camera.controls.setBoundary(navBounds(bounds));
   }
 
   async function restore(id: number) {
@@ -249,6 +270,7 @@ export function createViewer(el: HTMLElement): Viewer {
     cam.updateProjectionMatrix();
     const controls = world.camera.controls;
     controls.maxDistance = Math.max(controls.maxDistance, distance * 2);
+    controls.minDistance = walkStride(bounds);
     const look = controls.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, animate);
     const recenter = controls.setFocalOffset(0, 0, 0, animate);
     if (!animate) controls.update(0);
@@ -326,6 +348,13 @@ export function createViewer(el: HTMLElement): Viewer {
     }
   };
   canvas.addEventListener("click", onClick);
+  // double-click a surface to orbit around it, so turning inside a room pivots on what you look at
+  const onDoubleClick = async (e: MouseEvent) => {
+    if (measuring) return;
+    const p = await pickPoint(new THREE.Vector2(e.clientX, e.clientY)).catch(() => null);
+    if (p && !abort.signal.aborted) world.camera.controls.setOrbitPoint(p.x, p.y, p.z);
+  };
+  canvas.addEventListener("dblclick", onDoubleClick);
 
   async function findElement(ref: ElementRef) {
     const m = models.get(ref.revisionId);
@@ -338,7 +367,7 @@ export function createViewer(el: HTMLElement): Viewer {
     const t0 = performance.now();
     const loaded = await loadFiles(fragments, files, world.camera.three, abort.signal, onProgress);
     await mountModels(loaded);
-    await fit(bounds, false);
+    await fit(focus, false);
     await render();
     abort.signal.throwIfAborted();
     const stats = {
@@ -432,14 +461,21 @@ export function createViewer(el: HTMLElement): Viewer {
     },
     async zoom(factor) {
       const c = world.camera.controls;
-      await c.dolly(c.distance * (1 - 1 / factor), true);
+      const step = c.distance * (1 - 1 / factor);
+      // at the closest orbit distance keep moving along the view instead of stopping at the pivot
+      await (c.distance - step < c.minDistance ? c.dollyInFixed(step, true) : c.dolly(step, true));
+    },
+    async walk(forward, right, up) {
+      const c = world.camera.controls;
+      const s = c.minDistance * WALK_STEP;
+      await Promise.all([c.forward(forward * s, true), c.truck(right * s, 0, true), c.elevate(up * s, true)]);
     },
     async pan(x, y) {
       const c = world.camera.controls;
       await c.truck(x * c.distance, -y * c.distance, true);
     },
     async fitAll() {
-      await fit(bounds);
+      await fit(focus);
       await render();
     },
     onSelect(cb) {
@@ -455,6 +491,7 @@ export function createViewer(el: HTMLElement): Viewer {
       if (abort.signal.aborted) return;
       abort.abort();
       canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("dblclick", onDoubleClick);
       clearMarks();
       marks.removeFromParent();
       markMaterial.dispose();
@@ -513,6 +550,7 @@ function exposeTestHook(
     },
     lastFocused,
     distance,
+    cameraPosition: () => camera.position.toArray(),
     stats,
     heapMB: mem ? Math.round(mem.usedJSHeapSize / 1e6) : null,
   };

@@ -172,7 +172,7 @@ def test_pset_and_qto_metadata_and_empty_population(tmp_path: Path) -> None:
         assert config.dimension_of(rule_id) == "property_completeness"
 
 
-def test_definition_without_data_type_is_not_evaluated_not_a_crash():
+def test_definition_without_data_type_is_not_applicable_not_a_crash():
     from axiom.rules.bsi_psets import _value_checks  # noqa: PLC0415
 
     f = ifcopenshell.file(schema="IFC4")
@@ -180,7 +180,7 @@ def test_definition_without_data_type_is_not_evaluated_not_a_crash():
         "IfcPropertySingleValue", Name="X", NominalValue=f.create_entity("IfcLabel", "a")
     )
     (res,) = _value_checks(member, "member:X", {"instance": None})
-    assert res.status.value == "error"
+    assert res.status.value == "not_applicable"  # resolved: it must not leave the gate undecided
 
 
 def test_every_pinned_definition_parses():
