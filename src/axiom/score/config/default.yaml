@@ -12,6 +12,8 @@ weights:
 rules:
   QTO-*: property_completeness
   MET-*: property_completeness
+  bSI-PSE*: property_completeness
+  bSI-QTY*: property_completeness
   IDS:*: ids_compliance
   GEO-001: geometry_integrity
   GEO-003: geometry_integrity
