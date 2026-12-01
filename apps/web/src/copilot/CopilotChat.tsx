@@ -90,7 +90,7 @@ function ProjectChat({ projectId }: { projectId: number }) {
   if (!enabled) return <Empty>{t(status.data.egress_enabled ? "Copilot is not configured on this server." : EGRESS_OFF)}</Empty>;
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-2.5rem)] overflow-hidden">
+    <div className="-m-4 flex h-[calc(var(--page-h,calc(100dvh-4.5rem))+2rem)] overflow-hidden">
       {sidebar && (
         <aside aria-label={t("Chats")} className="hidden w-64 shrink-0 flex-col border-r border-line bg-panel md:flex">
           <div className="flex items-center gap-1 p-2">

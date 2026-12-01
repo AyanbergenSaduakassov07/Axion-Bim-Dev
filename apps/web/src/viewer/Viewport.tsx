@@ -6,6 +6,7 @@ import { handleViewKey, ViewControls } from "./ViewControls";
 import { SectionControls } from "./SectionControls";
 import { MeasureControls } from "./MeasureControls";
 import type { ElementRef, RevisionFile } from "./scene";
+import { registerViewer } from "../shell/activeViewer";
 
 export type { FocusResult, Viewer } from "./viewer";
 
@@ -62,6 +63,8 @@ export function Viewport({ fileUrl, sha, files, focus, onViewer, onFocus, classN
       mounted?.dispose();
     };
   }, [fileUrl, sha, files, focus]);
+
+  useEffect(() => (viewer ? registerViewer(viewer) : undefined), [viewer]); // the command line drives the open view
 
   const extent = files && viewer?.sectionExtent();
   const { t } = useT();
