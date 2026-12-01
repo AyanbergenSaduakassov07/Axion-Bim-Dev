@@ -6,8 +6,10 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useModels, useProjects, useRevision, useRevisions } from "../api/queries";
 import { useT, type T } from "../i18n";
-import { bytes, fmt } from "../ui";
-import { useActiveViewer } from "./activeViewer";
+import { fmt } from "../ui";
+import { selectElement, useActiveViewer } from "./activeViewer";
+import { SystemsPanel } from "./InspectorSystems";
+import { PropertiesPanel } from "./PropertiesPanel";
 import { carryContext, commandPath, parseCommand, routeContext, sectionCut, suggest, type RouteContext } from "./commands";
 
 // Fixed chrome heights so pages sized to the viewport (Explorer, Quality, Copilot) fit between ribbon and command line.
@@ -27,6 +29,8 @@ export function Workspace() {
   last.current = ctx; // same input gives the same result, so a repeated render is harmless
   const [left, setLeft] = useState(wide);
   const [right, setRight] = useState(wide);
+  const [leftTab, setLeftTab] = useState<"tree" | "systems">("tree");
+  useEffect(() => selectElement(null), [route.revisionId]); // a selection belongs to one revision
   const { t } = useT();
 
   return (
@@ -35,15 +39,25 @@ export function Workspace() {
       <div className="flex min-h-0 flex-1">
         {left && (
           <nav aria-label={t("Model tree")} className="w-60 shrink-0 overflow-auto border-r border-line bg-panel py-2 text-sm">
-            <ModelTree ctx={ctx} />
+            {route.revisionId != null && (
+              <div role="tablist" aria-label={t("Left panel")} className="mb-1 flex gap-1 border-b border-line px-2 text-xs">
+                {(["tree", "systems"] as const).map((id) => (
+                  <button key={id} type="button" role="tab" aria-selected={leftTab === id} onClick={() => setLeftTab(id)}
+                    className={`-mb-px border-b-2 px-2 py-1 ${leftTab === id ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}>
+                    {id === "tree" ? t("Models") : t("Systems")}
+                  </button>
+                ))}
+              </div>
+            )}
+            {leftTab === "systems" && route.revisionId != null ? <SystemsPanel revisionId={route.revisionId} /> : <ModelTree ctx={ctx} />}
           </nav>
         )}
         <div className="min-w-0 flex-1 overflow-auto p-4">
           <Outlet />
         </div>
         {right && (
-          <aside aria-label={t("Properties")} className="w-64 shrink-0 overflow-auto border-l border-line bg-panel p-3 text-xs">
-            <Properties revisionId={route.revisionId} />
+          <aside aria-label={t("Properties")} className="w-72 shrink-0 overflow-auto border-l border-line bg-panel p-3 text-xs">
+            <PropertiesPanel revisionId={route.revisionId} />
           </aside>
         )}
       </div>
@@ -211,43 +225,6 @@ function Branch({ label, depth, startOpen, children }: { label: string; depth: n
       </button>
       {open && <ul>{children}</ul>}
     </li>
-  );
-}
-
-function Properties({ revisionId }: { revisionId?: number }) {
-  const { t } = useT();
-  const r = useRevision(revisionId).data;
-  if (!r) return <p className="text-muted">{t("Open a revision to see its properties.")}</p>;
-  const top = Object.entries(r.class_counts).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  const fields: [string, ReactNode][] = [
-    [t("Project"), r.project_name],
-    [t("Model"), r.model_name],
-    [t("Revision"), r.seq],
-    [t("Schema"), r.schema_name],
-    [t("File size"), bytes(r.file_size)],
-    [t("SHA-256"), <span className="font-mono" title={r.file_sha256}>{r.file_sha256.slice(0, 12)}…</span>],
-  ];
-  return (
-    <div className="space-y-3">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted">{t("Properties")}</h2>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        {fields.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-muted">{k}</dt>
-            <dd className="truncate">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted">{t("Elements by class")}</h3>
-      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-        {top.map(([cls, n]) => (
-          <div key={cls} className="contents">
-            <dt className="truncate font-mono">{cls}</dt>
-            <dd className="text-right font-mono">{fmt(n, 0)}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
   );
 }
 

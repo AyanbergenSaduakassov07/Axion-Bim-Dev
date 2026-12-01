@@ -2,7 +2,7 @@ import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
-import type { AnalysisRun, AnalysisRunIn, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
+import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, QueryResult, ReadQuery, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
@@ -457,3 +457,18 @@ export function useCalculationMutations(projectId: number) {
     attach: useMutation({ mutationFn: ({ id, file }: { id: number; file: File }) => attach(id, file), onSuccess: refresh }),
   };
 }
+
+// P24 inspector, systems and geotechnics (T1 endpoints)
+export const useInspect = (revisionId: number | undefined, globalId: string | null) =>
+  useQuery({
+    queryKey: ["inspect", revisionId, globalId],
+    queryFn: () => api<Inspection>(`/revisions/${revisionId}/elements/${encodeURIComponent(globalId!)}/inspect`),
+    enabled: revisionId != null && globalId != null,
+    staleTime: Infinity,
+  });
+
+export const useSystems = (revisionId: number | undefined) =>
+  useQuery({ queryKey: ["systems", revisionId], queryFn: () => api<IfcSystem[]>(`/revisions/${revisionId}/systems`), enabled: revisionId != null, staleTime: Infinity });
+
+export const useGeotechnics = (revisionId: number | undefined) =>
+  useQuery({ queryKey: ["geotechnics", revisionId], queryFn: () => api<Borehole[]>(`/revisions/${revisionId}/geotechnics`), enabled: revisionId != null, staleTime: Infinity });
