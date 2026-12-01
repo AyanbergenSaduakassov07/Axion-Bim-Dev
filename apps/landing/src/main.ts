@@ -1,5 +1,5 @@
 import { animate, stagger, splitText, onScroll, utils } from 'animejs';
-import type { StoryState } from './story';
+import type { HeroState } from './hero';
 import { agents } from './agents';
 import { mountPlan } from './plan';
 
@@ -60,66 +60,38 @@ function counters() {
   });
 }
 
-// Hero: the building assembles over BUILD_MS, gets flagged, fixed and signed, then orbits slowly.
-const BUILD_MS = 16000, SPIN = .00006;
-const HUD_STEPS: [p: number, key: string][] = [[0, 'gen'], [.5, 'chk'], [.62, 'fix'], [.8, 'ok']];
-// Engineering readouts follow the audit: overstressed members before the fix, signed values after.
-const UTIL = Array.from({ length: 24 }, (_, k) => .38 + .3 * Math.abs(Math.sin(k * 2.3)) + (k % 7 === 3 ? .2 : 0));
-const LVL_DX = 92;
+// Hero: a real federated model draws in, then the clash scan sweeps it; afterwards it orbits slowly.
+const BUILD_MS = 11000, SPIN = .00005;
+
 function hero() {
   const canvas = $<HTMLCanvasElement>('.hero-3d');
   if (!canvas) return;
-  const el = $('.h-el')!, find = $('.h-find')!, mhi = $('.h-mhi')!, st = $('.h-st')!;
-  const ut = $('.h-ut')!, drift = $('.h-drift')!, bcf = $('.h-bcf')!;
-  const bars = [...document.querySelectorAll<HTMLElement>('.util i')];
-  const lvls = $('.lvls')!, lvlItems = [...lvls.querySelectorAll<HTMLElement>('li')];
-  const cmdRow = $('.hud-cmd')!, cmd = $('.h-cmd')!, pct = $('.h-pct')!, cmds = (cmd.dataset.steps ?? '').split('|');
-  const labels = (st.dataset.steps ?? 'Generating|Checking|Fixing|Signed').split('|');
-  let total = 1;
-  const onState = (s: StoryState) => {
-    const built = Math.min(1, s.elements / total), signed = (s.mhi ?? 0) > 96, bad = s.findings > 0;
+  const el = $('.h-el')!, cl = $('.h-cl')!, st = $('.h-st')!, row = $('.hud-cmd')!, cmd = $('.h-cmd')!, pct = $('.h-pct')!;
+  const cmds = (cmd.dataset.steps ?? '').split('|'), labels = (st.dataset.steps ?? '').split('|');
+  const onState = (s: HeroState) => {
     el.textContent = fmt(s.elements, 0);
-    find.textContent = String(s.findings);
-    find.classList.toggle('bad', bad);
-    if (s.mhi !== null) mhi.textContent = fmt(s.mhi, 1);
-    mhi.classList.toggle('ok', signed);
-    ut.textContent = (bad ? 1.14 : signed ? .86 : .74 * built).toFixed(2);
-    drift.textContent = bad ? 'H/310' : signed ? 'H/520' : 'H/480';
-    bcf.textContent = String(s.findings);
-    for (const e of [ut, drift]) { e.classList.toggle('bad', bad); e.classList.toggle('ok', signed); }
-    bars.forEach((b, k) => {
-      const hot = bad && k % 7 === 3;
-      b.style.setProperty('--u', String((hot ? 1 : signed ? Math.min(UTIL[k], .86) : UTIL[k]) * built));
-      b.classList.toggle('hi', hot); b.classList.toggle('ok', signed);
-    });
+    cl.textContent = fmt(s.clashes, 0);
+    cl.classList.toggle('bad', s.clashes > 0);
+    cmd.textContent = cmds[s.phase] ?? '';
+    st.textContent = labels[s.phase] ?? '';
+    const done = s.phase === 3;
+    row.classList.toggle('done', done); st.classList.toggle('ok', done);
   };
-  import('./story').then(({ mountStory, CMD_AT }) => {
-    let cmdK = -1;
-    let story: ReturnType<typeof mountStory>;
-    try { story = mountStory(canvas, onState); } catch (e) { console.error('hero', e); canvas.remove(); return; }
-    total = story.members;
-    let visible = true, t0 = -1, raf = 0, step = -1;
+  import('./hero').then(async ({ mountHero }) => {
+    let h: Awaited<ReturnType<typeof mountHero>>;
+    try { h = await mountHero(canvas, onState); } catch (e) { console.error('hero', e); canvas.remove(); return; }
+    let visible = true, t0 = -1, raf = 0;
     const frame = (now: number) => {
       raf = 0;
       if (!visible) return;
       if (t0 < 0) t0 = now;
       const t = now - t0, p = reduce ? 1 : clamp01(t / BUILD_MS);
-      story.render(p, reduce ? 0 : Math.max(0, t - BUILD_MS) * SPIN);
-      lvls.classList.toggle('on', p > .45);
-      for (const li of lvlItems) {
-        const { x, y } = story.project(Number(li.dataset.y));
-        li.style.transform = `translate(${(x + LVL_DX).toFixed(1)}px, ${(y - 5).toFixed(1)}px)`;
-      }
-      const c = CMD_AT.filter(at => p >= at).length - 1;
-      if (c !== cmdK) { cmdK = c; cmd.textContent = cmds[c] ?? ''; cmdRow.classList.toggle('done', c === CMD_AT.length - 1); }
-      const prog = clamp01(p / .8);
-      pct.textContent = `${Math.round(prog * 100)}%`; cmdRow.style.setProperty('--p', prog.toFixed(3));
-      const k = HUD_STEPS.filter(([at]) => p >= at).length - 1;
-      if (k !== step) { step = k; st.textContent = labels[k]; st.classList.toggle('ok', k === 3); }
+      h.render(p, reduce ? 0 : Math.max(0, t - BUILD_MS) * SPIN);
+      pct.textContent = `${Math.round(p * 100)}%`; row.style.setProperty('--p', p.toFixed(3));
       if (!reduce) raf = requestAnimationFrame(frame);
     };
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf) raf = requestAnimationFrame(frame); }).observe(canvas);
-  }).catch(e => { console.error('hero', e); canvas.remove(); }); // chunk failed to load (offline, stale deploy)
+  }).catch(e => { console.error('hero', e); canvas.remove(); }); // chunk or model failed to load (offline, stale deploy)
 }
 
 // Drawings: sticky scrub driven by scroll progress through the tall section.

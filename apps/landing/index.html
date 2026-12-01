@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Axiom Labs · Your agent builds it. Axiom proves it.</title>
-<meta name="description" content="Build BIM models from Claude Code, Codex or Cursor. Audit and rebuild old drawings. Hand over a digital twin that stays true. IFC4, IDS and BCF, built for the Kazakhstan BIM mandate.">
+<title>Axiom Labs · Every model checked. Every verdict proven.</title>
+<meta name="description" content="Axiom audits IFC models against buildingSMART rules, your ITZ as IDS and the Kazakh template, finds clashes across disciplines and signs each verdict. Runs offline. Built for the Kazakhstan BIM mandate.">
 <link rel="canonical" href="https://axiomlabs.pages.dev/">
 <meta name="theme-color" content="#0F1110">
 <link rel="icon" href="/logo.svg?v=4" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Axiom Labs · Your agent builds it. Axiom proves it.">
-<meta property="og:description" content="Agentic BIM, drawing audit and digital twin. Every element checked, every revision signed.">
+<meta property="og:title" content="Axiom Labs · Every model checked. Every verdict proven.">
+<meta property="og:description" content="IFC audit, clash coordination and signed verdicts, tested on 22 real models. Agentic building and digital twin on the roadmap.">
 <meta property="og:url" content="https://axiomlabs.pages.dev/">
 <meta property="og:image" content="https://axiomlabs.pages.dev/og.png">
 <meta property="og:image:width" content="1200">
@@ -63,50 +63,32 @@
 <section class="hero dark" id="top">
   <canvas class="hero-3d" aria-hidden="true"></canvas>
   <div class="hero-copy">
-    <p class="tag fade">MCP · IFC4 · IDS 1.0 · BCF 3.0</p>
-    <h1><span>Your agent builds it.</span> <span class="dim">Axiom proves it.</span></h1>
-    <p class="lede fade">Build models from Claude Code, Codex or Cursor. Audit and rebuild old drawings. Hand over a twin that stays true.</p>
+    <p class="tag fade">IFC2X3 · IFC4 · IFC4X3 · IDS 1.0 · BCF 3.0</p>
+    <h1><span>Every model checked.</span> <span class="dim">Every verdict proven.</span></h1>
+    <p class="lede fade">Axiom audits building models against buildingSMART rules, your ITZ written as IDS and the Kazakh template, finds clashes across disciplines and signs each verdict. It runs offline, on your own servers.</p>
     <div class="ctas fade">
       <a class="btn btn-hv" href="#pilot">Book a pilot</a>
-      <a class="btn btn-line" href="#agents">See it build <span aria-hidden="true">↓</span></a>
+      <a class="btn btn-line" href="#proof">See the proof <span aria-hidden="true">↓</span></a>
     </div>
   </div>
-  <ol class="lvls" aria-hidden="true">
-    <li data-y="105"><b>+105.00</b><span>Crown</span></li>
-    <li data-y="97"><b>+97.00</b><span>Observation deck</span></li>
-    <li data-y="83"><b>+83.00</b><span>Sphere ring beam</span></li>
-    <li data-y="64"><b>+64.00</b><span>Lift core</span></li>
-  </ol>
-  <aside class="hud fade" aria-label="Live model status">
-    <header class="hud-h"><span>Baiterek, Astana</span><span>IFC4 · LOD 400</span></header>
-    <div class="hud-cmd"><span class="h-cmd" data-steps="Levels and grids|Bored piles|Pile cap|Concrete core|Trunk columns|Ring beams|Deck and ring beam|Sphere frame|Curtain glazing|Podium and plaza|IDS check|Auto fix|Signed">Levels and grids</span><b class="h-pct">0%</b></div>
+  <aside class="hud fade" aria-label="Clash run on a real model">
+    <header class="hud-h"><span>Office · ARC + STR + MEP</span><span>Revit 2021 · IFC4</span></header>
+    <div class="hud-cmd"><span class="h-cmd" data-steps="Loading 3 IFC files|Federating disciplines|Hard clash run|Report ready">Loading 3 IFC files</span><b class="h-pct">0%</b></div>
     <dl class="hud-live">
       <div><dt>Elements</dt><dd class="h-el">0</dd></div>
-      <div><dt>Findings</dt><dd class="h-find">0</dd></div>
-      <div><dt>Health</dt><dd class="h-mhi">81.1</dd></div>
-      <div><dt>Status</dt><dd class="h-st" data-steps="Generating|Checking|Fixing|Signed">Generating</dd></div>
+      <div><dt>Clashes</dt><dd class="h-cl">0</dd></div>
+      <div><dt>Beam × duct</dt><dd>97</dd></div>
+      <div><dt>Status</dt><dd class="h-st" data-steps="Loading|Federating|Scanning|BCF ready">Loading</dd></div>
     </dl>
-    <dl class="spec">
-      <div><dt>Height</dt><dd>105.0 m</dd></div>
-      <div><dt>Sphere diameter</dt><dd>22.0 m</dd></div>
-      <div><dt>Deck level</dt><dd>+97.0 m</dd></div>
-      <div><dt>Steel</dt><dd>1 000 t</dd></div>
-      <div><dt>Wind pressure</dt><dd>0.38 kPa</dd></div>
-      <div><dt>Snow load</dt><dd>1.5 kPa</dd></div>
-      <div><dt>Top drift</dt><dd class="h-drift">H/480</dd></div>
-      <div><dt>Max utilisation</dt><dd class="h-ut">0.00</dd></div>
-      <div><dt>IDS rules</dt><dd>214</dd></div>
-      <div><dt>BCF topics</dt><dd class="h-bcf">0</dd></div>
-    </dl>
-    <div class="util" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <p class="hud-note">Demo run. Drift, utilisation and findings are illustrative.</p>
+    <ul class="hud-key" aria-hidden="true"><li class="k-arc">Architecture</li><li class="k-str">Structure</li><li class="k-mep">MEP</li><li class="k-cl">Clash</li></ul>
+    <p class="hud-note">Real geometry and real clash points from one Axiom run on a public Revit sample. Rebar hits hidden.</p>
   </aside>
 </section>
 
 <div class="marquee dark" aria-label="Works with">
   <div class="track">
-    <span>Claude Code</span><span>Codex</span><span>Cursor</span><span>VS Code</span><span>Any MCP client</span><span>Revit</span><span>Archicad</span><span>Tekla</span><span>IFC4</span><span>IDS 1.0</span><span>BCF 3.0</span><span>DWG</span><span>PDF</span>
-    <span aria-hidden="true">Claude Code</span><span aria-hidden="true">Codex</span><span aria-hidden="true">Cursor</span><span aria-hidden="true">VS Code</span><span aria-hidden="true">Any MCP client</span><span aria-hidden="true">Revit</span><span aria-hidden="true">Archicad</span><span aria-hidden="true">Tekla</span><span aria-hidden="true">IFC4</span><span aria-hidden="true">IDS 1.0</span><span aria-hidden="true">BCF 3.0</span><span aria-hidden="true">DWG</span><span aria-hidden="true">PDF</span>
+    <span>Claude Code</span><span>Codex</span><span>Cursor</span><span>VS Code</span><span>Any MCP client</span><span>Revit</span><span>Archicad</span><span>Tekla</span><span>IFC4</span><span>IDS 1.0</span><span>BCF 3.0</span><span>IFC4X3</span><span>ISO 19650</span><span>COBie</span><span>DWG</span><span>PDF</span>
+    <span aria-hidden="true">Claude Code</span><span aria-hidden="true">Codex</span><span aria-hidden="true">Cursor</span><span aria-hidden="true">VS Code</span><span aria-hidden="true">Any MCP client</span><span aria-hidden="true">Revit</span><span aria-hidden="true">Archicad</span><span aria-hidden="true">Tekla</span><span aria-hidden="true">IFC4</span><span aria-hidden="true">IDS 1.0</span><span aria-hidden="true">BCF 3.0</span><span aria-hidden="true">IFC4X3</span><span aria-hidden="true">ISO 19650</span><span aria-hidden="true">COBie</span><span aria-hidden="true">DWG</span><span aria-hidden="true">PDF</span>
   </div>
 </div>
 
@@ -188,9 +170,9 @@
       <p>Elements, property sets, materials, quantities, units and the spatial tree go into a versioned snapshot.</p>
     </li>
     <li data-reveal>
-      <svg viewBox="0 0 260 120" aria-hidden="true"><g class="ly"><path d="M40 14H240L222 36H22Z"/><text x="46" y="29">Schema + EXPRESS</text></g><g class="ly"><path d="M40 49H240L222 71H22Z"/><text x="46" y="64">IDS 1.0 · your rules</text></g><g class="ly"><path d="M40 84H240L222 106H22Z"/><text x="46" y="99">11 Axiom rules</text></g><line class="sc" x1="10" y1="6" x2="10" y2="114"/></svg>
+      <svg viewBox="0 0 260 120" aria-hidden="true"><g class="ly"><path d="M40 14H240L222 36H22Z"/><text x="46" y="29">Schema + EXPRESS</text></g><g class="ly"><path d="M40 49H240L222 71H22Z"/><text x="46" y="64">IDS 1.0 · your rules</text></g><g class="ly"><path d="M40 84H240L222 106H22Z"/><text x="46" y="99">54 buildingSMART rules</text></g><line class="sc" x1="10" y1="6" x2="10" y2="114"/></svg>
       <b><i>02</i> Validate</b>
-      <p>Three layers: IFC schema and EXPRESS rules, your IDS file, and 11 rules for naming, materials, storeys, geometry and volumes.</p>
+      <p>Three layers: IFC schema and EXPRESS rules, your IDS file with the national pack, and 54 rules ported from the buildingSMART validation service, which agree with all 492 of its labelled test files.</p>
     </li>
     <li data-reveal>
       <ul class="st" aria-label="Possible results"><li class="p">pass</li><li class="x">fail</li><li class="w">warning</li><li>not_applicable</li><li>not_evaluated</li><li class="i">insufficient_data</li></ul>
@@ -218,8 +200,8 @@
 <section class="product" id="proof">
   <div class="head">
     <p class="tag" data-reveal>Tested on real models</p>
-    <h2 data-reveal>23 real revisions. 758 steps. 0 failures.</h2>
-    <p class="sub" data-reveal>Every capability ran on public projects in IFC2X3, IFC4 and IFC4X3, from 0.3 to 65 MB. This is the product, not a mockup.</p>
+    <h2 data-reveal>22 real exports. Up to 73 MB. 4 to 154 s each.</h2>
+    <p class="sub" data-reveal>Revit, Archicad and Tekla exports in IFC2X3, IFC4 and IFC4X3: a Norwegian hospital, a school, an Italian viaduct, a castle, Tekla steelwork. Each went through audit, quantities, reports and clash. This is the product, not a mockup.</p>
   </div>
   <figure class="browser" data-reveal>
     <div class="br-bar">
@@ -242,16 +224,16 @@
     <ul>
       <li data-reveal><b>×10<sup>9</sup></b><span>Revit wrote wall volumes twice, once in mm³ under a declared m³ unit.</span></li>
       <li data-reveal><b>25.85 km</b><span>Between the site origins of the architectural and structural models of one building.</span></li>
-      <li data-reveal><b>5</b><span>Bugs found in Axiom itself on the same run. All fixed, each with a regression test.</span></li>
+      <li data-reveal><b>222</b><span>Doors in a real Revit school that fail the Kazakh ITZ template, СП РК 1.02-114 Appendix E. Draft pack, clause on every finding.</span></li>
     </ul>
   </div>
   <ul class="nums">
-    <li data-reveal><span class="src">Federated IFC · 65 MB</span><b data-count="30" data-suffix=" s">30 s</b><span>full audit</span></li>
-    <li data-reveal><span class="src">Coordination · 6 models</span><b data-count="12242">12,242</b><span>clashes grouped in 112 s</span></li>
-    <li data-reveal><span class="src">23 revisions</span><b>0<small>/758</small></b><span>failed steps</span></li>
+    <li data-reveal><span class="src">Hospital R8 · 73 MB</span><b data-count="64" data-suffix=" s">64 s</b><span>ingest and full audit</span></li>
+    <li data-reveal><span class="src">Office · ARC × STR × MEP</span><b data-count="2427">2,427</b><span>hard clashes in 156 s</span></li>
+    <li data-reveal><span class="src">buildingSMART rules</span><b data-count="54">54</b><span>agree with all 492 bSI test files</span></li>
     <li data-reveal><span class="src">Health index</span><b data-count="96.9" data-from="81.1" data-dec="1">96.9</b><span>up from 81.1</span></li>
   </ul>
-  <p class="models" data-reveal><span>Run on</span> Schependomlaan housing · US Army ERDC clinic · Autodesk Revit samples · TU Wien · KIT · Chesapeake Bay Bridge-Tunnel, 28 km</p>
+  <p class="models" data-reveal><span>Run on</span> Hospital R8 and NUS school, Norway · Viadotto Acerno, Italy · buildingSMART IFC4.3 road, rail and bridge · Revit office ARC, STR, MEP · Archicad office and FM hub · heritage castle · Tekla steel · Schependomlaan · US Army ERDC clinic · Chesapeake Bay Bridge-Tunnel</p>
 </section>
 
 <section class="twin dark" id="twin">
@@ -308,6 +290,7 @@
 <section class="kz" id="kazakhstan">
   <p class="tag" data-reveal>Kazakhstan · Order No. 114<sup><a href="#s1">1</a></sup></p>
   <h2 data-reveal>BIM is now law. Axiom checks your ITZ as IDS, in Kazakh and Russian.</h2>
+  <p class="sub" data-reveal>Draft pack 0.2 encodes СП РК 1.02-114, Appendix E, for buildings, one clause per check. A Kazakh BIM specialist reviews it before it goes to expertise.</p>
   <ol class="kz-line">
     <li data-reveal class="now"><time datetime="2026-08-01">Aug 2026</time>Schools, airports, bridges, metros</li>
     <li data-reveal><time datetime="2028-01-01">Jan 2028</time>Housing 6+ floors, hospitals, energy</li>
