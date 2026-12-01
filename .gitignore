@@ -4,6 +4,8 @@ __pycache__/
 node_modules/
 dist/
 data/
+# bSI definition CSVs are source, not runtime data
+!src/axiom/rules/data/
 /spikes/
 .env
 .DS_Store

@@ -1,9 +1,11 @@
-# buildingSMART property and quantity set definitions
+# buildingSMART definitions used by the bSI rules
 
 The CSVs are verbatim copies from buildingSMART/ifc-gherkin-rules at
 `893f8275049b8960c3ce0c7379b4b57aefeaa8f9`. The upstream paths are
 `features/resources/{IFC2X3,IFC4,IFC4X3}/pset_definitions.csv` and
-`features/resources/{IFC4,IFC4X3}/qto_definitions.csv`.
+`features/resources/{IFC4,IFC4X3}/qto_definitions.csv`, and (GEM004, GEM052)
+`features/resources/{IFC2X3,IFC4,IFC4X3}/valid_ShapeRepresentationType.csv`,
+`valid_TopologyRepresentationType.csv` and `{IFC4,IFC4X3}/valid_ShapeRepresentationIdentifier.csv`.
 
 MIT License
 

@@ -256,6 +256,9 @@
       "SPA-002": {
         "pass": 2
       },
+      "bSI-BBX001": {
+        "not_applicable": 1
+      },
       "bSI-BLT001": {
         "not_applicable": 1
       },
@@ -263,6 +266,33 @@
         "not_applicable": 1
       },
       "bSI-BLT003": {
+        "not_applicable": 1
+      },
+      "bSI-GEM002": {
+        "not_applicable": 1
+      },
+      "bSI-GEM003": {
+        "pass": 16
+      },
+      "bSI-GEM004": {
+        "pass": 32
+      },
+      "bSI-GEM011": {
+        "not_applicable": 1
+      },
+      "bSI-GEM051": {
+        "pass": 2
+      },
+      "bSI-GEM052": {
+        "pass": 3
+      },
+      "bSI-GEM111": {
+        "not_applicable": 1
+      },
+      "bSI-GEM112": {
+        "pass": 20
+      },
+      "bSI-GEM113": {
         "not_applicable": 1
       },
       "bSI-GRF001": {
@@ -285,6 +315,12 @@
       },
       "bSI-IFC106": {
         "pass": 326
+      },
+      "bSI-IFC430": {
+        "not_applicable": 1
+      },
+      "bSI-IFC431": {
+        "not_applicable": 1
       },
       "bSI-MPD001": {
         "not_applicable": 1
@@ -348,9 +384,19 @@
       "QTO-003",
       "SPA-001",
       "SPA-002",
+      "bSI-BBX001",
       "bSI-BLT001",
       "bSI-BLT002",
       "bSI-BLT003",
+      "bSI-GEM002",
+      "bSI-GEM003",
+      "bSI-GEM004",
+      "bSI-GEM011",
+      "bSI-GEM051",
+      "bSI-GEM052",
+      "bSI-GEM111",
+      "bSI-GEM112",
+      "bSI-GEM113",
       "bSI-GRF001",
       "bSI-GRF003",
       "bSI-GRF006",
@@ -358,6 +404,8 @@
       "bSI-GRP001",
       "bSI-IFC102",
       "bSI-IFC106",
+      "bSI-IFC430",
+      "bSI-IFC431",
       "bSI-MPD001",
       "bSI-OJP001",
       "bSI-OJT001",
@@ -419,6 +467,9 @@
     "SPA-002": {
       "pass": 2
     },
+    "bSI-BBX001": {
+      "not_applicable": 1
+    },
     "bSI-BLT001": {
       "not_applicable": 1
     },
@@ -426,6 +477,33 @@
       "not_applicable": 1
     },
     "bSI-BLT003": {
+      "not_applicable": 1
+    },
+    "bSI-GEM002": {
+      "not_applicable": 1
+    },
+    "bSI-GEM003": {
+      "pass": 16
+    },
+    "bSI-GEM004": {
+      "pass": 32
+    },
+    "bSI-GEM011": {
+      "not_applicable": 1
+    },
+    "bSI-GEM051": {
+      "pass": 2
+    },
+    "bSI-GEM052": {
+      "pass": 3
+    },
+    "bSI-GEM111": {
+      "not_applicable": 1
+    },
+    "bSI-GEM112": {
+      "pass": 20
+    },
+    "bSI-GEM113": {
       "not_applicable": 1
     },
     "bSI-GRF001": {
@@ -448,6 +526,12 @@
     },
     "bSI-IFC106": {
       "pass": 326
+    },
+    "bSI-IFC430": {
+      "not_applicable": 1
+    },
+    "bSI-IFC431": {
+      "not_applicable": 1
     },
     "bSI-MPD001": {
       "not_applicable": 1
@@ -540,7 +624,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 32,
+        "passed": 105,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.15
@@ -1489,6 +1573,258 @@
         "kind": "ifc_spec",
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/QTY/QTY001_Standard-quantities-and-quantity-sets-validation.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/QTY/QTY001_Standard-quantities-and-quantity-sets-validation.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Spaces use an allowed Body type and provide a FootPrint for Brep.",
+      "dimension": "geometry",
+      "id": "bSI-GEM002",
+      "name": "Space representation",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GEM002",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM002_Space-representation.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM002_Space-representation.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Shape and topology representation identifiers and types are in the bSI lists for the schema.",
+      "dimension": "geometry",
+      "id": "bSI-GEM004",
+      "name": "Constraints on representation identifiers",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GEM004",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM004_Constraints-on-representation-identifiers.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM004_Constraints-on-representation-identifiers.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Each geometric context has a subcontext whose identifier is set and in the bSI list (IFC4, IFC4.3).",
+      "dimension": "geometry",
+      "id": "bSI-GEM052",
+      "name": "Correct geometric subcontexts",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "GEM052",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM052_Correct-geometric-subcontexts.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM052_Correct-geometric-subcontexts.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Representation identifiers are unique per product.",
+      "dimension": "geometry",
+      "id": "bSI-GEM003",
+      "name": "Unique representation identifier",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GEM003",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM003_Unique-representation-identifier.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM003_Unique-representation-identifier.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "IFC4.3 non-alignment product curves use consistent segment types.",
+      "dimension": "geometry",
+      "id": "bSI-GEM011",
+      "name": "Curve segments consistency",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GEM011",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM011_Curve-segments-consistency.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM011_Curve-segments-consistency.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "The model has geometric representation contexts with a valid ContextType.",
+      "dimension": "geometry",
+      "id": "bSI-GEM051",
+      "name": "Presence of geometric context",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "GEM051",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM051_Presence-of-geometric-context.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM051_Presence-of-geometric-context.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Polyloops and polylines use distinct points, with a shared endpoint reference for closed polylines.",
+      "dimension": "geometry",
+      "id": "bSI-GEM111",
+      "name": "No duplicated points within a polyloop or polyline",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GEM111",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM111_No-duplicated-points-within-a-polyloop-or-polyline.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM111_No-duplicated-points-within-a-polyloop-or-polyline.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Consecutive indexed polycurve points are distinct within context precision.",
+      "dimension": "geometry",
+      "id": "bSI-GEM112",
+      "name": "No duplicated points within an indexed poly curve",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GEM112",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM112_No-duplicated-points-within-an-indexed-poly-curve.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM112_No-duplicated-points-within-an-indexed-poly-curve.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Indexed polycurve arc points are non-collinear within context precision.",
+      "dimension": "geometry",
+      "id": "bSI-GEM113",
+      "name": "Indexed poly curve arcs must not be defined using colinear points",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GEM113",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM113_Indexed-poly-curve-arcs-must-not-be-defined-using-colinear-points.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM113_Indexed-poly-curve-arcs-must-not-be-defined-using-colinear-points.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "The Box identifier and BoundingBox representation type occur together.",
+      "dimension": "geometry",
+      "id": "bSI-BBX001",
+      "name": "Bounding box shape representation",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "BBX001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/BBX/BBX001_Bounding-box-shape-representation.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BBX/BBX001_Bounding-box-shape-representation.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "IFC4.3 ReferenceView exports omit exactly the entity types excluded by the feature.",
+      "dimension": "metadata",
+      "id": "bSI-IFC430",
+      "name": "Entities in scope for IFC 4X3 ReferenceView MVD",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "IFC430",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC430_Entities-in-scope-for-IFC-4X3-ReferenceView-MVD.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC430_Entities-in-scope-for-IFC-4X3-ReferenceView-MVD.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "IFC4.3 Alignment-basedView exports omit exactly the entity types excluded by the feature.",
+      "dimension": "metadata",
+      "id": "bSI-IFC431",
+      "name": "Entities in scope for IFC 4X3 Alignment basedView MVD",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "IFC431",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC431_Entities-in-scope-for-IFC-4X3-Alignment-basedView-MVD.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC431_Entities-in-scope-for-IFC-4X3-Alignment-basedView-MVD.feature"
       },
       "version": "1"
     }

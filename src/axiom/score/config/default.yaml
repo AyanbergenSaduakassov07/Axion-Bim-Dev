@@ -22,6 +22,8 @@ rules:
   bSI-ALB*: spatial_integrity
   bSI-GRF*: spatial_integrity
   bSI-ALS*: geometry_integrity
+  bSI-GEM*: geometry_integrity
+  bSI-BBX001: geometry_integrity
   MAT-*: material_completeness
   CLS-*: classification_quality
   GEO-002: model_consistency
@@ -37,3 +39,4 @@ rules:
   bSI-GRP001: model_consistency
   bSI-SWE002: geometry_integrity
   bSI-MPD001: geometry_integrity
+  bSI-IFC43[01]: model_consistency

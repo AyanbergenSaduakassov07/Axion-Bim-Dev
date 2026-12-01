@@ -538,6 +538,7 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
     from axiom.rules.bsi_alignment import BSI_ALIGNMENT_RULES  # noqa: PLC0415 - shares this module's helpers
     from axiom.rules.bsi_georef import BSI_GEOREF_RULES  # noqa: PLC0415 - shares this module's helpers
     from axiom.rules.bsi_psets import BSI_PSET_RULES  # noqa: PLC0415 - shares this module's helpers
+    from axiom.rules.bsi_representation import BSI_REPRESENTATION_RULES  # noqa: PLC0415 - shares this module's helpers
     from axiom.rules.bsi_semantics import BSI_SEMANTICS_RULES  # noqa: PLC0415 - shares this module's helpers
 
     model = ifcopenshell.open(str(ifc_path))
@@ -546,6 +547,7 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
         *BSI_GEOREF_RULES,
         *BSI_SEMANTICS_RULES,
         *BSI_PSET_RULES,
+        *BSI_REPRESENTATION_RULES,
         *(BSI_ALIGNMENT_RULES if _schema(model) == "IFC4X3" else ()),
     )
     findings: list[Finding] = []
