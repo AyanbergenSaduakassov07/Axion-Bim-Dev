@@ -44,7 +44,8 @@ Owns: `scripts/bench_large.py` (new), `docs/benchmarks/large-models.md` (new), `
 - **Scoring 2026.12-1.** `bSI-SPS*` counts toward spatial integrity and `bSI-PJS*` toward model consistency, so pass counts move on every model with an IFC file. The demo golden MHI did not change.
 - **Schema timeout (T20).** The validator timeout is now 1.5 s/MiB (floor 120 s), capped so ingest and the audit still fit the 900 s job (`AXIOM_JOB_TIMEOUT_S`). The cap binds above about 430 MiB; at the measured 0.73 s/MiB (500 MiB in 367 s) validation still finishes up to about 650 MiB. Larger files need a higher job limit or get an incomplete audit.
 - **Memory cap.** Proven on Linux aarch64 with `RLIMIT_AS` = 8 GiB enforced: the 500 MiB model ingests at a 6.0 GB peak and completes.
-- **Deviations from the bSI step code.** SPS002 checks every IfcRelAggregates on an element (the step code checks the first). Not yet run against the bSI sample files; S2 parity stays open.
+- **Alignment rules (T21).** 17 IFC4X3 alignment rules ported (ALB002–004, ALB010, ALB012, ALB015, ALB030–032, ALS004–008, ALS011, ALS012, ALS015); all 97 upstream fixtures for them agree with bSI. Skipped: activation-only ALB000/ALS000/AXG000/VRT000, disabled ALB005, layout-to-geometry ALB021–023/ALS010 and curve continuity ALS016–017 (need curve evaluation). Scoring 2026.12-2 maps `bSI-ALB*` to spatial integrity and `bSI-ALS*` to geometry integrity.
+- **Deviations from the bSI step code.** SPS002 checks every IfcRelAggregates on an element (the step code checks the first). T17's project and spatial rules are not yet run against the bSI sample files, so S2 parity stays open for them.
 
 ## T20 — schema validation timeout scales with file size (Codex, added 2026-12-01)
 
