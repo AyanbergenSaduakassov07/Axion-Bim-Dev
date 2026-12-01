@@ -509,6 +509,7 @@ export const ru: Record<string, string> = {
   "Removed specifications": "Удалённые спецификации",
   "Changed specifications": "Изменённые спецификации",
   "{n} specifications unchanged": "Без изменений: {n}",
+  "Propose change": "Предложить изменение",
   "Proposed change": "Предлагаемое изменение",
   "Before": "До",
   "After": "После",

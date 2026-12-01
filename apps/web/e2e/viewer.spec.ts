@@ -109,7 +109,7 @@ test("clips and resets the section box", async ({ page }) => {
   expect(await inspect(page, near)).toMatchObject({ hit: true });
   expect(await inspect(page, far)).toMatchObject({ hit: true });
 
-  await page.getByText("Section box", { exact: true }).click();
+  await page.getByRole("toolbar", { name: "3D navigation" }).getByRole("button", { name: "Section box", exact: true }).click();
   await expect(page.getByRole("group", { name: "Recentred scene coordinates" })).toBeVisible();
   const face = page.getByRole("slider", { name: "Maximum X" });
   for (let i = 0; i < 5; i++) await face.press("ArrowLeft");

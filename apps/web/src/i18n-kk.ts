@@ -482,6 +482,7 @@ export const kk: Record<string, string> = {
   "Removed specifications": "Жойылған спецификациялар",
   "Changed specifications": "Өзгерген спецификациялар",
   "{n} specifications unchanged": "Өзгеріссіз: {n}",
+  "Propose change": "Өзгеріс ұсыну",
   "Proposed change": "Ұсынылған өзгеріс",
   "Before": "Дейін",
   "After": "Кейін",

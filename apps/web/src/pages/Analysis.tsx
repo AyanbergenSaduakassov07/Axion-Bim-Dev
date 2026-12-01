@@ -144,7 +144,7 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
   const busy = start.isPending || jobId != null;
 
   return (
-    <Panel title={t("Beam check")}>
+    <Panel>
       <div className="space-y-2 text-sm">
         <p role="note" className="rounded border-2 border-sev-critical px-2 py-1 text-xs font-semibold text-sev-critical">
           {t("Not for design — unverified analysis")}. {t("Engineering aid, not a code check")}.

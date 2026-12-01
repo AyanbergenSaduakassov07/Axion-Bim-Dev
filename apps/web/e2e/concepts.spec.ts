@@ -23,7 +23,9 @@ test("P19: generate a concept model from a brief, see the label and its audit", 
   const latest = page.locator("section").filter({ has: page.getByRole("heading", { name: "Latest revision", exact: true }) });
   await expect(latest).toContainText("r1", { timeout: 60_000 });
   await expect(latest).toContainText("Elements5"); // 4 walls + slab
-  await page.getByRole("link", { name: "Quality" }).first().click();
+  await latest.getByRole("link", { name: "Open 3D model" }).click();
+  await page.getByRole("tab", { name: "Quality", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("link", { name: "Audit report", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("Concept only", { exact: true }).first()).toBeVisible();
 

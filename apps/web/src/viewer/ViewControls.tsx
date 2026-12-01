@@ -13,6 +13,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useT } from "../i18n";
+import { MeasureControls } from "./MeasureControls";
+import { SectionControls } from "./SectionControls";
+import type { Extent } from "./scene";
 import type { Viewer } from "./viewer";
 
 const ORBIT_STEP = 15; // degrees per click
@@ -51,6 +54,12 @@ const RISE: Action[] = [
   { label: "Move down", key: "Q", icon: ChevronDown, run: (v) => v.walk(0, 0, -WALK) },
 ];
 
+const MOVEMENT = [
+  { name: "Orbit", actions: ORBIT },
+  { name: "Pan", actions: PAN },
+  { name: "Walk", actions: [...WALK_PAD, ...RISE] },
+];
+
 const KEYS: Record<string, Action> = {
   "+": ZOOM[0], "=": ZOOM[0], "-": ZOOM[1], f: ZOOM[2], F: ZOOM[2],
   ArrowUp: ORBIT[0], ArrowLeft: ORBIT[1], ArrowRight: ORBIT[2], ArrowDown: ORBIT[3],
@@ -75,52 +84,34 @@ function Button({ a, v }: { a: Action; v: Viewer }) {
       title={`${t(a.label)} (${a.key})`}
       aria-label={t(a.label)}
       onClick={() => a.run(v).catch((err: Error) => console.warn("[viewer] navigation failed", err))}
-      className="flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+      className="flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel hover:text-fg"
     >
       <Icon size={16} aria-hidden />
     </button>
   );
 }
 
-/** Up / left / right / down in a cross. */
-function Pad({ name, actions, v }: { name: string; actions: Action[]; v: Viewer }) {
-  const [up, left, right, down] = actions;
-  const { t } = useT();
-  return (
-    <div role="group" aria-label={t(name)} className="grid grid-cols-3">
-      <span />
-      <Button a={up} v={v} />
-      <span />
-      <Button a={left} v={v} />
-      <span className="flex items-center justify-center text-[10px] uppercase text-muted">{t(name)}</span>
-      <Button a={right} v={v} />
-      <span />
-      <Button a={down} v={v} />
-      <span />
-    </div>
-  );
-}
-
-export function ViewControls({ viewer }: { viewer: Viewer }) {
+export function ViewControls({ viewer, extent }: { viewer: Viewer; extent?: Extent | null }) {
   const { t } = useT();
   return (
     <div
       role="toolbar"
       aria-label={t("3D navigation")}
-      className="absolute right-2 top-2 flex flex-col items-center gap-1 rounded border border-line bg-raised/90 p-1 shadow"
+      className="pointer-events-auto mx-2 mb-2 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-y-1 self-center rounded border border-line bg-raised/95 p-1 shadow [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-accent"
     >
       <div className="flex">
         {ZOOM.map((a) => (
           <Button key={a.label} a={a} v={viewer} />
         ))}
       </div>
-      <Pad name="Orbit" actions={ORBIT} v={viewer} />
-      <Pad name="Pan" actions={PAN} v={viewer} />
-      <Pad name="Walk" actions={WALK_PAD} v={viewer} />
-      <div className="flex">
-        {RISE.map((a) => (
-          <Button key={a.label} a={a} v={viewer} />
-        ))}
+      {MOVEMENT.map(({ name, actions }) => (
+        <div key={name} role="group" aria-label={t(name)} className="flex flex-wrap justify-center border-l border-line px-1">
+          {actions.map((a) => <Button key={a.label} a={a} v={viewer} />)}
+        </div>
+      ))}
+      <div className="flex border-l border-line pl-1">
+        <MeasureControls viewer={viewer} />
+        {extent && <SectionControls viewer={viewer} extent={extent} />}
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { auth, type ApiError } from "./api/client";
@@ -213,13 +213,11 @@ export function Shell() {
   );
 }
 
-/** Breadcrumb (project / model / revision) and tabs shared by every revision page, so none is a dead end. */
+/** Breadcrumb, title and actions shared by revision pages. */
 export function RevisionNav({ revisionId, title, actions }: { revisionId: number; title: string; actions?: ReactNode }) {
   const { t } = useT();
   const r = useRevision(revisionId).data;
   const concept = useModels(r?.project_id ?? 0, r != null).data?.find((m) => m.id === r?.model_id)?.concept;
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    `border-b-2 px-2 py-1 ${isActive ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`;
   return (
     <div className="space-y-2">
       <nav aria-label={t("Breadcrumb")} className="text-xs text-muted">
@@ -241,25 +239,6 @@ export function RevisionNav({ revisionId, title, actions }: { revisionId: number
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold">{title}</h1>
         {concept && <ConceptBadge />}
-        <nav className="flex text-sm">
-          <NavLink className={tab} to={`/revisions/${revisionId}/quality`}>
-            {t("Quality")}
-          </NavLink>
-          <NavLink className={tab} to={`/revisions/${revisionId}/explorer`}>
-            {t("3D model")}
-          </NavLink>
-          <NavLink className={tab} to={`/revisions/${revisionId}/quantities`}>
-            {t("Quantities")}
-          </NavLink>
-          <NavLink className={tab} to={`/revisions/${revisionId}/query`}>
-            {t("Query")}
-          </NavLink>
-          {r && (
-            <NavLink className={tab} to={`/models/${r.model_id}/revisions`}>
-              {t("Revisions")}
-            </NavLink>
-          )}
-        </nav>
         <div className="ml-auto flex items-center gap-2">{actions}</div>
       </div>
     </div>

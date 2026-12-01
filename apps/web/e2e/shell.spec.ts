@@ -20,7 +20,8 @@ async function command(page: Page, text: string) {
 async function openSeededRevision(page: Page) {
   await page.addInitScript(() => localStorage.setItem("axiom.lang", "en"));
   await page.goto("/");
-  await page.getByRole("button", { name: "Model tree" }).click();
+  const toggle = page.getByRole("button", { name: "Model tree" });
+  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
   const tree = page.getByRole("navigation", { name: "Model tree" });
   await tree.getByRole("button", { name: SEEDED_PROJECT }).click();
   await tree.getByRole("button", { name: SEEDED_MODEL }).click();

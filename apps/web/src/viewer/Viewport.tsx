@@ -3,8 +3,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createViewer, type FocusResult, type Viewer } from "./viewer";
 import { useT } from "../i18n";
 import { handleViewKey, ViewControls } from "./ViewControls";
-import { SectionControls } from "./SectionControls";
-import { MeasureControls } from "./MeasureControls";
 import type { ElementRef, RevisionFile } from "./scene";
 import { registerViewer } from "../shell/activeViewer";
 
@@ -89,10 +87,12 @@ export function Viewport({ fileUrl, sha, files, focus, onViewer, onFocus, classN
           {state.message}
         </div>
       )}
-      {state.kind === "ready" && overlay}
-      {viewer && <ViewControls viewer={viewer} />}
-      {viewer && <MeasureControls viewer={viewer} />}
-      {viewer && extent && <SectionControls viewer={viewer} extent={extent} />}
+      {state.kind === "ready" && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col">
+          <div className="relative min-h-0 flex-1">{overlay}</div>
+          {viewer && <ViewControls viewer={viewer} extent={extent} />}
+        </div>
+      )}
     </div>
   );
 }

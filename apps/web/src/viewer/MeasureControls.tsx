@@ -24,18 +24,19 @@ export function MeasureControls({ viewer }: { viewer: Viewer }) {
 
   const m = state.on ? state.result : null;
   return (
-    <div className="absolute bottom-2 right-2 max-w-[calc(100%-1rem)] rounded border border-line bg-raised/95 p-1 text-xs shadow">
+    <>
       <button
         type="button"
+        aria-label={t("Measure")}
+        title={t("Measure")}
         aria-pressed={state.on}
         onClick={() => setState(state.on ? { on: false } : { on: true, result: null })}
-        className={`flex items-center gap-1 rounded px-2 py-1 hover:bg-panel focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${state.on ? "bg-panel text-accent" : "text-muted"}`}
+        className={`flex h-8 w-8 items-center justify-center rounded hover:bg-panel hover:text-fg ${state.on ? "bg-panel text-accent" : "text-muted"}`}
       >
-        <Ruler size={14} aria-hidden />
-        {t("Measure")}
+        <Ruler size={16} aria-hidden />
       </button>
       {state.on && (
-        <div className="px-2 pb-1 pt-1" aria-live="polite">
+        <div className="pointer-events-none absolute right-2 top-2 max-w-[calc(100%-1rem)] rounded border border-line bg-raised/95 p-2 text-xs shadow" aria-live="polite">
           {m ? (
             <dl className="grid grid-cols-[auto_auto] gap-x-3" data-testid="measure-result">
               <dt>{t("Distance")}</dt>
@@ -53,6 +54,6 @@ export function MeasureControls({ viewer }: { viewer: Viewer }) {
           </p>
         </div>
       )}
-    </div>
+    </>
   );
 }

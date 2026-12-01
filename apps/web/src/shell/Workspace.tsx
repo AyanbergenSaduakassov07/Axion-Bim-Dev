@@ -2,7 +2,7 @@ import {
   Bot, Box, Calculator, ChevronRight, ClipboardList, CircleUser, FileText, FolderOpen, History, LayoutDashboard,
   PanelLeft, PanelRight, Search, ShieldCheck, Sigma, Terminal, Upload, Users, Waypoints, type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useModels, useProjects, useRevision, useRevisions } from "../api/queries";
 import { useT, type T } from "../i18n";
@@ -16,7 +16,7 @@ import { carryContext, commandPath, parseCommand, routeContext, sectionCut, sugg
 // Fixed chrome heights so pages sized to the viewport (Explorer, Quality, Copilot) fit between ribbon and command line.
 const CHROME = "2.75rem + 5.25rem + 2.25rem"; // app header, ribbon, command line
 const pageHeight = { "--page-h": `calc(100dvh - (${CHROME}) - 2rem)` } as CSSProperties; // 2rem: centre padding
-const WIDE = "(min-width: 96rem)"; // side panels start open only where the centre keeps room for the 3D view
+const WIDE = "(min-width: 80rem)"; // side panels start open only where the centre keeps room for the 3D view
 
 const wide = () => typeof window !== "undefined" && window.matchMedia(WIDE).matches;
 
@@ -29,9 +29,16 @@ export function Workspace() {
   const ctx = carryContext(last.current, { ...route, projectId: route.projectId ?? rev?.project_id, modelId: route.modelId ?? rev?.model_id });
   last.current = ctx; // same input gives the same result, so a repeated render is harmless
   const [left, setLeft] = useState(wide);
+  const [explorerLeft, setExplorerLeft] = useState(false);
+  const inExplorer = route.revisionId != null && /\/explorer\/?$/.test(pathname);
+  const showLeft = inExplorer ? explorerLeft : left;
   const [right, setRight] = useState(wide);
   const [leftTab, setLeftTab] = useState<"tree" | "systems">("tree");
-  useEffect(() => selectElement(null), [route.revisionId]); // a selection belongs to one revision
+  const { selected } = useActiveViewer();
+  useLayoutEffect(() => selectElement(null), [route.revisionId]); // clear the previous revision before Explorer applies a focus link
+  useEffect(() => {
+    if (selected != null) setRight(true);
+  }, [selected]);
   const [dock, setDock] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -47,9 +54,11 @@ export function Workspace() {
 
   return (
     <div className="-m-4 flex h-[calc(100dvh-2.75rem)] flex-col" style={pageHeight}>
-      <Ribbon ctx={ctx} left={left} right={right} dock={dock} onLeft={() => setLeft(!left)} onRight={() => setRight(!right)} onDock={() => setDock(!dock)} />
-      <div className="flex min-h-0 flex-1">
-        {left && (
+      <Ribbon ctx={ctx} left={showLeft} right={right} dock={dock}
+        onLeft={() => inExplorer ? setExplorerLeft(!explorerLeft) : setLeft(!left)}
+        onRight={() => setRight(!right)} onDock={() => setDock(!dock)} />
+      <div className="relative flex min-h-0 flex-1">
+        {showLeft && (
           <nav aria-label={t("Model tree")} className="w-60 shrink-0 overflow-auto border-r border-line bg-panel py-2 text-sm">
             {route.revisionId != null && (
               <div role="tablist" aria-label={t("Left panel")} className="mb-1 flex gap-1 border-b border-line px-2 text-xs">
@@ -65,10 +74,10 @@ export function Workspace() {
           </nav>
         )}
         <div className="min-w-0 flex-1 overflow-auto p-4">
-          <Outlet />
+          <Outlet context={showLeft} />
         </div>
         {right && (
-          <aside aria-label={t("Properties")} className="w-72 shrink-0 overflow-auto border-l border-line bg-panel p-3 text-xs">
+          <aside aria-label={t("Properties")} className="absolute inset-y-0 right-0 z-10 w-72 max-w-full shrink-0 overflow-auto border-l border-line bg-panel p-3 text-xs sm:static sm:z-auto">
             <PropertiesPanel revisionId={route.revisionId} />
           </aside>
         )}
