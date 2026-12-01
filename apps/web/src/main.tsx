@@ -17,6 +17,7 @@ import { Members } from "./pages/Members";
 import { LangProvider, useT } from "./i18n";
 import { Empty, Shell } from "./ui";
 import { CopilotChat } from "./copilot/CopilotChat";
+import { Workspace } from "./shell/Workspace";
 
 function NotFound() {
   return <Empty>{useT().t("Page not found.")}</Empty>;
@@ -34,18 +35,20 @@ w.__axiomRoot.render(
       <BrowserRouter>
         <Routes>
           <Route element={<Shell />}>
-            <Route index element={<Projects />} />
-            <Route path="projects/:projectId" element={<Overview />} />
-            <Route path="projects/:projectId/members" element={<Members />} />
-            <Route path="account" element={<Account />} />
-            <Route path="invite/:code" element={<Invite />} />
-            <Route path="projects/:projectId/copilot" element={<CopilotChat />} />
-            <Route path="models/:modelId/upload" element={<Upload />} />
-            <Route path="revisions/:revisionId/quality" element={<Quality />} />
-            <Route path="revisions/:revisionId/explorer" element={<Explorer />} />
-            <Route path="revisions/:revisionId/quantities" element={<Quantities />} />
-            <Route path="revisions/:revisionId/query" element={<Query />} />
-            <Route path="models/:modelId/revisions" element={<Revisions />} />
+            <Route element={<Workspace />}>
+              <Route index element={<Projects />} />
+              <Route path="projects/:projectId" element={<Overview />} />
+              <Route path="projects/:projectId/members" element={<Members />} />
+              <Route path="account" element={<Account />} />
+              <Route path="projects/:projectId/copilot" element={<CopilotChat />} />
+              <Route path="models/:modelId/upload" element={<Upload />} />
+              <Route path="revisions/:revisionId/quality" element={<Quality />} />
+              <Route path="revisions/:revisionId/explorer" element={<Explorer />} />
+              <Route path="revisions/:revisionId/quantities" element={<Quantities />} />
+              <Route path="revisions/:revisionId/query" element={<Query />} />
+              <Route path="models/:modelId/revisions" element={<Revisions />} />
+            </Route>
+            <Route path="invite/:code" element={<Invite />} /> {/* public before sign-in: no workspace, whose tree calls the API */}
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
