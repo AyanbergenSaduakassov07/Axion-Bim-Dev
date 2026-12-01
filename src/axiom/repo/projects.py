@@ -21,6 +21,10 @@ def model_by_name(conn: Connection, project_id: int, name: str) -> Row | None:
     ).first()
 
 
+def model_name(conn: Connection, model_id: int) -> str:
+    return conn.execute(select(models.c.name).where(models.c.id == model_id)).scalar_one()
+
+
 def is_concept_revision(conn: Connection, revision_id: int) -> bool:
     """A revision is concept when its model is, or when the same file bytes live in a concept model."""
     rev = revisions.alias("rev")

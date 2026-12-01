@@ -1,0 +1,29 @@
+# ISO 19650-2 information container ID profile from the CDBB National Annex guidance (UK examples).
+# Field order, delimiter, lengths and codes: CDBB, "National Annex guidance", §1.1, Table 1.2, Tables 1.3-1.5, Table 2.2.
+# The BS EN ISO 19650-2 UK NA was revised in 2021 (lengths no longer recommended, some status codes changed);
+# that text is paywalled, so this profile follows the guidance and stays draft.
+profile: iso19650-uk-na-guidance
+version: "0.1"
+status: draft
+source: cdbb-na-guidance
+delimiter: "-"
+fields:
+  - {name: project, min: 2, max: 6, chars: alnum, table: "Table 1.2"}
+  - {name: originator, min: 2, max: 6, chars: alnum, table: "Table 1.2"}
+  - {name: volume_system, min: 2, max: 2, chars: alnum, table: "§1.2.3", reserved: [ZZ, XX]}
+  - {name: level, min: 2, max: 2, chars: alnum, table: "Table 1.3", reserved: [ZZ, XX, "00", "01", B1, M1]}
+  - name: type
+    min: 2
+    max: 2
+    chars: alnum
+    table: "Table 1.4"
+    closed: false
+    codes: [AF, BQ, CA, CM, CO, CP, CR, DB, DR, FN, HS, IE, M2, M3, MI, MR, MS, PP, PR, RD, RI, RP, SA, SH, SN, SP, SU, VS]
+  - name: role
+    min: 1
+    max: 2
+    chars: alpha
+    table: "Table 1.5"
+    closed: false
+    codes: [A, B, C, D, E, F, G, H, I, K, L, M, P, Q, S, T, W, X, Y, Z]
+  - {name: number, min: 4, max: 6, chars: digit, table: "§1.2.7"}

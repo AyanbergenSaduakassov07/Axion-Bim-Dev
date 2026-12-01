@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
 from sqlalchemy import Engine
 
+from axiom.findings import Category, CheckStatus, Severity
 from axiom.ids import run_ids
 from axiom.repo import browse as browse_repo
 from axiom.repo import projects as repo
-from axiom.rules.engine import AuditOutput
+from axiom.rules.bsi import _finding
+from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, RuleMeta, Scope
+from axiom.rules.provenance import RuleSource
 from axiom.standards import Pack, list_packs, resolve
+from axiom.standards.naming import check_container_id, load_profile
+
+NAMING_RULE_ID = "ISO19650-NAME-001"
+_STATUS = {"pass": CheckStatus.PASS, "fail": CheckStatus.WARNING, "warning": CheckStatus.WARNING}
 
 
 def _pack_out(p: Pack) -> dict:
@@ -78,3 +86,50 @@ def run_packs(packs: list[Pack], ifc_path: Path, model_id: int) -> list[AuditOut
             )
             outs.append(replace(out, rules=rules))
     return outs
+
+
+def _naming_meta(pack: Pack, profile: dict) -> RuleMeta:
+    return RuleMeta(
+        id=NAMING_RULE_ID,
+        version=str(profile["version"]),
+        name="ISO 19650 information container ID",
+        category=Category.METADATA,
+        severity=Severity.MEDIUM,  # a naming slip is reported, never rejects a delivery
+        dimension=Category.METADATA,
+        scope=Scope.MODEL,
+        applies_to=(),
+        description="The model name follows the project's ISO 19650-2 container ID convention.",
+        source=RuleSource(
+            kind="ids",  # a requirement pack the project opted into, like a customer IDS
+            reference=f"{pack.ref} [{pack.status}] ISO 19650-2 §5.1.7; {profile['source']}",
+            edition=str(profile["version"]),
+            clause="5.1.7",
+        ),
+        required_inputs=("model name",),
+    )
+
+
+def run_naming(packs: list[Pack], model_name: str, model_id: int) -> AuditOutput | None:
+    """ISO 19650 container ID check of the model name; None when no resolved pack carries a naming profile."""
+    pack = next((p for p in packs if p.naming), None)
+    if pack is None:
+        return None
+    profile = load_profile(pack.naming)
+    meta = _naming_meta(pack, profile)
+    tally: Counter = Counter()
+    findings = []
+    for r in check_container_id(model_name, profile):
+        res = CheckResult(
+            _STATUS[r.status],
+            f"name:{r.field}",
+            expected=r.table,
+            actual=r.value,
+            message=f"{r.field}: {r.message}",
+            evidence={"model_name": model_name},
+        )
+        tally[res.status.value] += 1
+        if res.status in REPORTED:
+            findings.append(_finding(model_id, meta, None, res))
+    return AuditOutput(
+        tuple(findings), {NAMING_RULE_ID: dict(tally)}, f"naming@{profile['version']}", (meta,)
+    )

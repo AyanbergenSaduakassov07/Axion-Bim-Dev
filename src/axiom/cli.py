@@ -136,6 +136,25 @@ def version() -> None:
     typer.echo(__version__)
 
 
+@app.command("naming")
+def naming(
+    name: str,
+    profile: Path | None = typer.Option(
+        None, "--profile", exists=True, dir_okay=False, help="Naming profile YAML."
+    ),
+) -> None:
+    """Check a file or model name against an ISO 19650 container ID profile (default: CDBB NA guidance)."""
+    from axiom.standards import standards_root  # noqa: PLC0415 - keep CLI start-up light
+    from axiom.standards.naming import check_container_id, load_profile  # noqa: PLC0415
+
+    prof = load_profile(profile or standards_root() / "iso19650" / "uk-na-guidance.yaml")
+    results = check_container_id(name, prof)
+    for r in results:
+        typer.echo(f"{r.status:<8} {r.field:<14} {r.value or '':<8} {r.message}")
+    if any(r.status == "fail" for r in results):
+        raise typer.Exit(1)
+
+
 @app.command("backup")
 def backup_command(out: Path) -> None:
     """Back up the SQLite database and stored files to OUT.tar.gz."""

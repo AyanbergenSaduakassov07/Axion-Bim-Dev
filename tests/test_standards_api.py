@@ -4,6 +4,7 @@ from axiom.certificate import digest
 from tests.test_api import V1, _model, _upload, client  # noqa: F401 - client is a fixture
 
 KZ = {"jurisdiction": "KZ", "object_type": "building"}
+GB = {"jurisdiction": "GB", "object_type": "building"}
 
 
 def _project_id(c, mid: int) -> int:
@@ -13,8 +14,9 @@ def _project_id(c, mid: int) -> int:
 def test_catalog_and_selection_roundtrip(client):  # noqa: F811
     c = client
     pid = _project_id(c, _model(c))
-    (pack,) = c.get(f"{V1}/standards/packs").json()
-    assert pack["id"] == "kz-itz-template-buildings" and pack["draft"] is True
+    packs = {p["id"]: p for p in c.get(f"{V1}/standards/packs").json()}
+    assert set(packs) == {"kz-itz-template-buildings", "iso19650-uk-na-guidance"}
+    assert all(p["draft"] for p in packs.values())
     assert c.get(f"{V1}/projects/{pid}/standards").json() == {
         "jurisdiction": None, "object_type": None, "packs": [],
     }  # fmt: skip
@@ -74,3 +76,18 @@ def test_pack_only_audit_counts_as_ids_checked(client, ifc_path):  # noqa: F811
     aid = _upload(c, mid, ifc_path("rev1"))["result"]["audit_run_id"]
     reasons = c.get(f"{V1}/audits/{aid}/gate").json()["reasons"]
     assert {"code": "ids_not_evaluated"} not in reasons
+
+
+def test_naming_pack_checks_the_model_name_and_is_certified(client, ifc_path):  # noqa: F811
+    c = client
+    mid = _model(c)  # model "Structure" is not an ISO 19650 container ID
+    assert c.put(f"{V1}/projects/{_project_id(c, mid)}/standards", json=GB).status_code == 200
+    aid = _upload(c, mid, ifc_path("rev1"))["result"]["audit_run_id"]
+    summary = c.get(f"{V1}/audits/{aid}").json()
+    (rec,) = summary["reproducibility"]["packs"]
+    assert rec["id"] == "iso19650-uk-na-guidance"
+    (rule,) = [r for r in summary["rules"] if r["id"] == "ISO19650-NAME-001"]
+    assert "5.1.7" in rule["source"]["reference"]
+    findings = c.get(f"{V1}/audits/{aid}/findings").json()
+    rows = findings["items"] if isinstance(findings, dict) else findings
+    assert [f["issue_key"] for f in rows if f["rule_id"] == "ISO19650-NAME-001"] == ["name:fields"]
