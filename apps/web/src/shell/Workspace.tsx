@@ -1,5 +1,5 @@
 import {
-  Bot, Box, Calculator, ChevronRight, CircleUser, FileText, FolderOpen, History, LayoutDashboard,
+  Bot, Box, Calculator, ChevronRight, ClipboardList, CircleUser, FileText, FolderOpen, History, LayoutDashboard,
   PanelLeft, PanelRight, Search, ShieldCheck, Sigma, Terminal, Upload, Users, Waypoints, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -77,7 +77,10 @@ function tabs(t: T, { projectId: p, modelId: m, revisionId: r }: RouteContext): 
     ] },
     { id: "quality", label: t("Quality"), items: [it(t("Audit report"), ShieldCheck, r ? `/revisions/${r}/quality` : null, revision)] },
     { id: "coordinate", label: t("Coordinate"), items: [it(t("Clashes"), Waypoints, p ? `/projects/${p}` : null, project)] },
-    { id: "calculate", label: t("Calculate"), items: [it(t("Beam check"), Calculator, r ? `/revisions/${r}/explorer` : null, revision)], note: t("Calculation register: coming in wave 2.") },
+    { id: "calculate", label: t("Calculate"), items: [
+      it(t("Calculations"), ClipboardList, p ? `/projects/${p}/calculations` : null, project),
+      it(t("Beam check"), Calculator, r ? `/revisions/${r}/explorer` : null, revision),
+    ] },
     { id: "docs", label: t("Docs"), items: [], note: t("Project pages: coming in wave 2.") },
   ];
 }
