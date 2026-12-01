@@ -255,6 +255,12 @@ export type ProjectPage = S["PageOut"];
 export type ProjectPageIn = S["PageIn"];
 export type ProjectPagePatch = S["PagePatch"];
 
+// P24 plane frame aid (C3)
+export type FrameFormIn = S["FrameFormIn"];
+export type FrameIfcIn = S["FrameIfcIn"];
+export type FrameResult = S["FrameResult"];
+export type StructuralAnalysis = S["Analysis"];
+
 // P24 IFC inspector (D1–D3): read on demand from the stored file
 export type Inspection = S["StructuralInspection"]; // T4: the inspection plus linked analysis members
 export type PropertySet = S["PropertySet"];

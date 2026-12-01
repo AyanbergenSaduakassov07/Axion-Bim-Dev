@@ -3714,6 +3714,29 @@
         "title": "ElementRow",
         "type": "object"
       },
+      "EndForces": {
+        "properties": {
+          "m_nm": {
+            "title": "M Nm",
+            "type": "number"
+          },
+          "n_n": {
+            "title": "N N",
+            "type": "number"
+          },
+          "v_n": {
+            "title": "V N",
+            "type": "number"
+          }
+        },
+        "required": [
+          "n_n",
+          "v_n",
+          "m_nm"
+        ],
+        "title": "EndForces",
+        "type": "object"
+      },
       "EntityData": {
         "properties": {
           "attributes": {
@@ -4084,6 +4107,375 @@
           "label"
         ],
         "title": "FindingSource",
+        "type": "object"
+      },
+      "FrameFormIn": {
+        "additionalProperties": false,
+        "properties": {
+          "loads": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NodalLoad"
+                },
+                {
+                  "$ref": "#/components/schemas/MemberLoad"
+                }
+              ]
+            },
+            "maxItems": 2000,
+            "title": "Loads",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/FrameMember"
+            },
+            "maxItems": 600,
+            "minItems": 1,
+            "title": "Members",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/FrameNode"
+            },
+            "maxItems": 200,
+            "minItems": 2,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "supports": {
+            "items": {
+              "$ref": "#/components/schemas/FrameSupport"
+            },
+            "maxItems": 200,
+            "title": "Supports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "members",
+          "supports",
+          "loads"
+        ],
+        "title": "FrameFormIn",
+        "type": "object"
+      },
+      "FrameIfcIn": {
+        "additionalProperties": false,
+        "properties": {
+          "load_group_step_id": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 9007199254740992.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Group Step Id"
+          },
+          "loads": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NodalLoad"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MemberLoad"
+                    }
+                  ]
+                },
+                "maxItems": 2000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loads"
+          },
+          "member_properties": {
+            "items": {
+              "$ref": "#/components/schemas/FrameMemberProperties"
+            },
+            "maxItems": 600,
+            "title": "Member Properties",
+            "type": "array"
+          },
+          "model_step_id": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Model Step Id",
+            "type": "integer"
+          },
+          "revision_id": {
+            "exclusiveMaximum": 9.223372036854776e+18,
+            "exclusiveMinimum": 0.0,
+            "title": "Revision Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision_id",
+          "model_step_id"
+        ],
+        "title": "FrameIfcIn",
+        "type": "object"
+      },
+      "FrameMember": {
+        "additionalProperties": false,
+        "properties": {
+          "a_m2": {
+            "exclusiveMinimum": 0.0,
+            "title": "A M2",
+            "type": "number"
+          },
+          "e_pa": {
+            "exclusiveMinimum": 0.0,
+            "title": "E Pa",
+            "type": "number"
+          },
+          "end_node": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "End Node",
+            "type": "integer"
+          },
+          "i_m4": {
+            "exclusiveMinimum": 0.0,
+            "title": "I M4",
+            "type": "number"
+          },
+          "id": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "start_node": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Start Node",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "start_node",
+          "end_node",
+          "e_pa",
+          "a_m2",
+          "i_m4"
+        ],
+        "title": "FrameMember",
+        "type": "object"
+      },
+      "FrameMemberProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "a_m2": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A M2"
+          },
+          "e_pa": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "E Pa"
+          },
+          "i_m4": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I M4"
+          },
+          "member_id": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Member Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member_id"
+        ],
+        "title": "FrameMemberProperties",
+        "type": "object"
+      },
+      "FrameNode": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "x_m": {
+            "title": "X M",
+            "type": "number"
+          },
+          "y_m": {
+            "title": "Y M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x_m",
+          "y_m"
+        ],
+        "title": "FrameNode",
+        "type": "object"
+      },
+      "FramePlane": {
+        "description": "Plane axes in the source analysis model's coordinate system.",
+        "properties": {
+          "origin_m": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Origin M",
+            "type": "array"
+          },
+          "x_axis": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X Axis",
+            "type": "array"
+          },
+          "y_axis": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y Axis",
+            "type": "array"
+          }
+        },
+        "required": [
+          "origin_m",
+          "x_axis",
+          "y_axis"
+        ],
+        "title": "FramePlane",
+        "type": "object"
+      },
+      "FrameResult": {
+        "properties": {
+          "displacements": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NodeDisplacement"
+            },
+            "title": "Displacements",
+            "type": "object"
+          },
+          "element_global_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Element Global Ids",
+            "type": "array"
+          },
+          "member_forces": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MemberForces"
+            },
+            "title": "Member Forces",
+            "type": "object"
+          },
+          "method_version": {
+            "default": "frame2d-v1",
+            "title": "Method Version",
+            "type": "string"
+          },
+          "plane": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FramePlane"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reactions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Reaction"
+            },
+            "title": "Reactions",
+            "type": "object"
+          },
+          "warning": {
+            "default": "Engineering aid, not a code check. Linear elastic, small displacements, no buckling, no load combinations unless entered.",
+            "title": "Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "displacements",
+          "reactions",
+          "member_forces"
+        ],
+        "title": "FrameResult",
+        "type": "object"
+      },
+      "FrameSupport": {
+        "additionalProperties": false,
+        "properties": {
+          "fix_rz": {
+            "default": false,
+            "title": "Fix Rz",
+            "type": "boolean"
+          },
+          "fix_x": {
+            "default": false,
+            "title": "Fix X",
+            "type": "boolean"
+          },
+          "fix_y": {
+            "default": false,
+            "title": "Fix Y",
+            "type": "boolean"
+          },
+          "node_id": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Node Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id"
+        ],
+        "title": "FrameSupport",
         "type": "object"
       },
       "GateOut": {
@@ -5489,6 +5881,63 @@
         "title": "Member",
         "type": "object"
       },
+      "MemberForces": {
+        "properties": {
+          "end": {
+            "$ref": "#/components/schemas/EndForces"
+          },
+          "max_m_nm": {
+            "title": "Max M Nm",
+            "type": "number"
+          },
+          "max_n_n": {
+            "title": "Max N N",
+            "type": "number"
+          },
+          "max_transverse_displacement_m": {
+            "title": "Max Transverse Displacement M",
+            "type": "number"
+          },
+          "max_v_n": {
+            "title": "Max V N",
+            "type": "number"
+          },
+          "start": {
+            "$ref": "#/components/schemas/EndForces"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "max_n_n",
+          "max_v_n",
+          "max_m_nm",
+          "max_transverse_displacement_m"
+        ],
+        "title": "MemberForces",
+        "type": "object"
+      },
+      "MemberLoad": {
+        "additionalProperties": false,
+        "properties": {
+          "member_id": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Member Id",
+            "type": "integer"
+          },
+          "udl_n_per_m": {
+            "title": "Udl N Per M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "member_id",
+          "udl_n_per_m"
+        ],
+        "title": "MemberLoad",
+        "type": "object"
+      },
       "MemberReaction": {
         "properties": {
           "applied_load": {
@@ -6012,6 +6461,60 @@
           "name"
         ],
         "title": "NamedEntity",
+        "type": "object"
+      },
+      "NodalLoad": {
+        "additionalProperties": false,
+        "properties": {
+          "fx_n": {
+            "default": 0.0,
+            "title": "Fx N",
+            "type": "number"
+          },
+          "fy_n": {
+            "default": 0.0,
+            "title": "Fy N",
+            "type": "number"
+          },
+          "mz_nm": {
+            "default": 0.0,
+            "title": "Mz Nm",
+            "type": "number"
+          },
+          "node_id": {
+            "exclusiveMaximum": 9007199254740992.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Node Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id"
+        ],
+        "title": "NodalLoad",
+        "type": "object"
+      },
+      "NodeDisplacement": {
+        "properties": {
+          "rz_rad": {
+            "title": "Rz Rad",
+            "type": "number"
+          },
+          "ux_m": {
+            "title": "Ux M",
+            "type": "number"
+          },
+          "uy_m": {
+            "title": "Uy M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ux_m",
+          "uy_m",
+          "rz_rad"
+        ],
+        "title": "NodeDisplacement",
         "type": "object"
       },
       "Orientation": {
@@ -7274,6 +7777,29 @@
           "evidence"
         ],
         "title": "QueryResult",
+        "type": "object"
+      },
+      "Reaction": {
+        "properties": {
+          "fx_n": {
+            "title": "Fx N",
+            "type": "number"
+          },
+          "fy_n": {
+            "title": "Fy N",
+            "type": "number"
+          },
+          "mz_nm": {
+            "title": "Mz Nm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fx_n",
+          "fy_n",
+          "mz_nm"
+        ],
+        "title": "Reaction",
         "type": "object"
       },
       "ReadQuery": {
@@ -13127,6 +13653,88 @@
           }
         ],
         "summary": "Project Dashboard"
+      }
+    },
+    "/api/v1/projects/{project_id}/frame-analysis": {
+      "post": {
+        "description": "Engineering aid, not a code check. Linear elastic, small displacements, no buckling, no load combinations unless entered.",
+        "operationId": "run_frame_analysis_api_v1_projects__project_id__frame_analysis_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 9223372036854775808,
+              "minimum": 1,
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FrameFormIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FrameIfcIn"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "404": {
+            "description": "Project, revision or analysis model not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Frame Analysis"
       }
     },
     "/api/v1/projects/{project_id}/gate-policy": {

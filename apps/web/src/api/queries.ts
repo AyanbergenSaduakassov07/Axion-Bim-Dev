@@ -2,7 +2,7 @@ import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
-import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, ProjectPage, ProjectPageIn, ProjectPagePatch, QueryResult, ReadQuery, VocabPack } from "./client";
+import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, FrameFormIn, FrameIfcIn, FrameResult, ProjectPage, ProjectPageIn, ProjectPagePatch, QueryResult, ReadQuery, StructuralAnalysis, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
@@ -491,3 +491,16 @@ export const useSystems = (revisionId: number | undefined) =>
 
 export const useGeotechnics = (revisionId: number | undefined) =>
   useQuery({ queryKey: ["geotechnics", revisionId], queryFn: () => api<Borehole[]>(`/revisions/${revisionId}/geotechnics`), enabled: revisionId != null, staleTime: Infinity });
+
+export const useStructuralAnalysis = (revisionId: number | undefined) =>
+  useQuery({
+    queryKey: ["structural", revisionId],
+    queryFn: () => api<StructuralAnalysis>(`/revisions/${revisionId}/structural`),
+    enabled: revisionId != null,
+    staleTime: Infinity,
+  });
+
+export const useFrameAnalysis = (projectId: number) =>
+  useMutation({
+    mutationFn: (body: FrameFormIn | FrameIfcIn) => postJson<FrameResult>(`/projects/${projectId}/frame-analysis`, body),
+  });
