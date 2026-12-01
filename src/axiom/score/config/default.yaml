@@ -25,3 +25,13 @@ rules:
   GEO-002: model_consistency
   IFC-SCHEMA: model_consistency
   bSI-PJS*: model_consistency
+  bSI-IFC102: model_consistency
+  bSI-IFC106: model_consistency
+  bSI-OJT001: classification_quality
+  bSI-OJP001: spatial_integrity
+  bSI-BLT001: model_consistency
+  bSI-BLT002: model_consistency
+  bSI-BLT003: spatial_integrity
+  bSI-GRP001: model_consistency
+  bSI-SWE002: geometry_integrity
+  bSI-MPD001: geometry_integrity
