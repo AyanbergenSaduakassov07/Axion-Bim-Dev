@@ -256,6 +256,45 @@
       "SPA-002": {
         "pass": 2
       },
+      "bSI-BLT001": {
+        "not_applicable": 1
+      },
+      "bSI-BLT002": {
+        "not_applicable": 1
+      },
+      "bSI-BLT003": {
+        "not_applicable": 1
+      },
+      "bSI-GRF001": {
+        "not_applicable": 1
+      },
+      "bSI-GRF003": {
+        "pass": 1
+      },
+      "bSI-GRF006": {
+        "not_applicable": 1
+      },
+      "bSI-GRF008": {
+        "not_applicable": 1
+      },
+      "bSI-GRP001": {
+        "not_applicable": 1
+      },
+      "bSI-IFC102": {
+        "pass": 1
+      },
+      "bSI-IFC106": {
+        "pass": 326
+      },
+      "bSI-MPD001": {
+        "not_applicable": 1
+      },
+      "bSI-OJP001": {
+        "not_applicable": 1
+      },
+      "bSI-OJT001": {
+        "not_applicable": 1
+      },
       "bSI-PJS001": {
         "not_applicable": 1
       },
@@ -268,6 +307,15 @@
       "bSI-PJS101": {
         "pass": 1
       },
+      "bSI-PSE001": {
+        "pass": 16
+      },
+      "bSI-PSE002": {
+        "not_applicable": 1
+      },
+      "bSI-QTY001": {
+        "pass": 16
+      },
       "bSI-SPS001": {
         "not_applicable": 1
       },
@@ -279,6 +327,9 @@
       },
       "bSI-SPS007": {
         "pass": 20
+      },
+      "bSI-SWE002": {
+        "not_applicable": 1
       }
     },
     "reasons": [],
@@ -297,14 +348,31 @@
       "QTO-003",
       "SPA-001",
       "SPA-002",
+      "bSI-BLT001",
+      "bSI-BLT002",
+      "bSI-BLT003",
+      "bSI-GRF001",
+      "bSI-GRF003",
+      "bSI-GRF006",
+      "bSI-GRF008",
+      "bSI-GRP001",
+      "bSI-IFC102",
+      "bSI-IFC106",
+      "bSI-MPD001",
+      "bSI-OJP001",
+      "bSI-OJT001",
       "bSI-PJS001",
       "bSI-PJS002",
       "bSI-PJS003",
       "bSI-PJS101",
+      "bSI-PSE001",
+      "bSI-PSE002",
+      "bSI-QTY001",
       "bSI-SPS001",
       "bSI-SPS002",
       "bSI-SPS005",
-      "bSI-SPS007"
+      "bSI-SPS007",
+      "bSI-SWE002"
     ],
     "unresolved_rule_ids": []
   },
@@ -351,6 +419,45 @@
     "SPA-002": {
       "pass": 2
     },
+    "bSI-BLT001": {
+      "not_applicable": 1
+    },
+    "bSI-BLT002": {
+      "not_applicable": 1
+    },
+    "bSI-BLT003": {
+      "not_applicable": 1
+    },
+    "bSI-GRF001": {
+      "not_applicable": 1
+    },
+    "bSI-GRF003": {
+      "pass": 1
+    },
+    "bSI-GRF006": {
+      "not_applicable": 1
+    },
+    "bSI-GRF008": {
+      "not_applicable": 1
+    },
+    "bSI-GRP001": {
+      "not_applicable": 1
+    },
+    "bSI-IFC102": {
+      "pass": 1
+    },
+    "bSI-IFC106": {
+      "pass": 326
+    },
+    "bSI-MPD001": {
+      "not_applicable": 1
+    },
+    "bSI-OJP001": {
+      "not_applicable": 1
+    },
+    "bSI-OJT001": {
+      "not_applicable": 1
+    },
     "bSI-PJS001": {
       "not_applicable": 1
     },
@@ -363,6 +470,15 @@
     "bSI-PJS101": {
       "pass": 1
     },
+    "bSI-PSE001": {
+      "pass": 16
+    },
+    "bSI-PSE002": {
+      "not_applicable": 1
+    },
+    "bSI-QTY001": {
+      "pass": 16
+    },
     "bSI-SPS001": {
       "not_applicable": 1
     },
@@ -374,6 +490,9 @@
     },
     "bSI-SPS007": {
       "pass": 20
+    },
+    "bSI-SWE002": {
+      "not_applicable": 1
     }
   },
   "evidence_manifest_sha256": "<volatile>",
@@ -463,7 +582,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 115,
+        "passed": 442,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.1
@@ -477,7 +596,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 48,
+        "passed": 80,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.2
@@ -491,7 +610,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 59,
+        "passed": 60,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.15
@@ -1013,6 +1132,363 @@
         "kind": "ifc_spec",
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS007_Spatial-containment.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS007_Spatial-containment.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "Representation contexts have identical operation values when excluding SourceCRS.",
+      "dimension": "spatial",
+      "id": "bSI-GRF001",
+      "name": "Identical coordinate operations",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GRF001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF001_Identical-coordinate-operations.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF001_Identical-coordinate-operations.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "IFC4 buildings require a projected CRS and IFC4X3 facilities require a CRS.",
+      "dimension": "spatial",
+      "id": "bSI-GRF003",
+      "name": "CRS presence with spatial entities",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "GRF003",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF003_CRS-presence-with-spatial-entities.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF003_CRS-presence-with-spatial-entities.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "A CRS without an EPSG prefix, or with linked well-known text, requires both the WKT name and link.",
+      "dimension": "spatial",
+      "id": "bSI-GRF006",
+      "name": "WKT specification for missing EPSG",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GRF006",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF006_WKT-specification-for-missing-EPSG.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF006_WKT-specification-for-missing-EPSG.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "Rigid operation coordinates have an exact type of IfcLengthMeasure or IfcPlaneAngleUnit.",
+      "dimension": "spatial",
+      "id": "bSI-GRF008",
+      "name": "Rigid operation units",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GRF008",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF008_Rigid-operation-units.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF008_Rigid-operation-units.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Absence of deprecated entities",
+      "dimension": "metadata",
+      "id": "bSI-IFC102",
+      "name": "Absence of deprecated entities",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "IFC102",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC102_Absence-of-deprecated-entities.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC102_Absence-of-deprecated-entities.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Resource entities should be referenced by rooted entity",
+      "dimension": "metadata",
+      "id": "bSI-IFC106",
+      "name": "Resource entities should be referenced by rooted entity",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "IFC106",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC106_Resource-entities-should-be-referenced-by-rooted-entity.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC106_Resource-entities-should-be-referenced-by-rooted-entity.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "classification",
+      "description": "Object predefined type",
+      "dimension": "classification",
+      "id": "bSI-OJT001",
+      "name": "Object predefined type",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "OJT001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/OJT/OJT001_Object-predefined-type.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/OJT/OJT001_Object-predefined-type.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "Relative placement for elements aggregated to another element",
+      "dimension": "spatial",
+      "id": "bSI-OJP001",
+      "name": "Relative placement for elements aggregated to another element",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "OJP001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/OJP/OJP001_Relative-placement-for-elements-aggregated-to-another-element.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/OJP/OJP001_Relative-placement-for-elements-aggregated-to-another-element.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Correct use of operation type attributes for doors",
+      "dimension": "metadata",
+      "id": "bSI-BLT001",
+      "name": "Correct use of operation type attributes for doors",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "BLT001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/BLT/BLT001_Correct-use-of-operation-type-attributes-for-doors.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BLT/BLT001_Correct-use-of-operation-type-attributes-for-doors.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Correct use of partitioning type attributes for windows",
+      "dimension": "metadata",
+      "id": "bSI-BLT002",
+      "name": "Correct use of partitioning type attributes for windows",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "BLT002",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/BLT/BLT002_Correct-use-of-partitioning-type-attributes-for-windows.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BLT/BLT002_Correct-use-of-partitioning-type-attributes-for-windows.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "Stair decomposition",
+      "dimension": "spatial",
+      "id": "bSI-BLT003",
+      "name": "Stair decomposition",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "BLT003",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/BLT/BLT003_Stair-decomposition.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BLT/BLT003_Stair-decomposition.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Acyclic groups",
+      "dimension": "metadata",
+      "id": "bSI-GRP001",
+      "name": "Acyclic groups",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GRP001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRP/GRP001_Acyclic-groups.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRP/GRP001_Acyclic-groups.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Mirroring within IfcDerivedProfileDef shall not be used",
+      "dimension": "geometry",
+      "id": "bSI-SWE002",
+      "name": "Mirroring within IfcDerivedProfileDef shall not be used",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "SWE002",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/SWE/SWE002_Mirroring-within-IfcDerivedProfileDef-shall-not-be-used.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SWE/SWE002_Mirroring-within-IfcDerivedProfileDef-shall-not-be-used.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Correct use of RepresentationType and RepresentationIdentifier in the context of IfcMappedItem",
+      "dimension": "geometry",
+      "id": "bSI-MPD001",
+      "name": "Correct use of RepresentationType and RepresentationIdentifier in the context of IfcMappedItem",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "MPD001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/MPD/MPD001_Correct-use-of-RepresentationType-and-RepresentationIdentifier-in-the-context-of-IfcMappedItem.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/MPD/MPD001_Correct-use-of-RepresentationType-and-RepresentationIdentifier-in-the-context-of-IfcMappedItem.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Check standard property set names, placement, member names, IFC classes and values.",
+      "dimension": "metadata",
+      "id": "bSI-PSE001",
+      "name": "Standard properties and property sets validation",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "PSE001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/PSE/PSE001_Standard-properties-and-property-sets-validation.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PSE/PSE001_Standard-properties-and-property-sets-validation.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Custom property sets avoid all case variants of the reserved Pset prefix.",
+      "dimension": "metadata",
+      "id": "bSI-PSE002",
+      "name": "Custom properties and property sets validation",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "PSE002",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/PSE/PSE002_Custom-properties-and-property-sets-validation.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PSE/PSE002_Custom-properties-and-property-sets-validation.feature"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "quantity",
+      "description": "Check standard quantity set names, placement, member names, IFC classes and measurement method.",
+      "dimension": "quantity",
+      "id": "bSI-QTY001",
+      "name": "Standard quantities and quantity sets validation",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "QTY001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/QTY/QTY001_Standard-quantities-and-quantity-sets-validation.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/QTY/QTY001_Standard-quantities-and-quantity-sets-validation.feature"
       },
       "version": "1"
     }

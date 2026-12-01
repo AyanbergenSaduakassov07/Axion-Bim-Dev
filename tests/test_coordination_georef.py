@@ -39,7 +39,7 @@ def _georef(*models: ModelFacts) -> dict:
 @pytest.fixture
 def map_model(tmp_path: Path, ifc_path):
     def build(name: str, *, millimetres: bool = False, **overrides: float) -> ModelFacts:
-        model = ifcopenshell.open(ifc_path("clean"))
+        model = ifcopenshell.open(ifc_path("clean_local"))
         unit = model.create_entity(
             "IfcSIUnit", UnitType="LENGTHUNIT", Name="METRE", Prefix="MILLI" if millimetres else None
         )
@@ -201,7 +201,7 @@ def test_coordination_api_returns_offsets_from_uploaded_sites(
     project = client.post(f"{V1}/projects", json={"name": "Offsets"}).json()["id"]
     for name, longitude in (("STR", 1), ("ARCH", 0)):
         model_id = client.post(f"{V1}/projects/{project}/models", json={"name": name}).json()["id"]
-        model = ifcopenshell.open(ifc_path("clean"))
+        model = ifcopenshell.open(ifc_path("clean_local"))
         site = model.by_type("IfcSite")[0]
         site.RefLatitude = (0, 0, 0)
         site.RefLongitude = (longitude, 0, 0)

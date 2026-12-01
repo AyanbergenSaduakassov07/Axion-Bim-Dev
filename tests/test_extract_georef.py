@@ -11,7 +11,7 @@ from axiom.extract import extract
 def test_extract_keeps_map_coordinates_and_records_rotation_and_unit(
     tmp_path: Path, ifc_path, axes: tuple, rotation: float | None, explicit_map_unit: bool
 ) -> None:
-    model = ifcopenshell.open(ifc_path("clean" if explicit_map_unit else "weird_units"))
+    model = ifcopenshell.open(ifc_path("clean_local" if explicit_map_unit else "weird_units_local"))
     map_unit = model.create_entity("IfcSIUnit", UnitType="LENGTHUNIT", Prefix="MILLI", Name="METRE")
     crs = model.create_entity(
         "IfcProjectedCRS", Name="EPSG:32642", MapUnit=map_unit if explicit_map_unit else None
@@ -128,7 +128,7 @@ def test_ifc2x3_reports_crs_and_site_without_a_complete_map_conversion(tmp_path:
 def test_extract_records_site_reference_elevation_and_fractional_arcseconds(
     tmp_path: Path, ifc_path, elevation: float | None
 ) -> None:
-    model = ifcopenshell.open(ifc_path("clean"))
+    model = ifcopenshell.open(ifc_path("clean_local"))
     site = model.by_type("IfcSite")[0]
     site.RefLatitude = (0, 0, 0)
     site.RefLongitude = (-1, -30, -18, -360000)
@@ -144,7 +144,7 @@ def test_extract_records_site_reference_elevation_and_fractional_arcseconds(
 
 
 def test_extract_keeps_site_elevation_without_latitude_or_longitude(tmp_path: Path, ifc_path) -> None:
-    model = ifcopenshell.open(ifc_path("clean"))
+    model = ifcopenshell.open(ifc_path("clean_local"))
     site = model.by_type("IfcSite")[0]
     site.RefLatitude = site.RefLongitude = None
     site.RefElevation = 85.0

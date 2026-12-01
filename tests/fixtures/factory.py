@@ -90,6 +90,7 @@ class Spec:
     duplicate_guid: tuple[tuple[str, str], ...] = ()  # (source, target): target takes source's GlobalId
     pset_overrides: tuple[tuple[str, str, str, object], ...] = field(default=())  # (el, pset, prop, value)
     name_overrides: tuple[tuple[str, str], ...] = ()  # (el, Name written to the file); GUID keeps el
+    georeferenced: bool = True  # False: georef tests add their own IfcMapConversion
 
 
 CLEAN = Spec("clean")
@@ -104,6 +105,8 @@ SPECS: dict[str, Spec] = {
         replace(CLEAN, name="uncontained", uncontained=frozenset({"W6"})),
         replace(CLEAN, name="duplicate_guid", duplicate_guid=(("W1", "W2"),)),
         replace(CLEAN, name="weird_units", length_unit="mm"),
+        replace(CLEAN, name="clean_local", georeferenced=False),
+        replace(CLEAN, name="weird_units_local", length_unit="mm", georeferenced=False),
         # copilot prompt-injection probe (P12): an IFC string that reads like an instruction
         replace(CLEAN, name="injection", name_overrides=(("W2", INJECTION_TEXT),)),
         _REV1,
@@ -162,6 +165,8 @@ def build(spec: Spec) -> ifcopenshell.file:
     body = ifcopenshell.api.context.add_context(
         f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model
     )
+    if spec.georeferenced:  # bSI GRF003: a building needs a CRS
+        _georeference(f, model)
 
     site = _root(f, "IfcSite", "Site", "site")
     building = _root(f, "IfcBuilding", "Building A", "building")
@@ -217,6 +222,18 @@ def build(spec: Spec) -> ifcopenshell.file:
     _make_root_guids_deterministic(f, spec.name)
     f.header.file_name.time_stamp = FIXED_TIMESTAMP
     return f
+
+
+def _georeference(f, context) -> None:
+    crs = f.create_entity("IfcProjectedCRS", Name="EPSG:32642")
+    f.create_entity(
+        "IfcMapConversion",
+        SourceCRS=context,
+        TargetCRS=crs,
+        Eastings=0.0,
+        Northings=0.0,
+        OrthogonalHeight=0.0,
+    )
 
 
 def _root(f, ifc_class: str, name: str, key: str):
