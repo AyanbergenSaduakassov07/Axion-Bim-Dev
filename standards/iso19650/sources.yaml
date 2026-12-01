@@ -1,0 +1,11 @@
+# Provenance for the ISO 19650 naming profiles in this folder.
+pack: iso19650-uk-na-guidance
+version: "0.1"
+status: draft
+sources:
+  iso19650-2:
+    title: ISO 19650-2:2018 §5.1.7 (СТ РК ISO 19650-2) — unique container ID from an agreed convention of delimited fields
+    url: https://www.iso.org/standard/68080.html
+  cdbb-na-guidance:
+    title: CDBB, National Annex guidance for ISO 19650-2 (UK examples), §1.1, Tables 1.2-1.5, Table 2.2
+    url: https://www.cdbb.cam.ac.uk/files/national_annex_guidance.pdf
