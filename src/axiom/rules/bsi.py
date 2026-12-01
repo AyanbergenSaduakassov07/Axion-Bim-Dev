@@ -3,22 +3,24 @@
 Each rule implements only what its .feature file states, at the pinned commit. They read the IFC file
 (relationships and non-element IfcRoot entities are not in the snapshot), so they run next to the IDS and
 schema layers, not in the snapshot rule registry. Not ported (see docs/standards/plan.md S2 note):
-PJS000 (activation scenario, no checkable statement), PJS001 scenario 2 (table lookup of
-ConversionFactor, comparison semantics not stated), SPS002 IfcProject scenario and spatial classes
-without a table row, SPS003/SPS006/SPS008 (outside the T17 list), SPS004 (@disabled upstream).
+PJS000 (activation scenario, no checkable statement), SPS003/SPS006/SPS008 (outside the T17 list),
+SPS004 (@disabled upstream). SPS002 spatial classes without a table row are NOT_APPLICABLE.
 """
 
 from __future__ import annotations
 
 import logging
+import math
+import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.util.unit
 
-from axiom.findings import CheckStatus, Finding, identity_key
+from axiom.findings import Category, CheckStatus, Finding, Severity, identity_key
 from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, RuleMeta, Scope
 from axiom.rules.provenance import RuleSource
 
@@ -28,20 +30,48 @@ PINNED_SHA = "893f8275049b8960c3ce0c7379b4b57aefeaa8f9"
 _BASE = f"https://github.com/buildingSMART/ifc-gherkin-rules/blob/{PINNED_SHA}/features/rules"
 PASS = CheckResult(CheckStatus.PASS)
 
-GUID_CHARS = frozenset(
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
-)  # feature lists ','; see below
-GUID_CHARS = GUID_CHARS | {","}  # the feature's character set string ends with ",", kept verbatim
+# the feature's character set string also contains ",", which is sentence punctuation, not an encoding char
+GUID_CHARS = frozenset("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$")
 GUID_LENGTH = 22
 GUID_FIRST = frozenset("0123")
 
-# features/resources/valid_ConversionBasedUnits.csv, column Name (all rows)
-VALID_CONVERSION_NAMES = frozenset({
-    "inch", "foot", "US survey foot", "yard", "mile", "square inch", "square foot", "square yard", "acre",
-    "square mile", "cubic inch", "cubic foot", "cubic yard", "litre", "fluid ounce UK", "fluid ounce US",
-    "pint UK", "pint US", "gallon UK", "gallon US", "degree", "ounce", "pound", "ton UK", "ton US", "lbf",
-    "kip", "psi", "ksi", "minute", "hour", "day", "btu",
-})  # fmt: skip
+# features/resources/valid_ConversionBasedUnits.csv: lower-case name -> (UnitType, factor, SI prefix, SI name)
+CONVERSION_TABLE = {
+    "inch": ("LENGTHUNIT", 25.4, "MILLI", "METRE"),
+    "foot": ("LENGTHUNIT", 304.8, "MILLI", "METRE"),
+    "us survey foot": ("LENGTHUNIT", 304.80060960122, "MILLI", "METRE"),
+    "yard": ("LENGTHUNIT", 914.4, "MILLI", "METRE"),
+    "mile": ("LENGTHUNIT", 1609.344, None, "METRE"),
+    "square inch": ("AREAUNIT", 0.00064516, None, "SQUARE_METRE"),
+    "square foot": ("AREAUNIT", 0.09290304, None, "SQUARE_METRE"),
+    "square yard": ("AREAUNIT", 0.83612736, None, "SQUARE_METRE"),
+    "acre": ("AREAUNIT", 4046.873, None, "SQUARE_METRE"),
+    "square mile": ("AREAUNIT", 2589988.0, None, "SQUARE_METRE"),
+    "cubic inch": ("VOLUMEUNIT", 0.00001638706, None, "CUBIC_METRE"),
+    "cubic foot": ("VOLUMEUNIT", 0.028316846592, None, "CUBIC_METRE"),
+    "cubic yard": ("VOLUMEUNIT", 0.7645549, None, "CUBIC_METRE"),
+    "litre": ("VOLUMEUNIT", 0.001, None, "CUBIC_METRE"),
+    "fluid ounce uk": ("VOLUMEUNIT", 0.0000284130625, None, "CUBIC_METRE"),
+    "fluid ounce us": ("VOLUMEUNIT", 0.00002957353, None, "CUBIC_METRE"),
+    "pint uk": ("VOLUMEUNIT", 0.000568, None, "CUBIC_METRE"),
+    "pint us": ("VOLUMEUNIT", 0.0004731765, None, "CUBIC_METRE"),
+    "gallon uk": ("VOLUMEUNIT", 0.004546, None, "CUBIC_METRE"),
+    "gallon us": ("VOLUMEUNIT", 0.003785412, None, "CUBIC_METRE"),
+    "degree": ("PLANEANGLEUNIT", 0.017453292519943295, None, "RADIAN"),
+    "ounce": ("MASSUNIT", 28.349523125, None, "GRAM"),
+    "pound": ("MASSUNIT", 0.45359237, "KILO", "GRAM"),
+    "ton uk": ("MASSUNIT", 1016.0469088, "KILO", "GRAM"),
+    "ton us": ("MASSUNIT", 907.18474, "KILO", "GRAM"),
+    "lbf": ("FORCEUNIT", 4.4482216153, None, "NEWTON"),
+    "kip": ("FORCEUNIT", 4448.2216153, None, "NEWTON"),
+    "psi": ("PRESSUREUNIT", 6894.7572932, None, "PASCAL"),
+    "ksi": ("PRESSUREUNIT", 6894757.2932, None, "PASCAL"),
+    "minute": ("TIMEUNIT", 60.0, None, "SECOND"),
+    "hour": ("TIMEUNIT", 3600.0, None, "SECOND"),
+    "day": ("TIMEUNIT", 86400.0, None, "SECOND"),
+    "btu": ("ENERGYUNIT", 1055.056, None, "JOULE"),
+}  # fmt: skip
+FACTOR_REL_TOL = 1e-6  # step code: math.isclose(rel_tol=1e-06, abs_tol=0)
 SI_UNIT_FOR = {  # PJS001 scenario outline examples
     "AREAUNIT": "SQUARE_METRE",
     "LENGTHUNIT": "METRE",
@@ -53,39 +83,53 @@ VALID_DECLARED = (
     "IfcActor", "IfcControl", "IfcGroup", "IfcProcess", "IfcProjectLibrary", "IfcPropertySetTemplate",
     "IfcResource", "IfcTypeObject",
 )  # fmt: skip
-# features/resources/spatial_CompositionTable.csv: applicable entity -> allowed RelatingObject classes
-_FACILITIES = ("IfcBridge", "IfcMarineFacility", "IfcRailway", "IfcRoad", "IfcFacility")
-_SPACE_PARENTS = (
-    "IfcProject", "IfcSite", "IfcBuilding", "IfcBuildingStorey", "IfcSpace", "IfcFacility", "IfcBridge",
-    "IfcMarineFacility", "IfcRailway", "IfcRoad", "IfcFacilityPartCommon", "IfcBridgePart", "IfcMarinePart",
-    "IfcRailwayPart", "IfcRoadPart",
+# features/resources/spatial_CompositionTable.csv rows (ApplicableEntity, RelatingObject)
+_COMPOSITION_ROWS = (
+    ("IfcBridgePart", "IfcBridge"), ("IfcBridgePart", "IfcBridgePart"),
+    ("IfcBridge", "IfcProject"), ("IfcBridge", "IfcSite"), ("IfcBridge", "IfcBridge"),
+    ("IfcBuilding", "IfcProject"), ("IfcBuilding", "IfcSite"), ("IfcBuilding", "IfcBuilding"),
+    ("IfcBuildingStorey", "IfcBuilding"), ("IfcBuildingStorey", "IfcBuildingStorey"),
+    ("IfcExternalSpatialElement", "IfcProject"), ("IfcExternalSpatialElement", "IfcSite"),
+    ("IfcExternalSpatialElement", "IfcExternalSpatialElement"),
+    ("IfcFacilityPartCommon", "IfcFacility"), ("IfcFacilityPartCommon", "IfcFacilityPartCommon"),
+    ("IfcFacility", "IfcProject"), ("IfcFacility", "IfcSite"), ("IfcFacility", "IfcFacility"),
+    ("IfcMarineFacility", "IfcProject"), ("IfcMarineFacility", "IfcSite"),
+    ("IfcMarineFacility", "IfcMarineFacility"),
+    ("IfcMarinePart", "IfcMarineFacility"), ("IfcMarinePart", "IfcMarinePart"),
+    ("IfcRailwayPart", "IfcRailway"), ("IfcRailwayPart", "IfcRailwayPart"),
+    ("IfcRailway", "IfcProject"), ("IfcRailway", "IfcSite"), ("IfcRailway", "IfcRailway"),
+    ("IfcRoadPart", "IfcRoad"), ("IfcRoadPart", "IfcRoadPart"),
+    ("IfcRoad", "IfcProject"), ("IfcRoad", "IfcSite"), ("IfcRoad", "IfcRoad"),
+    ("IfcSite", "IfcProject"), ("IfcSite", "IfcSite"),
+    *(("IfcSpace", p) for p in (
+        "IfcProject", "IfcSite", "IfcBuilding", "IfcBuildingStorey", "IfcSpace", "IfcFacility", "IfcBridge",
+        "IfcMarineFacility", "IfcRailway", "IfcRoad", "IfcFacilityPartCommon", "IfcBridgePart",
+        "IfcMarinePart", "IfcRailwayPart", "IfcRoadPart",
+    )),
+    ("IfcAlignment", "IfcProject"),
 )  # fmt: skip
-COMPOSITION = {
-    "IfcBridgePart": ("IfcBridge", "IfcBridgePart"),
-    "IfcBuilding": ("IfcProject", "IfcSite", "IfcBuilding"),
-    "IfcBuildingStorey": ("IfcBuilding", "IfcBuildingStorey"),
-    "IfcExternalSpatialElement": ("IfcProject", "IfcSite", "IfcExternalSpatialElement"),
-    "IfcFacilityPartCommon": ("IfcFacility", "IfcFacilityPartCommon"),
-    "IfcMarinePart": ("IfcMarineFacility", "IfcMarinePart"),
-    "IfcRailwayPart": ("IfcRailway", "IfcRailwayPart"),
-    "IfcRoadPart": ("IfcRoad", "IfcRoadPart"),
-    "IfcSite": ("IfcProject", "IfcSite"),
-    "IfcSpace": _SPACE_PARENTS,
-    **{f: ("IfcProject", "IfcSite", f) for f in _FACILITIES},
-}
+
+
+def _by_column(rows: Iterable[tuple[str, str]]) -> dict[str, tuple[str, ...]]:
+    table: dict[str, list[str]] = {}
+    for key, value in rows:
+        table.setdefault(key, []).append(value)
+    return {k: tuple(v) for k, v in table.items()}
+
+
+COMPOSITION_PARTS = _by_column(_COMPOSITION_ROWS)  # part class -> allowed wholes
+COMPOSITION_WHOLES = _by_column((whole, part) for part, whole in _COMPOSITION_ROWS)  # whole -> allowed parts
 
 
 def _meta(
-    rule_id: str, feature: str, name: str, description: str, *, category: str, warning: bool = False
+    rule_id: str, feature: str, name: str, description: str, *, category: Category, warning: bool = False
 ) -> RuleMeta:
     return RuleMeta(
         id=f"bSI-{rule_id}",
         version="1",
         name=name,
         category=category,
-        severity="medium"
-        if warning
-        else "high",  # @industry-practice = warning, @implementer-agreement = error
+        severity=Severity.MEDIUM if warning else Severity.HIGH,  # industry-practice vs implementer-agreement
         dimension=category,
         scope=Scope.MODEL,
         applies_to=(),
@@ -111,6 +155,22 @@ def _get(inst: Any, attr: str) -> Any:  # noqa: ANN401 - ifcopenshell entity att
         return getattr(inst, attr)
     except AttributeError:
         return None
+
+
+def _is(inst: Any, cls: str) -> bool:  # noqa: ANN401
+    """is_a that tolerates an unset ($) attribute and a class the schema does not define."""
+    try:
+        return inst is not None and inst.is_a(cls)
+    except RuntimeError:
+        return False
+
+
+def _has_entity(model: ifcopenshell.file, name: str) -> bool:
+    try:
+        ifcopenshell.schema_by_name(model.schema_identifier).declaration_by_name(name)
+    except RuntimeError:
+        return False
+    return True
 
 
 def _fail(key: str, expected: str, actual: str, message: str, warning: bool = False) -> CheckResult:
@@ -155,22 +215,53 @@ def _conversion_units(model: ifcopenshell.file) -> Iterable[Any]:
     for project in model.by_type("IfcProject"):
         context = project.UnitsInContext
         for unit in (context.Units or ()) if context else ():
-            if unit.is_a("IfcConversionBasedUnit"):
+            if unit.is_a() == "IfcConversionBasedUnit":  # exact: IfcConversionBasedUnitWithOffset is not it
                 yield unit
 
 
+def _expected_factor(row: tuple, si_unit: Any) -> float | None:  # noqa: ANN401
+    """Table factor expressed in the unit's own SI unit and prefix (step: ifcopenshell.util.unit.convert)."""
+    try:
+        return ifcopenshell.util.unit.convert(
+            row[1], row[2], row[3], _get(si_unit, "Prefix"), _get(si_unit, "Name")
+        )
+    except (KeyError, ValueError, TypeError):  # SI unit not convertible: reported by the SI scenarios
+        return None
+
+
+def _factor_problem(unit: Any, row: tuple) -> tuple[str, str, str] | None:  # noqa: ANN401
+    """Scenario 2: the factor must equal the table factor within a relative tolerance of 1e-6."""
+    measure = _get(unit.ConversionFactor, "ValueComponent")
+    actual = getattr(measure, "wrappedValue", None)
+    expected = _expected_factor(row, _get(unit.ConversionFactor, "UnitComponent"))
+    if expected is None or isinstance(actual, bool) or not isinstance(actual, int | float):
+        return None
+    if math.isclose(actual, expected, rel_tol=FACTOR_REL_TOL, abs_tol=0.0):
+        return None
+    return "factor", f"conversion factor {expected:g}", f"conversion factor {actual:g}"
+
+
+def _unit_problems(unit: Any) -> list[tuple[str, str, str]]:  # noqa: ANN401
+    row = CONVERSION_TABLE.get(str(unit.Name).lower())
+    row = row if row and row[0] == unit.UnitType else None  # table is looked up per UnitType
+    problems = []
+    checked = unit.UnitType in SI_UNIT_FOR
+    if checked and row is None:
+        problems.append(("name", f"a {unit.UnitType} name from valid_ConversionBasedUnits", str(unit.Name)))
+    component = _get(unit.ConversionFactor, "UnitComponent")
+    if component is None or not component.is_a("IfcSIUnit"):
+        problems.append(("si_based", "IfcSIUnit", component.is_a() if component else "none"))
+    if checked and _get(component, "Name") != SI_UNIT_FOR[unit.UnitType]:
+        problems.append(("si_unit", SI_UNIT_FOR[unit.UnitType], str(_get(component, "Name"))))
+    if row is not None and (problem := _factor_problem(unit, row)):
+        problems.append(problem)
+    return problems
+
+
 def pjs001(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
-    """Scenarios 1, 3 and 4. Scenario 2 (ConversionFactor table lookup) is not implemented."""
+    """All four scenarios: names per UnitType (case-insensitive), factor table, SI based, SI unit."""
     for unit in _conversion_units(model):
-        problems = []
-        checked = unit.UnitType in SI_UNIT_FOR
-        if checked and unit.Name not in VALID_CONVERSION_NAMES:
-            problems.append(("name", "a name from valid_ConversionBasedUnits", str(unit.Name)))
-        component = unit.ConversionFactor.UnitComponent if unit.ConversionFactor else None
-        if component is None or not component.is_a("IfcSIUnit"):
-            problems.append(("si_based", "IfcSIUnit", component.is_a() if component else "none"))
-        if checked and _get(component, "Name") != SI_UNIT_FOR[unit.UnitType]:
-            problems.append(("si_unit", SI_UNIT_FOR[unit.UnitType], str(_get(component, "Name"))))
+        problems = _unit_problems(unit)
         if not problems:
             yield None, PASS
         for key, expected, actual in problems:
@@ -179,11 +270,14 @@ def pjs001(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
 
 
 def pjs002(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
+    if not _has_entity(model, "IfcRelDeclares"):  # IFC2X3 has no IfcRelDeclares
+        yield None, CheckResult(CheckStatus.NOT_APPLICABLE, "schema:no_ifcreldeclares")
+        return
     for rel in model.by_type("IfcRelDeclares"):
-        if not rel.RelatingContext.is_a("IfcProject"):
+        if not _is(rel.RelatingContext, "IfcProject"):
             continue
-        for item in rel.RelatedDefinitions:
-            if any(item.is_a(c) for c in VALID_DECLARED):
+        for item in rel.RelatedDefinitions or ():
+            if any(_is(item, c) for c in VALID_DECLARED):
                 yield item, PASS
                 continue
             yield (
@@ -200,9 +294,16 @@ def pjs002(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
 # --- SPS -------------------------------------------------------------------------------------------
 
 
+def declared_mvd(model: ifcopenshell.file) -> str | None:
+    """Step code (utils/ifc.get_mvd): the text in [..] of the first FILE_DESCRIPTION entry."""
+    descriptions = model.header.file_description.description
+    match = re.search(r"\[(.*?)\]", descriptions[0]) if descriptions else None
+    return match.group(1) if match else None
+
+
 def sps001(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
-    views = " ".join(model.header.file_description.description)
-    if _schema(model) != "IFC2X3" or "CoordinationView_V2.0" not in views:
+    mvd = declared_mvd(model)
+    if _schema(model) != "IFC2X3" or (mvd or "").lower() != "coordinationview_v2.0":
         yield None, CheckResult(CheckStatus.NOT_APPLICABLE, "mvd:not_selected")
         return
     sites, buildings = model.by_type("IfcSite"), model.by_type("IfcBuilding")
@@ -216,35 +317,59 @@ def sps001(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
     parent = "IfcSite" if sites else "IfcProject"
     for b in buildings:
         rels = [r for r in (_get(b, "Decomposes") or ()) if r.is_a("IfcRelAggregates")]
-        if any(r.RelatingObject.is_a(parent) for r in rels):
+        if any(_is(r.RelatingObject, parent) for r in rels):
             yield b, PASS
             continue
-        found = sorted({r.RelatingObject.is_a() for r in rels})
+        found = sorted({r.RelatingObject.is_a() for r in rels if r.RelatingObject is not None})
         msg = f"IfcBuilding is not assigned to the {parent}"
         yield b, _fail("building:assignment", f"assigned to the {parent}", ",".join(found) or "none", msg)
+
+
+def _expected_classes(inst: Any, table: dict[str, tuple[str, ...]]) -> list[str]:  # noqa: ANN401
+    """Union over every table key the instance is_a (subtype aware, e.g. IfcRoad -> IfcFacility)."""
+    return sorted({c for key, values in table.items() if _is(inst, key) for c in values})
+
+
+def _aggregation_problems(el: Any) -> list[tuple[str, str]]:  # noqa: ANN401
+    """(key, observed) per violation, over both IfcRelAggregates directions of the relationship."""
+    problems = []
+    wholes = _expected_classes(el, COMPOSITION_PARTS)
+    if wholes:  # the part side: must be aggregated by an allowed whole
+        rels = [r for r in (_get(el, "Decomposes") or ()) if r.is_a("IfcRelAggregates")]
+        if not rels:
+            problems.append(("part:not_aggregated", "not aggregated"))
+        for rel in rels:
+            whole = rel.RelatingObject
+            if whole is not None and not any(_is(whole, c) for c in wholes):
+                problems.append((f"part:{whole.is_a()}", whole.is_a()))
+    parts = _expected_classes(el, COMPOSITION_WHOLES)
+    if parts:  # the whole side: every aggregated part must be an allowed part
+        for rel in (r for r in (_get(el, "IsDecomposedBy") or ()) if r.is_a("IfcRelAggregates")):
+            for part in rel.RelatedObjects or ():
+                if part is not None and not any(_is(part, c) for c in parts):
+                    problems.append((f"whole:{part.is_a()}", part.is_a()))
+    return problems
 
 
 def sps002(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
     if _schema(model) not in {"IFC4", "IFC4X3"}:
         yield None, CheckResult(CheckStatus.NOT_APPLICABLE, "schema:not_selected")
         return
-    for el in model.by_type("IfcSpatialElement"):
-        allowed = COMPOSITION.get(el.is_a())
-        if allowed is None:  # no row in the table: the feature states no outcome
-            yield el, CheckResult(CheckStatus.NOT_APPLICABLE, "table:no_row")
+    for el in [*model.by_type("IfcSpatialElement"), *model.by_type("IfcProject")]:
+        if not (_expected_classes(el, COMPOSITION_PARTS) or _expected_classes(el, COMPOSITION_WHOLES)):
+            yield el, CheckResult(CheckStatus.NOT_APPLICABLE, "table:no_row")  # the step imposes nothing
             continue
-        rels = [r for r in (_get(el, "Decomposes") or ()) if r.is_a("IfcRelAggregates")]
-        parents = {r.RelatingObject.is_a() for r in rels}
-        if parents and parents <= set(allowed):
+        problems = _aggregation_problems(el)
+        if not problems:
             yield el, PASS
-        else:
+        for key, observed in problems:
             yield (
                 el,
                 _fail(
-                    f"aggregation:{el.is_a()}",
-                    "aggregated by " + " or ".join(allowed),
-                    ",".join(sorted(parents)) or "not aggregated",
-                    f"{el.is_a()} is not aggregated as per the spatial composition table",
+                    f"aggregation:{el.is_a()}:{key}",
+                    "as per the spatial composition table",
+                    observed,
+                    f"{el.is_a()} aggregation ({key}) is not allowed by the spatial composition table",
                 ),
             )
 
@@ -271,11 +396,12 @@ def sps005(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
 
 def _contained_by_structure(inst: Any) -> bool:  # noqa: ANN401
     rels = _get(inst, "ContainedInStructure") or ()
-    return any(r.RelatingStructure.is_a("IfcSpatialStructureElement") for r in rels)
+    return any(_is(r.RelatingStructure, "IfcSpatialStructureElement") for r in rels)
 
 
-def _parents(inst: Any, rel_attr: str, rel_class: str) -> list[Any]:  # noqa: ANN401
-    return [r.RelatingObject for r in (_get(inst, rel_attr) or ()) if r.is_a(rel_class)]
+def _parents(inst: Any, rel_attrs: tuple[str, ...], rel_class: str) -> list[Any]:  # noqa: ANN401
+    rels = (r for attr in rel_attrs for r in (_get(inst, attr) or ()) if r.is_a(rel_class))
+    return [r.RelatingObject for r in rels if r.RelatingObject is not None]
 
 
 def _sps007_one(el: Any) -> tuple[str, bool] | None:  # noqa: ANN401, PLR0911
@@ -284,11 +410,11 @@ def _sps007_one(el: Any) -> tuple[str, bool] | None:  # noqa: ANN401, PLR0911
     if cls == "IfcGrid":
         return "grid", _contained_by_structure(el)
     if cls == "IfcAnnotation":
-        if any(p.is_a("IfcAnnotation") for p in _parents(el, "Nests", "IfcRelNests")):
+        if any(p.is_a("IfcAnnotation") for p in _parents(el, ("Nests", "Decomposes"), "IfcRelNests")):
             return None
         return "annotation", _contained_by_structure(el)
     if el.is_a("IfcElement"):
-        if any(p.is_a("IfcElement") for p in _parents(el, "Decomposes", "IfcRelAggregates")):
+        if any(p.is_a("IfcElement") for p in _parents(el, ("Decomposes",), "IfcRelAggregates")):
             return "aggregated_part", not _get(el, "ContainedInStructure")
         if el.is_a("IfcFeatureElement") or _get(el, "Decomposes"):
             return None
@@ -332,47 +458,48 @@ _Check = Callable[[ifcopenshell.file], Iterable[tuple[Any, CheckResult]]]
 _PORTED = {
     "PJS001": (
         "Correct-conversion-based-units",
-        "metadata",
+        Category.METADATA,
         "Default-unit IfcConversionBasedUnit names (area, length, volume, plane angle) are in the table of "
-        "recommended names and are based on the matching IfcSIUnit. The ConversionFactor table scenario "
-        "is not implemented.",
+        "recommended names, are based on the matching IfcSIUnit and have the table conversion factor "
+        "(relative tolerance 1e-6).",
     ),
     "PJS002": (
         "Correct-elements-related-to-project",
-        "identity",
+        Category.IDENTITY,
         "IfcRelDeclares from the IfcProject only declares types listed in valid_ProjectDeclaration.",
     ),
     "PJS003": (
         "Globally-Unique-Identifiers",
-        "identity",
+        Category.IDENTITY,
         "IfcRoot.GlobalId has 22 characters from the official character set, first character 0, 1, 2 or 3.",
     ),
     "PJS101": (
         "Project-presence",
-        "identity",
+        Category.IDENTITY,
         "Exactly one IfcProject (industry practice: a warning, not an invalid model).",
     ),
     "SPS001": (
         "Basic-spatial-structure-for-buildings",
-        "spatial",
+        Category.SPATIAL,
         "IFC2X3 Coordination View 2.0: at most one IfcSite, at least one IfcBuilding, each assigned to "
         "the IfcSite (or the IfcProject when there is no site).",
     ),
     "SPS002": (
         "Correct-spatial-breakdown",
-        "spatial",
+        Category.SPATIAL,
         "IFC4 and IFC4X3: each spatial element in the composition table is aggregated by an allowed "
-        "parent. The IfcProject scenario and classes without a table row are not evaluated.",
+        "parent and aggregates only allowed parts (Decomposes and IsDecomposedBy, including the IfcProject). "
+        "Classes without a table row are not applicable.",
     ),
     "SPS005": (
         "Simultaneous-spatial-relationships",
-        "spatial",
+        Category.SPATIAL,
         "Each IfcElement has exactly one non-empty relationship of Nests, Decomposes, "
         "ContainedInStructure, AdheresToElement, VoidsElements.",
     ),
     "SPS007": (
         "Spatial-containment",
-        "spatial",
+        Category.SPATIAL,
         "IfcRelContainedInSpatialStructure follows the Spatial Containment concept template: grids, "
         "annotations and elements are contained; aggregated parts and other products are not.",
     ),
@@ -428,8 +555,8 @@ def _finding(model_id: int, meta: RuleMeta, inst: Any, res: CheckResult) -> Find
         rule_id=meta.id,
         rule_version=meta.version,
         status=res.status,
-        severity=meta.severity,
-        category=meta.category,
+        severity=Severity(meta.severity),
+        category=Category(meta.category),
         dimension=meta.dimension,
         issue_key=res.issue_key,
         global_id=gid,

@@ -6,6 +6,8 @@ import ifcopenshell.guid
 import pytest
 
 from axiom.rules.bsi import BSI_RULES, run_bsi
+from axiom.services import audits
+from tests.test_missing_inputs import audit_env  # noqa: F401 - fixture
 
 API = ifcopenshell.api.run
 
@@ -104,7 +106,12 @@ def test_pjs003_passes_valid_guid(tmp_path):
 
 @pytest.mark.parametrize(
     ("guid", "issue"),
-    [("0" * 21, "guid:length"), ("0" * 21 + "!", "guid:charset"), ("4" + "0" * 21, "guid:first_char")],
+    [
+        ("0" * 21, "guid:length"),
+        ("0" * 21 + "!", "guid:charset"),
+        ("0" * 21 + ",", "guid:charset"),  # "," is not an encoding character
+        ("4" + "0" * 21, "guid:first_char"),
+    ],
 )
 def test_pjs003_fails_each_constraint(tmp_path, guid, issue):
     f, p = _new()
@@ -127,26 +134,59 @@ def test_pjs101_two_projects_is_a_warning(tmp_path):
 
 
 # PJS001
-def _length_unit(f, project, name, component_name="METRE"):
-    si = f.createIfcSIUnit(None, "LENGTHUNIT", None, component_name)
-    mwu = f.createIfcMeasureWithUnit(f.createIfcLengthMeasure(25.4), si)
-    unit = f.createIfcConversionBasedUnit(
-        f.createIfcDimensionalExponents(1, 0, 0, 0, 0, 0, 0), "LENGTHUNIT", name, mwu
-    )
+def _length_unit(
+    f, project, name, *, prefix="MILLI", factor=25.4, si="METRE", unit_type="LENGTHUNIT", cls=None
+):
+    si_unit = f.createIfcSIUnit(None, unit_type, prefix, si)
+    mwu = f.createIfcMeasureWithUnit(f.createIfcLengthMeasure(factor), si_unit)
+    dims = f.createIfcDimensionalExponents(1, 0, 0, 0, 0, 0, 0)
+    if cls == "IfcConversionBasedUnitWithOffset":
+        unit = f.createIfcConversionBasedUnitWithOffset(dims, unit_type, name, mwu, 0.0)
+    else:
+        unit = f.createIfcConversionBasedUnit(dims, unit_type, name, mwu)
     project.UnitsInContext = f.createIfcUnitAssignment([unit])
 
 
-def test_pjs001_passes_known_unit_based_on_metre(tmp_path):
+def _pjs001(tmp_path, name, **kw):
     f, p = _new()
-    _length_unit(f, p, "inch")
-    assert _run(tmp_path, f, "PJS001")[0] == {"pass": 1}
+    unit_type = kw.setdefault("unit_type", "LENGTHUNIT")
+    _length_unit(f, p, name, **kw)
+    counts, found = _run(tmp_path, f, "PJS001")
+    return counts, sorted(x.issue_key.rsplit(":", 1)[1] for x in found), unit_type
+
+
+def test_pjs001_passes_inch_as_25_4_millimetre(tmp_path):
+    assert _pjs001(tmp_path, "inch")[:2] == ({"pass": 1}, [])
+
+
+def test_pjs001_accepts_the_same_factor_in_another_prefix(tmp_path):
+    assert _pjs001(tmp_path, "inch", prefix=None, factor=0.0254)[:2] == ({"pass": 1}, [])
+
+
+def test_pjs001_name_is_case_insensitive(tmp_path):
+    assert _pjs001(tmp_path, "INCH")[:2] == ({"pass": 1}, [])
 
 
 def test_pjs001_fails_unknown_name_and_wrong_si_unit(tmp_path):
-    f, p = _new()
-    _length_unit(f, p, "thumb", component_name="GRAM")
-    _, found = _run(tmp_path, f, "PJS001")
-    assert sorted(x.issue_key.rsplit(":", 1)[1] for x in found) == ["name", "si_unit"]
+    assert _pjs001(tmp_path, "thumb", prefix=None, si="GRAM")[1] == ["name", "si_unit"]
+
+
+def test_pjs001_fails_wrong_conversion_factor(tmp_path):
+    assert _pjs001(tmp_path, "inch", prefix=None, factor=25.4)[1] == ["factor"]  # 25.4 m, not 25.4 mm
+
+
+def test_pjs001_factor_tolerance_is_one_part_per_million(tmp_path):
+    assert _pjs001(tmp_path, "inch", factor=25.4 * (1 + 5e-7))[1] == []
+    assert _pjs001(tmp_path, "inch", factor=25.4 * (1 + 5e-6))[1] == ["factor"]
+
+
+def test_pjs001_acre_is_not_a_length_name(tmp_path):
+    assert _pjs001(tmp_path, "acre", prefix=None, factor=4046.873)[1] == ["name"]  # table row is AREAUNIT
+
+
+def test_pjs001_matches_conversion_based_unit_exactly_not_subtypes(tmp_path):
+    counts, issues, _ = _pjs001(tmp_path, "thumb", cls="IfcConversionBasedUnitWithOffset")
+    assert counts == {"not_applicable": 1} and issues == []
 
 
 # PJS002
@@ -162,6 +202,20 @@ def test_pjs002_fails_declared_wall(tmp_path):
     API("project.assign_declaration", f, definitions=[_wall(f)], relating_context=p)
     _, found = _run(tmp_path, f, "PJS002")
     assert [x.issue_key for x in found] == ["declares:IfcWall"]
+
+
+def test_pjs002_not_applicable_on_ifc2x3(tmp_path):
+    f, _ = _new("IFC2X3")  # IFC2X3 has no IfcRelDeclares: by_type would raise
+    assert _run(tmp_path, f, "PJS002")[0] == {"not_applicable": 1}
+
+
+def test_pjs002_unset_relating_context_keeps_other_findings(tmp_path):
+    f, p = _new()
+    wall = _wall(f)
+    f.create_entity("IfcRelDeclares", GlobalId=ifcopenshell.guid.new(), RelatedDefinitions=[_wall(f)])
+    API("project.assign_declaration", f, definitions=[wall], relating_context=p)
+    counts, found = _run(tmp_path, f, "PJS002")
+    assert [x.issue_key for x in found] == ["declares:IfcWall"] and "error" not in counts
 
 
 # SPS001
@@ -199,12 +253,40 @@ def test_sps001_fails_without_building(tmp_path):
     assert [x.issue_key for x in found] == ["building:none"]
 
 
+@pytest.mark.parametrize(
+    ("description", "applies"),
+    [
+        ("ViewDefinition [coordinationview_v2.0]", True),
+        ("ViewDefinition [CoordinationView_V2.0_Experimental]", False),
+        ("ViewDefinition [CoordinationView_V2.0, Other]", False),
+        ("ViewDefinition [ReferenceView_V1.2]", False),
+    ],
+)
+def test_sps001_matches_the_declared_mvd_exactly_and_case_insensitively(tmp_path, description, applies):
+    f, _ = _new("IFC2X3")
+    f.header.file_description.description = (description,)
+    counts, _ = _run(tmp_path, f, "SPS001")
+    assert ("not_applicable" not in counts) is applies
+
+
+def test_sps001_unset_relating_object_keeps_other_findings(tmp_path):
+    f, p = _new("IFC2X3")
+    _coordination_view(f)
+    for _ in range(2):
+        API("root.create_entity", f, ifc_class="IfcSite", name="S")
+    b = API("root.create_entity", f, ifc_class="IfcBuilding", name="B")
+    f.create_entity("IfcRelAggregates", GlobalId=ifcopenshell.guid.new(), RelatedObjects=[b])
+    counts, found = _run(tmp_path, f, "SPS001")
+    assert sorted(x.issue_key for x in found) == ["building:assignment", "site:count"]
+    assert "error" not in counts
+
+
 # SPS002
 def test_sps002_passes_table_conform_breakdown(tmp_path):
     f, p = _new()
     _spatial(f, p)
     counts, found = _run(tmp_path, f, "SPS002")
-    assert counts == {"pass": 3} and not found
+    assert counts == {"pass": 4} and not found  # site, building, storey and the project as the whole
 
 
 def test_sps002_fails_storey_aggregated_by_project(tmp_path):
@@ -212,7 +294,39 @@ def test_sps002_fails_storey_aggregated_by_project(tmp_path):
     s = API("root.create_entity", f, ifc_class="IfcBuildingStorey", name="X")
     API("aggregate.assign_object", f, products=[s], relating_object=p)
     _, found = _run(tmp_path, f, "SPS002")
-    assert [x.issue_key for x in found] == ["aggregation:IfcBuildingStorey"]
+    assert sorted(x.issue_key for x in found) == [  # reported from both sides of the relationship
+        "aggregation:IfcBuildingStorey:part:IfcProject",
+        "aggregation:IfcProject:whole:IfcBuildingStorey",
+    ]
+
+
+def test_sps002_fails_wall_aggregated_by_project(tmp_path):
+    f, p = _new()
+    _aggregate(f, _wall(f), p)
+    _, found = _run(tmp_path, f, "SPS002")
+    assert [(x.ifc_class, x.issue_key) for x in found] == [
+        ("IfcProject", "aggregation:IfcProject:whole:IfcWall")
+    ]
+
+
+def test_sps002_ifc4x3_bridge_may_aggregate_road_through_ifcfacility(tmp_path):
+    f, p = _new("IFC4X3")
+    bridge = API("root.create_entity", f, ifc_class="IfcBridge", name="B")
+    road = API("root.create_entity", f, ifc_class="IfcRoad", name="R")
+    _aggregate(f, bridge, p)
+    _aggregate(f, road, bridge)
+    counts, found = _run(tmp_path, f, "SPS002")
+    assert not found and counts["pass"] == 3
+
+
+def test_sps002_unset_relating_object_keeps_other_findings(tmp_path):
+    f, p = _new()
+    s = API("root.create_entity", f, ifc_class="IfcBuildingStorey", name="X")
+    f.create_entity("IfcRelAggregates", GlobalId=ifcopenshell.guid.new(), RelatedObjects=[s])
+    _aggregate(f, _wall(f), p)
+    counts, found = _run(tmp_path, f, "SPS002")
+    assert [x.issue_key for x in found] == ["aggregation:IfcProject:whole:IfcWall"]
+    assert "error" not in counts
 
 
 def test_sps002_not_applicable_on_ifc2x3(tmp_path):
@@ -275,6 +389,46 @@ def test_sps007_fails_contained_alignment_ifc4x3(tmp_path):
     API("spatial.assign_container", f, products=[a], relating_structure=s["IfcBuilding"])
     _, found = _run(tmp_path, f, "SPS007")
     assert [x.issue_key for x in found] == ["containment:other"]
+
+
+def test_sps007_ifc2x3_annotation_nested_under_annotation_is_exempt(tmp_path):
+    f, p = _new("IFC2X3")
+    s = _spatial(f, p)
+    parent = API("root.create_entity", f, ifc_class="IfcAnnotation", name="A")
+    API("spatial.assign_container", f, products=[parent], relating_structure=s["IfcBuilding"])
+    child = API("root.create_entity", f, ifc_class="IfcAnnotation", name="C")
+    f.create_entity(
+        "IfcRelNests", GlobalId=ifcopenshell.guid.new(), RelatingObject=parent, RelatedObjects=[child]
+    )
+    counts, found = _run(tmp_path, f, "SPS007")
+    assert not found and "error" not in counts
+
+
+def test_sps007_unset_relating_structure_keeps_other_findings(tmp_path):
+    f, p = _new()
+    _spatial(f, p)
+    f.create_entity(
+        "IfcRelContainedInSpatialStructure", GlobalId=ifcopenshell.guid.new(), RelatedElements=[_wall(f)]
+    )
+    _wall(f)
+    counts, found = _run(tmp_path, f, "SPS007")
+    assert [x.issue_key for x in found] == ["containment:element"] * 2
+    assert "error" not in counts
+
+
+def test_audit_persists_a_bsi_sps007_finding_for_an_uncontained_wall(audit_env, ifc_path, tmp_path):  # noqa: F811
+    from axiom.services import projects, revisions  # noqa: PLC0415
+
+    engine, _, files = audit_env
+    f = ifcopenshell.open(str(ifc_path("clean")))
+    assert f.schema == "IFC4"
+    API("root.create_entity", f, ifc_class="IfcWall", name="Loose")
+    f.write(str(loose := tmp_path / "loose.ifc"))
+    model_id = projects.ensure_model(engine, "Demo", "Loose")
+    rev = revisions.ingest(engine, model_id, loose, files_dir=files).revision_id
+    run = audits.run_audit(engine, rev, files_dir=files)
+    stored = [x for x in audits.load_findings(engine, run.audit_run_id) if x.rule_id == "bSI-SPS007"]
+    assert [(x.element_name, x.issue_key) for x in stored] == [("Loose", "containment:element")]
 
 
 def test_rule_without_population_reports_not_applicable(tmp_path):

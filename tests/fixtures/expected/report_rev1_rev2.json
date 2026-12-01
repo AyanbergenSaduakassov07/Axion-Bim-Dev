@@ -272,7 +272,7 @@
         "not_applicable": 1
       },
       "bSI-SPS002": {
-        "pass": 4
+        "pass": 5
       },
       "bSI-SPS005": {
         "pass": 16
@@ -367,7 +367,7 @@
       "not_applicable": 1
     },
     "bSI-SPS002": {
-      "pass": 4
+      "pass": 5
     },
     "bSI-SPS005": {
       "pass": 16
@@ -491,7 +491,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 58,
+        "passed": 59,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.15
@@ -851,7 +851,7 @@
     {
       "applies_to": [],
       "category": "metadata",
-      "description": "Default-unit IfcConversionBasedUnit names (area, length, volume, plane angle) are in the table of recommended names and are based on the matching IfcSIUnit. The ConversionFactor table scenario is not implemented.",
+      "description": "Default-unit IfcConversionBasedUnit names (area, length, volume, plane angle) are in the table of recommended names, are based on the matching IfcSIUnit and have the table conversion factor (relative tolerance 1e-6).",
       "dimension": "metadata",
       "id": "bSI-PJS001",
       "name": "Correct conversion based units",
@@ -956,7 +956,7 @@
     {
       "applies_to": [],
       "category": "spatial",
-      "description": "IFC4 and IFC4X3: each spatial element in the composition table is aggregated by an allowed parent. The IfcProject scenario and classes without a table row are not evaluated.",
+      "description": "IFC4 and IFC4X3: each spatial element in the composition table is aggregated by an allowed parent and aggregates only allowed parts (Decomposes and IsDecomposedBy, including the IfcProject). Classes without a table row are not applicable.",
       "dimension": "spatial",
       "id": "bSI-SPS002",
       "name": "Correct spatial breakdown",
