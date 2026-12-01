@@ -243,7 +243,7 @@ def test_sps001_fails_two_sites_no_building_link(tmp_path):
         API("aggregate.assign_object", f, products=[site], relating_object=p)
     API("root.create_entity", f, ifc_class="IfcBuilding", name="B")
     _, found = _run(tmp_path, f, "SPS001")
-    assert sorted(x.issue_key for x in found) == ["building:assignment", "site:count"]
+    assert [x.issue_key for x in found] == ["site:count"]  # an unaggregated building is not checked (step)
 
 
 def test_sps001_fails_without_building(tmp_path):
@@ -294,10 +294,7 @@ def test_sps002_fails_storey_aggregated_by_project(tmp_path):
     s = API("root.create_entity", f, ifc_class="IfcBuildingStorey", name="X")
     API("aggregate.assign_object", f, products=[s], relating_object=p)
     _, found = _run(tmp_path, f, "SPS002")
-    assert sorted(x.issue_key for x in found) == [  # reported from both sides of the relationship
-        "aggregation:IfcBuildingStorey:part:IfcProject",
-        "aggregation:IfcProject:whole:IfcBuildingStorey",
-    ]
+    assert [x.issue_key for x in found] == ["aggregation:IfcBuildingStorey:part:IfcProject"]  # once
 
 
 def test_sps002_fails_wall_aggregated_by_project(tmp_path):

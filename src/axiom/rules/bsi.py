@@ -317,7 +317,7 @@ def sps001(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
     parent = "IfcSite" if sites else "IfcProject"
     for b in buildings:
         rels = [r for r in (_get(b, "Decomposes") or ()) if r.is_a("IfcRelAggregates")]
-        if any(_is(r.RelatingObject, parent) for r in rels):
+        if not rels or any(_is(r.RelatingObject, parent) for r in rels):  # step checks existing rels only
             yield b, PASS
             continue
         found = sorted({r.RelatingObject.is_a() for r in rels if r.RelatingObject is not None})
@@ -346,7 +346,9 @@ def _aggregation_problems(el: Any) -> list[tuple[str, str]]:  # noqa: ANN401
     if parts:  # the whole side: every aggregated part must be an allowed part
         for rel in (r for r in (_get(el, "IsDecomposedBy") or ()) if r.is_a("IfcRelAggregates")):
             for part in rel.RelatedObjects or ():
-                if part is not None and not any(_is(part, c) for c in parts):
+                if part is None or _expected_classes(part, COMPOSITION_PARTS):
+                    continue  # a part with its own table row reports the violation itself
+                if not any(_is(part, c) for c in parts):
                     problems.append((f"whole:{part.is_a()}", part.is_a()))
     return problems
 
