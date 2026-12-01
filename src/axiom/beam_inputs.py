@@ -129,24 +129,31 @@ class _Unsupported(Exception):
 
 CURVED_REASON = "curved profile segments not supported"
 SHEAR_REASON = "shear for arbitrary sections not computed"
+NO_PROFILE_REASON = "no supported beam profile found"
+PROFILE_TYPE_REASON = "beam profile type is not AREA"
+NO_LENGTH_UNIT_REASON = "the file declares no length unit"
+INVALID_LENGTH_SCALE_REASON = "invalid project length scale"
+MALFORMED_PROFILE_REASON = "beam profile has missing or invalid dimensions"
+INVALID_SECTION_REASON = "beam section properties must be finite and positive"
+UNSUPPORTED_PROFILE_REASON = "beam profile shape is not supported"
+NON_HORIZONTAL_REASON = "the beam is not horizontal"
 
 
-def _load_section(model: file, profile: entity_instance | None, mapped_scale: float) -> _Section | None:
-    if profile is None or profile.ProfileType != "AREA":
-        return None
+def _load_section(model: file, profile: entity_instance, mapped_scale: float) -> _Section:
+    if profile.ProfileType != "AREA":
+        raise _Unsupported(PROFILE_TYPE_REASON)
     length_unit = _project_unit(model, "LENGTHUNIT")
     if length_unit is None:
-        return None
+        raise _Unsupported(NO_LENGTH_UNIT_REASON)
     scale = unit.get_unit_scale(length_unit) * mapped_scale
     if not _positive(scale):
-        return None
+        raise _Unsupported(INVALID_LENGTH_SCALE_REASON)
     try:
         section = _section(profile, scale)
-    except (TypeError, OverflowError):
-        # Malformed IFC may omit a mandatory dimension, giving None in the numeric formulas.
-        return None
+    except (AttributeError, IndexError, TypeError, ValueError, OverflowError) as e:
+        raise _Unsupported(MALFORMED_PROFILE_REASON) from e
     if section is None or not all(_positive(v) for v in (section.area, section.ix, section.iy)):
-        return None
+        raise _Unsupported(INVALID_SECTION_REASON)
     return section
 
 
@@ -154,11 +161,11 @@ def _section_inputs(
     model: file, profile: entity_instance | None, scale: float, up: tuple[float, float] | None
 ) -> dict[str, IfcValue]:
     try:
+        if profile is None:
+            raise _Unsupported(NO_PROFILE_REASON)
         section = _load_section(model, profile, scale)
     except _Unsupported as e:
         return {"section_reason": IfcValue(0.0, str(e))}
-    if section is None or profile is None:
-        return {}
     evidence = f"{profile.is_a()} #{profile.id()}"
     note = "fillets_ignored" if profile.is_a() == "IfcIShapeProfileDef" else None
     result = {"a_m2": IfcValue(section.area, evidence, note)}
@@ -189,13 +196,15 @@ def _rotated_inputs(
     Only a horizontal beam (u in the profile plane) with a known outline qualifies; shear is not derived.
     """
     norm = float(np.hypot(*up))
-    if section.outline is None or norm < VERTICAL:
+    if norm < VERTICAL:
+        return {"section_reason": IfcValue(0.0, NON_HORIZONTAL_REASON)}
+    if section.outline is None:
         return {}
     ux, uy = up[0] / norm, up[1] / norm
     inertia = section.iy * ux**2 + section.ix * uy**2 + 2 * section.ixy * ux * uy
     fibre = max(abs(x * ux + y * uy) for x, y in section.outline)
     if not (_positive(inertia) and _positive(fibre)):
-        return {}
+        return {"section_reason": IfcValue(0.0, INVALID_SECTION_REASON)}
     return {
         "i_m4": IfcValue(inertia, evidence, note),
         "w_m3": IfcValue(inertia / fibre, evidence, note),
@@ -236,6 +245,8 @@ def _section(profile: entity_instance, scale: float) -> _Section | None:
                 area = pi * thickness * (radius + inner)
                 inertia = area * (radius**2 + inner**2) / 4
                 return _Section(area, inertia, inertia, 2 * radius, 2 * radius, None, None)
+        case _:
+            raise _Unsupported(UNSUPPORTED_PROFILE_REASON)
     return None
 
 

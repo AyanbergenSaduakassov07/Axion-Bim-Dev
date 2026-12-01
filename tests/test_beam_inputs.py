@@ -1,4 +1,5 @@
 from dataclasses import replace
+from math import cos, radians, sin
 from pathlib import Path
 
 import ifcopenshell
@@ -6,6 +7,7 @@ import pytest
 from ifcopenshell.util.element import get_material
 
 from axiom.beam_inputs import derive_beam_inputs
+from axiom.services.analysis import _evaluate
 from tests.fixtures.factory import CLEAN, build
 
 
@@ -135,6 +137,7 @@ def test_invalid_hollow_section_stays_missing() -> None:
     assert "i_m4" not in derived
     assert "a_m2" not in derived
     assert "self_weight" not in derived
+    assert derived["section_reason"].evidence == "beam section properties must be finite and positive"
 
 
 @pytest.mark.parametrize(("scale_y", "area"), [(2.0, 0.6), (1.0, None)])
@@ -166,6 +169,7 @@ def test_mapped_profile_requires_uniform_scale(scale_y: float, area: float | Non
     if area is None:
         assert "a_m2" not in derived
         assert "i_m4" not in derived
+        assert derived["section_reason"].evidence == "no supported beam profile found"
     else:
         assert derived["a_m2"].value == pytest.approx(area)
         assert derived["i_m4"].value == pytest.approx(0.05)
@@ -206,7 +210,124 @@ def test_missing_profile_dimension_stays_missing() -> None:
         "IfcRectangleProfileDef", ProfileType="AREA", XDim=300.0
     )
 
-    assert "i_m4" not in derive_beam_inputs(model, beam)
+    derived = derive_beam_inputs(model, beam)
+
+    assert "i_m4" not in derived
+    assert derived["section_reason"].evidence == "beam profile has missing or invalid dimensions"
+
+
+def test_no_profile_is_reported() -> None:
+    model, beam = _beam_model()
+    beam.Representation = None
+
+    derived = derive_beam_inputs(model, beam)
+
+    assert "a_m2" not in derived
+    assert derived["section_reason"].evidence == "no supported beam profile found"
+
+
+def test_non_area_profile_reason_reaches_analysis_run() -> None:
+    model, beam = _beam_model()
+    _swept_solid(beam).SweptArea.ProfileType = "CURVE"
+    inputs = {
+        "e_pa": 30e9,
+        "support_start": "pin",
+        "support_end": "roller",
+        "idealization_confirmed": True,
+        "loads": [{"udl_n_per_m": 10e3, "factor": 1.0}],
+    }
+
+    run = _evaluate(model, beam.GlobalId, inputs)
+
+    assert run["outcome"] == "insufficient_data"
+    assert run["missing_json"] == ["i_m4"]
+    assert run["reason"] == "beam profile type is not AREA"
+
+
+def test_user_inertia_resolves_the_section_diagnostic() -> None:
+    model, beam = _beam_model()
+    _swept_solid(beam).SweptArea.ProfileType = "CURVE"
+    inputs = {
+        "e_pa": 30e9,
+        "i_m4": 8e-5,
+        "support_start": "pin",
+        "support_end": "roller",
+        "idealization_confirmed": True,
+        "loads": [{"udl_n_per_m": 10e3, "factor": 1.0}],
+    }
+
+    run = _evaluate(model, beam.GlobalId, inputs)
+
+    assert run["outcome"] == "done"
+    assert not run.get("reason")
+
+
+def test_no_project_length_unit_is_reported() -> None:
+    model, beam = _beam_model()
+    units = model.by_type("IfcProject")[0].UnitsInContext
+    units.Units = [u for u in units.Units if u.UnitType != "LENGTHUNIT"]
+
+    derived = derive_beam_inputs(model, beam)
+    run = _evaluate(model, beam.GlobalId, {})
+
+    assert "a_m2" not in derived
+    assert derived["section_reason"].evidence == "the file declares no length unit"
+    assert run["reason"] == "the file declares no length unit"
+
+
+def test_invalid_project_length_scale_is_reported() -> None:
+    model, beam = _beam_model()
+    units = model.by_type("IfcProject")[0].UnitsInContext
+    base = next(u for u in units.Units if u.UnitType == "LENGTHUNIT")
+    conversion = model.create_entity("IfcMeasureWithUnit", model.create_entity("IfcLengthMeasure", 0.0), base)
+    bad_unit = model.create_entity("IfcConversionBasedUnit", None, "LENGTHUNIT", "zero length", conversion)
+    units.Units = [bad_unit if u == base else u for u in units.Units]
+
+    derived = derive_beam_inputs(model, beam)
+
+    assert "a_m2" not in derived
+    assert derived["section_reason"].evidence == "invalid project length scale"
+
+
+def test_unsupported_profile_shape_is_reported() -> None:
+    model, beam = _beam_model()
+    _swept_solid(beam).SweptArea = model.create_entity(
+        "IfcEllipseProfileDef", ProfileType="AREA", SemiAxis1=300.0, SemiAxis2=150.0
+    )
+
+    derived = derive_beam_inputs(model, beam)
+
+    assert "i_m4" not in derived
+    assert derived["section_reason"].evidence == "beam profile shape is not supported"
+
+
+@pytest.mark.parametrize("degrees", [2.0, 3.0])
+def test_section_reason_preserves_horizontal_tolerance(degrees: float) -> None:
+    model, beam = _beam_model()
+    angle = radians(degrees)
+    _swept_solid(beam).Position.Axis.DirectionRatios = (0.0, sin(angle), cos(angle))
+
+    derived = derive_beam_inputs(model, beam)
+
+    assert "a_m2" in derived
+    if degrees == 2.0:
+        assert "i_m4" in derived
+        assert "section_reason" not in derived
+    else:
+        assert "i_m4" not in derived
+        assert derived["section_reason"].evidence == "the beam is not horizontal"
+        run = _evaluate(model, beam.GlobalId, {})
+        assert "span_m" in run["missing_json"]
+        assert run["reason"] == "the beam is not horizontal"
+
+
+def test_analysis_run_explains_missing_user_inputs() -> None:
+    model, beam = _beam_model()
+
+    run = _evaluate(model, beam.GlobalId, {})
+
+    assert run["outcome"] == "insufficient_data"
+    assert run["reason"] == "required beam inputs are missing"
 
 
 def test_ifc2x3_extended_material_pset_supplies_modulus() -> None:
