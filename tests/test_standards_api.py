@@ -47,12 +47,12 @@ def test_audit_runs_pack_and_certificate_records_it(client, ifc_path):  # noqa: 
     (rec,) = summary["reproducibility"]["packs"]
     assert rec["id"] == "kz-itz-template-buildings" and rec["status"] == "draft"
     kz_rules = [r for r in summary["rules"] if r["id"].startswith("IDS:KZ-")]
-    assert len(kz_rules) == 7
-    assert all("kz-itz-template-buildings@0.1 [draft]" in r["source"]["reference"] for r in kz_rules)
+    assert len(kz_rules) == 14
+    assert all("kz-itz-template-buildings@0.2 [draft]" in r["source"]["reference"] for r in kz_rules)
 
     cert = c.post(f"{V1}/audits/{aid}/certificates", json={"issued_by": "t"}).json()
     (p,) = cert["payload"]["packs"]
-    assert p["pack"] == "kz-itz-template-buildings@0.1" and p["sha256"] == rec["sha256"]
+    assert p["pack"] == "kz-itz-template-buildings@0.2" and p["sha256"] == rec["sha256"]
     assert cert["valid"] is True
 
 

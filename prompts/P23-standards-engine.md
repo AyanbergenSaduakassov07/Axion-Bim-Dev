@@ -14,7 +14,7 @@ Wave 1 is frozen in [docs/p23/contract.md](../docs/p23/contract.md) (Q1, Q2, Q3,
 | 4 | T17 bSI rules · T18 beam reasons + BCF e2e · T19 large-model benchmark · T20 schema timeout · T21 bSI alignment ([contract](../docs/p23/contract-wave4.md)) | T17 Claude, T18–T21 Codex | merged |
 | 5 | T22 bSI georef · T23 header/semantics · T24 psets/qtos · T25 representation/MVD ([contract](../docs/p23/contract-wave5.md)) | Codex (T25 finished by Claude) | merged |
 | 6 | T26 S3 ISO 19650 container naming ([contract](../docs/p23/contract-wave6.md)) | Claude (Codex out of quota) | merged |
-| — | S1 Kazakhstan | — | blocked on СП РК texts |
+| — | S1 Kazakhstan | Claude | unblocked 2026-12-01 (ЕГФНТД free texts); KZ pack 0.2 from Прил. Е; S1-b from 1.02-117 next |
 
 | Task | Deliverable | Gate |
 |---|---|---|
@@ -22,7 +22,7 @@ Wave 1 is frozen in [docs/p23/contract.md](../docs/p23/contract.md) (Q1, Q2, Q3,
 | S0-b provenance surfaced | Source document, edition and clause on findings, HTML/BCF reports and certificate | Known-answer tests; certificate hash covers the source list |
 | S0-c pack loading | Project picks packs from `standards/` (resolver: jurisdiction × object type × stage); pack id@version in audits | `tests/test_standard_packs.py` green; pack hash in certificate |
 | S0-d landing vision labels | Build/MCP, DWG→IFC, Twin marked as roadmap on the landing | Owner review, deploy |
-| S1-a KZ LOD/LOI packs | СП РК 1.02-114 Прил. Д/Е → IDS per stage П/РП/РД and object type, each spec with clause | Blocked on official text; clause per spec; reviewed by a Kazakh BIM specialist |
+| S1-a KZ LOD/LOI packs | СП РК 1.02-114 Прил. Д/Е → IDS per stage П/РП/РД and object type, each spec with clause | Texts in hand (ЕГФНТД); 0.2 covers Е.1/Е.2 for buildings; MEP Е.3–Е.6 open; clause per spec; reviewed by a Kazakh BIM specialist |
 | S1-b Gosexpertiza profile | Submission checklist report: opens, ИТЗ, documentation match (manual attestation first), clashes | Gosexpertiza feedback recorded |
 | S1-c ИТЗ builder | Form → IDS from the template, KK/RU/EN | Output passes IDS XSD and the pack test |
 | S2 | buildingSMART validation-service rules, MVD profiles | Parity on bSI sample files |

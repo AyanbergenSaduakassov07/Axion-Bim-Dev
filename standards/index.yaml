@@ -3,7 +3,7 @@
 # stages use the project delivery stages: concept | design | working | as_built.
 packs:
   - id: kz-itz-template-buildings
-    version: "0.1"
+    version: "0.2"
     jurisdiction: KZ
     object_types: [building]
     stages: [design, working]

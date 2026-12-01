@@ -32,7 +32,7 @@ Kazakhstan, verified from public sources:
   - СП РК 1.02-116 (documentation from models);
   - СП РК 1.02-117 (expertise procedure);
   - РДС РК 1.02-04-2018 (IFC 2x3 or newer).
-- **The full texts of СП РК 1.02-114 and 1.02-117 are behind the prg.kz / online.zakon.kz paywall. Buy official copies first: everything Kazakh is blocked on this.**
+- **Resolved 2026-12-01:** the official texts of all BIM СП РК (1.02-111 … 1.02-123) are free on the ЕГФНТД site (`https://new-shop.ksm.kz/egfntd/ntdgo/kds/`, e.g. `…/media/egfntd/ntdgo/SP_RK_1.02-114-2018.pdf`). Прил. Д and Е of 1.02-114 are informative: they become binding through the customer ИТЗ (п. 5.6, 7.4, 7.7). п. 7.12 (IFC export per СТ РК ISO 16739) is normative. KZ pack 0.2 cites Табл. Е.1/Е.2 per spec.
 
 ## 2. Critique (ranked)
 
@@ -154,10 +154,7 @@ The expert-panel review (docs/assessment/2026-11-30-expert-panel.md) adds tasks 
 
 ## 7. Owner actions (blocking)
 
-1. Buy or borrow official copies of СП РК 1.02-114-2018 and 1.02-117-2018. Sources:
-   - prg.kz / online.zakon.kz subscription;
-   - ksm.kz;
-   - a university library.
+1. ~~Buy official copies of СП РК 1.02-114/117~~ — done: free on ЕГФНТД (new-shop.ksm.kz), 2026-12-01. Still needed: a Kazakh BIM specialist to review the Прил. Е → IFC mapping in `standards/kz/sources.yaml`.
 2. Ask Gosexpertiza for their internal ИТЗ and model checklist, and for any Qportal API.
 3. Find one design institute that will run wave-1 projects through Axiom.
 4. Decide whether the old Axiom rules stay as advisory or are retired.

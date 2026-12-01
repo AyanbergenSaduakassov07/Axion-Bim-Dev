@@ -19,7 +19,7 @@ def _root(tmp_path: Path, *statuses: str) -> Path:
 
 def test_kz_building_design_resolves_the_draft_kz_pack():
     (pack,) = resolve("KZ", "building", "design")
-    assert (pack.ref, pack.status, pack.draft) == ("kz-itz-template-buildings@0.1", "draft", True)
+    assert (pack.ref, pack.status, pack.draft) == ("kz-itz-template-buildings@0.2", "draft", True)
 
 
 def test_no_selection_or_other_jurisdiction_resolves_nothing():
@@ -53,5 +53,5 @@ def test_pack_hash_covers_ids_and_sources_yaml(tmp_path):
 
 def test_pack_refs_record_id_version_status_hash():
     (ref,) = pack_refs(resolve("KZ", "building"))
-    assert ref.as_dict()["id"] == "kz-itz-template-buildings" and ref.version == "0.1"
+    assert ref.as_dict()["id"] == "kz-itz-template-buildings" and ref.version == "0.2"
     assert ref.status == "draft" and len(ref.sha256) == 64

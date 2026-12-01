@@ -2,7 +2,7 @@
 # definition: where the IFC class/property is defined (must be a published standard).
 # requirement: who makes the requirement binding. status: verified | customer_choice | pending_source.
 pack: kz-itz-template-buildings
-version: "0.1"
+version: "0.2"
 status: draft
 sources:
   iso16739:
@@ -21,15 +21,126 @@ sources:
     title: Госэкспертиза Q&A — LOD 200 достаточен для коллизий; детализацию и наполнение задаёт заказчик
     url: http://www.gosexpertiza.kz/qa?page=22
   sp-rk-1.02-114-2018:
-    title: СП РК 1.02-114-2018, Прил. Д (LOD) и Е (LOI) по стадиям П, РП, РД — full text paywalled (prg.kz 36100670)
-    url: https://prg.kz/Document/?doc_id=36100670
+    title: "СП РК 1.02-114-2018 Жизненный цикл строительных объектов. Часть 3: п. 7.4, 7.7, Приложение Е (LOI), табл. Е.1 и Е.2"
+    url: https://new-shop.ksm.kz/media/egfntd/ntdgo/SP_RK_1.02-114-2018.pdf
+    publisher: ЕГФНТД (Единый государственный фонд нормативно-технической документации), free official text
+    sha256: 0d64df2c02789765a8e426d95d9b5cb686fafd8e7188b6be29145634540a81a9
+    retrieved: "2026-12-01"
 ifc_versions: {status: verified, source: rds-rk-1.02-04-2018, note: "IFC2X3, IFC4, IFC4X3_ADD2 all satisfy 'IFC 2x3 or newer'"}
-requirement_basis: {status: verified, source: [gosexpertiza-2026-08-20, gosexpertiza-qa-lod], note: "ИТЗ is set by the customer; this file is a template the customer adopts or edits"}
+requirement_basis: {status: verified, source: [sp-rk-1.02-114-2018, gosexpertiza-2026-08-20], clause: "7.4, 7.7", note: "п. 7.7: базовые требования LOI определяются по Прил. Е; п. 7.4: уровень задаёт ИТЗ (EIR). Прил. Е одна для стадий П, РП, РД. Заказчик может добавить атрибуты (п. 7.7)."}
+# IFC mapping of Annex Е attribute names is Axiom's reading of ISO 16739 and needs review by a Kazakh BIM specialist.
+# Not mapped (no single IFC equivalent): Марка, Обозначение (ГОСТ/серия), Описание, Назначение, Цвет, Уклон, Сечение;
+# geometric quantities (Толщина, Длина, Площадь, Объем, Отметка) come from geometry and are reported by the quantities module.
 specifications:
-  KZ-WALL:  {definition: iso16739, terms: [IfcWall, IfcWallStandardCase, Pset_WallCommon.FireRating, Pset_WallCommon.IsExternal, Pset_WallCommon.LoadBearing, IfcRelContainedInSpatialStructure, IfcBuildingStorey], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
-  KZ-SLAB:  {definition: iso16739, terms: [IfcSlab, Pset_SlabCommon.FireRating, Pset_SlabCommon.LoadBearing], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
-  KZ-COL:   {definition: iso16739, terms: [IfcColumn, Pset_ColumnCommon.LoadBearing], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
-  KZ-BEAM:  {definition: iso16739, terms: [IfcBeam, Pset_BeamCommon.LoadBearing], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
-  KZ-DOOR:  {definition: iso16739, terms: [IfcDoor, Pset_DoorCommon.IsExternal], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
-  KZ-WIN:   {definition: iso16739, terms: [IfcWindow, Pset_WindowCommon.IsExternal], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
-  KZ-SPACE: {definition: iso16739, terms: [IfcSpace.Name, IfcSpace.LongName], requirement: customer_choice, maps_to: "sp-rk-1.02-114-2018 Прил. Е (pending_source)"}
+  KZ-WALL:
+    definition: iso16739
+    terms: [IfcWall, IfcWallStandardCase, IfcRoot.Name, IfcRelAssociatesMaterial, Pset_WallCommon.LoadBearing, Pset_WallCommon.IsExternal]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 1; табл. Е.2 «Стены»"
+    mapping: "Наименование → Name; Материал → material; Функция / Использование в конструкции (несущая, наружная) → LoadBearing, IsExternal"
+    not_mapped: "Марка, Обозначение, Назначение; огнестойкость стен в Е.1 не указана (в v0.1 требовалась — удалено)"
+  KZ-DOOR:
+    definition: iso16739
+    terms: [IfcDoor, IfcRoot.Name, IfcRelContainedInSpatialStructure, IfcBuildingStorey, Pset_DoorCommon.FireRating, IfcDoor.OverallHeight, IfcDoor.OverallWidth]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 2"
+    mapping: "Наименование → Name; Уровень → storey containment; Огнестойкость → FireRating; Габариты → OverallHeight, OverallWidth"
+    not_mapped: "Материал-рамка/панель (no single IFC slot), Марка, ГОСТ, Описание"
+  KZ-WIN:
+    definition: iso16739
+    terms: [IfcWindow, IfcRoot.Name, IfcRelAssociatesMaterial, IfcWindow.OverallHeight, IfcWindow.OverallWidth]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 3"
+    mapping: "Наименование → Name; Материал → material; Габариты → OverallHeight, OverallWidth"
+    not_mapped: "Метод остекления, Марка, ГОСТ; IsExternal is not in Е.1 (required in v0.1 — removed)"
+  KZ-SLAB:
+    definition: iso16739
+    terms: [IfcSlab, IfcRoot.Name, IfcRelContainedInSpatialStructure, IfcBuildingStorey, IfcRelAssociatesMaterial]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 4; табл. Е.2 «Плита перекрытия»"
+    mapping: "Наименование → Name; Уровень (пол) → storey containment; Материал (плита) → material"
+    not_mapped: "Данные элементов пола (layer list), Марка; FireRating and LoadBearing are not in Е.1/Е.2 (required in v0.1 — removed)"
+  KZ-CEIL:
+    definition: iso16739
+    terms: [IfcCovering, CEILING, IfcRoot.Name, IfcRelContainedInSpatialStructure, IfcBuildingStorey]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 5"
+    mapping: "Потолок → IfcCovering CEILING; Наименование → Name; Уровень → storey containment"
+    not_mapped: "Марка, Высота смещения"
+  KZ-CW:
+    definition: iso16739
+    terms: [IfcCurtainWall, IfcRoot.Name]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 6"
+    mapping: "Наименование → Name"
+    not_mapped: "Марка, Описание"
+  KZ-ROOF:
+    definition: iso16739
+    terms: [IfcRoof, IfcRoot.Name]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 7"
+    mapping: "Наименование → Name"
+    not_mapped: "Материал: IfcRoof usually aggregates slabs that carry the material, so it is not required on IfcRoof; Уклон"
+  KZ-SPACE:
+    definition: iso16739
+    terms: [IfcSpace, IfcRoot.Name, IfcSpatialElement.LongName]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 8"
+    mapping: "Номер → Name; Наименование → LongName"
+    not_mapped: "Высота в чистоте, Площадь (quantities)"
+  KZ-STAIR:
+    definition: iso16739
+    terms: [IfcStair, IfcRoot.Name, IfcRelAssociatesMaterial]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 9"
+    mapping: "Наименование → Name; Материал → material"
+    not_mapped: "riser/tread dimensions and counts"
+  KZ-RAIL:
+    definition: iso16739
+    terms: [IfcRailing, IfcRoot.Name, IfcRelAssociatesMaterial]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.1 п. 10"
+    mapping: "Наименование → Name; Материал → material"
+    not_mapped: "Обозначение, Высота, Длина"
+  KZ-BEAM:
+    definition: iso16739
+    terms: [IfcBeam, IfcRoot.Name, IfcRelAssociatesMaterial]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.2 «Ригели, балки, колонны ж/б», «Стержневые элементы металлические»"
+    mapping: "Наименование → Name; Материал → material"
+    not_mapped: "Сечение, массы, усилия, типы соединений (КМ only); LoadBearing is not in Е.2 (required in v0.1 — removed)"
+  KZ-COL:
+    definition: iso16739
+    terms: [IfcColumn, IfcRoot.Name, IfcRelAssociatesMaterial]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.2 «Ригели, балки, колонны ж/б», «Стержневые элементы металлические»"
+    mapping: "Наименование → Name; Материал → material"
+    not_mapped: "Сечение, массы; storey containment and LoadBearing are not in Е.2 (required in v0.1 — removed)"
+  KZ-FOOT:
+    definition: iso16739
+    terms: [IfcFooting, IfcRoot.Name, IfcRelAssociatesMaterial]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.2 «Фундаменты ж/б»"
+    mapping: "Наименование → Name; Материал → material"
+    not_mapped: "Отметка подошвы, Объем материала"
+  KZ-REBAR:
+    definition: iso16739
+    terms: [IfcReinforcingBar, IfcRoot.Name]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.2 «Арматурный стержень»"
+    mapping: "Наименование → Name"
+    not_mapped: "Класс арматуры (IFC2X3 SteelGrade vs IFC4 material), Диаметр, массы"
