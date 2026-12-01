@@ -1319,6 +1319,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/elements/{global_id}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect Element
+         * @description Read direct IFC attributes and relationships for a GlobalId.
+         */
+        get: operations["inspect_element_api_v1_revisions__revision_id__elements__global_id__inspect_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/file": {
         parameters: {
             query?: never;
@@ -1328,6 +1348,26 @@ export interface paths {
         };
         /** Revision File */
         get: operations["revision_file_api_v1_revisions__revision_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/revisions/{revision_id}/geotechnics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Geotechnics
+         * @description List IFC4X3 boreholes and strata with explicit levels in IFC source units.
+         */
+        get: operations["list_geotechnics_api_v1_revisions__revision_id__geotechnics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1366,6 +1406,26 @@ export interface paths {
         get?: never;
         /** Set Revision Stage */
         put: operations["set_revision_stage_api_v1_revisions__revision_id__stage_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/revisions/{revision_id}/systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Systems
+         * @description List IFC systems and their members.
+         */
+        get: operations["list_systems_api_v1_revisions__revision_id__systems_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1762,6 +1822,25 @@ export interface components {
              * @enum {string}
              */
             stage: "concept" | "design" | "construction" | "handover" | "working" | "as_built" | "unknown";
+        };
+        /** Borehole */
+        Borehole: {
+            /** Bottom Level */
+            bottom_level: number | null;
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Name */
+            name: string | null;
+            /** Psets */
+            psets: components["schemas"]["PropertySet"][];
+            /** Step Id */
+            step_id: number;
+            /** Strata */
+            strata: components["schemas"]["GeotechnicalItem"][];
+            /** Top Level */
+            top_level: number | null;
         };
         /** CalculationFileOut */
         CalculationFileOut: {
@@ -2209,15 +2288,6 @@ export interface components {
             /** Status */
             status: "approved" | null;
         };
-        /** ClassificationRef */
-        ClassificationRef: {
-            /** Identification */
-            identification: string | null;
-            /** Name */
-            name: string | null;
-            /** System */
-            system: string | null;
-        };
         /** CompareIn */
         CompareIn: {
             /** Base Revision Id */
@@ -2482,7 +2552,7 @@ export interface components {
         /** Element */
         Element: {
             /** Classifications */
-            classifications: components["schemas"]["ClassificationRef"][];
+            classifications: components["schemas"]["axiom__extract__snapshot__ClassificationRef"][];
             /** Container Global Id */
             container_global_id: string | null;
             /** Description */
@@ -2549,6 +2619,28 @@ export interface components {
             step_id: number;
             /** Storey Global Id */
             storey_global_id: string | null;
+        };
+        /** EntityData */
+        EntityData: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Step Id */
+            step_id: number;
+        };
+        /** EntityRef */
+        EntityRef: {
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Step Id */
+            step_id: number;
         };
         /** FieldPath */
         FieldPath: {
@@ -2668,6 +2760,23 @@ export interface components {
             /** Require Ids */
             require_ids: boolean;
         };
+        /** GeotechnicalItem */
+        GeotechnicalItem: {
+            /** Bottom Level */
+            bottom_level: number | null;
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Name */
+            name: string | null;
+            /** Psets */
+            psets: components["schemas"]["PropertySet"][];
+            /** Step Id */
+            step_id: number;
+            /** Top Level */
+            top_level: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2766,6 +2875,35 @@ export interface components {
              * @enum {string}
              */
             source: "user" | "ifc";
+        };
+        /** Inspection */
+        Inspection: {
+            /** Aggregate Children */
+            aggregate_children: components["schemas"]["EntityRef"][];
+            aggregate_parent: components["schemas"]["EntityRef"] | null;
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Classification Refs */
+            classification_refs: components["schemas"]["axiom__inspect__ClassificationRef"][];
+            /** Global Id */
+            global_id?: string;
+            material: components["schemas"]["Material"] | null;
+            /** Ports */
+            ports: components["schemas"]["Port"][];
+            /** Psets */
+            psets: components["schemas"]["PropertySet"][];
+            /** Qtos */
+            qtos: components["schemas"]["PropertySet"][];
+            spatial_container: components["schemas"]["EntityRef"] | null;
+            /** Step Id */
+            step_id: number;
+            /** Systems */
+            systems: components["schemas"]["EntityRef"][];
+            type: components["schemas"]["EntityRef"] | null;
         };
         /** InviteAccepted */
         InviteAccepted: {
@@ -2951,6 +3089,38 @@ export interface components {
              */
             udl_n_per_m?: number | null;
         };
+        /** Material */
+        Material: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Layers */
+            layers: components["schemas"]["MaterialPart"][];
+            /** Profiles */
+            profiles: components["schemas"]["MaterialPart"][];
+            /** Step Id */
+            step_id: number;
+        };
+        /** MaterialPart */
+        MaterialPart: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            material: components["schemas"]["EntityData"] | null;
+            profile?: components["schemas"]["EntityData"] | null;
+            /** Step Id */
+            step_id: number;
+        };
         /** MaterialRef */
         MaterialRef: {
             /** Kind */
@@ -3094,6 +3264,23 @@ export interface components {
             /** Last Used At */
             last_used_at: string | null;
         };
+        /** Port */
+        Port: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Connected Elements */
+            connected_elements: components["schemas"]["EntityRef"][];
+            /** Connected Ports */
+            connected_ports: components["schemas"]["EntityRef"][];
+            /** Global Id */
+            global_id?: string;
+            /** Step Id */
+            step_id: number;
+        };
         /** Predicate */
         Predicate: {
             /** Field */
@@ -3163,6 +3350,26 @@ export interface components {
              * @enum {string}
              */
             role: "viewer" | "editor" | "owner";
+        };
+        /** PropertySet */
+        PropertySet: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Members */
+            members: components["schemas"]["EntityData"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "occurrence" | "type";
+            /** Step Id */
+            step_id: number;
         };
         /** PropertyValue */
         PropertyValue: {
@@ -3528,6 +3735,21 @@ export interface components {
             /** Packs */
             packs: components["schemas"]["PackOut"][];
         };
+        /** System */
+        System: {
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Member Global Ids */
+            member_global_ids: string[];
+            /** Name */
+            name: string | null;
+            /** Predefined Type */
+            predefined_type: string | null;
+            /** Step Id */
+            step_id: number;
+        };
         /** ToolCallOut */
         ToolCallOut: {
             /** Input */
@@ -3626,6 +3848,29 @@ export interface components {
             };
             /** Verified */
             verified: boolean;
+        };
+        /** ClassificationRef */
+        axiom__extract__snapshot__ClassificationRef: {
+            /** Identification */
+            identification: string | null;
+            /** Name */
+            name: string | null;
+            /** System */
+            system: string | null;
+        };
+        /** ClassificationRef */
+        axiom__inspect__ClassificationRef: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            classification: components["schemas"]["EntityData"] | null;
+            /** Global Id */
+            global_id?: string;
+            /** Step Id */
+            step_id: number;
         };
     };
     responses: never;
@@ -8047,6 +8292,60 @@ export interface operations {
             };
         };
     };
+    inspect_element_api_v1_revisions__revision_id__elements__global_id__inspect_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+                global_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inspection"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or IFC element not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     revision_file_api_v1_revisions__revision_id__file_get: {
         parameters: {
             query?: never;
@@ -8075,6 +8374,59 @@ export interface operations {
             };
             /** @description The project role does not allow this action. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_geotechnics_api_v1_revisions__revision_id__geotechnics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Borehole"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or IFC element not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8176,6 +8528,59 @@ export interface operations {
             };
             /** @description The project role does not allow this action. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_systems_api_v1_revisions__revision_id__systems_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["System"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision or IFC element not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
