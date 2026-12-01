@@ -32,3 +32,12 @@ and records any size that hits a limit. Automated tests exercise the CLI at 1 Mi
 
 | Target (MiB) | IFC bytes | Seed | Storeys | Platform | Runner cap | Ingest | Schema | Audit | Quantities | Result |
 | ---: | ---: | ---: | ---: | --- | --- | --- | --- | --- | --- | --- |
+| 50 | 52419146 | 0 | 2694 | Darwin arm64 | 8192 MiB (unavailable) | 8.813 s / 811.7 MB (completed) | 37.170 s / 851.2 MB (completed) | 2.749 s / 862.5 MB (completed) | 2.059 s / 485.6 MB (completed) | completed |
+| 200 | 209715045 | 0 | 10474 | Darwin arm64 | 8192 MiB (unavailable) | 40.739 s / 2183.3 MB (completed) | 120.261 s / — (error) | 13.467 s / 2183.3 MB (completed) | 7.262 s / 1541.2 MB (completed) | error: exceeded the time limit of 120 s |
+| 500 | 524274279 | 0 | 26017 | Darwin arm64 | 8192 MiB (unavailable) | 93.901 s / 4511.0 MB (completed) | 122.239 s / — (error) | 27.533 s / 4558.9 MB (completed) | 16.912 s / 3695.2 MB (completed) | error: exceeded the time limit of 120 s |
+
+## Findings (2026-12-01, lead run on macOS arm64)
+
+- Ingest, audit and quantities complete at 500 MiB: ingest 94 s at 4.5 GB peak RSS, under the 8 GiB cap. macOS does not enforce `RLIMIT_AS`, so the cap itself is unproven here; repeat on Linux before relying on it.
+- Schema and EXPRESS validation exceed their 120 s timeout at 200 MiB and above (37 s at 50 MiB, so roughly linear). Above about 150 MiB the audit therefore records `IFC-SCHEMA` as not evaluated and the audit is incomplete.
+- Options for the owner: raise the validator timeout with size, run schema validation as its own background job, or state the limit at upload.
