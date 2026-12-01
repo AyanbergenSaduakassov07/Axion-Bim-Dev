@@ -863,6 +863,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/calculations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Calculations */
+        get: operations["list_calculations_api_v1_projects__project_id__calculations_get"];
+        put?: never;
+        /** Create Calculation */
+        post: operations["create_calculation_api_v1_projects__project_id__calculations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/calculations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Calculation */
+        get: operations["get_calculation_api_v1_projects__project_id__calculations__id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Calculation */
+        delete: operations["delete_calculation_api_v1_projects__project_id__calculations__id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Calculation */
+        patch: operations["update_calculation_api_v1_projects__project_id__calculations__id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/calculations/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Calculation File */
+        post: operations["upload_calculation_file_api_v1_projects__project_id__calculations__id__files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/clash-runs": {
         parameters: {
             query?: never;
@@ -1240,6 +1294,23 @@ export interface paths {
         };
         /** Get Element */
         get: operations["get_element_api_v1_revisions__revision_id__elements__global_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/revisions/{revision_id}/elements/{global_id}/calculations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Element Calculations */
+        get: operations["list_element_calculations_api_v1_revisions__revision_id__elements__global_id__calculations_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1664,6 +1735,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_upload_calculation_file_api_v1_projects__project_id__calculations__id__files_post */
+        Body_upload_calculation_file_api_v1_projects__project_id__calculations__id__files_post: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_ids_api_v1_ids_post */
         Body_upload_ids_api_v1_ids_post: {
             /** File */
@@ -1686,6 +1762,128 @@ export interface components {
              * @enum {string}
              */
             stage: "concept" | "design" | "construction" | "handover" | "working" | "as_built" | "unknown";
+        };
+        /** CalculationFileOut */
+        CalculationFileOut: {
+            /** Calculation Id */
+            calculation_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** CalculationIn */
+        CalculationIn: {
+            /**
+             * Clause
+             * @default
+             */
+            clause: string;
+            /**
+             * Discipline
+             * @enum {string}
+             */
+            discipline: "structural" | "geotechnical" | "mep" | "civil" | "other";
+            /** Element Global Ids */
+            element_global_ids?: string[];
+            /** Method */
+            method: string;
+            /** Results Json */
+            results_json?: components["schemas"]["CalculationResult"][];
+            /** Title */
+            title: string;
+        };
+        /** CalculationOut */
+        CalculationOut: {
+            /** Approved At */
+            approved_at: string | null;
+            /** Approved By */
+            approved_by: number | null;
+            /** Checked At */
+            checked_at: string | null;
+            /** Checked By */
+            checked_by: number | null;
+            /**
+             * Clause
+             * @default
+             */
+            clause: string;
+            /**
+             * Clause Source
+             * @enum {string}
+             */
+            clause_source: "engineer_entered" | "pending_source";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: number | null;
+            /**
+             * Discipline
+             * @enum {string}
+             */
+            discipline: "structural" | "geotechnical" | "mep" | "civil" | "other";
+            /** Element Global Ids */
+            element_global_ids?: string[];
+            /** Files */
+            files: components["schemas"]["CalculationFileOut"][];
+            /** Id */
+            id: number;
+            /** Method */
+            method: string;
+            /** Project Id */
+            project_id: number;
+            /** Results Json */
+            results_json?: components["schemas"]["CalculationResult"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "checked" | "approved";
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CalculationPatch */
+        CalculationPatch: {
+            /** Clause */
+            clause?: string | null;
+            /** Discipline */
+            discipline?: ("structural" | "geotechnical" | "mep" | "civil" | "other") | null;
+            /** Element Global Ids */
+            element_global_ids?: string[] | null;
+            /** Method */
+            method?: string | null;
+            /** Results Json */
+            results_json?: components["schemas"]["CalculationResult"][] | null;
+            /** Status */
+            status?: ("draft" | "checked" | "approved") | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** CalculationResult */
+        CalculationResult: {
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | string;
         };
         /**
          * Category
@@ -6107,6 +6305,310 @@ export interface operations {
             };
         };
     };
+    list_calculations_api_v1_projects__project_id__calculations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculationOut"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_calculation_api_v1_projects__project_id__calculations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalculationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculationOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calculation_api_v1_projects__project_id__calculations__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculationOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_calculation_api_v1_projects__project_id__calculations__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_calculation_api_v1_projects__project_id__calculations__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalculationPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculationOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested review transition is not allowed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_calculation_file_api_v1_projects__project_id__calculations__id__files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_calculation_file_api_v1_projects__project_id__calculations__id__files_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculationFileOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file exceeds the attachment size limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_clash_runs_api_v1_projects__project_id__clash_runs_get: {
         parameters: {
             query?: never;
@@ -7470,6 +7972,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Element"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_element_calculations_api_v1_revisions__revision_id__elements__global_id__calculations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+                global_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculationOut"][];
                 };
             };
             /** @description A valid bearer token is required. */
