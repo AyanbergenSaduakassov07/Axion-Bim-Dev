@@ -77,11 +77,13 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   await page.getByRole("application").press("-");
   await expect.poll(distance).toBeGreaterThan(before * 1.1);
 
-  // Explorer: tree pick shows the element panel with its findings
-  await page.getByRole("link", { name: "3D model" }).click();
+  // Explorer: tree pick shows the properties palette with its findings
+  await page.getByRole("tab", { name: "Model", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "Model", exact: true }).getByRole("link", { name: "3D view", exact: true }).click();
   await page.getByRole("button", { name: /^C3 IfcColumn/ }).click();
-  await expect(page.getByText(gid)).toBeVisible();
-  await expect(page.getByText("Findings (2)")).toBeVisible();
+  const properties = page.getByRole("complementary", { name: "Properties" });
+  await expect(properties.getByText(gid, { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(properties.getByText("Findings (2)", { exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => (window as any).__axiomViewer?.lastFocused()), { timeout: 60_000 })
     .toBe(gid); // a pick made while the viewer loads is applied once it is ready
@@ -91,7 +93,9 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   const probe = () => page.evaluate((g) => (window as any).__axiomViewer.inspect({ revisionId: -1, globalId: g }), gid);
   await expect.poll(async () => (await probe())?.inView, { timeout: 20_000 }).toBe(true); // any surface under the column centre will do
   const spot = await probe();
-  await page.getByRole("button", { name: "Measure" }).click();
+  const toolbar = page.getByRole("toolbar", { name: "3D navigation" });
+  await expect(toolbar.getByRole("button", { name: "Fit model" })).toBeVisible();
+  await toolbar.getByRole("button", { name: "Measure" }).click();
   await page.mouse.click(spot.mouse[0], spot.mouse[1]);
   await expect(page.getByText("Click two points on the model. Esc stops.")).toBeVisible();
   await page.mouse.click(spot.mouse[0], spot.mouse[1] + 6);

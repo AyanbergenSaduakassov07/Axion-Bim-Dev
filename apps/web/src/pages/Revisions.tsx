@@ -3,7 +3,7 @@ import { GitCompareArrows, LoaderCircle } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
 import { api, type Audit, type Revision } from "../api/client";
 import { useComparisons, useModel, useProjects, useRequestComparison, useRevision, useRevisions } from "../api/queries";
-import { btnPrimary, Empty, fmt, fmtDate, input, Panel, Q, RevisionNav } from "../ui";
+import { btnPrimary, Empty, fmt, fmtDate, input, PageHeader, Panel, Q, RevisionNav } from "../ui";
 import { useT } from "../i18n";
 import { ComparisonView } from "./ComparisonView";
 
@@ -15,7 +15,8 @@ export function Revisions() {
   const latest = revisions.data?.at(-1)?.id;
   return (
     <div className="mx-auto max-w-7xl space-y-4">
-      {latest != null ? <RevisionNav revisionId={latest} title={t("Revision Intelligence")} /> : <h1 className="text-lg font-semibold">{t("Revision Intelligence")}</h1>}
+      {latest != null ? <RevisionNav revisionId={latest} title={t("Revision Intelligence")} />
+        : <PageHeader title={t("Revision Intelligence")} items={[{ label: t("Projects"), to: "/" }]} />}
       <Q q={revisions} empty={(d) => d.length < 2 && t("Upload at least two revisions of this model to compare them.")}>
         {(revs: Revision[]) => <Picker revs={revs} />}
       </Q>

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { InviteCreated, Member, ProjectAuditRow, Role } from "../api/client";
 import { useInvites, useMe, useMemberActions, useMembers, useProjectAuditLog, useProjects } from "../api/queries";
 import { useT } from "../i18n";
 import { inviteLink, memberError, ROLES, roleLabel } from "./team";
-import { btn, btnPrimary, date, Empty, input, Panel, Q } from "../ui";
+import { btn, btnPrimary, date, Empty, input, PageHeader, Panel, Q } from "../ui";
 
 const th = "py-1 pr-3 font-medium";
 const td = "py-1.5 pr-3";
@@ -206,12 +206,8 @@ export function Members() {
   const names = new Map(members.map((m) => [m.user_id, m.name]));
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <nav aria-label={t("Breadcrumb")} className="text-xs text-muted">
-        <Link className="hover:text-fg" to={`/projects/${projectId}`}>
-          {project?.name ?? t("Project {id}", { id: projectId })}
-        </Link>
-      </nav>
-      <h1 className="text-lg font-semibold">{t("Members")}</h1>
+      <PageHeader title={t("Members")} items={[{ label: t("Projects"), to: "/" },
+        { label: project?.name ?? t("Project {id}", { id: projectId }), to: `/projects/${projectId}` }]} />
       {!isOwner && project && <Empty>{t("Only project owners can change members or create invites.")}</Empty>}
       <MembersTable projectId={projectId} isOwner={isOwner} meId={me?.id ?? null} />
       {isOwner && <Invites key={projectId} projectId={projectId} />}

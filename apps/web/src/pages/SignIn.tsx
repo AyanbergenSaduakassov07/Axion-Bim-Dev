@@ -42,7 +42,7 @@ export function SignIn() {
 
   return (
     <div className="mx-auto mt-16 max-w-md space-y-3 text-sm">
-      <h1 className="text-base font-semibold">{t("Sign in")}</h1>
+      <h1 className="text-[24px] leading-tight font-semibold tracking-tight">{t("Sign in")}</h1>
       {expired && <p role="status" className="text-sev-medium">{t("Your session has ended. Sign in again.")}</p>}
       {useToken ? (
         <form onSubmit={signInWithToken} className="space-y-3">

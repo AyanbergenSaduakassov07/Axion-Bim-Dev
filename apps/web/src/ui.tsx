@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { auth, type ApiError } from "./api/client";
@@ -19,6 +19,7 @@ import { LANGS, locale, tokenLabel, useT } from "./i18n";
 import { STATUS } from "./status";
 import { SignIn } from "./pages/SignIn";
 import { clearCache } from "./viewer/cache";
+import { TABS_STORAGE } from "./shell/tabs";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 
@@ -81,10 +82,10 @@ export const bytes = (n: number) => (n < 1e6 ? `${(n / 1e3).toFixed(1)} kB` : `$
 
 export function Panel({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-md border border-line bg-panel shadow-[0_1px_2px_rgba(15,17,16,0.04)]">
+    <section className="rounded-md border border-line/60 bg-panel">
       {title && (
-        <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
-          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-muted">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+          <h2 className="text-xs font-medium text-muted">{title}</h2>
           {actions}
         </header>
       )}
@@ -94,9 +95,9 @@ export function Panel({ title, actions, children }: { title?: string; actions?: 
 }
 
 export const btn =
-  "inline-flex h-8 items-center gap-1.5 rounded border border-line bg-raised px-3 text-sm hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer";
+  "inline-flex h-[28px] items-center gap-1.5 rounded-md px-2.5 text-[13px] transition-colors hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer";
 export const btnPrimary =
-  "inline-flex h-8 items-center gap-1.5 rounded bg-accent px-3 text-sm font-medium text-accent-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer";
+  "inline-flex h-[28px] items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-accent-fg underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer";
 export const input = "h-8 rounded border border-line bg-bg px-2 text-sm placeholder:text-muted";
 
 export function Skeleton({ rows = 3 }: { rows?: number }) {
@@ -162,6 +163,7 @@ export function Shell() {
     const revoke = auth.signOut(); // forgets the token synchronously, then revokes it server-side
     void qc.cancelQueries();
     qc.clear(); // the back button must not show the previous account's cached data
+    try { localStorage.removeItem(TABS_STORAGE); } catch { /* storage can be blocked */ }
     clearCache();
     return revoke;
   };
@@ -213,55 +215,46 @@ export function Shell() {
   );
 }
 
-/** Breadcrumb (project / model / revision) and tabs shared by every revision page, so none is a dead end. */
+type Crumb = { label: string; to?: string };
+
+export function Breadcrumb({ items }: { items: Crumb[] }) {
+  const { t } = useT();
+  return (
+    <nav aria-label={t("Breadcrumb")} className="min-w-0 text-[13px] leading-5 text-muted">
+      <ol className="flex items-center gap-1.5">
+        {items.map(({ label, to }, i) => (
+          <li key={i} className="flex min-w-0 items-center gap-1.5">
+            {i > 0 && <span aria-hidden>/</span>}
+            {to ? <Link to={to} title={label} className="truncate rounded-md transition-colors hover:bg-raised hover:text-fg">{label}</Link>
+              : <span title={label} className="truncate">{label}</span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+export function PageHeader({ title, items, badge, actions }: { title: string; items: Crumb[]; badge?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="min-w-0 space-y-1.5">
+      <Breadcrumb items={items} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="min-w-0 break-words text-[24px] leading-tight font-semibold tracking-tight">{title}</h1>
+        {badge}
+        {actions && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
+      </div>
+    </header>
+  );
+}
+
 export function RevisionNav({ revisionId, title, actions }: { revisionId: number; title: string; actions?: ReactNode }) {
   const { t } = useT();
   const r = useRevision(revisionId).data;
   const concept = useModels(r?.project_id ?? 0, r != null).data?.find((m) => m.id === r?.model_id)?.concept;
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    `border-b-2 px-2 py-1 ${isActive ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`;
-  return (
-    <div className="space-y-2">
-      <nav aria-label={t("Breadcrumb")} className="text-xs text-muted">
-        {r ? (
-          <>
-            <Link className="hover:text-fg" to={`/projects/${r.project_id}`}>
-              {r.project_name}
-            </Link>
-            {" / "}
-            <Link className="hover:text-fg" to={`/projects/${r.project_id}?model=${r.model_id}`}>
-              {r.model_name}
-            </Link>
-            {` / r${r.seq}`}
-          </>
-        ) : (
-          "\u00a0"
-        )}
-      </nav>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold">{title}</h1>
-        {concept && <ConceptBadge />}
-        <nav className="flex text-sm">
-          <NavLink className={tab} to={`/revisions/${revisionId}/quality`}>
-            {t("Quality")}
-          </NavLink>
-          <NavLink className={tab} to={`/revisions/${revisionId}/explorer`}>
-            {t("3D model")}
-          </NavLink>
-          <NavLink className={tab} to={`/revisions/${revisionId}/quantities`}>
-            {t("Quantities")}
-          </NavLink>
-          <NavLink className={tab} to={`/revisions/${revisionId}/query`}>
-            {t("Query")}
-          </NavLink>
-          {r && (
-            <NavLink className={tab} to={`/models/${r.model_id}/revisions`}>
-              {t("Revisions")}
-            </NavLink>
-          )}
-        </nav>
-        <div className="ml-auto flex items-center gap-2">{actions}</div>
-      </div>
-    </div>
-  );
+  const items = r ? [
+    { label: r.project_name, to: `/projects/${r.project_id}` },
+    { label: r.model_name, to: `/projects/${r.project_id}?model=${r.model_id}` },
+    { label: `r${r.seq}` },
+  ] : [{ label: t("Projects"), to: "/" }];
+  return <PageHeader title={title} items={items} badge={concept && <ConceptBadge />} actions={actions} />;
 }

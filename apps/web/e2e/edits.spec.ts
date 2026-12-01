@@ -26,10 +26,12 @@ test("P17: propose → approve → apply → new revision → undo, from the ele
   const tree = await json<{ elements: { name: string | null; global_id: string }[] }>(request.get(`${API}/revisions/${base.id}/tree`));
   const w5 = tree.elements.find((e) => e.name === "W5")!;
 
+  await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`/revisions/${base.id}/explorer?focus=${encodeURIComponent(w5.global_id)}`);
-  await page.getByLabel("Proposed change").selectOption("Pset_WallCommon.FireRating");
-  await page.getByLabel("After").fill("REI120");
-  await page.getByRole("button", { name: "Propose" }).click();
+  const properties = page.getByRole("complementary", { name: "Properties" });
+  await properties.getByLabel("Proposed change").selectOption("Pset_WallCommon.FireRating");
+  await properties.getByLabel("After").fill("REI120");
+  await properties.getByRole("button", { name: "Propose", exact: true }).click();
 
   const card = page.locator('[data-testid^="edit-"]').first();
   await expect(card.getByTestId("edit-state")).toHaveText("proposed");

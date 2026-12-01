@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, type CopilotAnswer } from "../api/client";
 import { useCopilotAsk, useCopilotStatus, useProjects } from "../api/queries";
 import { useT } from "../i18n";
-import { Empty, ErrorState, Skeleton } from "../ui";
+import { Breadcrumb, Empty, ErrorState, Skeleton } from "../ui";
 import { Answer, plainText } from "./Answer";
 import { type Chat, historyOf, lastIndex, loadChats, type Msg, saveChats } from "./chats";
 import { EGRESS_OFF, SUGGESTED } from "./CopilotPanel";
@@ -111,13 +111,13 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
   return (
     <div className={compact ? "relative flex h-full overflow-hidden" : "-m-4 flex h-[calc(var(--page-h,calc(100dvh-4.5rem))+2rem)] overflow-hidden"}>
       {sidebar && (
-        <aside aria-label={t("Chats")} className={compact ? "absolute inset-0 z-10 flex flex-col bg-panel" : "hidden w-64 shrink-0 flex-col border-r border-line bg-panel md:flex"}>
+        <aside aria-label={t("Chats")} className={`panel-enter ${compact ? "absolute inset-0 z-10 flex flex-col bg-panel" : "hidden w-64 shrink-0 flex-col border-r border-line/60 bg-panel md:flex"}`}>
           <div className="flex items-center gap-1 p-2">
             <IconButton label={t("Hide sidebar")} onClick={() => setSidebar(false)}>
               <PanelLeft size={18} />
             </IconButton>
             <button
-              className="ml-auto inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm hover:bg-raised"
+              className="ml-auto inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 text-[13px] transition-colors hover:bg-raised"
               onClick={() => {
                 selectChat(null);
                 if (compact) setSidebar(false);
@@ -133,8 +133,8 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
           <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
             {chats.length === 0 && <p className="px-3 py-2 text-xs text-muted">{t("No chats yet.")}</p>}
             {chats.map((c) => (
-              <div key={c.id} className={`group flex items-center rounded-lg ${c.id === activeId ? "bg-raised" : "hover:bg-raised"}`}>
-                <button className="flex-1 cursor-pointer truncate px-3 py-2 text-left text-sm" title={c.title} onClick={() => {
+              <div key={c.id} className={`group flex items-center rounded-md transition-colors ${c.id === activeId ? "bg-raised" : "hover:bg-raised"}`}>
+                <button className="flex-1 cursor-pointer truncate rounded-md px-3 py-1.5 text-left text-[13px] leading-6" title={c.title} onClick={() => {
                   selectChat(c.id);
                   if (compact) setSidebar(false);
                 }}>
@@ -142,7 +142,7 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
                 </button>
                 <button
                   aria-label={t("Delete chat")}
-                  className="mr-1 cursor-pointer rounded p-1 text-muted opacity-0 hover:text-sev-critical focus:opacity-100 group-hover:opacity-100"
+                  className="mr-1 cursor-pointer rounded-md p-1 text-muted opacity-0 transition hover:text-sev-critical group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
                   onClick={() => {
                     update((prev) => prev.filter((x) => x.id !== c.id));
                     if (c.id === activeId) selectChat(null);
@@ -156,19 +156,20 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
         </aside>
       )}
       <section className="flex min-w-0 flex-1 flex-col bg-bg">
-        <header className="flex h-12 shrink-0 items-center gap-2 px-3">
-          {!sidebar && (
-            <>
-              <IconButton label={t("Show sidebar")} onClick={() => setSidebar(true)}>
-                <PanelLeft size={18} />
-              </IconButton>
-              <IconButton label={t("New chat")} onClick={() => selectChat(null)}>
-                <SquarePen size={18} />
-              </IconButton>
-            </>
-          )}
-          <span className="truncate text-sm font-semibold">Axiom Copilot</span>
-          <span className="rounded-full border border-line px-2 text-xs text-muted">{status.data.model}</span>
+        <header className="shrink-0 space-y-1 px-3 py-2">
+          {!compact && <Breadcrumb items={[{ label: t("Projects"), to: "/" },
+            { label: project?.name ?? t("Project {id}", { id: projectId }), to: `/projects/${projectId}` }]} />}
+          <div className="flex items-center gap-2">
+            {compact ? <span className="truncate text-sm font-semibold">Axiom Copilot</span>
+              : <h1 className="truncate text-[24px] leading-tight font-semibold tracking-tight">Axiom Copilot</h1>}
+            <span className="truncate text-xs text-muted">{status.data.model}</span>
+            {!sidebar && (
+              <div className="ml-auto flex gap-1">
+                <IconButton label={t("Show sidebar")} onClick={() => setSidebar(true)}><PanelLeft size={18} /></IconButton>
+                <IconButton label={t("New chat")} onClick={() => selectChat(null)}><SquarePen size={18} /></IconButton>
+              </div>
+            )}
+          </div>
         </header>
         {active ? (
           <Thread messages={active.messages} pending={pending} onRegenerate={regenerate} />
@@ -188,7 +189,7 @@ function Welcome({ name, onPick, disabled, compact }: { name?: string; onPick: (
     <div className="flex flex-1 flex-col items-center justify-center gap-8 overflow-y-auto px-4">
       <div className="text-center">
         <Sparkles size={32} className="mx-auto mb-3 text-accent" aria-hidden />
-        <h1 className={compact ? "text-lg font-semibold" : "text-2xl font-semibold"}>{t("What would you like to know?")}</h1>
+        <h2 className={compact ? "text-lg font-semibold" : "text-2xl font-semibold"}>{t("What would you like to know?")}</h2>
         {name && <p className="mt-1 text-sm text-muted">{name}</p>}
       </div>
       <div className={`grid w-full max-w-3xl gap-3 ${compact ? "" : "sm:grid-cols-2"}`}>

@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router";
 import { postJson, type Dashboard, type Project } from "../api/client";
 import { dashboardQuery, useProjects } from "../api/queries";
 import { useT } from "../i18n";
-import { btnPrimary, date, ErrorState, fmt, input, Q } from "../ui";
+import { btn, date, ErrorState, fmt, input, PageHeader, Q } from "../ui";
 
 /** Create-by-name form shared by projects and models. */
 export function NameForm({
@@ -50,7 +50,7 @@ export function NameForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <button className={btnPrimary} disabled={!name.trim() || m.isPending}>
+        <button className={btn} disabled={!name.trim() || m.isPending}>
           <Plus size={14} aria-hidden /> {submitLabel}
         </button>
       </div>
@@ -83,16 +83,8 @@ export function Projects() {
   const sum = (f: (d: Dashboard) => number) => (loaded.length === cards.length ? loaded.reduce((a, d) => a + f(d), 0) : undefined);
   return (
     <div className="mx-auto max-w-6xl space-y-6 py-2">
-      <header className="flex flex-wrap items-end gap-x-8 gap-y-3 border-b border-line pb-6">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">Axiom Labs · {t("Portfolio")}</p>
-          <h1 className="mt-1.5 text-3xl font-light tracking-tight">{t("Projects")}</h1>
-          <p className="mt-1 max-w-xl text-sm text-muted">{t("Every model audited, every clash traced, every revision on record.")}</p>
-        </div>
-        <div className="ml-auto">
-          <NameForm label={t("Project name")} placeholder={t("New project name")} submit={t("Create project")} path="/projects" invalidate={["projects"]} onCreated={(id) => navigate(`/projects/${id}`)} />
-        </div>
-      </header>
+      <PageHeader title={t("Projects")} items={[{ label: "Axiom Labs" }, { label: t("Portfolio") }]}
+        actions={<NameForm label={t("Project name")} placeholder={t("New project name")} submit={t("Create project")} path="/projects" invalidate={["projects"]} onCreated={(id) => navigate(`/projects/${id}`)} />} />
       {cards.length > 0 && (
         <dl className="grid grid-cols-2 overflow-hidden rounded-md border border-line bg-panel md:grid-cols-4">
           <Figure label={t("Projects")} value={fmt(cards.length, 0)} />

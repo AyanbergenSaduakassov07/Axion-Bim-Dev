@@ -2,7 +2,7 @@ import { ShieldAlert, Upload } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { Finding, Model, Revision, RevisionSummary } from "../api/client";
 import { useAuditSummary, useFindings, useModels, useProjects, useRevision, useRevisions } from "../api/queries";
-import { btn, btnPrimary, bytes, ConceptBadge, date, fmt, Panel, Q, Severity, SEVERITIES } from "../ui";
+import { btn, btnPrimary, bytes, ConceptBadge, date, fmt, PageHeader, Panel, Q, Severity, SEVERITIES } from "../ui";
 import { ConceptForm } from "./ConceptForm";
 import { CopilotPanel } from "../copilot/CopilotPanel";
 import { NameForm } from "./Projects";
@@ -23,20 +23,8 @@ export function Overview() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 py-2">
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-line pb-5">
-        <div className="min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">
-            <Link to="/" className="hover:text-fg">
-              {t("Projects")}
-            </Link>{" "}
-            / P-{String(projectId).padStart(3, "0")}
-          </p>
-          <h1 className="mt-1.5 text-3xl font-light tracking-tight">{project?.name ?? t("Project {id}", { id: projectId })}</h1>
-        </div>
-        <Link className={`${btn} ml-auto`} to={`/projects/${projectId}/members`}>
-          {t("Members")}
-        </Link>
-      </header>
+      <PageHeader title={project?.name ?? t("Project {id}", { id: projectId })} items={[{ label: t("Projects"), to: "/" }]}
+        actions={<Link className={btn} to={`/projects/${projectId}/members`}>{t("Members")}</Link>} />
       <Dashboard projectId={projectId} />
       <Panel
         title={t("Models")}
@@ -53,7 +41,7 @@ export function Overview() {
       >
         <Q q={models} empty={(d) => d.length === 0 && t("No models yet. A model holds the revisions of one discipline file, e.g. Architecture or Structure.")}>
           {(ms: Model[]) => (
-            <div role="tablist" className="flex flex-wrap gap-2">
+            <div role="tablist" aria-label={t("Models")} className="flex flex-wrap gap-2">
               {ms.map((m) => (
                 <button
                   key={m.id}

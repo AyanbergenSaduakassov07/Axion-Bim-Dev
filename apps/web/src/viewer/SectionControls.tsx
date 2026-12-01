@@ -1,3 +1,4 @@
+import { BoxSelect, RotateCcw } from "lucide-react";
 import { useId, useState } from "react";
 import { useT } from "../i18n";
 import { btn, fmt } from "../ui";
@@ -6,8 +7,10 @@ import type { Viewer } from "./viewer";
 
 export function SectionControls({ viewer, extent }: { viewer: Viewer; extent: Extent }) {
   const [range, setRange] = useState(FULL_SECTION);
+  const [open, setOpen] = useState(false);
   const { t } = useT();
-  const coordinateLabelId = useId();
+  const panelId = useId();
+  const coordinateLabelId = `${panelId}-label`;
   const axes = ["X", "Y", "Z"] as const;
   const adjust = (edge: keyof Extent, axis: number, value: number) => {
     const values = [...range[edge]] as Extent["min"];
@@ -22,9 +25,20 @@ export function SectionControls({ viewer, extent }: { viewer: Viewer; extent: Ex
   };
 
   return (
-    <details className="absolute left-2 top-2 max-h-[calc(100%-1rem)] w-44 overflow-y-auto rounded border border-line bg-raised/95 p-2 text-xs shadow">
-      <summary className="cursor-pointer">{t("Section box")}</summary>
-      <div className="mt-2 space-y-2" role="group" aria-labelledby={coordinateLabelId}>
+    <>
+      <button
+        type="button"
+        aria-label={t("Section box")}
+        title={t("Section box")}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen(!open)}
+        className="flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel hover:text-fg aria-expanded:bg-panel aria-expanded:text-accent"
+      >
+        <BoxSelect size={16} aria-hidden />
+      </button>
+      <div id={panelId} hidden={!open} role="group" aria-labelledby={coordinateLabelId}
+        className="absolute left-2 top-2 max-h-[calc(100%-5rem)] w-44 max-w-[calc(100%-1rem)] space-y-2 overflow-y-auto rounded border border-line bg-raised/95 p-2 text-xs shadow">
         <p id={coordinateLabelId} className="text-muted">{t("Recentred scene coordinates")}</p>
         {axes.map((axis, index) => (
           <fieldset key={axis} className="space-y-1">
@@ -41,7 +55,7 @@ export function SectionControls({ viewer, extent }: { viewer: Viewer; extent: Ex
                   </span>
                   <input
                     type="range"
-                    className="block w-full accent-accent"
+                    className="block w-full accent-accent focus-visible:outline-2 focus-visible:outline-accent"
                     aria-valuetext={`${fmt(position, 2)} m`}
                     min={edge === "min" ? 0 : range.min[index]}
                     max={edge === "max" ? 100 : range.max[index]}
@@ -54,8 +68,11 @@ export function SectionControls({ viewer, extent }: { viewer: Viewer; extent: Ex
             })}
           </fieldset>
         ))}
-        <button type="button" className={btn} onClick={reset}>{t("Reset section box")}</button>
+        <button type="button" className={btn} title={t("Reset section box")} onClick={reset}>
+          <RotateCcw size={14} aria-hidden />
+          {t("Reset section box")}
+        </button>
       </div>
-    </details>
+    </>
   );
 }

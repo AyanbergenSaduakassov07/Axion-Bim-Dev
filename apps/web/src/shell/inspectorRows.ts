@@ -1,4 +1,4 @@
-import type { EntityData } from "../api/client";
+import type { Element, EntityData, PropertySet } from "../api/client";
 
 type Attrs = Record<string, unknown>;
 const isRef = (v: unknown): v is { class: string; step_id: number; global_id?: string } =>
@@ -30,5 +30,27 @@ export function propertyRows(members: EntityData[], prefix = ""): [string, strin
     const name = prefix + String(m.attributes.Name ?? m.class);
     const children = m.attributes.HasProperties ?? m.attributes.HasQuantities;
     return Array.isArray(children) ? propertyRows(children as EntityData[], `${name}.`) : [[name, memberValue(m.attributes)] as [string, string]];
+  });
+}
+
+type Quantity = Element["quantities"][number];
+
+/** The indexed QTO inherits by name, with an occurrence set taking precedence over its type. */
+export function quantityRows(
+  set: PropertySet,
+  sets: PropertySet[],
+  quantities: Quantity[],
+  format: (quantity: Quantity, value: string) => string,
+): [string, string][] {
+  const rows = propertyRows(set.members);
+  const name = set.attributes.Name;
+  const matchingSets = sets.filter((s) => s.attributes.Name === name);
+  const occurrence = matchingSets.filter((s) => s.source === "occurrence");
+  const sources = occurrence.length ? occurrence : matchingSets;
+  if (sources.length !== 1 || sources[0] !== set) return rows;
+
+  return rows.map(([member, value]) => {
+    const quantity = quantities.find((q) => q.qto === name && q.name === member && valueText(q.value) === value);
+    return [member, quantity ? format(quantity, value) : value];
   });
 }

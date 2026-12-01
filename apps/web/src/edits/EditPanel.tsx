@@ -64,7 +64,7 @@ function ProposeForm({ el, pending, onPropose }: {
   };
   // shortcut: property edits only in the UI; classification edits go through the API/copilot until a user asks for a form.
   return (
-    <form onSubmit={submit} className="mb-2 grid gap-1">
+    <form onSubmit={submit} className="mb-2 grid grid-cols-1 gap-1">
       <label className="text-xs text-muted" htmlFor="edit-prop">{t("Proposed change")}</label>
       <select id="edit-prop" className={input} value={key} onChange={(e) => setKey(e.target.value)}>
         <option value="">—</option>
