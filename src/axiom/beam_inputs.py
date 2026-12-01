@@ -28,9 +28,13 @@ def derive_beam_inputs(model: file, beam: entity_instance) -> dict[str, IfcValue
     members = ()
     if association is not None and association.is_a("IfcMaterialProfileSet"):
         members = association.MaterialProfiles or ()
-    profile, mapped_scale, vertical = _beam_profile(beam, members)
+    try:
+        profile, mapped_scale, vertical = _beam_profile(beam, members)
+        missing = NO_PROFILE_REASON
+    except _Unsupported as e:
+        profile, mapped_scale, vertical, missing = None, 1.0, None, str(e)
     material = _beam_material(association, members, profile)
-    result = _section_inputs(model, profile, mapped_scale, vertical)
+    result = _section_inputs(model, profile, mapped_scale, vertical, missing)
     if material is None:
         return result
     for key, name in (("e_pa", "YoungModulus"), ("fy_pa", "YieldStress")):
@@ -53,8 +57,10 @@ def _beam_profile(
     bodies = [rep for rep in reps if rep.RepresentationIdentifier == "Body"]
     if not bodies and len(members) == 1:
         return members[0].Profile, 1.0, None  # no placement chain to the profile axes
-    if len(bodies) != 1 or len(bodies[0].Items) != 1:
-        return None, 1.0, None
+    if len(bodies) != 1:
+        raise _Unsupported(NO_BODY_REASON)
+    if len(bodies[0].Items) != 1:
+        raise _Unsupported(SEVERAL_SOLIDS_REASON)
     item = bodies[0].Items[0]
     scale, mapped = 1.0, None
     if item.is_a("IfcMappedItem"):
@@ -62,14 +68,16 @@ def _beam_profile(
         scale = 1.0 if target.Scale is None else target.Scale
         items = item.MappingSource.MappedRepresentation.Items
         # shortcut: only one uniform mapping, revisit for nested or nonuniform mappings.
-        if len(items) != 1 or not _positive(scale):
-            return None, 1.0, None
-        if any(getattr(target, axis, None) not in (None, scale) for axis in ("Scale2", "Scale3")):
-            return None, 1.0, None
+        if len(items) != 1:
+            raise _Unsupported(SEVERAL_SOLIDS_REASON)
+        if not _positive(scale) or any(
+            getattr(target, a, None) not in (None, scale) for a in ("Scale2", "Scale3")
+        ):
+            raise _Unsupported(MAPPED_SCALE_REASON)
         mapped, item = item, items[0]
     # Exclude tapered extrusions, which do not have a constant section.
     if item.is_a() != "IfcExtrudedAreaSolid":
-        return None, 1.0, None
+        raise _Unsupported(f"beam body is {item.is_a()}, not an extruded constant section")
     return item.SweptArea, scale, _vertical_axis(beam, mapped, item)
 
 
@@ -137,6 +145,9 @@ MALFORMED_PROFILE_REASON = "beam profile has missing or invalid dimensions"
 INVALID_SECTION_REASON = "beam section properties must be finite and positive"
 UNSUPPORTED_PROFILE_REASON = "beam profile shape is not supported"
 NON_HORIZONTAL_REASON = "the beam is not horizontal"
+NO_BODY_REASON = "beam has no single Body representation"
+SEVERAL_SOLIDS_REASON = "beam body has several solids; built-up or split sections are not supported"
+MAPPED_SCALE_REASON = "non-uniform or invalid mapped scale not supported"
 
 
 def _load_section(model: file, profile: entity_instance, mapped_scale: float) -> _Section:
@@ -158,11 +169,15 @@ def _load_section(model: file, profile: entity_instance, mapped_scale: float) ->
 
 
 def _section_inputs(
-    model: file, profile: entity_instance | None, scale: float, up: tuple[float, float] | None
+    model: file,
+    profile: entity_instance | None,
+    scale: float,
+    up: tuple[float, float] | None,
+    missing: str = NO_PROFILE_REASON,
 ) -> dict[str, IfcValue]:
     try:
         if profile is None:
-            raise _Unsupported(NO_PROFILE_REASON)
+            raise _Unsupported(missing)
         section = _load_section(model, profile, scale)
     except _Unsupported as e:
         return {"section_reason": IfcValue(0.0, str(e))}

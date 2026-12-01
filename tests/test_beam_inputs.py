@@ -169,7 +169,7 @@ def test_mapped_profile_requires_uniform_scale(scale_y: float, area: float | Non
     if area is None:
         assert "a_m2" not in derived
         assert "i_m4" not in derived
-        assert derived["section_reason"].evidence == "no supported beam profile found"
+        assert derived["section_reason"].evidence == "non-uniform or invalid mapped scale not supported"
     else:
         assert derived["a_m2"].value == pytest.approx(area)
         assert derived["i_m4"].value == pytest.approx(0.05)
@@ -223,7 +223,35 @@ def test_no_profile_is_reported() -> None:
     derived = derive_beam_inputs(model, beam)
 
     assert "a_m2" not in derived
-    assert derived["section_reason"].evidence == "no supported beam profile found"
+    assert derived["section_reason"].evidence == "beam has no single Body representation"
+
+
+def test_several_body_solids_are_reported() -> None:
+    model, beam = _beam_model()
+    body = next(r for r in beam.Representation.Representations if r.RepresentationIdentifier == "Body")
+    body.Items = [*body.Items, body.Items[0]]
+
+    derived = derive_beam_inputs(model, beam)
+
+    assert "a_m2" not in derived
+    assert derived["section_reason"].evidence.startswith("beam body has several solids")
+
+
+def test_mesh_body_is_reported() -> None:
+    model, beam = _beam_model()
+    body = next(r for r in beam.Representation.Representations if r.RepresentationIdentifier == "Body")
+    points = model.create_entity(
+        "IfcCartesianPointList3D", CoordList=((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    )
+    face = model.create_entity("IfcIndexedPolygonalFace", CoordIndex=(1, 2, 3))
+    body.Items = [model.create_entity("IfcPolygonalFaceSet", Coordinates=points, Faces=[face])]
+
+    derived = derive_beam_inputs(model, beam)
+
+    assert (
+        derived["section_reason"].evidence
+        == "beam body is IfcPolygonalFaceSet, not an extruded constant section"
+    )
 
 
 def test_non_area_profile_reason_reaches_analysis_run() -> None:
