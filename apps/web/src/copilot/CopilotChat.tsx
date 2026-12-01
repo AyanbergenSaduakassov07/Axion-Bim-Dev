@@ -1,7 +1,7 @@
-import { ArrowLeft, ArrowUp, Check, Copy, MessageSquare, PanelLeft, RotateCcw, Sparkles, SquarePen, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowUp, Check, Copy, MessageSquare, PanelLeft, RotateCcw, Sparkles, Square, SquarePen, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import type { CopilotAnswer } from "../api/client";
+import { ApiError, type CopilotAnswer } from "../api/client";
 import { useCopilotAsk, useCopilotStatus, useProjects } from "../api/queries";
 import { useT } from "../i18n";
 import { Empty, ErrorState, Skeleton } from "../ui";
@@ -17,7 +17,8 @@ export function CopilotChat() {
   return <ProjectChat key={projectId} projectId={projectId} />;
 }
 
-function ProjectChat({ projectId }: { projectId: number }) {
+/** The chat body; `compact` lays it out for the workspace dock, `context` is prepended to each question there. */
+export function ProjectChat({ projectId, compact = false, context }: { projectId: number; compact?: boolean; context?: string }) {
   const [params, setParams] = useSearchParams();
   const status = useCopilotStatus();
   const project = useProjects().data?.find((p) => p.id === projectId);
@@ -25,7 +26,9 @@ function ProjectChat({ projectId }: { projectId: number }) {
   const { t } = useT();
   const [chats, setChats] = useState<Chat[]>(() => loadChats(projectId));
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [sidebar, setSidebar] = useState(true);
+  const [sidebar, setSidebar] = useState(!compact);
+  const [pending, setPending] = useState(false);
+  const request = useRef(0); // stop bumps it so a late answer is dropped
   const active = chats.find((c) => c.id === activeId) ?? null;
   const initial = params.get("q");
   const [draft, setDraft] = useState(initial ?? "");
@@ -60,7 +63,7 @@ function ProjectChat({ projectId }: { projectId: number }) {
 
   const send = () => {
     const q = draft.trim();
-    if (!q || !enabled || !consent || ask.isPending) return;
+    if (!q || !enabled || !consent || pending) return;
     const chat = active ?? newChat();
     const prior = retryAt === null ? chat.messages : chat.messages.slice(0, retryAt);
     changeDraft("");
@@ -69,10 +72,26 @@ function ProjectChat({ projectId }: { projectId: number }) {
     setActiveId(chat.id);
     const append = (m: Msg) =>
       update((prev) => prev.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, m], updated: Date.now() } : c)));
+    const id = ++request.current;
+    const done = (m: Msg) => {
+      if (id !== request.current) return;
+      setPending(false);
+      append(m);
+    };
+    setPending(true);
+    // shortcut: CopilotQuery has no page-context fields, so the dock sends project/revision/element as a question prefix; add fields to the API when the copilot tools use them
     ask.mutate(
-      { question: q, history: historyOf(prior), consent: true },
-      { onSuccess: (a) => append({ role: "assistant", answer: a }), onError: (e) => append({ role: "error", text: e.message }) },
+      { question: context ? `${context}\n\n${q}` : q, history: historyOf(prior), consent: true },
+      {
+        onSuccess: (a) => done({ role: "assistant", answer: a }),
+        onError: (e) => done({ role: "error", text: e instanceof ApiError && e.status === 403 ? t(EGRESS_OFF) : e.message }),
+      },
     );
+  };
+  // shortcut: stop drops the answer but the request still runs on the server; pass an AbortSignal through api() if cost matters
+  const stop = () => {
+    request.current += 1;
+    setPending(false);
   };
 
   const regenerate = () => {
@@ -90,16 +109,19 @@ function ProjectChat({ projectId }: { projectId: number }) {
   if (!enabled) return <Empty>{t(status.data.egress_enabled ? "Copilot is not configured on this server." : EGRESS_OFF)}</Empty>;
 
   return (
-    <div className="-m-4 flex h-[calc(var(--page-h,calc(100dvh-4.5rem))+2rem)] overflow-hidden">
+    <div className={compact ? "relative flex h-full overflow-hidden" : "-m-4 flex h-[calc(var(--page-h,calc(100dvh-4.5rem))+2rem)] overflow-hidden"}>
       {sidebar && (
-        <aside aria-label={t("Chats")} className="hidden w-64 shrink-0 flex-col border-r border-line bg-panel md:flex">
+        <aside aria-label={t("Chats")} className={compact ? "absolute inset-0 z-10 flex flex-col bg-panel" : "hidden w-64 shrink-0 flex-col border-r border-line bg-panel md:flex"}>
           <div className="flex items-center gap-1 p-2">
             <IconButton label={t("Hide sidebar")} onClick={() => setSidebar(false)}>
               <PanelLeft size={18} />
             </IconButton>
             <button
               className="ml-auto inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm hover:bg-raised"
-              onClick={() => selectChat(null)}
+              onClick={() => {
+                selectChat(null);
+                if (compact) setSidebar(false);
+              }}
             >
               <SquarePen size={16} aria-hidden /> {t("New chat")}
             </button>
@@ -112,7 +134,10 @@ function ProjectChat({ projectId }: { projectId: number }) {
             {chats.length === 0 && <p className="px-3 py-2 text-xs text-muted">{t("No chats yet.")}</p>}
             {chats.map((c) => (
               <div key={c.id} className={`group flex items-center rounded-lg ${c.id === activeId ? "bg-raised" : "hover:bg-raised"}`}>
-                <button className="flex-1 cursor-pointer truncate px-3 py-2 text-left text-sm" onClick={() => selectChat(c.id)} title={c.title}>
+                <button className="flex-1 cursor-pointer truncate px-3 py-2 text-left text-sm" title={c.title} onClick={() => {
+                  selectChat(c.id);
+                  if (compact) setSidebar(false);
+                }}>
                   {c.title || t("New chat")}
                 </button>
                 <button
@@ -142,31 +167,31 @@ function ProjectChat({ projectId }: { projectId: number }) {
               </IconButton>
             </>
           )}
-          <span className="text-sm font-semibold">Axiom Copilot</span>
+          <span className="truncate text-sm font-semibold">Axiom Copilot</span>
           <span className="rounded-full border border-line px-2 text-xs text-muted">{status.data.model}</span>
         </header>
         {active ? (
-          <Thread messages={active.messages} pending={ask.isPending} onRegenerate={regenerate} />
+          <Thread messages={active.messages} pending={pending} onRegenerate={regenerate} />
         ) : (
-          <Welcome name={project?.name} onPick={changeDraft} disabled={ask.isPending} />
+          <Welcome name={project?.name} onPick={changeDraft} disabled={pending} compact={compact} />
         )}
-        <Composer text={draft} onChange={changeDraft} onSend={send} busy={ask.isPending}
+        <Composer text={draft} onChange={changeDraft} onSend={send} onStop={stop} busy={pending}
           consent={consent} onConsent={(checked) => setConsentedModel(checked ? status.data.model : null)} model={status.data.model} />
       </section>
     </div>
   );
 }
 
-function Welcome({ name, onPick, disabled }: { name?: string; onPick: (q: string) => void; disabled: boolean }) {
+function Welcome({ name, onPick, disabled, compact }: { name?: string; onPick: (q: string) => void; disabled: boolean; compact: boolean }) {
   const { t } = useT();
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-8 overflow-y-auto px-4">
       <div className="text-center">
         <Sparkles size={32} className="mx-auto mb-3 text-accent" aria-hidden />
-        <h1 className="text-2xl font-semibold">{t("What would you like to know?")}</h1>
+        <h1 className={compact ? "text-lg font-semibold" : "text-2xl font-semibold"}>{t("What would you like to know?")}</h1>
         {name && <p className="mt-1 text-sm text-muted">{name}</p>}
       </div>
-      <div className="grid w-full max-w-3xl gap-3 sm:grid-cols-2">
+      <div className={`grid w-full max-w-3xl gap-3 ${compact ? "" : "sm:grid-cols-2"}`}>
         {SUGGESTED.map((en) => (
           <button
             key={en}
@@ -264,11 +289,12 @@ function Actions({ a, onRegenerate }: { a: CopilotAnswer; onRegenerate?: () => v
   );
 }
 
-function Composer({ text, onChange, onSend, busy, consent, onConsent, model }: {
-  text: string; onChange: (text: string) => void; onSend: () => void; busy: boolean;
+function Composer({ text, onChange, onSend, onStop, busy, consent, onConsent, model }: {
+  text: string; onChange: (text: string) => void; onSend: () => void; onStop: () => void; busy: boolean;
   consent: boolean; onConsent: (checked: boolean) => void; model: string;
 }) {
   const { t } = useT();
+  const id = useId(); // the dock and the page can both hold a composer
   return (
     <form
       className="mx-auto w-full max-w-3xl space-y-2 px-4 pb-3"
@@ -278,11 +304,11 @@ function Composer({ text, onChange, onSend, busy, consent, onConsent, model }: {
       }}
     >
       <div data-composer className="flex items-end gap-2 rounded-3xl border border-line bg-panel p-2 pl-5 shadow-sm focus-within:border-accent">
-        <label htmlFor="copilot-chat-q" className="sr-only">
+        <label htmlFor={id} className="sr-only">
           {t("Message Copilot")}
         </label>
         <textarea
-          id="copilot-chat-q"
+          id={id}
           rows={1}
           maxLength={2000}
           value={text}
@@ -296,13 +322,19 @@ function Composer({ text, onChange, onSend, busy, consent, onConsent, model }: {
           }}
           className="field-sizing-content max-h-48 min-h-6 flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none placeholder:text-muted"
         />
-        <button
-          aria-label={t("Send")}
-          disabled={busy || !text.trim() || !consent}
-          className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-fg text-bg disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <ArrowUp size={18} aria-hidden />
-        </button>
+        {busy ? (
+          <button type="button" aria-label={t("Stop")} onClick={onStop} className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-fg text-bg">
+            <Square size={14} fill="currentColor" aria-hidden />
+          </button>
+        ) : (
+          <button
+            aria-label={t("Send")}
+            disabled={!text.trim() || !consent}
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-fg text-bg disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ArrowUp size={18} aria-hidden />
+          </button>
+        )}
       </div>
       <label className="flex items-start gap-2 px-2 text-xs text-muted">
         <input type="checkbox" checked={consent} disabled={busy || !text.trim()} onChange={(e) => onConsent(e.target.checked)} />

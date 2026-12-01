@@ -17,6 +17,7 @@ import { Members } from "./pages/Members";
 import { LangProvider, useT } from "./i18n";
 import { Empty, Shell } from "./ui";
 import { CopilotChat } from "./copilot/CopilotChat";
+import { Calculations } from "./pages/Calculations";
 import { Workspace } from "./shell/Workspace";
 
 function NotFound() {
@@ -41,6 +42,7 @@ w.__axiomRoot.render(
               <Route path="projects/:projectId/members" element={<Members />} />
               <Route path="account" element={<Account />} />
               <Route path="projects/:projectId/copilot" element={<CopilotChat />} />
+              <Route path="projects/:projectId/calculations" element={<Calculations />} />
               <Route path="models/:modelId/upload" element={<Upload />} />
               <Route path="revisions/:revisionId/quality" element={<Quality />} />
               <Route path="revisions/:revisionId/explorer" element={<Explorer />} />

@@ -4,7 +4,7 @@ import type { CopilotAnswer } from "../api/client";
 export type Msg = { role: "user"; text: string } | { role: "assistant"; answer: CopilotAnswer } | { role: "error"; text: string };
 export type Chat = { id: string; title: string; updated: number; messages: Msg[] };
 
-const MAX_CHATS = 50;
+const MAX_CHATS = 20; // P24 U2: the thread list keeps the 20 most recent
 const HISTORY_TURNS = 10; // backend accepts at most 10 earlier exchanges
 const key = (projectId: number) => `axiom.chats.${projectId}`;
 

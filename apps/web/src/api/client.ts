@@ -243,3 +243,19 @@ export const putJson = <T>(path: string, data: unknown) =>
 export const postForm = <T>(path: string, form: FormData) => api<T>(path, { method: "POST", body: form });
 
 export const del = (path: string) => api<null>(path, { method: "DELETE" });
+
+// P24 calculation register (C1); calculations never touch the gate, score or findings
+export type Calculation = S["CalculationOut"];
+export type CalculationIn = S["CalculationIn"];
+export type CalculationPatch = S["CalculationPatch"];
+export type CalculationResult = S["CalculationResult"];
+export type Discipline = CalculationIn["discipline"];
+export type CalcStatus = Calculation["status"];
+
+// P24 IFC inspector (D1–D3): read on demand from the stored file
+export type Inspection = S["Inspection"];
+export type PropertySet = S["PropertySet"];
+export type EntityRef = S["EntityRef"];
+export type EntityData = S["EntityData"];
+export type IfcSystem = S["System"];
+export type Borehole = S["Borehole"];

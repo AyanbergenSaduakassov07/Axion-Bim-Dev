@@ -7,6 +7,7 @@ import { locale, useT } from "../i18n";
 import { useFocus, Viewport, type Viewer } from "../viewer/Viewport";
 import { EditPanel } from "../edits/EditPanel";
 import { AnalysisPanel } from "./Analysis";
+import { onPickElement, selectElement } from "../shell/activeViewer";
 
 export function Explorer() {
   const revisionId = Number(useParams().revisionId);
@@ -25,6 +26,7 @@ export function Explorer() {
     setSelected(gid);
     setTarget(gid);
   };
+  useEffect(() => onPickElement(pick), []); // tree and inspector picks arrive through the shell's selection
 
   return (
     <div className="flex h-[var(--page-h,calc(100dvh-4.5rem))] flex-col gap-3">
@@ -32,7 +34,7 @@ export function Explorer() {
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[280px_1fr_340px]">
         <section aria-label={t("Spatial structure")} className="flex min-h-0 flex-col overflow-auto rounded border border-line bg-panel">
           <Q q={tree} rows={10}>
-            {(st: SpatialTree) => <TreePanel tree={st} selected={selected} onPick={pick} viewer={viewer} />}
+            {(st: SpatialTree) => <TreePanel tree={st} selected={selected} onPick={selectElement} viewer={viewer} />}
           </Q>
         </section>
         {rev.data ? (
