@@ -17,6 +17,8 @@ rules:
   GEO-003: geometry_integrity
   SPA-*: spatial_integrity
   bSI-SPS*: spatial_integrity
+  bSI-ALB*: spatial_integrity
+  bSI-ALS*: geometry_integrity
   MAT-*: material_completeness
   CLS-*: classification_quality
   GEO-002: model_consistency
