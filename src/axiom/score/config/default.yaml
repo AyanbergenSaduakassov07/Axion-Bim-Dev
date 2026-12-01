@@ -18,6 +18,7 @@ rules:
   SPA-*: spatial_integrity
   bSI-SPS*: spatial_integrity
   bSI-ALB*: spatial_integrity
+  bSI-GRF*: spatial_integrity
   bSI-ALS*: geometry_integrity
   MAT-*: material_completeness
   CLS-*: classification_quality

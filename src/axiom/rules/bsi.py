@@ -536,9 +536,10 @@ BSI_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
 
 def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
     from axiom.rules.bsi_alignment import BSI_ALIGNMENT_RULES  # noqa: PLC0415 - shares this module's helpers
+    from axiom.rules.bsi_georef import BSI_GEOREF_RULES  # noqa: PLC0415 - shares this module's helpers
 
     model = ifcopenshell.open(str(ifc_path))
-    rules = (*BSI_RULES, *BSI_ALIGNMENT_RULES) if _schema(model) == "IFC4X3" else BSI_RULES
+    rules = (*BSI_RULES, *BSI_GEOREF_RULES, *(BSI_ALIGNMENT_RULES if _schema(model) == "IFC4X3" else ()))
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
     for meta, fn in rules:
