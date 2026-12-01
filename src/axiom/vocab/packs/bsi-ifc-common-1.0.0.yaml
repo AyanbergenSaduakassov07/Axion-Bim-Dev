@@ -4,7 +4,8 @@
 # "verified" means the pset/qto and property name exist in the pinned bSI definitions
 # (src/axiom/rules/data/bsi/IFC4/, ifc-gherkin-rules 893f827); tests/test_vocab.py re-checks every path.
 # IFC2X3 exports carry the Pset_*Common sets but usually not Qto_* sets, so quantity fields read as missing there.
-# ru/kk labels are working translations, not yet reviewed by a native-speaking engineer.
+# ru/kk labels are working translations, checked for terminology and consistency on 2026-12-02 (kk lists both the
+# bare and the genitive izafet form, e.g. қабырға/қабырғаның ұзындығы); a native-speaking engineer has not reviewed them yet.
 
 schema: axiom-vocab/1
 id: bsi-ifc-common
@@ -202,6 +203,7 @@ fields:
     - предел огнестойкости стены
     kk:
     - қабырғаның отқа төзімділік шегі
+    - қабырға отқа төзімділік шегі
   path:
     kind: property
     pset: Pset_WallCommon
@@ -218,6 +220,7 @@ fields:
     - длина стены
     kk:
     - қабырға ұзындығы
+    - қабырғаның ұзындығы
   path:
     kind: quantity
     qto: Qto_WallBaseQuantities
@@ -234,6 +237,7 @@ fields:
     - высота стены
     kk:
     - қабырға биіктігі
+    - қабырғаның биіктігі
   path:
     kind: quantity
     qto: Qto_WallBaseQuantities
@@ -250,6 +254,7 @@ fields:
     - площадь боковой поверхности (нетто) стены
     kk:
     - қабырға бүйір бетінің таза ауданы
+    - қабырғаның бүйір бетінің таза ауданы
   path:
     kind: quantity
     qto: Qto_WallBaseQuantities
@@ -266,6 +271,7 @@ fields:
     - объём (нетто) стены
     kk:
     - қабырға таза көлемі
+    - қабырғаның таза көлемі
   path:
     kind: quantity
     qto: Qto_WallBaseQuantities
@@ -298,6 +304,7 @@ fields:
     - предел огнестойкости плиты
     kk:
     - плитаның отқа төзімділік шегі
+    - плита отқа төзімділік шегі
   path:
     kind: property
     pset: Pset_SlabCommon
@@ -314,6 +321,7 @@ fields:
     - площадь (нетто) плиты
     kk:
     - плита таза ауданы
+    - плитаның таза ауданы
   path:
     kind: quantity
     qto: Qto_SlabBaseQuantities
@@ -330,6 +338,7 @@ fields:
     - объём (нетто) плиты
     kk:
     - плита таза көлемі
+    - плитаның таза көлемі
   path:
     kind: quantity
     qto: Qto_SlabBaseQuantities
@@ -362,6 +371,7 @@ fields:
     - предел огнестойкости колонны
     kk:
     - бағананың отқа төзімділік шегі
+    - бағана отқа төзімділік шегі
   path:
     kind: property
     pset: Pset_ColumnCommon
@@ -378,6 +388,7 @@ fields:
     - длина колонны
     kk:
     - бағана ұзындығы
+    - бағананың ұзындығы
   path:
     kind: quantity
     qto: Qto_ColumnBaseQuantities
@@ -394,6 +405,7 @@ fields:
     - объём (нетто) колонны
     kk:
     - бағана таза көлемі
+    - бағананың таза көлемі
   path:
     kind: quantity
     qto: Qto_ColumnBaseQuantities
@@ -426,6 +438,7 @@ fields:
     - предел огнестойкости балки
     kk:
     - арқалықтың отқа төзімділік шегі
+    - арқалық отқа төзімділік шегі
   path:
     kind: property
     pset: Pset_BeamCommon
@@ -442,6 +455,7 @@ fields:
     - длина балки
     kk:
     - арқалық ұзындығы
+    - арқалықтың ұзындығы
   path:
     kind: quantity
     qto: Qto_BeamBaseQuantities
@@ -458,6 +472,7 @@ fields:
     - объём (нетто) балки
     kk:
     - арқалық таза көлемі
+    - арқалықтың таза көлемі
   path:
     kind: quantity
     qto: Qto_BeamBaseQuantities
@@ -490,6 +505,7 @@ fields:
     - предел огнестойкости двери
     kk:
     - есіктің отқа төзімділік шегі
+    - есік отқа төзімділік шегі
   path:
     kind: property
     pset: Pset_DoorCommon
@@ -506,6 +522,7 @@ fields:
     - ширина двери
     kk:
     - есік ені
+    - есіктің ені
   path:
     kind: quantity
     qto: Qto_DoorBaseQuantities
@@ -522,6 +539,7 @@ fields:
     - высота двери
     kk:
     - есік биіктігі
+    - есіктің биіктігі
   path:
     kind: quantity
     qto: Qto_DoorBaseQuantities
@@ -554,6 +572,7 @@ fields:
     - ширина окна
     kk:
     - терезе ені
+    - терезенің ені
   path:
     kind: quantity
     qto: Qto_WindowBaseQuantities
@@ -570,6 +589,7 @@ fields:
     - высота окна
     kk:
     - терезе биіктігі
+    - терезенің биіктігі
   path:
     kind: quantity
     qto: Qto_WindowBaseQuantities

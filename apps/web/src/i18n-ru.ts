@@ -757,4 +757,8 @@ export const ru: Record<string, string> = {
   "same type": "одинаковый тип",
   "same storey": "тот же этаж",
   "same materials": "те же материалы",
+  "This IDS looks {ids}, but the model looks {model}: check you picked the right requirements.": "Этот IDS похож на {ids}, а модель — на {model}: проверьте, что выбраны нужные требования.",
+  "architectural": "архитектурный",
+  "structural": "конструктивный",
+  "MEP": "инженерные системы",
 };

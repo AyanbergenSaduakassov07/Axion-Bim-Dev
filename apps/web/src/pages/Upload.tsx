@@ -6,6 +6,7 @@ import { postForm } from "../api/client";
 import { addIds, useIdsLibrary, useJob, useModel, useProjects } from "../api/queries";
 import type { paths } from "../api/schema";
 import { useT } from "../i18n";
+import { disciplineMismatch } from "./discipline";
 import { btn, btnPrimary, ErrorState, input, Panel } from "../ui";
 
 const NONE = "";
@@ -36,6 +37,8 @@ export function Upload() {
   const project = useProjects().data?.find((p) => p.id === model?.project_id);
   const library = useIdsLibrary(model?.project_id).data ?? [];
   const idsChoice = picked ?? library.find((e) => e.is_default)?.ids_hash ?? NONE;
+  const idsName = idsChoice === NEW ? ids?.name : library.find((e) => e.ids_hash === idsChoice)?.name;
+  const mismatch = model && idsName ? disciplineMismatch(model.name, idsName) : null;
   const m = useMutation({
     mutationFn: (stage: UploadStage) => upload(model!.project_id, modelId, ifc!, stage, idsChoice, ids, geometry),
   });
@@ -99,6 +102,11 @@ export function Upload() {
                 <option value={NEW}>{t("Upload a new file…")}</option>
               </select>
             </label>
+            {mismatch && (
+              <p role="status" className="text-xs text-sev-high">
+                {t("This IDS looks {ids}, but the model looks {model}: check you picked the right requirements.", { ids: t(mismatch[1]), model: t(mismatch[0]) })}
+              </p>
+            )}
             {idsChoice === NEW && (
               <label className={`${btn} max-w-full`}>
                 <span className="truncate">{ids ? ids.name : t("Choose .ids file")}</span>

@@ -730,4 +730,8 @@ export const kk: Record<string, string> = {
   "same type": "бірдей түр",
   "same storey": "сол қабат",
   "same materials": "сол материалдар",
+  "This IDS looks {ids}, but the model looks {model}: check you picked the right requirements.": "Бұл IDS {ids} сияқты, ал модель {model} сияқты: дұрыс талаптар таңдалғанын тексеріңіз.",
+  "architectural": "сәулеттік",
+  "structural": "конструктивтік",
+  "MEP": "инженерлік жүйелер",
 };
