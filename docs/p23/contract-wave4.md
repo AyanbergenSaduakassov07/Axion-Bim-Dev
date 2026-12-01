@@ -39,7 +39,12 @@ Owns: `scripts/bench_large.py` (new), `docs/benchmarks/large-models.md` (new), `
 
 ## Open for the owner
 
-- (filled at merge)
+- **bSI severity (T17).** Implementer-agreement rules (`@E`) fail at high severity; industry-practice rules (PJS101) are warnings at medium. Confirm before the gate treats bSI findings as blocking.
+- **SPS002 scope.** Spatial classes with no row in the composition table (for example IfcSpace children) are `not_applicable`, not passes.
+- **Scoring 2026.12-1.** `bSI-SPS*` counts toward spatial integrity and `bSI-PJS*` toward model consistency, so pass counts move on every model with an IFC file. The demo golden MHI did not change.
+- **Schema timeout (T20).** The validator timeout is now 1.5 s/MiB (floor 120 s), capped so ingest and the audit still fit the 900 s job (`AXIOM_JOB_TIMEOUT_S`). The cap binds above about 430 MiB; at the measured 0.73 s/MiB (500 MiB in 367 s) validation still finishes up to about 650 MiB. Larger files need a higher job limit or get an incomplete audit.
+- **Memory cap.** Proven on Linux aarch64 with `RLIMIT_AS` = 8 GiB enforced: the 500 MiB model ingests at a 6.0 GB peak and completes.
+- **Deviations from the bSI step code.** SPS002 checks every IfcRelAggregates on an element (the step code checks the first). Not yet run against the bSI sample files; S2 parity stays open.
 
 ## T20 — schema validation timeout scales with file size (Codex, added 2026-12-01)
 
