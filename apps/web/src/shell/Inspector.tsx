@@ -31,7 +31,6 @@ function Groups({ d, revisionId, projectId }: { d: Inspection; revisionId: numbe
   const a = d.attributes;
   const ref = (r: EntityRef | null | undefined) => (r ? <Ref r={r} revisionId={revisionId} /> : "—");
   const refs = (rs: EntityRef[]) => (rs.length ? <span className="flex flex-col items-start">{rs.map((r) => <Ref key={r.step_id} r={r} revisionId={revisionId} />)}</span> : "—");
-  const structural = (d as Inspection & { structural?: unknown }).structural; // T4 adds this key; the group appears when it does
 
   return (
     <div className="space-y-1">
@@ -66,7 +65,7 @@ function Groups({ d, revisionId, projectId }: { d: Inspection; revisionId: numbe
           refs(p.connected_elements),
         ])} />
       )}
-      {structural !== undefined && <Group title={t("Structural")} rows={structuralRows(structural, t("No analysis members linked."))} />}
+      {d.structural.length > 0 && <Group title={t("Structural")} rows={structuralRows(d.structural, t("No analysis members linked."))} />}
       <CalculationsGroup revisionId={revisionId} projectId={projectId} globalId={d.global_id ?? ""} />
     </div>
   );
@@ -90,15 +89,25 @@ function materialRows(m: NonNullable<Inspection["material"]>): Rows {
   return rows;
 }
 
-// shortcut: T4's structural payload shape is not frozen yet, so it renders generically; give it its own table when T4 merges
-function structuralRows(s: unknown, empty: string): Rows {
-  const items = Array.isArray(s) ? s : s && typeof s === "object" ? [s] : [];
-  if (!items.length) return [["", empty]];
-  return items.flatMap((item, i) =>
-    item && typeof item === "object"
-      ? Object.entries(item as Record<string, unknown>).map(([k, v]) => [`${i + 1}. ${k}`, valueText(v)] as [ReactNode, ReactNode])
-      : [[String(i + 1), valueText(item)] as [ReactNode, ReactNode]],
-  );
+type Members = Inspection["structural"];
+const amount = (c: { value: number | boolean | null; unit: string | null } | null | undefined) =>
+  c?.value == null ? "—" : `${c.value}${c.unit ? ` ${c.unit}` : ""}`;
+
+/** One row per analysis member, then one per reaction with its force/moment components as written in the file. */
+function structuralRows(members: Members, empty: string): Rows {
+  if (!members.length) return [["", empty]];
+  return members.flatMap((m) => [
+    [m.name ?? m.class, `${m.class.replace("IfcStructural", "")} · L ${amount(m.length)}`] as [ReactNode, ReactNode],
+    ...m.reactions.map(
+      (r) =>
+        [
+          `↳ ${r.result_group.name ?? r.class}`,
+          Object.entries(r.applied_load?.components ?? {})
+            .map(([k, c]) => `${k} ${amount(c)}`)
+            .join(", ") || "—",
+        ] as [ReactNode, ReactNode],
+    ),
+  ]);
 }
 
 function CalculationsGroup({ revisionId, projectId, globalId }: { revisionId: number; projectId?: number; globalId: string }) {

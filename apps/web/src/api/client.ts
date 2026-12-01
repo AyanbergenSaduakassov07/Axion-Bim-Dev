@@ -253,7 +253,7 @@ export type Discipline = CalculationIn["discipline"];
 export type CalcStatus = Calculation["status"];
 
 // P24 IFC inspector (D1–D3): read on demand from the stored file
-export type Inspection = S["Inspection"];
+export type Inspection = S["StructuralInspection"]; // T4: the inspection plus linked analysis members
 export type PropertySet = S["PropertySet"];
 export type EntityRef = S["EntityRef"];
 export type EntityData = S["EntityData"];
