@@ -1,0 +1,496 @@
+"""Representation and MVD checks from the pinned buildingSMART features (MIT)."""
+
+from __future__ import annotations
+
+import csv
+import math
+import re
+from collections import Counter
+from collections.abc import Iterable
+from decimal import Decimal, localcontext
+from functools import cache, partial
+from importlib.resources import files
+from itertools import combinations, pairwise
+
+from ifcopenshell import entity_instance, file
+
+from axiom.findings import Category
+from axiom.rules.bsi import PASS, _Check, _get, _has_entity, _is, _meta, _schema
+from axiom.rules.bsi_alignment import CURVE_SEGMENT, CURVES, _representations, _verdict
+from axiom.rules.engine import CheckResult, RuleMeta
+
+_Result = tuple[entity_instance | None, CheckResult]
+_Point = tuple[float, ...]
+_SCHEMAS = ("IFC2X3", "IFC4", "IFC4X3")
+_GEOMETRIC_CONTEXT = "IfcGeometricRepresentationContext"
+_INDEXED_CURVE = "IfcIndexedPolyCurve"
+_BODY_TYPES = ("SweptSolid", "Clipping", "Brep", "Tessellation")
+_CONTEXT_TYPES = ("Model", "Plan", "NotDefined")
+_DEFAULT_PRECISION = 1e-5  # features/steps/utils/ifc.py, in the model's length unit
+
+
+def _gem002(model: file) -> Iterable[_Result]:
+    for space in model.by_type("IfcSpace"):
+        reps = tuple(_representations(space))
+        body_types = {rep.RepresentationType for rep in reps if rep.RepresentationIdentifier == "Body"}
+        if not body_types:
+            yield space, _verdict(False, "shape:body", "Body", "absent")
+            continue
+        yield (
+            space,
+            _verdict(
+                bool(body_types.intersection(_BODY_TYPES)),
+                "shape:body_type",
+                _BODY_TYPES,
+                ", ".join(sorted(map(str, body_types))),
+            ),
+        )
+        if "Brep" in body_types:
+            has_footprint = any(rep.RepresentationIdentifier == "FootPrint" for rep in reps)
+            yield space, _verdict(has_footprint, "shape:footprint", "FootPrint", "absent")
+
+
+def _gem003(model: file) -> Iterable[_Result]:
+    for product in model.by_type("IfcProduct"):
+        ids = Counter(rep.RepresentationIdentifier for rep in _representations(product))
+        ids.pop(None, None)
+        for identifier, count in ids.items():
+            yield product, _verdict(count == 1, f"shape:identifier:{identifier}", 1, count)
+
+
+def _gem011(model: file) -> Iterable[_Result]:
+    if _schema(model) != "IFC4X3":
+        return
+    for product in model.by_type("IfcProduct"):
+        if product.is_a() == "IfcAlignment":
+            continue
+        for i, rep in enumerate(_representations(product)):
+            for j, item in enumerate(rep.Items or ()):
+                if item is None or item.is_a() not in CURVES:
+                    continue
+                types = {seg.is_a() for seg in (item.Segments or ()) if seg is not None}
+                if not types:
+                    continue
+                key = f"shape:{i}:curve:{j}"
+                actual = ", ".join(sorted(types))
+                yield product, _verdict(len(types) == 1, f"{key}:consistent", "one segment type", actual)
+                if item.is_a() in CURVES[1:]:
+                    yield (
+                        product,
+                        _verdict(types == {CURVE_SEGMENT}, f"{key}:segment_type", CURVE_SEGMENT, actual),
+                    )
+
+
+def _gem051(model: file) -> Iterable[_Result]:
+    schema = _schema(model)
+    if schema not in _SCHEMAS:
+        return
+    owners = model.by_type("IfcProject" if schema == "IFC2X3" else "IfcContext")
+    if not owners:
+        return
+    contexts = [(owner, ctx) for owner in owners for ctx in (owner.RepresentationContexts or ()) if ctx]
+    if not contexts:
+        yield owners[0], _verdict(False, "contexts:empty", _GEOMETRIC_CONTEXT, "absent", warning=True)
+    for owner, ctx in contexts:
+        key = f"context:{ctx.id()}"
+        yield owner, _verdict(_is(ctx, _GEOMETRIC_CONTEXT), key, _GEOMETRIC_CONTEXT, ctx.is_a(), warning=True)
+        yield (
+            owner,
+            _verdict(
+                ctx.ContextType in _CONTEXT_TYPES,
+                f"{key}:type",
+                _CONTEXT_TYPES,
+                ctx.ContextType,
+                warning=True,
+            ),
+        )
+
+
+def _precision(model: file, item: entity_instance) -> float:
+    """Use the largest defined precision of the representations using this item."""
+    pending = [item]
+    seen = {item}
+    precisions = []
+    while pending:
+        current = pending.pop()
+        if _is(current, "IfcRepresentation"):
+            precision = _get(current.ContextOfItems, "Precision")
+            if precision is not None:
+                precisions.append(precision)
+            continue
+        for parent in model.get_inverse(current):
+            if parent not in seen:
+                seen.add(parent)
+                pending.append(parent)
+    return max(precisions, default=_DEFAULT_PRECISION)
+
+
+def _gem111(model: file) -> Iterable[_Result]:
+    for kind, attr in (("IfcPolyLoop", "Polygon"), ("IfcPolyline", "Points")):
+        for curve in model.by_type(kind):
+            refs = _get(curve, attr) or ()
+            points = tuple(_get(point, "Coordinates") for point in refs)
+            if (
+                len(points) < 2
+                or not points[0]
+                or any(not point or len(point) != len(points[0]) for point in points)
+            ):
+                continue
+            precision = _precision(model, curve)
+            endpoints = (0, len(points) - 1)
+            closed = kind == "IfcPolyline" and math.dist(points[0], points[-1]) < precision
+            key = f"curve:{curve.id()}"
+            if closed:
+                yield (
+                    curve,
+                    _verdict(refs[0] == refs[-1], f"{key}:closing_reference", refs[0].id(), refs[-1].id()),
+                )
+            duplicates = False
+            for i, j in combinations(range(len(points)), 2):
+                if closed and (i, j) == endpoints:
+                    continue
+                if math.dist(points[i], points[j]) < precision:
+                    duplicates = True
+                    yield (
+                        curve,
+                        _verdict(
+                            False,
+                            f"{key}:points:{i}:{j}",
+                            f"distance at least {precision:g}",
+                            (points[i], points[j]),
+                        ),
+                    )
+            if not duplicates and not closed:
+                yield curve, PASS
+
+
+def _indexed_points(curve: entity_instance, coords: tuple[_Point, ...]) -> Iterable[_Point]:
+    if not curve.Segments:
+        yield from coords
+        return
+    segments = [seg[0] for seg in curve.Segments if seg is not None and seg[0]]
+    if not segments:
+        return
+    # The step joins head-to-tail segments and omits out-of-range indices (schema checks cover those).
+    indices = [i for a, b in pairwise(segments) if a[-1] == b[0] for i in a[:-1]]
+    yield from (coords[i - 1] for i in (*indices, *segments[-1]) if 1 <= i <= len(coords))
+
+
+def _gem112(model: file) -> Iterable[_Result]:
+    if not _has_entity(model, _INDEXED_CURVE):
+        return
+    for curve in model.by_type(_INDEXED_CURVE):
+        coords = _get(curve.Points, "CoordList") or ()
+        precision = _precision(model, curve)
+        for i, (a, b) in enumerate(pairwise(_indexed_points(curve, coords))):
+            if a and b and len(a) == len(b):
+                yield (
+                    curve,
+                    _verdict(
+                        math.dist(a, b) >= precision,
+                        f"curve:{curve.id()}:adjacent:{i}",
+                        f"distance at least {precision:g}",
+                        (a, b),
+                    ),
+                )
+
+
+def _within_line_precision(a: _Point, b: _Point, c: _Point, precision: float) -> bool:
+    # Compare squared point-to-line distance using the step's ~128-bit working precision.
+    with localcontext() as ctx:
+        ctx.prec = 40
+        direction = tuple(Decimal(z) - Decimal(x) for x, z in zip(a, c, strict=True))
+        relative = tuple(Decimal(y) - Decimal(x) for x, y in zip(a, b, strict=True))
+        length_sq = sum(v * v for v in direction)
+        if not length_sq:
+            return precision > 0
+        components = zip(direction, relative, strict=True)
+        area_sq = sum((u1 * v2 - u2 * v1) ** 2 for (u1, v1), (u2, v2) in combinations(components, 2))
+        return precision > 0 and area_sq < Decimal(precision) ** 2 * length_sq
+
+
+def _gem113(model: file) -> Iterable[_Result]:
+    if not _has_entity(model, _INDEXED_CURVE):
+        return
+    for curve in model.by_type(_INDEXED_CURVE):
+        coords = _get(curve.Points, "CoordList") or ()
+        precision = _precision(model, curve)
+        for i, seg in enumerate(curve.Segments or ()):
+            if not _is(seg, "IfcArcIndex") or not seg[0] or len(seg[0]) != 3:
+                continue
+            if not all(1 <= idx <= len(coords) for idx in seg[0]):
+                continue
+            a, b, c = (coords[idx - 1] for idx in seg[0])
+            if (
+                a
+                and b
+                and c
+                and len(a) == len(b) == len(c)
+                and all(map(math.isfinite, (*a, *b, *c, precision)))
+            ):
+                yield (
+                    curve,
+                    _verdict(
+                        not _within_line_precision(a, b, c, precision),
+                        f"curve:{curve.id()}:arc:{i}",
+                        f"non-collinear within {precision:g}",
+                        seg[0],
+                    ),
+                )
+
+
+def _bbx001(model: file) -> Iterable[_Result]:
+    for product in model.by_type("IfcProduct"):
+        for i, rep in enumerate(_representations(product)):
+            box = rep.RepresentationIdentifier == "Box"
+            bbox = rep.RepresentationType == "BoundingBox"
+            if box or bbox:
+                expected = "BoundingBox" if box else "Box"
+                actual = rep.RepresentationType if box else rep.RepresentationIdentifier
+                yield product, _verdict(box and bbox, f"shape:{i}:bounding_box", expected, actual)
+
+
+def _mvd_scope(model: file, view: str, excluded: frozenset[str]) -> Iterable[_Result]:
+    if _schema(model) != "IFC4X3":
+        return
+    descriptions = model.header.file_description.description or ()
+    match = re.search(r"\[(.*?)\]", descriptions[0]) if descriptions else None
+    if match is None or match[1].casefold() != view.casefold():
+        return
+    populated = False
+    violations = False
+    for inst in model:
+        populated = True
+        if inst.is_a() in excluded:
+            violations = True
+            yield inst, _verdict(False, f"mvd:{inst.id()}", f"in scope for {view}", inst.is_a(), warning=True)
+    if populated and not violations:
+        yield None, PASS
+
+
+# Exact excluded entity types from the IFC431 and IFC430 feature examples, respectively.
+_ALIGNMENT_VIEW_EXCLUDED = frozenset((
+    "IfcAdvancedBrep", "IfcAdvancedBrepWithVoids", "IfcAdvancedFace", "IfcApproval",
+    "IfcApprovalRelationship", "IfcArbitraryOpenProfileDef", "IfcAsymmetricIShapeProfileDef",
+    "IfcBSplineCurve", "IfcBSplineCurveWithKnots", "IfcBSplineSurface", "IfcBSplineSurfaceWithKnots",
+    "IfcBlobTexture", "IfcBlock", "IfcBooleanClippingResult", "IfcBooleanResult", "IfcBoundaryCondition",
+    "IfcBoundaryCurve", "IfcBoundaryEdgeCondition", "IfcBoundaryFaceCondition", "IfcBoundaryNodeCondition",
+    "IfcBoundaryNodeConditionWarping", "IfcBoundedSurface", "IfcBoxedHalfSpace", "IfcCShapeProfileDef",
+    "IfcCenterLineProfileDef", "IfcCircleHollowProfileDef", "IfcCircleProfileDef", "IfcComplexProperty",
+    "IfcComplexPropertyTemplate", "IfcCompositeCurveOnSurface", "IfcCompositeCurveSegment",
+    "IfcConnectedFaceSet", "IfcConnectionCurveGeometry", "IfcConnectionPointEccentricity",
+    "IfcConnectionPointGeometry", "IfcConnectionSurfaceGeometry", "IfcConnectionVolumeGeometry",
+    "IfcConstraint", "IfcContextDependentUnit", "IfcCostItem", "IfcCostSchedule", "IfcCsgPrimitive3D",
+    "IfcCsgSolid", "IfcCurrencyRelationship", "IfcCurveBoundedPlane", "IfcCurveBoundedSurface",
+    "IfcCurveStyleFontAndScaling", "IfcCylindricalSurface", "IfcDerivedProfileDef",
+    "IfcDirectrixCurveSweptAreaSolid", "IfcDirectrixDerivedReferenceSweptAreaSolid",
+    "IfcDistributionCircuit", "IfcDocumentInformationRelationship", "IfcDoorLiningProperties",
+    "IfcDoorPanelProperties", "IfcDraughtingPreDefinedColour", "IfcDraughtingPreDefinedCurveFont",
+    "IfcEdge", "IfcEdgeCurve", "IfcEdgeLoop", "IfcElementarySurface", "IfcEllipse", "IfcEllipseProfileDef",
+    "IfcExternalReferenceRelationship", "IfcExternallyDefinedHatchStyle",
+    "IfcExternallyDefinedSurfaceStyle", "IfcExternallyDefinedTextFont", "IfcExtrudedAreaSolid",
+    "IfcExtrudedAreaSolidTapered", "IfcFace", "IfcFaceBasedSurfaceModel", "IfcFaceBound",
+    "IfcFaceOuterBound", "IfcFaceSurface", "IfcFacetedBrepWithVoids", "IfcFailureConnectionCondition",
+    "IfcFillAreaStyleTiles", "IfcFixedReferenceSweptAreaSolid", "IfcGeomodel", "IfcGeoslice",
+    "IfcGridPlacement", "IfcHalfSpaceSolid", "IfcIShapeProfileDef", "IfcIndexedPolygonalTextureMap",
+    "IfcIntersectionCurve", "IfcIrregularTimeSeries", "IfcIrregularTimeSeriesValue", "IfcLShapeProfileDef",
+    "IfcLagTime", "IfcLibraryInformation", "IfcLibraryReference", "IfcLightDistributionData",
+    "IfcLightIntensityDistribution", "IfcLightSource", "IfcLightSourceAmbient",
+    "IfcLightSourceDirectional", "IfcLightSourceGoniometric", "IfcLightSourcePositional",
+    "IfcLightSourceSpot", "IfcLoop", "IfcMaterialClassificationRelationship",
+    "IfcMaterialDefinitionRepresentation", "IfcMaterialLayerSetUsage", "IfcMaterialLayerWithOffsets",
+    "IfcMaterialList", "IfcMaterialProfileSetUsage", "IfcMaterialProfileSetUsageTapering",
+    "IfcMaterialProfileWithOffsets", "IfcMaterialRelationship", "IfcMaterialUsageDefinition", "IfcMetric",
+    "IfcMirroredProfileDef", "IfcObjective", "IfcOccupant", "IfcOffsetCurve", "IfcOffsetCurve2D",
+    "IfcOffsetCurve3D", "IfcOffsetCurveByDistances", "IfcOpenShell", "IfcOrganizationRelationship",
+    "IfcOrientedEdge", "IfcOuterBoundaryCurve", "IfcParameterizedProfileDef", "IfcPath", "IfcPcurve",
+    "IfcPerformanceHistory", "IfcPermeableCoveringProperties", "IfcPhysicalComplexQuantity",
+    "IfcPixelTexture", "IfcPlanarBox", "IfcPlanarExtent", "IfcPlane", "IfcPointOnCurve",
+    "IfcPointOnSurface", "IfcPolyLoop", "IfcPolygonalBoundedHalfSpace", "IfcPreDefinedColour",
+    "IfcPreDefinedCurveFont", "IfcPreDefinedProperties", "IfcPreDefinedPropertySet",
+    "IfcPresentationLayerWithStyle", "IfcProfileProperties", "IfcPropertyDependencyRelationship",
+    "IfcPropertyReferenceValue", "IfcQuantityNumber", "IfcRationalBSplineCurveWithKnots",
+    "IfcRationalBSplineSurfaceWithKnots", "IfcRectangleHollowProfileDef", "IfcRectangleProfileDef",
+    "IfcRectangularPyramid", "IfcRectangularTrimmedSurface", "IfcRecurrencePattern", "IfcReference",
+    "IfcRegularTimeSeries", "IfcReinforcementBarProperties", "IfcReinforcementDefinitionProperties",
+    "IfcRelAdheresToElement", "IfcRelAssignsToActor", "IfcRelAssignsToControl",
+    "IfcRelAssignsToGroupByFactor", "IfcRelAssignsToProcess", "IfcRelAssignsToProduct",
+    "IfcRelAssignsToResource", "IfcRelAssociatesApproval", "IfcRelAssociatesConstraint",
+    "IfcRelAssociatesLibrary", "IfcRelAssociatesProfileDef", "IfcRelConnectsElements",
+    "IfcRelConnectsPathElements", "IfcRelConnectsPortToElement", "IfcRelConnectsStructuralActivity",
+    "IfcRelConnectsStructuralMember", "IfcRelConnectsWithEccentricity",
+    "IfcRelConnectsWithRealizingElements", "IfcRelCoversSpaces", "IfcRelDefinesByObject",
+    "IfcRelDefinesByTemplate", "IfcRelFlowControlElements", "IfcRelProjectsElement", "IfcRelSequence",
+    "IfcRelServicesBuildings", "IfcRelSpaceBoundary", "IfcRelSpaceBoundary1stLevel",
+    "IfcRelSpaceBoundary2ndLevel", "IfcReparametrisedCompositeCurveSegment",
+    "IfcResourceApprovalRelationship", "IfcResourceConstraintRelationship", "IfcResourceLevelRelationship",
+    "IfcRevolvedAreaSolid", "IfcRevolvedAreaSolidTapered", "IfcRightCircularCone",
+    "IfcRightCircularCylinder", "IfcRoundedRectangleProfileDef", "IfcSchedulingTime", "IfcSeamCurve",
+    "IfcSectionProperties", "IfcSectionReinforcementProperties", "IfcSectionedSpine", "IfcShapeAspect",
+    "IfcShellBasedSurfaceModel", "IfcSimplePropertyTemplate", "IfcSlippageConnectionCondition",
+    "IfcSphere", "IfcSphericalSurface", "IfcStructuralAction", "IfcStructuralActivity",
+    "IfcStructuralConnection", "IfcStructuralConnectionCondition", "IfcStructuralCurveAction",
+    "IfcStructuralCurveConnection", "IfcStructuralCurveMember", "IfcStructuralCurveMemberVarying",
+    "IfcStructuralCurveReaction", "IfcStructuralLinearAction", "IfcStructuralLoad",
+    "IfcStructuralLoadConfiguration", "IfcStructuralLoadLinearForce", "IfcStructuralLoadOrResult",
+    "IfcStructuralLoadPlanarForce", "IfcStructuralLoadSingleDisplacement",
+    "IfcStructuralLoadSingleDisplacementDistortion", "IfcStructuralLoadSingleForce",
+    "IfcStructuralLoadSingleForceWarping", "IfcStructuralLoadStatic", "IfcStructuralLoadTemperature",
+    "IfcStructuralPlanarAction", "IfcStructuralPointAction", "IfcStructuralPointConnection",
+    "IfcStructuralPointReaction", "IfcStructuralReaction", "IfcStructuralSurfaceAction",
+    "IfcStructuralSurfaceConnection", "IfcStructuralSurfaceReaction", "IfcStyleModel",
+    "IfcStyledRepresentation", "IfcSubedge", "IfcSurfaceCurve", "IfcSurfaceCurveSweptAreaSolid",
+    "IfcSurfaceOfLinearExtrusion", "IfcSurfaceOfRevolution", "IfcSurfaceReinforcementArea",
+    "IfcSurfaceStyleLighting", "IfcSurfaceStyleRefraction", "IfcSurfaceStyleWithTextures",
+    "IfcSweptDiskSolidPolygonal", "IfcSweptSurface", "IfcTShapeProfileDef", "IfcTable", "IfcTableColumn",
+    "IfcTableRow", "IfcTaskTimeRecurring", "IfcTextLiteralWithExtent", "IfcTextureCoordinateGenerator",
+    "IfcTextureCoordinateIndices", "IfcTextureCoordinateIndicesWithVoids", "IfcTextureMap",
+    "IfcTextureVertex", "IfcTimePeriod", "IfcTimeSeries", "IfcTimeSeriesValue",
+    "IfcTopologicalRepresentationItem", "IfcTopologyRepresentation", "IfcToroidalSurface",
+    "IfcTrapeziumProfileDef", "IfcTriangulatedIrregularNetwork", "IfcTrimmedCurve", "IfcUShapeProfileDef",
+    "IfcVertex", "IfcVertexLoop", "IfcVertexPoint", "IfcVirtualGridIntersection", "IfcWallStandardCase",
+    "IfcWindowLiningProperties", "IfcWindowPanelProperties", "IfcWorkCalendar", "IfcWorkPlan",
+    "IfcWorkSchedule", "IfcWorkTime", "IfcZShapeProfileDef",
+))  # fmt: skip
+_REFERENCE_VIEW_ONLY_EXCLUDED = frozenset((
+    "IfcAlignmentCant", "IfcAlignmentCantSegment", "IfcAlignmentHorizontal",
+    "IfcAlignmentHorizontalSegment", "IfcAlignmentVertical", "IfcAlignmentVerticalSegment",
+    "IfcAxis2PlacementLinear", "IfcCircle", "IfcClothoid", "IfcConic", "IfcConnectionGeometry",
+    "IfcCosineSpiral", "IfcCurveSegment", "IfcLine", "IfcLinearPlacement", "IfcOpenCrossProfileDef",
+    "IfcPointByDistanceExpression", "IfcPolynomialCurve", "IfcRelInterferesElements", "IfcRelPositions",
+    "IfcSecondOrderPolynomialSpiral", "IfcSectionedSolid", "IfcSectionedSolidHorizontal",
+    "IfcSectionedSurface", "IfcSegmentedReferenceCurve", "IfcSeventhOrderPolynomialSpiral",
+    "IfcSineSpiral", "IfcSpiral", "IfcThirdOrderPolynomialSpiral",
+))  # fmt: skip
+
+
+@cache
+def _valid_values(schema: str, name: str) -> frozenset[str] | None:
+    # features/steps/thens/values.py: first CSV column, exact match; None: bSI has no list for the schema
+    resource = files("axiom.rules").joinpath("data", "bsi", schema, f"valid_{name}.csv")
+    if not resource.is_file():
+        return None
+    with resource.open(encoding="utf-8", newline="") as handle:
+        return frozenset(row[0] for row in csv.reader(handle) if row)
+
+
+def _in_list(schema: str, name: str, value: object, key: str) -> CheckResult | None:
+    if not value or (valid := _valid_values(schema, name)) is None:  # an empty value is not checked upstream
+        return None
+    return _verdict(value in valid, key, ", ".join(sorted(valid)), value)
+
+
+def _gem004(model: file) -> Iterable[_Result]:
+    schema = _schema(model)
+    for product in model.by_type("IfcProduct"):
+        for i, rep in enumerate(_representations(product)):
+            checks = [
+                _in_list(
+                    schema,
+                    "ShapeRepresentationIdentifier",
+                    rep.RepresentationIdentifier,
+                    f"shape:{i}:identifier",
+                )
+            ]
+            for cls in ("ShapeRepresentation", "TopologyRepresentation"):
+                if rep.is_a(f"Ifc{cls}"):
+                    checks.append(_in_list(schema, f"{cls}Type", rep.RepresentationType, f"shape:{i}:type"))
+            yield from ((product, res) for res in checks if res is not None)
+
+
+def _gem052(model: file) -> Iterable[_Result]:
+    schema = _schema(model)
+    if schema not in ("IFC4", "IFC4X3"):
+        return
+    for ctx in model.by_type(_GEOMETRIC_CONTEXT, include_subtypes=False):
+        yield ctx, _verdict(bool(ctx.HasSubContexts), "context:subcontexts", "not empty", "empty")
+    for sub in model.by_type("IfcGeometricRepresentationSubContext"):
+        identifier = sub.ContextIdentifier
+        yield sub, _verdict(bool(identifier), "context:identifier", "not empty", "empty")
+        if (
+            res := _in_list(schema, "ShapeRepresentationIdentifier", identifier, "context:identifier:value")
+        ) is not None:
+            yield sub, res
+
+
+_PORTED: dict[str, tuple[str, str, _Check]] = {
+    "GEM002": (
+        "Space-representation",
+        "Spaces use an allowed Body type and provide a FootPrint for Brep.",
+        _gem002,
+    ),
+    "GEM004": (
+        "Constraints-on-representation-identifiers",
+        "Shape and topology representation identifiers and types are in the bSI lists for the schema.",
+        _gem004,
+    ),
+    "GEM052": (
+        "Correct-geometric-subcontexts",
+        "Each geometric context has a subcontext whose identifier is set and in the bSI list (IFC4, IFC4.3).",
+        _gem052,
+    ),
+    "GEM003": (
+        "Unique-representation-identifier",
+        "Representation identifiers are unique per product.",
+        _gem003,
+    ),
+    "GEM011": (
+        "Curve-segments-consistency",
+        "IFC4.3 non-alignment product curves use consistent segment types.",
+        _gem011,
+    ),
+    "GEM051": (
+        "Presence-of-geometric-context",
+        "The model has geometric representation contexts with a valid ContextType.",
+        _gem051,
+    ),
+    "GEM111": (
+        "No-duplicated-points-within-a-polyloop-or-polyline",
+        "Polyloops and polylines use distinct points, with a shared endpoint reference for closed polylines.",
+        _gem111,
+    ),
+    "GEM112": (
+        "No-duplicated-points-within-an-indexed-poly-curve",
+        "Consecutive indexed polycurve points are distinct within context precision.",
+        _gem112,
+    ),
+    "GEM113": (
+        "Indexed-poly-curve-arcs-must-not-be-defined-using-colinear-points",
+        "Indexed polycurve arc points are non-collinear within context precision.",
+        _gem113,
+    ),
+    "BBX001": (
+        "Bounding-box-shape-representation",
+        "The Box identifier and BoundingBox representation type occur together.",
+        _bbx001,
+    ),
+    "IFC430": (
+        "Entities-in-scope-for-IFC-4X3-ReferenceView-MVD",
+        "IFC4.3 ReferenceView exports omit exactly the entity types excluded by the feature.",
+        partial(
+            _mvd_scope,
+            view="ReferenceView",
+            excluded=_ALIGNMENT_VIEW_EXCLUDED | _REFERENCE_VIEW_ONLY_EXCLUDED,
+        ),
+    ),
+    "IFC431": (
+        "Entities-in-scope-for-IFC-4X3-Alignment-basedView-MVD",
+        "IFC4.3 Alignment-basedView exports omit exactly the entity types excluded by the feature.",
+        partial(_mvd_scope, view="Alignment-basedView", excluded=_ALIGNMENT_VIEW_EXCLUDED),
+    ),
+}
+
+BSI_REPRESENTATION_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
+    (
+        _meta(
+            rid,
+            f"{rid[:3]}/{rid}_{stem}.feature",
+            stem.replace("-", " "),
+            description,
+            category=Category.METADATA if rid.startswith("IFC") else Category.GEOMETRY,
+            warning=rid in {"GEM051", "GEM052", "IFC430", "IFC431"},
+        ),
+        check,
+    )
+    for rid, (stem, description, check) in _PORTED.items()
+)

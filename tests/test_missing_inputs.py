@@ -11,6 +11,7 @@ from axiom.rules import RuleMeta, Scope, builtin_rules, run_rules
 from axiom.rules.bsi import BSI_RULES
 from axiom.rules.bsi_georef import BSI_GEOREF_RULES
 from axiom.rules.bsi_psets import BSI_PSET_RULES
+from axiom.rules.bsi_representation import BSI_REPRESENTATION_RULES
 from axiom.rules.bsi_semantics import BSI_SEMANTICS_RULES
 from axiom.rules.engine import CheckResult
 from axiom.score import ScoringConfig, compute_mhi
@@ -166,7 +167,14 @@ def test_audit_freezes_the_required_set_and_its_completeness(audit_env):
     c = audits.load_audit_summary(engine, run.audit_run_id)["completeness"]
     assert c["complete"] is True
     assert set(c["required_rule_ids"]) == set(BUILTIN) | {"IFC-SCHEMA"} | {
-        m.id for m, _ in (*BSI_RULES, *BSI_GEOREF_RULES, *BSI_SEMANTICS_RULES, *BSI_PSET_RULES)
+        m.id
+        for m, _ in (
+            *BSI_RULES,
+            *BSI_GEOREF_RULES,
+            *BSI_SEMANTICS_RULES,
+            *BSI_PSET_RULES,
+            *BSI_REPRESENTATION_RULES,
+        )
     }
     assert run.completeness == c
 
