@@ -35,6 +35,7 @@ and records any size that hits a limit. Automated tests exercise the CLI at 1 Mi
 | 50 | 52419146 | 0 | 2694 | Darwin arm64 | 8192 MiB (unavailable) | 8.813 s / 811.7 MB (completed) | 37.170 s / 851.2 MB (completed) | 2.749 s / 862.5 MB (completed) | 2.059 s / 485.6 MB (completed) | completed |
 | 200 | 209715045 | 0 | 10474 | Darwin arm64 | 8192 MiB (unavailable) | 40.739 s / 2183.3 MB (completed) | 120.261 s / — (error) | 13.467 s / 2183.3 MB (completed) | 7.262 s / 1541.2 MB (completed) | error: exceeded the time limit of 120 s |
 | 500 | 524274279 | 0 | 26017 | Darwin arm64 | 8192 MiB (unavailable) | 93.901 s / 4511.0 MB (completed) | 122.239 s / — (error) | 27.533 s / 4558.9 MB (completed) | 16.912 s / 3695.2 MB (completed) | error: exceeded the time limit of 120 s |
+| 200 | 209715045 | 0 | 10474 | Darwin arm64 | 8192 MiB (unavailable) | 41.655 s / 1955.3 MB (completed) | 184.212 s / 1586.6 MB (completed) | 15.378 s / 1955.3 MB (completed) | 9.765 s / 1376.1 MB (completed) | completed (T20, ~300 s schema timeout) |
 
 ## Findings (2026-12-01, lead run on macOS arm64)
 

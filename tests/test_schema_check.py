@@ -1,11 +1,15 @@
 """IFC-SCHEMA: local IfcOpenShell schema validation as one bounded layer (P15)."""
 
+from pathlib import Path
+from unittest.mock import Mock
+
 import ifcopenshell
 import ifcopenshell.util.element
 import pytest
 
-from axiom.conformance import _failed
+from axiom.conformance import _failed, validate_file
 from axiom.extract import extract
+from axiom.extract.snapshot import Snapshot
 from axiom.findings import CheckStatus
 from axiom.schema_check import META, run_schema_check
 
@@ -18,6 +22,61 @@ def _write(f, tmp_path, name="m.ifc"):
 
 def _check(path):
     return run_schema_check(extract(path), path, model_id=1)[0]
+
+
+def _snapshot_with_size(path: Path, size_mib: int) -> Snapshot:
+    snap = extract(path)
+    return snap.model_copy(update={"meta": snap.meta.model_copy(update={"file_size": size_mib * 1024**2})})
+
+
+@pytest.mark.parametrize(
+    ("size_mib", "job_timeout_s", "expected_timeout_s"),
+    [(40, "120", 120), (201, "900", 301.5), (200, "300", 180), (500, "900", 600), (40, "60", 60)],
+    ids=["floor", "scaling", "reserve-cap", "reserve-scales-with-size", "job-shorter-than-floor"],
+)
+def test_schema_timeout_scales_within_job_budget(
+    ifc_path, monkeypatch: pytest.MonkeyPatch, size_mib: int, job_timeout_s: str, expected_timeout_s: float
+) -> None:
+    path = ifc_path("clean")
+    monkeypatch.setenv("AXIOM_JOB_TIMEOUT_S", job_timeout_s)
+    validator = Mock(wraps=validate_file)
+    monkeypatch.setattr("axiom.schema_check.validate_file", validator)
+
+    out, record = run_schema_check(_snapshot_with_size(path, size_mib), path, model_id=1)
+
+    validator.assert_called_once_with(path, timeout_s=expected_timeout_s)
+    assert out.counts == {"IFC-SCHEMA": {"pass": 1}}
+    assert record["status"] == "completed"
+
+
+@pytest.mark.parametrize(
+    ("job_timeout_s", "error", "expected_status"),
+    [
+        ("300", "exceeded the time limit of 180 s", CheckStatus.NOT_EVALUATED),
+        ("300", "validator broke", CheckStatus.ERROR),
+        ("900", "exceeded the time limit of 300 s", CheckStatus.ERROR),
+    ],
+    ids=["capped-timeout", "capped-validator-error", "uncapped-timeout"],
+)
+def test_schema_reports_when_configured_budget_prevents_evaluation(
+    ifc_path, monkeypatch: pytest.MonkeyPatch, job_timeout_s: str, error: str, expected_status: CheckStatus
+) -> None:
+    path = ifc_path("clean")
+    monkeypatch.setenv("AXIOM_JOB_TIMEOUT_S", job_timeout_s)
+    result = _failed("sha", None, "error", error, ("schema", "express_rules"))
+    monkeypatch.setattr("axiom.schema_check.validate_file", Mock(return_value=result))
+
+    out, record = run_schema_check(_snapshot_with_size(path, 200), path, model_id=1)
+
+    [finding] = out.findings
+    assert out.counts == {"IFC-SCHEMA": {expected_status.value: 1}}
+    assert finding.status == expected_status
+    assert finding.evidence["error"] == record["error"]
+    if expected_status == CheckStatus.NOT_EVALUATED:
+        assert "too large for the configured job time limit" in finding.message
+        assert "AXIOM_JOB_TIMEOUT_S" in finding.message
+    else:
+        assert record["error"] == error
 
 
 def test_a_valid_file_passes_once(ifc_path):
