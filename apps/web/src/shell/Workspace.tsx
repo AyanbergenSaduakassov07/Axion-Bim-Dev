@@ -1,8 +1,11 @@
 import {
-  Bot, Box, Calculator, ChevronRight, ClipboardList, CircleUser, FileText, FolderOpen, History, LayoutDashboard,
-  NotebookText, PanelLeft, PanelRight, Search, ShieldCheck, Sigma, Terminal, Upload, Users, Waypoints, X, type LucideIcon,
+  Box, Calculator, ChevronRight, ClipboardList, CircleUser, FileText, FolderOpen, History, LayoutDashboard,
+  NotebookText, PanelLeft, PanelRight, Search, ShieldCheck, Sigma, Terminal, Upload, Users, Waypoints, X,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CopilotMark, type IconProps } from "../copilot/CopilotMark";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+
+type LucideIcon = ComponentType<IconProps>;
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useModel, useModels, usePages, useProjects, useRevision, useRevisions } from "../api/queries";
 import { useT, type T } from "../i18n";
@@ -97,7 +100,7 @@ const PAGE_KINDS: Record<string, [string, LucideIcon]> = {
   "/account": ["Account", CircleUser],
   "/projects/:id": ["Overview", LayoutDashboard],
   "/projects/:id/members": ["Members", Users],
-  "/projects/:id/copilot": ["Copilot", Bot],
+  "/projects/:id/copilot": ["Copilot", CopilotMark],
   "/projects/:id/calculations": ["Calculations", ClipboardList],
   "/projects/:id/pages": ["Pages", NotebookText],
   "/models/:id/upload": ["New revision", Upload],
@@ -146,7 +149,7 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
 
   return (
     <>
-      <div role="tablist" aria-label={t("Open pages")} className="flex h-[32px] shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line/60 bg-panel px-1 [scrollbar-width:none]">
+      <div role="tablist" aria-label={t("Open pages")} className="flex h-[36px] shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line/60 bg-panel px-1 [scrollbar-width:none]">
         {tabs.map((tab, index) => {
           const key = tabKey(tab.href);
           const [kind, Icon] = pageKind(key);
@@ -155,9 +158,9 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
           return (
             <div key={key} role="presentation" onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
               onAuxClick={(e) => { if (e.button === 1) close(key); }}
-              className={`group flex h-[26px] min-w-16 max-w-44 shrink-0 items-center rounded-md text-[13px] transition-colors hover:bg-raised ${selected ? "bg-raised text-fg" : "text-muted"}`}>
+              className={`group flex h-[30px] min-w-16 max-w-44 shrink-0 items-center rounded-md text-[13px] transition-colors hover:bg-raised ${selected ? "bg-raised text-fg" : "text-muted"}`}>
               <button type="button" role="tab" id={tabId(key)} aria-selected={selected} aria-controls="workspace-page" title={label}
-                className={`flex min-w-0 items-center gap-1.5 rounded-md px-2 focus-visible:outline-offset-[-2px] ${selected ? "font-semibold" : ""}`}
+                className={`flex h-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 focus-visible:outline-offset-[-2px] ${selected ? "font-semibold" : ""}`}
                 onClick={() => { if (!selected) void navigate(tab.href); }}
                 onKeyDown={(e) => {
                   const offset = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
@@ -168,7 +171,7 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
                 <Icon size={14} aria-hidden className="shrink-0" /> <span className="truncate">{label}</span>
               </button>
               <button type="button" aria-label={t("Close {title}", { title: label })} onClick={() => close(key)}
-                className="mr-0.5 rounded-md p-1 opacity-0 transition-colors hover:bg-line/60 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                className={`mr-0.5 cursor-pointer rounded-md p-1 transition-colors hover:bg-line/60 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 ${selected ? "" : "opacity-0"}`}>
                 <X size={12} aria-hidden />
               </button>
             </div>
@@ -195,7 +198,7 @@ function tabs(t: T, { projectId: p, modelId: m, revisionId: r }: RouteContext): 
       it(t("Projects"), FolderOpen, "/", ""),
       it(t("Overview"), LayoutDashboard, p ? `/projects/${p}` : null, project),
       it(t("Team"), Users, p ? `/projects/${p}/members` : null, project),
-      it(t("Copilot"), Bot, p ? `/projects/${p}/copilot` : null, project),
+      it(t("Copilot"), CopilotMark, p ? `/projects/${p}/copilot` : null, project),
       it(t("Account"), CircleUser, "/account", ""),
     ] },
     { id: "model", label: t("Model"), items: [
@@ -221,15 +224,20 @@ function Ribbon({ ctx, left, right, dock, onLeft, onRight, onDock }: {
   const { t } = useT();
   const all = tabs(t, ctx);
   const [active, setActive] = useState("home");
+  const { pathname } = useLocation();
+  const routeTab = all.find((x) => x.items.some((i) => i.to === pathname))?.id;
+  useEffect(() => {
+    if (routeTab) setActive(routeTab); // the ribbon opens on the group of the page you are on
+  }, [routeTab]);
   const tab = all.find((x) => x.id === active) ?? all[0];
-  const toggle = "rounded-md p-1 text-muted transition-colors hover:bg-raised hover:text-fg aria-expanded:text-accent";
+  const toggle = "cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-raised hover:text-fg aria-expanded:text-accent";
   return (
     <div className="shrink-0 bg-panel">
-      <div className="flex h-7 items-end gap-1 overflow-x-auto border-b border-line/60 px-2 [scrollbar-width:none]">
+      <div className="flex h-9 items-center gap-1 overflow-x-auto border-b border-line/60 px-2 [scrollbar-width:none]">
         <button type="button" className={toggle} aria-expanded={left} aria-label={t("Model tree")} onClick={onLeft}>
-          <PanelLeft size={14} aria-hidden />
+          <PanelLeft size={16} aria-hidden />
         </button>
-        <div role="tablist" aria-label={t("Ribbon")} className="flex text-xs">
+        <div role="tablist" aria-label={t("Ribbon")} className="flex h-full items-stretch text-[13px]">
           {all.map((x) => (
             <button
               key={x.id}
@@ -239,17 +247,17 @@ function Ribbon({ ctx, left, right, dock, onLeft, onRight, onDock }: {
               aria-selected={x.id === tab.id}
               aria-controls="ribbon-panel"
               onClick={() => setActive(x.id)}
-              className={`border-b-2 px-3 py-1 transition-colors ${x.id === tab.id ? "border-accent font-semibold text-fg" : "border-transparent text-muted hover:text-fg"}`}
+              className={`cursor-pointer border-b-2 px-3 transition-colors ${x.id === tab.id ? "border-accent font-semibold text-fg" : "border-transparent text-muted hover:text-fg"}`}
             >
               {x.label}
             </button>
           ))}
         </div>
         <button type="button" className={`ml-auto ${toggle}`} aria-expanded={dock} aria-label={t("Copilot dock")} title={`${t("Copilot dock")} (${copilotShortcutLabel(onMac())})`} onClick={onDock}>
-          <Bot size={14} aria-hidden />
+          <CopilotMark size={16} aria-hidden />
         </button>
         <button type="button" className={toggle} aria-expanded={right} aria-label={t("Properties")} onClick={onRight}>
-          <PanelRight size={14} aria-hidden />
+          <PanelRight size={16} aria-hidden />
         </button>
       </div>
       <div id="ribbon-panel" role="tabpanel" aria-labelledby={`ribbon-${tab.id}`} className="flex h-[36px] items-center gap-1 overflow-x-auto border-b border-line/60 px-2 [scrollbar-width:none]">
@@ -279,7 +287,7 @@ function Ribbon({ ctx, left, right, dock, onLeft, onRight, onDock }: {
   );
 }
 
-const row = "flex w-full items-center gap-1 truncate rounded-md px-2 py-0.5 text-left transition-colors hover:bg-raised";
+const row = "flex w-full cursor-pointer items-center gap-1 truncate rounded-md px-2 py-1 text-left transition-colors hover:bg-raised";
 
 /** Project → models → revisions; a branch loads its children only when opened. */
 function ModelTree({ ctx }: { ctx: RouteContext }) {

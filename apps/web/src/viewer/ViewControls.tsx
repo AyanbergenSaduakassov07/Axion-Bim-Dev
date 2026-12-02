@@ -6,12 +6,14 @@ import {
   ChevronDown,
   ChevronUp,
   Maximize,
+  Move3d,
   RotateCcw,
   RotateCw,
   ZoomIn,
   ZoomOut,
   type LucideIcon,
 } from "lucide-react";
+import { useState } from "react";
 import { useT } from "../i18n";
 import { MeasureControls } from "./MeasureControls";
 import { SectionControls } from "./SectionControls";
@@ -84,34 +86,52 @@ function Button({ a, v }: { a: Action; v: Viewer }) {
       title={`${t(a.label)} (${a.key})`}
       aria-label={t(a.label)}
       onClick={() => a.run(v).catch((err: Error) => console.warn("[viewer] navigation failed", err))}
-      className="flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel hover:text-fg"
+      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-panel hover:text-fg"
     >
       <Icon size={16} aria-hidden />
     </button>
   );
 }
 
+/** Mouse-first: zoom, fit, measure and section stay visible; the click pads fold behind "Move". */
 export function ViewControls({ viewer, extent }: { viewer: Viewer; extent?: Extent | null }) {
   const { t } = useT();
+  const [pads, setPads] = useState(false);
   return (
-    <div
-      role="toolbar"
-      aria-label={t("3D navigation")}
-      className="pointer-events-auto mx-2 mb-2 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-y-1 self-center rounded border border-line bg-raised/95 p-1 shadow [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-accent"
-    >
-      <div className="flex">
-        {ZOOM.map((a) => (
-          <Button key={a.label} a={a} v={viewer} />
-        ))}
-      </div>
-      {MOVEMENT.map(({ name, actions }) => (
-        <div key={name} role="group" aria-label={t(name)} className="flex flex-wrap justify-center border-l border-line px-1">
-          {actions.map((a) => <Button key={a.label} a={a} v={viewer} />)}
+    <div className="pointer-events-auto mx-2 mb-2 flex max-w-[calc(100%-1rem)] flex-col items-center gap-1 self-center">
+      <p className="hidden rounded-md bg-raised/90 px-2 py-0.5 text-[11px] text-muted shadow-sm sm:block">{t("Drag to orbit · Right-drag to pan · Scroll to zoom · Double-click to set the pivot")}</p>
+      <div
+        role="toolbar"
+        aria-label={t("3D navigation")}
+        className="flex max-w-full flex-wrap items-center justify-center gap-y-1 rounded-lg border border-line bg-raised/95 p-1 shadow [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-accent"
+      >
+        <div className="flex">
+          {ZOOM.map((a) => (
+            <Button key={a.label} a={a} v={viewer} />
+          ))}
         </div>
-      ))}
-      <div className="flex border-l border-line pl-1">
-        <MeasureControls viewer={viewer} />
-        {extent && <SectionControls viewer={viewer} extent={extent} />}
+        <div className="flex border-l border-line pl-1">
+          <MeasureControls viewer={viewer} />
+          {extent && <SectionControls viewer={viewer} extent={extent} />}
+        </div>
+        <div className="flex border-l border-line pl-1">
+          <button
+            type="button"
+            aria-expanded={pads}
+            title={t("Move with buttons")}
+            aria-label={t("Move with buttons")}
+            onClick={() => setPads((x) => !x)}
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-panel hover:text-fg aria-expanded:bg-panel aria-expanded:text-accent"
+          >
+            <Move3d size={16} aria-hidden />
+          </button>
+        </div>
+        {pads &&
+          MOVEMENT.map(({ name, actions }) => (
+            <div key={name} role="group" aria-label={t(name)} className="flex flex-wrap justify-center border-l border-line px-1">
+              {actions.map((a) => <Button key={a.label} a={a} v={viewer} />)}
+            </div>
+          ))}
       </div>
     </div>
   );

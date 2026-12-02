@@ -31,7 +31,7 @@ export function MeasureControls({ viewer }: { viewer: Viewer }) {
         title={t("Measure")}
         aria-pressed={state.on}
         onClick={() => setState(state.on ? { on: false } : { on: true, result: null })}
-        className={`flex h-8 w-8 items-center justify-center rounded hover:bg-panel hover:text-fg ${state.on ? "bg-panel text-accent" : "text-muted"}`}
+        className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-panel hover:text-fg ${state.on ? "bg-panel text-accent" : "text-muted"}`}
       >
         <Ruler size={16} aria-hidden />
       </button>

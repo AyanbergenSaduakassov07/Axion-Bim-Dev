@@ -33,7 +33,7 @@ export function SectionControls({ viewer, extent }: { viewer: Viewer; extent: Ex
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel hover:text-fg aria-expanded:bg-panel aria-expanded:text-accent"
+        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-panel hover:text-fg aria-expanded:bg-panel aria-expanded:text-accent"
       >
         <BoxSelect size={16} aria-hidden />
       </button>

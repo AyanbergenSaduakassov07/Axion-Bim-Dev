@@ -1,4 +1,5 @@
-import { ArrowUp, Sparkles } from "lucide-react";
+import { ArrowUp } from "lucide-react";
+import { CopilotMark } from "./CopilotMark";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useCopilotStatus } from "../api/queries";
@@ -14,6 +15,21 @@ export const SUGGESTED = [
 
 export const EGRESS_OFF = "Copilot is off. This server blocks sending data to external models.";
 
+/** Why Copilot is unavailable, and the one server setting that turns it on. */
+export function CopilotOff({ egress }: { egress: boolean }) {
+  const { t } = useT();
+  return (
+    <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+      <CopilotMark size={28} />
+      <p className="text-sm font-medium text-fg">{t(egress ? "Copilot is not configured on this server." : EGRESS_OFF)}</p>
+      <p className="text-xs text-muted">{t("Set this on the server, then restart it:")}</p>
+      <code className="rounded-md bg-raised px-2 py-1 font-mono text-xs text-fg">
+        {egress ? "ANTHROPIC_API_KEY | OPENROUTER_API_KEY | GEMINI_API_KEY" : "AXIOM_COPILOT_EGRESS=on"}
+      </code>
+    </div>
+  );
+}
+
 /** A question here opens as a draft in the full chat. */
 export function CopilotPanel({ projectId }: { projectId: number }) {
   const status = useCopilotStatus();
@@ -24,7 +40,7 @@ export function CopilotPanel({ projectId }: { projectId: number }) {
         if (s.egress_enabled && s.available) return <CopilotEntry projectId={projectId} />;
         return (
           <Panel title={t("Copilot")}>
-            <p className="text-sm text-muted">{t(s.egress_enabled ? "Copilot is not configured on this server." : EGRESS_OFF)}</p>
+            <CopilotOff egress={s.egress_enabled} />
           </Panel>
         );
       }}
@@ -55,7 +71,7 @@ function CopilotEntry({ projectId }: { projectId: number }) {
         data-composer
         className="flex items-center gap-2 rounded-3xl border border-line bg-bg p-1.5 pl-4 focus-within:border-accent"
       >
-        <Sparkles size={16} className="shrink-0 text-accent" aria-hidden />
+        <CopilotMark size={16} className="shrink-0 text-accent" aria-hidden />
         <label htmlFor="copilot-q" className="sr-only">
           {t("Ask about this project")}
         </label>

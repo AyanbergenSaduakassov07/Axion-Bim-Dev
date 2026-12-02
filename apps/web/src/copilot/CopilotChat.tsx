@@ -1,13 +1,14 @@
-import { ArrowLeft, ArrowUp, Check, Copy, MessageSquare, PanelLeft, RotateCcw, Sparkles, Square, SquarePen, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowUp, Check, Copy, MessageSquare, PanelLeft, RotateCcw, Square, SquarePen, Trash2 } from "lucide-react";
+import { CopilotMark } from "./CopilotMark";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, type CopilotAnswer } from "../api/client";
 import { useCopilotAsk, useCopilotStatus, useProjects } from "../api/queries";
 import { useT } from "../i18n";
-import { Breadcrumb, Empty, ErrorState, Skeleton } from "../ui";
+import { Breadcrumb, ErrorState, Skeleton } from "../ui";
 import { Answer, plainText } from "./Answer";
 import { type Chat, historyOf, lastIndex, loadChats, type Msg, saveChats } from "./chats";
-import { EGRESS_OFF, SUGGESTED } from "./CopilotPanel";
+import { CopilotOff, EGRESS_OFF, SUGGESTED } from "./CopilotPanel";
 
 const newChat = (): Chat => ({ id: crypto.randomUUID(), title: "", updated: Date.now(), messages: [] });
 
@@ -110,7 +111,7 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
 
   if (status.isPending) return <Skeleton rows={4} />;
   if (status.isError) return <ErrorState error={status.error} retry={() => status.refetch()} />;
-  if (!enabled) return <Empty>{t(status.data.egress_enabled ? "Copilot is not configured on this server." : EGRESS_OFF)}</Empty>;
+  if (!enabled) return <CopilotOff egress={status.data.egress_enabled} />;
 
   return (
     <div className={compact ? "relative flex h-full overflow-hidden" : "-m-4 flex h-[calc(var(--page-h,calc(100dvh-4.5rem))+2rem)] overflow-hidden"}>
@@ -192,7 +193,7 @@ function Welcome({ name, onPick, disabled, compact }: { name?: string; onPick: (
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-8 overflow-y-auto px-4">
       <div className="text-center">
-        <Sparkles size={32} className="mx-auto mb-3 text-accent" aria-hidden />
+        <CopilotMark size={32} className="mx-auto mb-3 text-accent" aria-hidden />
         <h2 className={compact ? "text-lg font-semibold" : "text-2xl font-semibold"}>{t("What would you like to know?")}</h2>
         {name && <p className="mt-1 text-sm text-muted">{name}</p>}
       </div>
@@ -266,7 +267,7 @@ function Thread({ messages, pending, onRegenerate }: { messages: Msg[]; pending:
 const Assistant = ({ children }: { children: React.ReactNode }) => (
   <div className="flex gap-4">
     <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-panel">
-      <Sparkles size={16} className="text-accent" aria-hidden />
+      <CopilotMark size={16} className="text-accent" aria-hidden />
     </span>
     <div className="min-w-0 flex-1">{children}</div>
   </div>
