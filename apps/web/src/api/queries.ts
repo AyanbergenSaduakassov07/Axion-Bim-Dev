@@ -4,11 +4,18 @@ import { useEffect, useSyncExternalStore } from "react";
 import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type FindingGroup, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
 import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, FrameFormIn, FrameIfcIn, FrameResult, ProjectPage, ProjectPageIn, ProjectPagePatch, QueryResult, ReadQuery, StructuralAnalysis, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
+import type { RequiredSections } from "./client";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
 
 export const useModels = (projectId: number, enabled = true) =>
   useQuery({ queryKey: ["models", projectId], queryFn: () => api<Model[]>(`/projects/${projectId}/models`), enabled });
+
+export const useRequiredSections = (projectId: number) =>
+  useQuery({
+    queryKey: ["required-sections", projectId],
+    queryFn: () => api<RequiredSections>(`/projects/${projectId}/required-sections`),
+  });
 
 export const useRevisions = (modelId: number | undefined) =>
   useQuery({

@@ -57,6 +57,7 @@ projects = Table(
     # standards pack selection (P23/T6); stage comes from the revision, so it is not stored here
     Column("jurisdiction", String, nullable=True),
     Column("object_type", String, nullable=True),
+    Column("required_sections", JSON, nullable=False, server_default="[]"),
     _created(),
 )
 
@@ -66,6 +67,7 @@ models = Table(
     _id(),
     _fk("project_id", "projects"),
     Column("name", String, nullable=False),
+    Column("section", Text, nullable=True),
     # SQL NULL unless the model is a generated concept (P19/R7, L16)
     Column("concept_manifest_json", JSON(none_as_null=True)),
     _created(),

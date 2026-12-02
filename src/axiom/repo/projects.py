@@ -10,9 +10,36 @@ def insert_project(conn: Connection, name: str) -> int:
     return conn.execute(insert(projects).returning(projects.c.id), {"name": name}).scalar_one()
 
 
-def insert_model(conn: Connection, project_id: int, name: str, concept_manifest: dict | None = None) -> int:
-    row = {"project_id": project_id, "name": name, "concept_manifest_json": concept_manifest}
+def insert_model(
+    conn: Connection,
+    project_id: int,
+    name: str,
+    concept_manifest: dict | None = None,
+    *,
+    section: str | None = None,
+) -> int:
+    row = {
+        "project_id": project_id,
+        "name": name,
+        "concept_manifest_json": concept_manifest,
+        "section": section,
+    }
     return conn.execute(insert(models).returning(models.c.id), row).scalar_one()
+
+
+def set_model_section(conn: Connection, model_id: int, section: str | None) -> Row | None:
+    return conn.execute(
+        update(models).where(models.c.id == model_id).values(section=section).returning(models)
+    ).one_or_none()
+
+
+def set_required_sections(conn: Connection, project_id: int, sections: list[str]) -> list[str] | None:
+    return conn.execute(
+        update(projects)
+        .where(projects.c.id == project_id)
+        .values(required_sections=sections)
+        .returning(projects.c.required_sections)
+    ).scalar_one_or_none()
 
 
 def model_by_name(conn: Connection, project_id: int, name: str) -> Row | None:

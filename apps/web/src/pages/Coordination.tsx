@@ -10,6 +10,7 @@ function checkLabel(t: T, c: Coordination["checks"][number]["check"]): string {
   if (c === "georeferencing") return t("Georeferencing");
   if (c === "site_coordinates") return t("Site coordinates");
   if (c === "base_grid") return t("Base model grid and levels");
+  if (c === "model_sections") return t("Model sections");
   return t("Storey levels");
 }
 
@@ -70,11 +71,18 @@ function CheckValues({ check, t }: { check: Coordination["checks"][number]; t: T
     <>
       {Object.entries(check.actual).map(([model, v]) => (
         <div key={model}>
-          {model}: {check.check === "base_grid" ? gridValue(t, v as BaseGridEvidence | null) : value(v)}
+          {model}: {check.check === "base_grid" ? gridValue(t, v as BaseGridEvidence | null)
+            : check.check === "model_sections" && v == null ? t("No section") : value(v)}
           {check.check === "site_coordinates" && <div className="text-xs">{t("Site coordinates look like an exporter default")}</div>}
           {offsets && <div className="text-xs">{t("Georeference offsets")} · {offsetValue(t, offsets[model])}</div>}
         </div>
       ))}
+      {check.missing_sections && check.missing_sections.length > 0 && (
+        <div>{t("Missing sections: {sections}", { sections: check.missing_sections.join(", ") })}</div>
+      )}
+      {check.untagged_models && check.untagged_models.length > 0 && (
+        <div>{t("Models without a section: {models}", { models: check.untagged_models.join(", ") })}</div>
+      )}
       {check.reasons?.map((reason) => <div className="text-xs" key={reason}>{t(reason)}</div>)}
       {check.source && <div className="text-xs">{check.source}</div>}
     </>
@@ -86,7 +94,7 @@ export function CoordinationPanel({ projectId }: { projectId: number }) {
   const { t } = useT();
   const [stage, setStage] = useState("");
   const d = useCoordination(projectId, stage).data;
-  if (!d || d.models.length === 0) return null;
+  if (!d || (d.models.length === 0 && !d.checks.some((c) => c.check === "model_sections" && c.status === "warning"))) return null;
   return (
     <Panel title={t("Project coordination")}>
       <div className="space-y-3 px-3 py-2 text-sm">

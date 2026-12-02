@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 STOREY_TOLERANCE_M = 0.01  # storeys within this distance are the same level
-BASE_GRID_SOURCE = "СП РК 1.02-117-2018 п. 7.2.2"
+MODEL_COMPLETENESS_SOURCE = "СП РК 1.02-117-2018 п. 7.2.2"
 DECISION_RANK = ("accepted", "accepted_with_comments", "undecided", "rejected")  # best -> worst
 EARTH_MEAN_RADIUS_M = 6_371_008.8
 MAP_AXES = ("eastings", "northings", "orthogonal_height")
@@ -247,6 +247,21 @@ def _base_grid(models: list[ModelFacts], undelivered: tuple[str, ...], levels_di
     status = "warning" if reasons else "pass"
     return {
         **_result("base_grid", status, {**actual, **dict.fromkeys(undelivered)}),
-        "source": BASE_GRID_SOURCE,
+        "source": MODEL_COMPLETENESS_SOURCE,
         "reasons": reasons,
+    }
+
+
+def model_sections(required: list[str], actual: dict[str, str | None]) -> dict:
+    """Advisory section coverage from project model tags (п. 7.2.2, second bullet)."""
+    if not required:
+        return {**_result("model_sections", "not_evaluated", actual), "source": MODEL_COMPLETENESS_SOURCE}
+    tagged = set(actual.values())
+    missing = [code for code in required if code not in tagged]
+    untagged = [name for name, code in actual.items() if code is None]
+    return {
+        **_result("model_sections", "warning" if missing or untagged else "pass", actual),
+        "source": MODEL_COMPLETENESS_SOURCE,
+        "missing_sections": missing,
+        "untagged_models": untagged,
     }

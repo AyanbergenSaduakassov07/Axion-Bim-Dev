@@ -2,10 +2,11 @@ import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { postJson, type Dashboard, type Project } from "../api/client";
+import { postJson, type Dashboard, type Project, type SectionCode } from "../api/client";
 import { dashboardQuery, useProjects } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, date, ErrorState, fmt, input, PageHeader, Q } from "../ui";
+import { SectionSelect } from "./SectionSettings";
 
 /** Create-by-name form shared by projects and models. */
 export function NameForm({
@@ -14,22 +15,26 @@ export function NameForm({
   submit: submitLabel,
   path,
   invalidate,
+  sectionCodes,
   onCreated,
 }: {
   label: string;
   placeholder: string;
   submit: string;
   path: string;
-  invalidate: unknown[];
+  invalidate: unknown[][];
+  sectionCodes?: SectionCode[];
   onCreated?: (id: number) => void;
 }) {
   const [name, setName] = useState("");
+  const [section, setSection] = useState<SectionCode | null>(null);
   const qc = useQueryClient();
   const m = useMutation({
-    mutationFn: (n: string) => postJson<{ id: number }>(path, { name: n }),
+    mutationFn: (n: string) => postJson<{ id: number }>(path, sectionCodes ? { name: n, section } : { name: n }),
     onSuccess: (created) => {
       setName("");
-      qc.invalidateQueries({ queryKey: invalidate });
+      setSection(null);
+      for (const queryKey of invalidate) void qc.invalidateQueries({ queryKey });
       onCreated?.(created.id);
     },
   });
@@ -39,7 +44,7 @@ export function NameForm({
   };
   return (
     <form onSubmit={submit} className="space-y-2">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <label className="sr-only" htmlFor={`new-${path}`}>
           {label}
         </label>
@@ -50,6 +55,7 @@ export function NameForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
+        {sectionCodes && <SectionSelect codes={sectionCodes} value={section} onChange={setSection} disabled={m.isPending} />}
         <button className={btn} disabled={!name.trim() || m.isPending}>
           <Plus size={14} aria-hidden /> {submitLabel}
         </button>
@@ -84,7 +90,7 @@ export function Projects() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 py-2">
       <PageHeader title={t("Projects")} items={[{ label: "Axiom Labs" }, { label: t("Portfolio") }]}
-        actions={<NameForm label={t("Project name")} placeholder={t("New project name")} submit={t("Create project")} path="/projects" invalidate={["projects"]} onCreated={(id) => navigate(`/projects/${id}`)} />} />
+        actions={<NameForm label={t("Project name")} placeholder={t("New project name")} submit={t("Create project")} path="/projects" invalidate={[["projects"]]} onCreated={(id) => navigate(`/projects/${id}`)} />} />
       {cards.length > 0 && (
         <dl className="grid grid-cols-2 overflow-hidden rounded-md border border-line bg-panel md:grid-cols-4">
           <Figure label={t("Projects")} value={fmt(cards.length, 0)} />

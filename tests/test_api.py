@@ -50,6 +50,43 @@ def _upload(
     return _wait(c, r.json()["job_id"])
 
 
+def test_model_section_and_project_required_sections(client):
+    project = client.post(f"{V1}/projects", json={"name": "Delivery"}).json()
+    models_url = f"{V1}/projects/{project['id']}/models"
+    settings_url = f"{V1}/projects/{project['id']}/required-sections"
+    settings = client.get(settings_url).json()
+    assert settings["required_sections"] == []
+    assert {"АР", "КЖ", "КМ", "КР", "ОВ", "ВК", "ЭЛ", "ЭО", "ЭМ", "СС", "ТХ"} <= set(
+        settings["available_sections"]
+    )
+    assert client.post(models_url, json={"name": "Architecture", "section": "unknown"}).status_code == 422
+    created = client.post(models_url, json={"name": "Architecture", "section": "АР"})
+    assert created.status_code == 201
+    assert created.json()["section"] == "АР"
+    url = f"{V1}/models/{created.json()['id']}"
+    assert client.get(url).json()["section"] == "АР"
+    assert client.put(f"{url}/section", json={"section": "КЖ"}).json()["section"] == "КЖ"
+    assert client.get(models_url).json()[0]["section"] == "КЖ"
+    assert client.put(f"{url}/section", json={"section": None}).json()["section"] is None
+    assert client.put(f"{url}/section", json={}).status_code == 422
+    assert client.put(f"{V1}/models/999/section", json={"section": None}).status_code == 404
+
+    response = client.put(settings_url, json={"required_sections": ["АР", "КЖ", "АР"]})
+    assert response.status_code == 200
+    assert (
+        response.json()["required_sections"]
+        == client.get(settings_url).json()["required_sections"]
+        == [
+            "АР",
+            "КЖ",
+        ]
+    )
+    assert client.put(settings_url, json={"required_sections": ["unknown"]}).status_code == 422
+    assert client.get(settings_url).json()["required_sections"] == ["АР", "КЖ"]
+    other = client.post(f"{V1}/projects", json={"name": "Other"}).json()["id"]
+    assert client.get(f"{V1}/projects/{other}/required-sections").json()["required_sections"] == []
+
+
 @pytest.mark.parametrize("data", [{}, {"stage": ""}, {"stage": "tender"}])
 def test_upload_requires_a_valid_stage(client, ifc_path, data):
     model_id = _model(client)

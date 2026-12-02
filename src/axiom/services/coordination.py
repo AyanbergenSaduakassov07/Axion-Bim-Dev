@@ -8,7 +8,7 @@ from pathlib import Path
 import ifcopenshell
 from sqlalchemy import Connection, Engine, Row
 
-from axiom.coordination import ModelFacts, check, worst_decision
+from axiom.coordination import ModelFacts, check, model_sections, worst_decision
 from axiom.extract.extractor import has_grid_axes
 from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
@@ -47,19 +47,24 @@ def _latest(
 def project_coordination(
     engine: Engine, project_id: int, stage: str | None = None, *, files_dir: Path | None = None
 ) -> dict:
-    """`stage` limits each model to its latest delivery marked with that stage (D-46)."""
+    """`stage` filters revision evidence (D-46). Section coverage uses all project model records."""
     with engine.connect() as conn:
-        if repo.get_project(conn, project_id) is None:
+        project = repo.get_project(conn, project_id)
+        if project is None:
             raise LookupError(f"project {project_id} not found")
-        pairs = [_latest(conn, m, stage, files_dir) for m in repo.list_models(conn, project_id)]
+        project_models = repo.list_models(conn, project_id)
+        pairs = [_latest(conn, m, stage, files_dir) for m in project_models]
     models = [row for row, _ in pairs]
     return {
         "project_id": project_id,
         "stage": stage,
         "decision": worst_decision([m["decision"] for m in models]),
         "models": models,
-        "checks": check(
-            [facts for _, facts in pairs if facts is not None],
-            undelivered=tuple(row["name"] for row, facts in pairs if facts is None),
-        ),
+        "checks": [
+            *check(
+                [facts for _, facts in pairs if facts is not None],
+                undelivered=tuple(row["name"] for row, facts in pairs if facts is None),
+            ),
+            model_sections(project.required_sections, {m.name: m.section for m in project_models}),
+        ],
     }

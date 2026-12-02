@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import (
     AfterValidator,
@@ -73,9 +73,112 @@ class ProjectRoleOut(ProjectOut):
     role: Role  # the caller's role here; "owner" with auth off. The web hides write forms for viewers.
 
 
+# СП РК 1.02-111-2017, Приложение З (П and РД); ОВ from СП РК 1.02-114-2018, табл. Е.5;
+# КР from СП РК 1.02-113-2018, «Обозначения и сокращения»;
+# ЭЛ and СС from СП РК 1.02-119-2019, табл. В, строка 5.
+type SectionCode = Literal[
+    "ПЗУ",
+    "АР",
+    "КР",
+    "КР1",
+    "КР2",
+    "КР3",
+    "КРР",
+    "ИОС1.1",
+    "ИОС1.2",
+    "ИОС1.3",
+    "ИОС2.1",
+    "ИОС2.2",
+    "ИОС3.1",
+    "ИОС3.2",
+    "ИОС4.1",
+    "ИОС4.2",
+    "ИОС4.3",
+    "ИОС5.1",
+    "ИОС5.2",
+    "ИОС5.3",
+    "ИОС5.4",
+    "ИОС5.5",
+    "ИОС5.6",
+    "ИОС5.7",
+    "ИОС6.1",
+    "ИОС6.2",
+    "ИОС7.1",
+    "ИОС7.2",
+    "ИОС7.3",
+    "ИОС7.4",
+    "ИОС7.5",
+    "ИОС7.6",
+    "ИОС7.7",
+    "Г",
+    "ТР",
+    "АС",
+    "АИ",
+    "КЖ",
+    "КЖ0",
+    "КМ",
+    "КМД",
+    "КД",
+    "ГР",
+    "ЭС",
+    "ЭЛ",
+    "ЭМ",
+    "ЭО",
+    "ЭН",
+    "ЭИС",
+    "НВ",
+    "ВК",
+    "ОВ",
+    "ОВиК",
+    "ТС",
+    "ТМ",
+    "РТ",
+    "СС",
+    "СКС",
+    "АИС",
+    "АТП",
+    "АК",
+    "ВН",
+    "ОС",
+    "СКУД",
+    "ГСН",
+    "ГСВ",
+    "ТХ",
+    "ТК",
+    "ВС",
+    "ХС",
+    "ПС",
+    "ПУ",
+    "АУПС",
+    "СОУЭ",
+    "АППЗ",
+    "ПТ",
+    "АЗ",
+    "ТИ",
+]
+SECTION_CODES = get_args(SectionCode.__value__)
+
+
+class ModelIn(NameIn):
+    section: SectionCode | None = None
+
+
+class ModelSectionIn(BaseModel):
+    section: SectionCode | None
+
+
+class RequiredSectionsIn(BaseModel):
+    required_sections: list[SectionCode]
+
+
+class RequiredSectionsOut(RequiredSectionsIn):
+    available_sections: list[SectionCode]
+
+
 class ModelOut(ProjectOut):
     project_id: int
     concept: bool = False  # generated concept model: never certified (P19/R7, L16)
+    section: SectionCode | None
 
 
 class ConceptBriefIn(BaseModel):
@@ -493,13 +596,22 @@ class ModelDelivery(BaseModel):
 
 
 class CoordinationCheck(BaseModel):
-    check: Literal["length_unit", "georeferencing", "site_coordinates", "storey_elevations", "base_grid"]
+    check: Literal[
+        "length_unit",
+        "georeferencing",
+        "site_coordinates",
+        "storey_elevations",
+        "base_grid",
+        "model_sections",
+    ]
     status: Literal["pass", "fail", "warning", "not_evaluated"]
     actual: dict[str, Any]  # model name -> value found (storeys: the levels no other model has)
     # georeferencing only: model name -> offset from the first comparable model by name
     offsets: dict[str, dict[str, float | None] | None] | None = None
     source: str | None = None
     reasons: list[str] | None = None
+    missing_sections: list[SectionCode] | None = None
+    untagged_models: list[str] | None = None
 
 
 class Coordination(BaseModel):

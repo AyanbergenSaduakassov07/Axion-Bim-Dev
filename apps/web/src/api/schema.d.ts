@@ -778,6 +778,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/{model_id}/section": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Model Section */
+        put: operations["set_model_section_api_v1_models__model_id__section_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -1232,6 +1249,24 @@ export interface paths {
         put?: never;
         /** Project Query */
         post: operations["project_query_api_v1_projects__project_id__query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/required-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Required Sections */
+        get: operations["get_required_sections_api_v1_projects__project_id__required_sections_get"];
+        /** Set Required Sections */
+        put: operations["set_required_sections_api_v1_projects__project_id__required_sections_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2599,7 +2634,9 @@ export interface components {
              * Check
              * @enum {string}
              */
-            check: "length_unit" | "georeferencing" | "site_coordinates" | "storey_elevations" | "base_grid";
+            check: "length_unit" | "georeferencing" | "site_coordinates" | "storey_elevations" | "base_grid" | "model_sections";
+            /** Missing Sections */
+            missing_sections?: components["schemas"]["SectionCode"][] | null;
             /** Offsets */
             offsets?: {
                 [key: string]: {
@@ -2615,6 +2652,8 @@ export interface components {
              * @enum {string}
              */
             status: "pass" | "fail" | "warning" | "not_evaluated";
+            /** Untagged Models */
+            untagged_models?: string[] | null;
         };
         /** CopilotAnswer */
         CopilotAnswer: {
@@ -3620,6 +3659,12 @@ export interface components {
             /** Trend */
             trend: components["schemas"]["TrendPoint"][];
         };
+        /** ModelIn */
+        ModelIn: {
+            /** Name */
+            name: string;
+            section?: components["schemas"]["SectionCode"] | null;
+        };
         /** ModelOut */
         ModelOut: {
             /**
@@ -3638,6 +3683,11 @@ export interface components {
             name: string;
             /** Project Id */
             project_id: number;
+            section: components["schemas"]["SectionCode"] | null;
+        };
+        /** ModelSectionIn */
+        ModelSectionIn: {
+            section: components["schemas"]["SectionCode"] | null;
         };
         /** NameIn */
         NameIn: {
@@ -4140,6 +4190,18 @@ export interface components {
             /** Where */
             where?: components["schemas"]["Predicate"][];
         };
+        /** RequiredSectionsIn */
+        RequiredSectionsIn: {
+            /** Required Sections */
+            required_sections: components["schemas"]["SectionCode"][];
+        };
+        /** RequiredSectionsOut */
+        RequiredSectionsOut: {
+            /** Available Sections */
+            available_sections: components["schemas"]["SectionCode"][];
+            /** Required Sections */
+            required_sections: components["schemas"]["SectionCode"][];
+        };
         /** ResultGroup */
         ResultGroup: {
             /** Class */
@@ -4224,6 +4286,8 @@ export interface components {
             /** Rule Id */
             rule_id: string;
         };
+        /** @enum {string} */
+        SectionCode: "ПЗУ" | "АР" | "КР" | "КР1" | "КР2" | "КР3" | "КРР" | "ИОС1.1" | "ИОС1.2" | "ИОС1.3" | "ИОС2.1" | "ИОС2.2" | "ИОС3.1" | "ИОС3.2" | "ИОС4.1" | "ИОС4.2" | "ИОС4.3" | "ИОС5.1" | "ИОС5.2" | "ИОС5.3" | "ИОС5.4" | "ИОС5.5" | "ИОС5.6" | "ИОС5.7" | "ИОС6.1" | "ИОС6.2" | "ИОС7.1" | "ИОС7.2" | "ИОС7.3" | "ИОС7.4" | "ИОС7.5" | "ИОС7.6" | "ИОС7.7" | "Г" | "ТР" | "АС" | "АИ" | "КЖ" | "КЖ0" | "КМ" | "КМД" | "КД" | "ГР" | "ЭС" | "ЭЛ" | "ЭМ" | "ЭО" | "ЭН" | "ЭИС" | "НВ" | "ВК" | "ОВ" | "ОВиК" | "ТС" | "ТМ" | "РТ" | "СС" | "СКС" | "АИС" | "АТП" | "АК" | "ВН" | "ОС" | "СКУД" | "ГСН" | "ГСВ" | "ТХ" | "ТК" | "ВС" | "ХС" | "ПС" | "ПУ" | "АУПС" | "СОУЭ" | "АППЗ" | "ПТ" | "АЗ" | "ТИ";
         /** SelfWeightOut */
         SelfWeightOut: {
             source: components["schemas"]["InputSourceOut"];
@@ -6815,6 +6879,56 @@ export interface operations {
             };
         };
     };
+    set_model_section_api_v1_models__model_id__section_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelSectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_projects_api_v1_projects_get: {
         parameters: {
             query?: never;
@@ -8407,7 +8521,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NameIn"];
+                "application/json": components["schemas"]["ModelIn"];
             };
         };
         responses: {
@@ -8739,6 +8853,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QueryRefusal"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_required_sections_api_v1_projects__project_id__required_sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequiredSectionsOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_required_sections_api_v1_projects__project_id__required_sections_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequiredSectionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequiredSectionsOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
