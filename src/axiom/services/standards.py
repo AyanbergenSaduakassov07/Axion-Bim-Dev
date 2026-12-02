@@ -1,4 +1,4 @@
-"""Project standards selection and pack evaluation (P23/T6). Packs run as IDS; draft packs stay labelled."""
+"""Project standards selection and pack evaluation. Draft packs stay labelled."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
+import ifcopenshell
 import yaml
 from sqlalchemy import Engine
 
@@ -15,6 +16,7 @@ from axiom.repo import browse as browse_repo
 from axiom.repo import projects as repo
 from axiom.rules.bsi import _finding
 from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, RuleMeta, Scope
+from axiom.rules.property_consistency import load_rules, run_property_consistency
 from axiom.rules.provenance import RuleSource
 from axiom.standards import Pack, list_packs, resolve
 from axiom.standards.naming import check_container_id, load_profile
@@ -101,6 +103,14 @@ def run_packs(packs: list[Pack], ifc_path: Path, model_id: int) -> list[AuditOut
             )
             outs.append(replace(out, rules=rules))
     return outs
+
+
+def run_property_consistency_packs(packs: list[Pack], ifc_path: Path, model_id: int) -> list[AuditOutput]:
+    configs = [(p, load_rules(p.property_consistency)) for p in packs if p.property_consistency is not None]
+    if not configs:
+        return []
+    model = ifcopenshell.open(str(ifc_path)) if ifc_path.is_file() else None
+    return [run_property_consistency(model, model_id, p.id, p.ref, rules) for p, rules in configs]
 
 
 def _naming_meta(pack: Pack, profile: dict) -> RuleMeta:

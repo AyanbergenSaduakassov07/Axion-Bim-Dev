@@ -26,7 +26,7 @@ from axiom.score.completeness import rule_completeness
 from axiom.score.mhi import class_scoped_rules
 from axiom.services.quantities import volumes_for
 from axiom.services.revisions import load_snapshot, store_file
-from axiom.services.standards import packs_for_revision, run_naming, run_packs
+from axiom.services.standards import packs_for_revision, run_naming, run_packs, run_property_consistency_packs
 from axiom.standards import Pack, pack_refs
 
 log = logging.getLogger(__name__)
@@ -56,13 +56,14 @@ def run_audit(
     """Built-in rules and IFC schema validation, plus IDS checks when `ids_path` is given and QTO-002
     when `geometry` is set. Schema, IDS and QTO-002 read the IFC in `files_dir`; without it the schema
     layer is not_evaluated. `packs` None = the packs the project's standards selection resolves for the
-    revision's stage; they run as IDS too."""
+    revision's stage, including any project property consistency rules."""
     snap = load_snapshot(engine, revision_id)
     with engine.connect() as conn:
         model_id = repo.model_id_for_revision(conn, revision_id)
     out, ids_hash = _with_ids(run_rules(snap, model_id), snap.meta.file_sha256, model_id, ids_path, files_dir)
     ifc = files_dir / f"{snap.meta.file_sha256}.ifc" if files_dir else None
     packs = (packs_for_revision(engine, revision_id) if packs is None else packs) if ifc else []
+    consistency = run_property_consistency_packs(packs, ifc, model_id) if ifc else []
     for pack_out in run_packs(packs, ifc, model_id) if packs else []:
         out = _merge(out, pack_out)
     with engine.connect() as conn:
@@ -84,6 +85,9 @@ def run_audit(
         rule_kinds={m.id: m.source.kind for m in out.rules},
     )
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
+    # Pair comparisons are advisory, so their verdicts are outside scoring and required-rule completeness.
+    for pair_out in consistency:
+        out = _merge(out, pair_out)
     repro = {
         "file_sha256": snap.meta.file_sha256,
         "ruleset_version": out.ruleset_version,

@@ -61,7 +61,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 11 | Intersection under modification/animation | recommended | `can check` (L): 4D, out of scope |
 | 12 | Permissible distance (offset) check | mandatory | `checks today`: clearance clashes up to `MAX_CLEARANCE_M = 2.0` m (`clash/__init__.py`) |
 | 13 | Objects in front of door/window openings | recommended | `can check` (M): generated approach/swing volume per IfcDoor/IfcWindow, fed to the clash engine |
-| 14 | Consistency of properties between objects | mandatory | `can check` (M): IDS checks one element at a time; cross-element rules (e.g. door FireRating vs host wall) need a new rule type |
+| 14 | Consistency of properties between objects | mandatory | `checks today` with project-configured advisory comparisons on IFC pairs in `src/axiom/rules/property_consistency.py`. See the [customer example](#24-project-property-consistency-example). |
 | 15 | Room programme: counts per type/name/category, total area in range | recommended | `can check` (M): IfcSpace counts and Qto areas vs a room table from the ИТЗ |
 | 16 | Required number of objects in rooms | recommended | `can check` (M): element-in-space relation plus a per-room-type table |
 | 17 | Architectural vs structural model match (walls, slabs, stairs, openings) | recommended | `can check` (L) |
@@ -79,10 +79,39 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | | checks today | can check | process |
 |---|---|---|---|
 | 2.1 normative (25 rows) | 10 | 4 | 11 |
-| 2.2 Annex Б (25 items) | 16 | 9 | 0 |
-| **Total (50)** | **26** | **13** | **11** |
+| 2.2 Annex Б (25 items) | 17 | 8 | 0 |
+| **Total (50)** | **27** | **12** | **11** |
 
 Rows with two parts are counted by their main status: 8.1 (2) as `checks today` (clash) with rooms/openings listed in gaps; Б.1 items 1 and 21 as `checks today`; Б.1 item 7 and 23 as `checks today` (partial). 7.2.4 (first row) and 7.3 count as `checks today` with the gaps stated in the row.
+
+### 2.4 Project property consistency example
+
+This equality check is a **customer choice**. СП РК 1.02-117-2018 Annex Б, table Б.1, item 14 lists property consistency as a required software capability. The project specifies which properties to compare and how.
+
+Save the example as `property-consistency.yaml` in a customer pack's directory. In that pack's entry in `standards/index.yaml`, add `property_consistency: property-consistency.yaml`. A standalone comparison pack uses `ids: []` and a `sources.yaml` containing `{}`. In Project Standards, select the jurisdiction and object type for that pack, then run or rerun the audit at one of its configured stages.
+
+```yaml
+door_host_fire_rating:
+  relation: hosted_opening_filling
+  left:
+    ifc_class: IfcDoor
+    property: Pset_DoorCommon.FireRating
+  right:
+    ifc_class: IfcWall
+    property: Pset_WallCommon.FireRating
+  comparator: equal
+  source: "Customer example requiring the same fire rating label on the door and host wall."
+```
+
+The file accepts YAML or JSON. Keys identify rules within the pack. Each endpoint accepts an IFC class (including subclasses) and a `pset.property` path. Each relation fixes the endpoint direction.
+
+| Relation | Left → right |
+|---|---|
+| `hosted_opening_filling` | Filling → host through `IfcRelFillsElement` and `IfcRelVoidsElement` |
+| `IfcRelAggregates` | Parent → direct child |
+| `IfcRelContainedInSpatialStructure` | Spatial container → directly contained object |
+
+`equal` compares scalar values exactly, including case for text. `left_ge_right` and `left_le_right` compare finite numbers. Use properties with the same units for numeric comparisons. The check reads IFC values as stored, including inherited type properties. Missing or unusable values produce `insufficient_data` for the pair. Pair outcomes appear in the audit as advisory findings and counts. They are excluded from the delivery gate, required-check completeness and MHI.
 
 ## 3. Proposed Gosexpertiza pre-check profile
 

@@ -23,6 +23,7 @@ class Pack:
     ids_files: tuple[Path, ...]
     naming: Path | None = None  # ISO 19650 container ID profile (standards/iso19650/)
     title: str = ""  # short display name for labels; falls back to the id
+    property_consistency: Path | None = None
 
     @property
     def draft(self) -> bool:
@@ -30,10 +31,11 @@ class Pack:
 
     @property
     def hash(self) -> str:
-        """sha256 over the pack's IDS files, its naming profile, then sources.yaml, in listed order,
-        each length-prefixed."""
+        """SHA-256 over the pack's IDS files, optional profiles, then sources.yaml, length-prefixed."""
         h = hashlib.sha256()
-        for path in (*self.ids_files, *([self.naming] if self.naming else []), self.dir / "sources.yaml"):
+        for path in (*self.ids_files, self.naming, self.property_consistency, self.dir / "sources.yaml"):
+            if path is None:
+                continue
             data = path.read_bytes()
             h.update(f"{path.name}:{len(data)}:".encode())
             h.update(data)
@@ -80,6 +82,9 @@ def list_packs(root: Path | None = None) -> list[Pack]:
                 ids_files=tuple(folder / name for name in e["ids"]),
                 naming=folder / e["naming"] if e.get("naming") else None,
                 title=e.get("title") or e["id"],
+                property_consistency=folder / e["property_consistency"]
+                if e.get("property_consistency")
+                else None,
             )
         )
     return packs
