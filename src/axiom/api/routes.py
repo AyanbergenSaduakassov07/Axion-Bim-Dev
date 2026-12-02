@@ -22,6 +22,7 @@ from axiom.api.auth import (
 )
 from axiom.api.cobie import XLSX_MEDIA_TYPE
 from axiom.api.schemas import (
+    SECTION_CODES,
     Accepted,
     AuditOut,
     AuditSummaryOut,
@@ -56,12 +57,16 @@ from axiom.api.schemas import (
     IssuesUpdated,
     IssueUpdate,
     JobOut,
+    ModelIn,
     ModelOut,
+    ModelSectionIn,
     NameIn,
     PackOut,
     ProjectRoleOut,
     QuantitiesOut,
     QueryRefusal,
+    RequiredSectionsIn,
+    RequiredSectionsOut,
     RevisionOut,
     RevisionSummary,
     SpatialTree,
@@ -125,6 +130,28 @@ def create_project(request: Request, body: NameIn, user: CurrentUser) -> dict:
 
 
 @router.get(
+    "/projects/{project_id}/required-sections",
+    response_model=RequiredSectionsOut,
+    dependencies=[require("read", ("project", "project_id"))],
+)
+def get_required_sections(db: Db, project_id: int) -> dict:
+    return {
+        "required_sections": projects.required_sections(db, project_id),
+        "available_sections": SECTION_CODES,
+    }
+
+
+@router.put(
+    "/projects/{project_id}/required-sections",
+    response_model=RequiredSectionsOut,
+    dependencies=[require("write", ("project", "project_id"))],
+)
+def set_required_sections(db: Db, project_id: int, body: RequiredSectionsIn) -> dict:
+    sections = projects.set_required_sections(db, project_id, body.required_sections)
+    return {"required_sections": sections, "available_sections": SECTION_CODES}
+
+
+@router.get(
     "/projects/{project_id}/models",
     response_model=list[ModelOut],
     dependencies=[require("read", ("project", "project_id"))],
@@ -139,10 +166,10 @@ def list_models(db: Db, project_id: int) -> list[dict]:
     status_code=201,
     dependencies=[require("write", ("project", "project_id"))],
 )
-def create_model(db: Db, project_id: int, body: NameIn) -> dict:
+def create_model(db: Db, project_id: int, body: ModelIn) -> dict:
     browse.list_models(db, project_id)  # 404 for an unknown project
-    mid = projects.create_model(db, project_id, body.name)
-    return next(m for m in browse.list_models(db, project_id) if m["id"] == mid)
+    mid = projects.create_model(db, project_id, body.name, section=body.section)
+    return browse.get_model(db, mid)
 
 
 @router.post(
@@ -258,6 +285,15 @@ def set_revision_stage(db: Db, revision_id: int, body: StageIn) -> dict:
 )
 def get_model(db: Db, model_id: int) -> dict:
     return browse.get_model(db, model_id)
+
+
+@router.put(
+    "/models/{model_id}/section",
+    response_model=ModelOut,
+    dependencies=[require("write", ("model", "model_id"))],
+)
+def set_model_section(db: Db, model_id: int, body: ModelSectionIn) -> dict:
+    return projects.set_model_section(db, model_id, body.section)
 
 
 @router.get(

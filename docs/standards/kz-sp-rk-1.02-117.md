@@ -27,7 +27,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 7.2.1 | Models submitted in IFC per СТ РК ISO 16739 / ISO 16739:2013 (формат IFC) | `checks today`: schema gate in `src/axiom/services/uploads.py` (accepts IFC2X3, IFC4, IFC4X3; rejects drafts IFC4X1/X2); EXPRESS/schema conformance in `src/axiom/conformance.py` (ifcopenshell.validate); 54 ported buildingSMART rules in `src/axiom/rules/bsi*.py` |
 | 7.2.1 | Native format allowed only as extra reference material (дополнительный справочный материал) | `process` |
 | 7.2.2 | A base model with the coordination grid axes and levels exists (базовая ЭМ … по координационным осям и высотным отметкам) | `can check` (S): designate the base model, require IfcGrid with axes and ≥1 IfcBuildingStorey, compare discipline models' storeys to it. Building blocks exist: storey levels agree across models (`src/axiom/coordination.py` `_storeys`), shared georeferencing (`_georef`), unique storey names/elevations (SPA-002, `src/axiom/rules/builtin.py`). No check of grid presence today (the bSI grid rule in `bsi.py` checks only IfcGrid containment) |
-| 7.2.2 | One model per project section, in the composition required by state norms (ЭМ по разделам проекта) | `can check` (M): needs the list of sections per object type (from СН РК 1.02-03 / Order 299, not in this text) and a discipline tag per model (KZ naming profile or project metadata) |
+| 7.2.2 | Models for each project section, in the composition required by state norms (ЭМ по разделам проекта) | `checks today` (advisory): `model_sections` in `src/axiom/coordination.py` and `src/axiom/services/coordination.py` reports missing sections from the customer's ИТЗ list and models without a section tag, including model records awaiting their first delivery. The options come from СП РК 1.02-111-2017 Прил. З, СП РК 1.02-113-2018 «Обозначения и сокращения», СП РК 1.02-114-2018 табл. Е.5, and СП РК 1.02-119-2019 табл. В, строка 5. |
 | 7.2.3 | Geometric and attribute content checked against the design assignment (наполнение … в соответствии с заданием на проектирование) | `checks today` for whatever the assignment states as IDS: IDS 1.0 engine `src/axiom/ids/adapter.py`; draft KZ pack `standards/kz/itz-template-buildings.ids` (СП РК 1.02-114 Прил. Е). Gap: no ИТЗ → IDS builder per project (S1 work item) |
 | 7.2.4 | All structural, architectural and MEP elements carry characteristics and attributes per the naming rules of the information-model norms (характеристики и атрибуты согласно Правилам наименования) | `checks today` (partial): KZ ИТЗ pack v0.2 checks Прил. Е attributes for walls, doors, windows, slabs, ceilings, curtain walls, beams/columns, footings, rebar; MAT-001 material and CLS-001 classification in `builtin.py`. Pack is `draft`, IFC mapping unreviewed by a KZ specialist; "Правила наименования" (element naming) is not identified or checked — open question 2 |
 | 7.2.4 | Extra attributes allowed per the design assignment (дополнительные характеристики) | `checks today`: customer IDS files run through the same IDS engine |
@@ -78,9 +78,9 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 
 | | checks today | can check | process |
 |---|---|---|---|
-| 2.1 normative (25 rows) | 10 | 4 | 11 |
+| 2.1 normative (25 rows) | 11 | 3 | 11 |
 | 2.2 Annex Б (25 items) | 16 | 9 | 0 |
-| **Total (50)** | **26** | **13** | **11** |
+| **Total (50)** | **27** | **12** | **11** |
 
 Rows with two parts are counted by their main status: 8.1 (2) as `checks today` (clash) with rooms/openings listed in gaps; Б.1 items 1 and 21 as `checks today`; Б.1 item 7 and 23 as `checks today` (partial). 7.2.4 (first row) and 7.3 count as `checks today` with the gaps stated in the row.
 
@@ -93,12 +93,13 @@ Goal: the designer runs the same checks the expert runs at acceptance (п. 7.2�
 | A. File intake | IFC schema gate (`uploads.py`); conformance (`conformance.py`); bSI rules (`rules/bsi*.py`); GEO-002 | 7.2.1, 8.1 (1) | Blocking: unreadable or non-conforming IFC → rejected |
 | B. Model structure | SPA-001, SPA-002, GEO-001, GEO-003 | 7.2 (second), 8.1 (1) | Blocking for SPA-002/GEO-002 class failures; others advisory |
 | C. Federation | `coordination.check` (units, georeferencing, storey levels across discipline models) | 7.2.2 | Blocking on unit/georef mismatch; storey drift advisory |
+| C. Section coverage | `coordination.model_sections` (model tags against the customer's required sections) | 7.2.2 | Advisory |
 | C+. Base model *(new, S)* | IfcGrid + storeys present in the designated base model | 7.2.2 | Blocking |
 | D. Content | KZ ИТЗ pack (`standards/kz/itz-template-buildings.ids`) + the project's own IDS from the design assignment | 7.2.3, 7.2.4 | Blocking only once the pack is `verified`; while `draft`, findings are advisory (S0 rule: no blocking on unverified sources) |
 | E. Coordination | Hard clashes within and across models; clearance clashes | 8.1 (2), А2 task 2, Б.1 10/12 | Advisory: experts issue clashes as remarks (8.2), not as acceptance refusal |
 | F. Output | Gate decision + JSON/CSV/HTML report + BCF 2.1/3.0; quantities CSV grouped by classification | 7.3, 8.2, Б.1 21/22/24 | — |
 
-Stays manual (the designer or the Portal): native-format file and ЭЦП (3.5, 3.17), Portal upload (7.1), document completeness per Order 299 (7.2 first), section completeness until the section list is sourced (7.2.2), visual and expert judgement (8.1 (3), (5)), drawings vs model (8.1 (4)), deadlines and conclusion form (8.2–8.4).
+Stays manual (the designer or the Portal): native-format file and ЭЦП (3.5, 3.17), Portal upload (7.1), document completeness per Order 299 (7.2 first), selecting the required sections and verifying the scope of each section model (7.2.2), visual and expert judgement (8.1 (3), (5)), drawings vs model (8.1 (4)), deadlines and conclusion form (8.2–8.4).
 
 Certificate wording: "pre-check against СП РК 1.02-117-2018 п. 7.2.1–7.2.4 and 8.1 as listed; not a Госэкспертиза conclusion".
 

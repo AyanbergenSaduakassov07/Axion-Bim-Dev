@@ -2,7 +2,9 @@
 
 from sqlalchemy import Engine
 
+from axiom.repo import browse as browse_repo
 from axiom.repo import projects as repo
+from axiom.services.browse import model_out
 
 
 def create_project(engine: Engine, name: str) -> int:
@@ -10,9 +12,33 @@ def create_project(engine: Engine, name: str) -> int:
         return repo.insert_project(conn, name)
 
 
-def create_model(engine: Engine, project_id: int, name: str) -> int:
+def create_model(engine: Engine, project_id: int, name: str, *, section: str | None = None) -> int:
     with engine.begin() as conn:
-        return repo.insert_model(conn, project_id, name)
+        return repo.insert_model(conn, project_id, name, section=section)
+
+
+def set_model_section(engine: Engine, model_id: int, section: str | None) -> dict:
+    with engine.begin() as conn:
+        model = repo.set_model_section(conn, model_id, section)
+        if model is None:
+            raise LookupError(f"model {model_id} not found")
+        return model_out(model)
+
+
+def required_sections(engine: Engine, project_id: int) -> list[str]:
+    with engine.connect() as conn:
+        project = browse_repo.get_project(conn, project_id)
+        if project is None:
+            raise LookupError(f"project {project_id} not found")
+        return project.required_sections
+
+
+def set_required_sections(engine: Engine, project_id: int, sections: list[str]) -> list[str]:
+    with engine.begin() as conn:
+        updated = repo.set_required_sections(conn, project_id, list(dict.fromkeys(sections)))
+        if updated is None:
+            raise LookupError(f"project {project_id} not found")
+        return updated
 
 
 def ensure_model(engine: Engine, project_name: str, model_name: str) -> int:

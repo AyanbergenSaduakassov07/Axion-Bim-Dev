@@ -45,11 +45,13 @@ READ_DOWNLOADS = {"export_cobie": "application/zip"}
 WRITE = {
     "request_analysis_run",
     "create_model",
+    "set_model_section",
     "create_concept_model",
     "update_issues",
     "upload_revision",
     "add_project_ids",
     "set_project_standards",
+    "set_required_sections",
     "set_default_ids",
     "rename_project_ids",
     "delete_project_ids",
@@ -168,6 +170,8 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
     pid, rev = team.ids["project_id"], team.ids["revision_id"]
     bodies = {
         "create_model": {"name": "MEP"},
+        "set_model_section": {"section": "АР"},
+        "set_required_sections": {"required_sections": ["АР"]},
         "create_concept_model": {
             "name": "Concept",
             "length_m": 8,

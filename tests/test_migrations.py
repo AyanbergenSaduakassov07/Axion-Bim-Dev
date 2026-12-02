@@ -18,6 +18,38 @@ def test_migrations_match_table_definitions(tmp_path):
         assert compare_metadata(MigrationContext.configure(conn), metadata) == []
 
 
+def test_model_sections_migration_round_trips_existing_rows(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'sections.db'}")
+    config = alembic_config(engine)
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0028")
+        conn.execute(projects.insert().values(id=1, name="Project"))
+        conn.execute(models.insert().values(id=1, project_id=1, name="Model"))
+
+    for revision in ("0029", "0028", "0029"):
+        with engine.begin() as conn:
+            config.attributes["connection"] = conn
+            if revision == "0029":
+                command.upgrade(config, revision)
+                project = conn.execute(select(projects)).one()
+                model = conn.execute(select(models)).one()
+                assert project.required_sections == [] and model.section is None
+                conn.execute(projects.update().values(required_sections=["АР"]))
+                conn.execute(models.update().values(section="АР"))
+            else:
+                command.downgrade(config, revision)
+                assert "required_sections" not in {c["name"] for c in inspect(conn).get_columns("projects")}
+                assert "section" not in {c["name"] for c in inspect(conn).get_columns("models")}
+            assert conn.execute(select(projects.c.id, projects.c.name)).one() == (1, "Project")
+            assert conn.execute(select(models.c.id, models.c.project_id, models.c.name)).one() == (
+                1,
+                1,
+                "Model",
+            )
+            assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
 def test_auth_migration_round_trips_without_removing_projects(tmp_path: Path) -> None:
     engine = get_engine(f"sqlite:///{tmp_path / 'auth.db'}")
     config = alembic_config(engine)
@@ -57,7 +89,7 @@ def test_revisions_unique_names_preserve_existing_rows(tmp_path: Path) -> None:
     }
     tables = (projects, models, revisions, comparisons)
     # columns from migrations after 0016 do not exist at 0015
-    added_later = {"concept_manifest_json", "jurisdiction", "object_type"}
+    added_later = {"concept_manifest_json", "jurisdiction", "object_type", "required_sections", "section"}
     queries = [
         select(*(c for c in table.c if c.name not in added_later)).order_by(table.c.id) for table in tables
     ]

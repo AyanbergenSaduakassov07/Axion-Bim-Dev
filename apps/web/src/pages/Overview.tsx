@@ -1,11 +1,12 @@
 import { ShieldAlert, Upload } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { FindingGroup, Model, Revision, RevisionSummary } from "../api/client";
-import { useAuditSummary, useFindingGroups, useModels, useProjects, useRevision, useRevisions } from "../api/queries";
+import { useAuditSummary, useFindingGroups, useModels, useProjects, useRequiredSections, useRevision, useRevisions } from "../api/queries";
 import { btn, btnPrimary, bytes, ConceptBadge, date, fmt, PageHeader, Panel, Q, Severity, SEVERITIES } from "../ui";
 import { ConceptForm } from "./ConceptForm";
 import { CopilotPanel } from "../copilot/CopilotPanel";
 import { NameForm } from "./Projects";
+import { ModelSectionForm, RequiredSectionsPanel } from "./SectionSettings";
 import { Dashboard } from "./Dashboard";
 import { ClashPanel } from "./Clash";
 import { CoordinationPanel } from "./Coordination";
@@ -18,7 +19,10 @@ export function Overview() {
   const [params, setParams] = useSearchParams();
   const project = useProjects().data?.find((p) => p.id === projectId);
   const models = useModels(projectId);
+  const sections = useRequiredSections(projectId);
   const modelId = Number(params.get("model")) || models.data?.[0]?.id;
+  const model = models.data?.find((m) => m.id === modelId);
+  const canWrite = project?.role === "owner" || project?.role === "editor";
   const { t } = useT();
 
   return (
@@ -28,16 +32,18 @@ export function Overview() {
       <Dashboard projectId={projectId} />
       <Panel
         title={t("Models")}
-        actions={
+        actions={canWrite && (
           <NameForm
+            key={projectId}
             label={t("Model name")}
             placeholder={t("New model name, e.g. Architecture")}
             submit={t("Create model")}
             path={`/projects/${projectId}/models`}
-            invalidate={["models", projectId]}
+            invalidate={[["models", projectId], ["gate", "coordination", projectId]]}
+            sectionCodes={sections.data?.available_sections ?? []}
             onCreated={(id) => setParams({ model: String(id) })}
           />
-        }
+        )}
       >
         <Q q={models} empty={(d) => d.length === 0 && t("No models yet. A model holds the revisions of one discipline file, e.g. Architecture or Structure.")}>
           {(ms: Model[]) => (
@@ -50,14 +56,24 @@ export function Overview() {
                   className={m.id === modelId ? btnPrimary : btn}
                   onClick={() => setParams({ model: String(m.id) })}
                 >
-                  {m.name} {m.concept && <ConceptBadge />}
+                  {m.name} {m.section && <span className="font-mono text-xs">{m.section}</span>} {m.concept && <ConceptBadge />}
                 </button>
               ))}
             </div>
           )}
         </Q>
       </Panel>
+      {canWrite && model && sections.data && (
+        <Panel title={t("Model settings")}>
+          <div className="px-3 py-2">
+            <ModelSectionForm key={model.id} model={model} codes={sections.data.available_sections} />
+          </div>
+        </Panel>
+      )}
       {modelId != null && <ModelOverview modelId={modelId} />}
+      <Q q={sections}>
+        {(settings) => <RequiredSectionsPanel key={projectId} projectId={projectId} settings={settings} canWrite={canWrite} />}
+      </Q>
       <CoordinationPanel projectId={projectId} />
       <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
       <IdsLibrary projectId={projectId} />

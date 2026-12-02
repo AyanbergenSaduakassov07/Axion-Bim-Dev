@@ -3008,10 +3008,25 @@
               "georeferencing",
               "site_coordinates",
               "storey_elevations",
-              "base_grid"
+              "base_grid",
+              "model_sections"
             ],
             "title": "Check",
             "type": "string"
+          },
+          "missing_sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SectionCode"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Sections"
           },
           "offsets": {
             "anyOf": [
@@ -3078,6 +3093,20 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "untagged_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Untagged Models"
           }
         },
         "required": [
@@ -6468,6 +6497,31 @@
         "title": "ModelHealth",
         "type": "object"
       },
+      "ModelIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ModelIn",
+        "type": "object"
+      },
       "ModelOut": {
         "properties": {
           "concept": {
@@ -6491,15 +6545,45 @@
           "project_id": {
             "title": "Project Id",
             "type": "integer"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "name",
           "created_at",
-          "project_id"
+          "project_id",
+          "section"
         ],
         "title": "ModelOut",
+        "type": "object"
+      },
+      "ModelSectionIn": {
+        "properties": {
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "title": "ModelSectionIn",
         "type": "object"
       },
       "NameIn": {
@@ -8006,6 +8090,46 @@
         "title": "ReadQuery",
         "type": "object"
       },
+      "RequiredSectionsIn": {
+        "properties": {
+          "required_sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionCode"
+            },
+            "title": "Required Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "required_sections"
+        ],
+        "title": "RequiredSectionsIn",
+        "type": "object"
+      },
+      "RequiredSectionsOut": {
+        "properties": {
+          "available_sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionCode"
+            },
+            "title": "Available Sections",
+            "type": "array"
+          },
+          "required_sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionCode"
+            },
+            "title": "Required Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "required_sections",
+          "available_sections"
+        ],
+        "title": "RequiredSectionsOut",
+        "type": "object"
+      },
       "ResultGroup": {
         "properties": {
           "class": {
@@ -8265,6 +8389,89 @@
         ],
         "title": "RuleLoad",
         "type": "object"
+      },
+      "SectionCode": {
+        "enum": [
+          "\u041f\u0417\u0423",
+          "\u0410\u0420",
+          "\u041a\u0420",
+          "\u041a\u04201",
+          "\u041a\u04202",
+          "\u041a\u04203",
+          "\u041a\u0420\u0420",
+          "\u0418\u041e\u04211.1",
+          "\u0418\u041e\u04211.2",
+          "\u0418\u041e\u04211.3",
+          "\u0418\u041e\u04212.1",
+          "\u0418\u041e\u04212.2",
+          "\u0418\u041e\u04213.1",
+          "\u0418\u041e\u04213.2",
+          "\u0418\u041e\u04214.1",
+          "\u0418\u041e\u04214.2",
+          "\u0418\u041e\u04214.3",
+          "\u0418\u041e\u04215.1",
+          "\u0418\u041e\u04215.2",
+          "\u0418\u041e\u04215.3",
+          "\u0418\u041e\u04215.4",
+          "\u0418\u041e\u04215.5",
+          "\u0418\u041e\u04215.6",
+          "\u0418\u041e\u04215.7",
+          "\u0418\u041e\u04216.1",
+          "\u0418\u041e\u04216.2",
+          "\u0418\u041e\u04217.1",
+          "\u0418\u041e\u04217.2",
+          "\u0418\u041e\u04217.3",
+          "\u0418\u041e\u04217.4",
+          "\u0418\u041e\u04217.5",
+          "\u0418\u041e\u04217.6",
+          "\u0418\u041e\u04217.7",
+          "\u0413",
+          "\u0422\u0420",
+          "\u0410\u0421",
+          "\u0410\u0418",
+          "\u041a\u0416",
+          "\u041a\u04160",
+          "\u041a\u041c",
+          "\u041a\u041c\u0414",
+          "\u041a\u0414",
+          "\u0413\u0420",
+          "\u042d\u0421",
+          "\u042d\u041b",
+          "\u042d\u041c",
+          "\u042d\u041e",
+          "\u042d\u041d",
+          "\u042d\u0418\u0421",
+          "\u041d\u0412",
+          "\u0412\u041a",
+          "\u041e\u0412",
+          "\u041e\u0412\u0438\u041a",
+          "\u0422\u0421",
+          "\u0422\u041c",
+          "\u0420\u0422",
+          "\u0421\u0421",
+          "\u0421\u041a\u0421",
+          "\u0410\u0418\u0421",
+          "\u0410\u0422\u041f",
+          "\u0410\u041a",
+          "\u0412\u041d",
+          "\u041e\u0421",
+          "\u0421\u041a\u0423\u0414",
+          "\u0413\u0421\u041d",
+          "\u0413\u0421\u0412",
+          "\u0422\u0425",
+          "\u0422\u041a",
+          "\u0412\u0421",
+          "\u0425\u0421",
+          "\u041f\u0421",
+          "\u041f\u0423",
+          "\u0410\u0423\u041f\u0421",
+          "\u0421\u041e\u0423\u042d",
+          "\u0410\u041f\u041f\u0417",
+          "\u041f\u0422",
+          "\u0410\u0417",
+          "\u0422\u0418"
+        ],
+        "type": "string"
       },
       "SelfWeightOut": {
         "properties": {
@@ -12518,6 +12725,74 @@
         "summary": "Upload Revision"
       }
     },
+    "/api/v1/models/{model_id}/section": {
+      "put": {
+        "operationId": "set_model_section_api_v1_models__model_id__section_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelSectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Model Section"
+      }
+    },
     "/api/v1/projects": {
       "get": {
         "operationId": "list_projects_api_v1_projects_get",
@@ -14770,7 +15045,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NameIn"
+                "$ref": "#/components/schemas/ModelIn"
               }
             }
           },
@@ -15243,6 +15518,130 @@
           }
         ],
         "summary": "Project Query"
+      }
+    },
+    "/api/v1/projects/{project_id}/required-sections": {
+      "get": {
+        "operationId": "get_required_sections_api_v1_projects__project_id__required_sections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequiredSectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Required Sections"
+      },
+      "put": {
+        "operationId": "set_required_sections_api_v1_projects__project_id__required_sections_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequiredSectionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequiredSectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Required Sections"
       }
     },
     "/api/v1/projects/{project_id}/standards": {

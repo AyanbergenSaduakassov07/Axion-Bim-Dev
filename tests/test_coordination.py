@@ -83,6 +83,52 @@ def test_coordination_endpoint_compares_the_latest_revision_of_each_model(client
     assert c.get(f"{V1}/projects/999/coordination").status_code == 404
 
 
+def test_model_sections_checks_project_tags_without_affecting_gate(client, ifc_path):  # noqa: F811
+    pid = client.post(f"{V1}/projects", json={"name": "Sections"}).json()["id"]
+    project = f"{V1}/projects/{pid}"
+    arch = client.post(f"{project}/models", json={"name": "Architecture", "section": "АР"}).json()
+    mech = client.post(f"{project}/models", json={"name": "Ventilation"}).json()
+    policy = {"min_score": 50, "block_severity": "high", "require_ids": False}
+    assert client.put(f"{project}/gate-policy", json=policy).status_code == 200
+    gate_urls = []
+    for model in (arch, mech):
+        job = _upload(client, model["id"], ifc_path("clean"), stage="design")
+        assert job["status"] == "done"
+        gate_urls.append(f"{V1}/audits/{job['result']['audit_run_id']}/gate")
+    original_gates = [client.get(url).json() for url in gate_urls]
+    original_coordination = client.get(f"{project}/coordination").json()
+    assert original_coordination["decision"] in {"accepted", "accepted_with_comments"}
+
+    def section_check():
+        response = client.get(f"{project}/coordination")
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["decision"] == original_coordination["decision"]
+        assert result["models"] == original_coordination["models"]
+        assert [client.get(url).json() for url in gate_urls] == original_gates
+        return next(row for row in result["checks"] if row["check"] == "model_sections")
+
+    assert section_check()["status"] == "not_evaluated"
+    settings = f"{project}/required-sections"
+    assert client.put(settings, json={"required_sections": ["АР", "ОВ"]}).status_code == 200
+    warning = section_check()
+    assert warning["status"] == "warning"
+    assert warning["source"] == "СП РК 1.02-117-2018 п. 7.2.2"
+    assert warning["actual"] == {"Architecture": "АР", "Ventilation": None}
+    assert warning["missing_sections"] == ["ОВ"]
+    assert warning["untagged_models"] == ["Ventilation"]
+
+    assert client.put(settings, json={"required_sections": ["АР"]}).status_code == 200
+    assert section_check()["status"] == "warning"  # the untagged model alone is evidence of a gap
+    assert client.put(settings, json={"required_sections": ["АР", "ОВ"]}).status_code == 200
+    assert client.put(f"{V1}/models/{mech['id']}/section", json={"section": "ОВ"}).status_code == 200
+    complete = section_check()
+    assert complete["status"] == "pass"
+    assert complete["missing_sections"] == complete["untagged_models"] == []
+    assert client.put(settings, json={"required_sections": []}).status_code == 200
+    assert section_check()["status"] == "not_evaluated"
+
+
 def test_coordination_for_a_stage_takes_each_models_latest_delivery_at_that_stage(client, ifc_path):  # noqa: F811
     c = client
     pid = c.post(f"{V1}/projects", json={"name": "Staged"}).json()["id"]

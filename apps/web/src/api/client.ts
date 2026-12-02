@@ -4,6 +4,8 @@ import type { components } from "./schema";
 type S = components["schemas"];
 export type Project = S["ProjectRoleOut"];
 export type Model = S["ModelOut"];
+export type SectionCode = S["SectionCode"];
+export type RequiredSections = S["RequiredSectionsOut"];
 export type Revision = S["RevisionOut"];
 export type RevisionSummary = S["RevisionSummary"];
 export type Audit = S["AuditOut"];
