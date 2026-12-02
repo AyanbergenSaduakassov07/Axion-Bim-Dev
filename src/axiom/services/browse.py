@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy import Engine, Row
 
 from axiom.extract.snapshot import Element
-from axiom.findings import Finding
+from axiom.findings import Finding, Severity
 from axiom.i18n import localize_finding
 from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
@@ -16,7 +16,13 @@ from axiom.repo import revisions as rev_repo
 from axiom.revision import FindingEvent
 from axiom.services import gate, provenance
 
-FINDING_FILTERS = {"status": "status", "severity": "severity", "category": "category", "rule": "rule_id"}
+FINDING_FILTERS = {
+    "status": "status",
+    "severity": "severity",
+    "category": "category",
+    "rule": "rule_id",
+    "identity_key": "identity_key",
+}
 
 
 def _found(row: Row | None, what: str, key: object) -> Row:
@@ -155,18 +161,57 @@ def finding_sources(engine: Engine, audit_run_id: int) -> dict[str, dict]:
 TEXTS = {"message", "expected", "actual"}
 
 
+def _column_filters(filters: dict[str, str | None]) -> dict[str, str]:
+    return {FINDING_FILTERS[k]: v for k, v in filters.items() if v}
+
+
 def findings(
-    engine: Engine, audit_run_id: int, filters: dict[str, str | None], lang: str = "en"
+    engine: Engine,
+    audit_run_id: int,
+    filters: dict[str, str | None],
+    lang: str = "en",
+    *,
+    global_id: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Finding]:
     """Filters match the stored (English) values; `lang` only changes the displayed texts."""
     with engine.connect() as conn:
         _found(repo.get_audit(conn, audit_run_id), "audit", audit_run_id)
-        items = audit_repo.load_findings(conn, audit_run_id)
-    wanted = {FINDING_FILTERS[k]: v for k, v in filters.items() if v}
-    hits = [f for f in items if all(str(getattr(f, k)) == v for k, v in wanted.items())]
+        hits = audit_repo.load_findings(
+            conn, audit_run_id, _column_filters(filters), global_id=global_id, limit=limit, offset=offset
+        )
     if lang == "en":
-        return hits
+        return list(hits)
     return [f.model_copy(update=localize_finding(f.model_dump(include=TEXTS), lang)) for f in hits]
+
+
+def count_findings(
+    engine: Engine, audit_run_id: int, filters: dict[str, str | None], global_id: str | None = None
+) -> int:
+    with engine.connect() as conn:
+        _found(repo.get_audit(conn, audit_run_id), "audit", audit_run_id)
+        return audit_repo.count_findings(conn, audit_run_id, _column_filters(filters), global_id)
+
+
+def finding_groups(
+    engine: Engine,
+    audit_run_id: int,
+    filters: dict[str, str | None],
+    lang: str = "en",
+    *,
+    global_id: str | None = None,
+) -> list[dict]:
+    """Findings grouped per rule x severity x status x category, worst severity then biggest group first."""
+    with engine.connect() as conn:
+        audit = _found(repo.get_audit(conn, audit_run_id), "audit", audit_run_id)
+        rows = audit_repo.finding_groups(conn, audit_run_id, _column_filters(filters), global_id)
+        sources = provenance.finding_sources(conn, audit, audit_repo.load_audit_summary(conn, audit_run_id))
+    rank = {s.value: i for i, s in enumerate(Severity)}
+    rows.sort(key=lambda r: (rank.get(r["severity"], len(rank)), -r["n"], r["rule_id"]))
+    return [
+        {**localize_finding(r, lang), "source": sources.get(r["rule_id"])} for r in rows
+    ]  # sample `message` is translated; localize_finding only touches message/expected/actual
 
 
 def health_index(engine: Engine, audit_run_id: int) -> dict:

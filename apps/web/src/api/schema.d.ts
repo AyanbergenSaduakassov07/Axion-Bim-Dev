@@ -62,8 +62,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Findings */
+        /**
+         * List Findings
+         * @description Findings, optionally one page; `X-Total-Count` is the filtered total. No `limit`: all of them.
+         */
         get: operations["list_findings_api_v1_audits__audit_id__findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audits/{audit_id}/findings/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Finding Groups */
+        get: operations["list_finding_groups_api_v1_audits__audit_id__findings_groups_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2824,6 +2844,22 @@ export interface components {
             /** Severity */
             severity: string;
         };
+        /** FindingGroupOut */
+        FindingGroupOut: {
+            /** Category */
+            category: string;
+            /** Message */
+            message: string;
+            /** N */
+            n: number;
+            /** Rule Id */
+            rule_id: string;
+            /** Severity */
+            severity: string;
+            source?: components["schemas"]["FindingSource"] | null;
+            /** Status */
+            status: string;
+        };
         /** FindingOut */
         FindingOut: {
             /** Actual */
@@ -4595,6 +4631,64 @@ export interface operations {
                 severity?: string | null;
                 category?: string | null;
                 rule?: string | null;
+                global_id?: string | null;
+                identity_key?: string | null;
+                limit?: number | null;
+                offset?: number;
+                lang?: "en" | "ru" | "kk";
+            };
+            header?: never;
+            path: {
+                audit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    "X-Total-Count"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingOut"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_finding_groups_api_v1_audits__audit_id__findings_groups_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                severity?: string | null;
+                category?: string | null;
+                rule?: string | null;
+                global_id?: string | null;
                 lang?: "en" | "ru" | "kk";
             };
             header?: never;
@@ -4611,7 +4705,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FindingOut"][];
+                    "application/json": components["schemas"]["FindingGroupOut"][];
                 };
             };
             /** @description A valid bearer token is required. */

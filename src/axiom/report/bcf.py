@@ -76,12 +76,24 @@ def to_bcf(report: dict, version: str = "3.0") -> bytes:
         if f["status"] in OPEN:
             handler = _topic(api, f, now, report["audit"]["id"])
             bcf.topics[handler.guid] = handler
+    for o in report.get("findings_omitted", []):  # one note topic per capped rule
+        handler = _topic(api, _omitted_note(o, report["audit"]["id"]), now, report["audit"]["id"])
+        bcf.topics[handler.guid] = handler
     if version == "3.0":  # 2.1 declares extensions as an XSD file; tools accept topics without one
         bcf.extensions = _extensions([h.topic for h in bcf.topics.values()])
     with tempfile.TemporaryDirectory() as tmp:  # bcf-client saves to a path only
         path = Path(tmp) / "audit.bcf"
         bcf.save(path)
         return path.read_bytes()
+
+
+def _omitted_note(o: dict, audit_id: int) -> dict:
+    return {
+        "rule_id": o["rule_id"], "rule_version": "-", "status": "warning", "severity": "info",
+        "category": "other", "dimension": "other", "expected": None, "actual": None, "ifc_class": None,
+        "element_name": "export", "global_id": None, "identity_key": f"omitted:{audit_id}:{o['rule_id']}",
+        "message": f"{o['n']} more of rule {o['rule_id']} not listed; see the app",
+    }  # fmt: skip
 
 
 def _extensions(topics: list[mdl.Topic]) -> mdl.Extensions:

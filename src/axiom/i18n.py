@@ -123,6 +123,8 @@ RU: dict[str, str] = {
     "Findings": "Замечания",
     "No findings: every evaluated check passed or did not apply.":
         "Замечаний нет: все выполненные проверки пройдены или неприменимы.",
+    "{n} more of rule {rule} not listed; see the app":
+        "Ещё {n} замечаний по правилу {rule} не показано; см. приложение",
     "Severity": "Критичность",
     "Status": "Статус",
     "Rule": "Правило",

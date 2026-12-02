@@ -244,6 +244,16 @@ class PackCheckedOut(BaseModel):
     outdated: bool  # the pack file differs from what the audit ran
 
 
+class FindingGroupOut(BaseModel):
+    rule_id: str
+    severity: str
+    status: str
+    category: str
+    n: int
+    message: str  # one sample message of the group
+    source: FindingSource | None = None
+
+
 class AuditSummaryOut(BaseModel):
     counts: dict[str, dict[str, int]]
     rules: list[dict[str, Any]]

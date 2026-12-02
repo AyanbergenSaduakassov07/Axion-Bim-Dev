@@ -1,7 +1,7 @@
 import { ShieldAlert, Upload } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
-import type { Finding, Model, Revision, RevisionSummary } from "../api/client";
-import { useAuditSummary, useFindings, useModels, useProjects, useRevision, useRevisions } from "../api/queries";
+import type { FindingGroup, Model, Revision, RevisionSummary } from "../api/client";
+import { useAuditSummary, useFindingGroups, useModels, useProjects, useRevision, useRevisions } from "../api/queries";
 import { btn, btnPrimary, bytes, ConceptBadge, date, fmt, PageHeader, Panel, Q, Severity, SEVERITIES } from "../ui";
 import { ConceptForm } from "./ConceptForm";
 import { CopilotPanel } from "../copilot/CopilotPanel";
@@ -140,7 +140,7 @@ function LatestRevision({ revisionId }: { revisionId: number }) {
 
 function RevisionStats({ r }: { r: RevisionSummary }) {
   const summary = useAuditSummary(r.latest_audit_id);
-  const findings = useFindings(r.latest_audit_id);
+  const findings = useFindingGroups(r.latest_audit_id);
   const counts = Object.entries(r.class_counts as Record<string, number>).sort((a, b) => b[1] - a[1]);
   const elements = counts.reduce((s, [, n]) => s + n, 0);
   const mhi = summary.data?.mhi;
@@ -151,13 +151,13 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
         <Stat label={t("Revision")} value={`r${r.seq}`} sub={`${r.schema_name} · ${bytes(r.file_size)}`} />
         <Stat label={t("Elements")} value={String(elements)} sub={t("{n} classes", { n: counts.length })} />
         <Stat label={t("Health index")} value={fmt(mhi?.score)} sub={mhi?.blocked ? t("Score withheld") : t("{n}% of checks ran", { n: fmt(mhi?.coverage, 0) })} />
-        <Stat label={t("Findings")} value={findings.data ? String(findings.data.length) : "—"} sub={t("reported")} />
+        <Stat label={t("Findings")} value={findings.data ? String(findings.data.reduce((s, g) => s + g.n, 0)) : "—"} sub={t("reported")} />
       </dl>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <h3 className="mb-1 text-xs font-medium text-muted">{t("Findings by severity")}</h3>
           <Q q={findings} empty={(d) => d.length === 0 && (r.latest_audit_id == null ? t("Not audited.") : t("No findings."))}>
-            {(fs: Finding[]) => <SeverityCounts findings={fs} />}
+            {(gs: FindingGroup[]) => <SeverityCounts groups={gs} />}
           </Q>
         </div>
         <div>
@@ -204,7 +204,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
   );
 }
 
-function SeverityCounts({ findings }: { findings: Finding[] }) {
+function SeverityCounts({ groups }: { groups: FindingGroup[] }) {
   return (
     <table className="w-full text-sm">
       <tbody>
@@ -213,7 +213,7 @@ function SeverityCounts({ findings }: { findings: Finding[] }) {
             <td className="py-1">
               <Severity value={s} />
             </td>
-            <td className="py-1 text-right">{findings.filter((f) => f.severity === s).length}</td>
+            <td className="py-1 text-right">{groups.filter((g) => g.severity === s).reduce((n, g) => n + g.n, 0)}</td>
           </tr>
         ))}
       </tbody>

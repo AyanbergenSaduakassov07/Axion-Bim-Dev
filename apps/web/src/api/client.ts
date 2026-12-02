@@ -8,6 +8,7 @@ export type Revision = S["RevisionOut"];
 export type RevisionSummary = S["RevisionSummary"];
 export type Audit = S["AuditOut"];
 export type Finding = S["FindingOut"];
+export type FindingGroup = S["FindingGroupOut"];
 export type Job = S["JobOut"];
 export type SpatialTree = S["SpatialTree"];
 export type Me = S["MeOut"];

@@ -114,6 +114,7 @@
     {% endfor %}
     </tbody>
   </table>
+  {% for o in r.findings_omitted or [] %}<p class="muted">{{ _("{n} more of rule {rule} not listed; see the app", n=o.n, rule=o.rule_id) }}</p>{% endfor %}
   {% endif %}
 </section>
 

@@ -20,13 +20,17 @@ export function Quality() {
   const rev = useRevision(revisionId);
   const auditId = rev.data?.latest_audit_id;
   const summary = useAuditSummary(auditId);
-  const findings = useFindings(auditId);
   const modelId = rev.data?.model_id;
   const issueList = useIssues(modelId);
   const issues = useMemo(() => new Map((issueList.data ?? []).map((i) => [i.identity_key, i])), [issueList.data]);
-  const [selected, setSelected] = useState<string | null>(useSearchParams()[0].get("finding"));
+  const linked = useSearchParams()[0].get("finding"); // deep link: fetch just that finding
+  const [picked, setPicked] = useState<Finding | null>(null);
+  const [unpicked, setUnpicked] = useState(false);
+  const linkedFinding = useFindings(auditId, { identity_key: linked ?? undefined }, { size: 1, enabled: linked != null });
+  const finding = picked ?? (unpicked ? undefined : linkedFinding.data?.[0]);
+  const selected = finding?.identity_key ?? null;
+  const setSelected = (f: Finding | null) => (setPicked(f), setUnpicked(f == null));
   const [viewer, setViewer] = useState<Viewer | null>(null);
-  const finding = findings.data?.find((f) => f.identity_key === selected);
   const focus = useFocus(viewer, finding?.global_id);
   const { t } = useT();
 
@@ -53,19 +57,17 @@ export function Quality() {
       </Q>
       <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
         <section className="flex min-h-0 min-w-0 flex-col rounded border border-line bg-panel">
-          <Q q={findings} rows={8}>
-            {(fs: Finding[]) => (
-              <FindingsTable findings={fs} selected={selected} onSelect={setSelected} issues={issues}
-                toolbar={(rows) => (
-                  <>
-                    <HighlightAll viewer={viewer} rows={rows} />
-                    {modelId != null && <BulkIssueBar modelId={modelId} rows={rows} />}
-                    {modelId != null && <BcfImport modelId={modelId} />}
-                  </>
-                )}
-              />
-            )}
-          </Q>
+          {auditId != null && (
+            <FindingsTable auditId={auditId} selected={selected} onSelect={setSelected} issues={issues}
+              toolbar={(rows) => (
+                <>
+                  <HighlightAll viewer={viewer} rows={rows} />
+                  {modelId != null && <BulkIssueBar modelId={modelId} rows={rows} />}
+                  {modelId != null && <BcfImport modelId={modelId} />}
+                </>
+              )}
+            />
+          )}
         </section>
         <aside className="flex min-h-0 flex-col gap-3">
           {rev.data && (
