@@ -28,6 +28,7 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sidebar, setSidebar] = useState(!compact);
   const [pending, setPending] = useState(false);
+  const controller = useRef<AbortController | null>(null);
   const request = useRef(0); // stop bumps it so a late answer is dropped
   const active = chats.find((c) => c.id === activeId) ?? null;
   const initial = params.get("q");
@@ -79,17 +80,20 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
       append(m);
     };
     setPending(true);
+    controller.current = new AbortController();
     // shortcut: CopilotQuery has no page-context fields, so the dock sends project/revision/element as a question prefix; add fields to the API when the copilot tools use them
     ask.mutate(
-      { question: context ? `${context}\n\n${q}` : q, history: historyOf(prior), consent: true },
+      { question: context ? `${context}\n\n${q}` : q, history: historyOf(prior), consent: true, signal: controller.current.signal },
       {
         onSuccess: (a) => done({ role: "assistant", answer: a }),
         onError: (e) => done({ role: "error", text: e instanceof ApiError && e.status === 403 ? t(EGRESS_OFF) : e.message }),
       },
     );
   };
-  // shortcut: stop drops the answer but the request still runs on the server; pass an AbortSignal through api() if cost matters
+  // Stop closes the connection (the browser cancels the fetch). shortcut: the sync FastAPI handler is not cancelled on
+  // disconnect, so the server finishes the model call and discards it; upgrade to an async handler that checks request.is_disconnected().
   const stop = () => {
+    controller.current?.abort();
     request.current += 1;
     setPending(false);
   };

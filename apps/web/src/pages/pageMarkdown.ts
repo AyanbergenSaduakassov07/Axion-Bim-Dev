@@ -78,7 +78,7 @@ export function pieces(text: string): Piece[] {
 /** Where a mention opens; null when it needs a revision and none is open. */
 export function mentionHref(type: MentionKind, id: string, ctx: { projectId: number; revisionId?: number }): string | null {
   const ref = encodeURIComponent(id);
-  if (type === "calc") return `/projects/${ctx.projectId}/calculations`;
+  if (type === "calc") return `/projects/${ctx.projectId}/calculations?calc=${ref}`;
   if (type === "clash") return `/projects/${ctx.projectId}`; // the coordination panel lives on the overview
   if (ctx.revisionId == null) return null;
   return type === "element" ? `/revisions/${ctx.revisionId}/explorer?focus=${ref}` : `/revisions/${ctx.revisionId}/quality?finding=${ref}`;

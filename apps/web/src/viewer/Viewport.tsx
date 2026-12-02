@@ -25,6 +25,7 @@ export function Viewport({ fileUrl, sha, files, focus, onViewer, onFocus, classN
   const el = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>({ kind: "loading", progress: 0 });
   const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [reveal, setReveal] = useState<{ shown: number; total: number } | null>(null);
   const handlers = useRef({ onViewer, onFocus });
   handlers.current = { onViewer, onFocus };
 
@@ -36,6 +37,8 @@ export function Viewport({ fileUrl, sha, files, focus, onViewer, onFocus, classN
     const initialize = async () => {
       const v = createViewer(el.current!);
       mounted = v;
+      setReveal(null);
+      v.onReveal((shown, total) => live && setReveal(shown < total ? { shown, total } : null));
       const progress = (p: number) => {
         if (live) setState({ kind: "loading", progress: p });
       };
@@ -89,7 +92,14 @@ export function Viewport({ fileUrl, sha, files, focus, onViewer, onFocus, classN
       )}
       {state.kind === "ready" && (
         <div className="pointer-events-none absolute inset-0 flex flex-col">
-          <div className="relative min-h-0 flex-1">{overlay}</div>
+          <div className="relative min-h-0 flex-1">
+            {overlay}
+            {reveal && (
+              <p role="status" className="absolute left-2 top-2 rounded border border-line bg-panel/90 px-2 py-1 text-xs text-muted">
+                {t("Large model: showing it storey by storey ({shown} of {total} elements).", reveal)}
+              </p>
+            )}
+          </div>
           {viewer && <ViewControls viewer={viewer} extent={extent} />}
         </div>
       )}

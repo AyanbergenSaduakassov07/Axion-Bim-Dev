@@ -9,6 +9,7 @@ import {
 import { locale, useT } from "../i18n";
 import { btn, btnPrimary, date, input, Panel, Q } from "../ui";
 import { CalculationForm, DISCIPLINES, disciplineLabel, ReviewButton } from "./CalculationForm";
+import { parseCalcParam } from "./calcForm";
 
 const STATUSES: CalcStatus[] = ["draft", "checked", "approved"];
 const STATUS_LABEL: Record<CalcStatus, string> = { draft: "Draft", checked: "Checked", approved: "Approved" };
@@ -19,15 +20,16 @@ export function Calculations() {
   const projectId = Number(useParams().projectId);
   const [params, setParams] = useSearchParams();
   const linked = params.get("element");
+  const deepLinked = parseCalcParam(params.get("calc"));
   const q = useCalculations(projectId);
   const { t } = useT();
   const [discipline, setDiscipline] = useState<Discipline | "">("");
   const [status, setStatus] = useState<CalcStatus | "">("");
-  const [editing, setEditing] = useState<number | "new" | null>(linked ? "new" : null);
+  const [editing, setEditing] = useState<number | "new" | null>(deepLinked ?? (linked ? "new" : null));
 
   const close = () => {
     setEditing(null);
-    if (linked) setParams({}, { replace: true });
+    if (linked || deepLinked) setParams({}, { replace: true });
   };
   const current = typeof editing === "number" ? q.data?.find((c) => c.id === editing) ?? null : null;
 
@@ -58,7 +60,7 @@ export function Calculations() {
         {t("Calculations are a register. They never change the gate, the score or the findings.")}
       </p>
 
-      {editing != null && (
+      {(editing === "new" || current) && (
         <Panel title={current ? t("Edit calculation") : t("New calculation")}>
           <CalculationForm
             key={editing}

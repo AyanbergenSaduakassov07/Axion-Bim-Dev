@@ -162,8 +162,13 @@ export const useCopilotStatus = () =>
 
 export const useCopilotAsk = (projectId: number) =>
   useMutation({
-    mutationFn: (body: Omit<CopilotQuery, "project_id" | "consent"> & { consent: true }) =>
-      postJson<CopilotAnswer>("/copilot/query", { ...body, project_id: projectId }),
+    mutationFn: ({ signal, ...body }: Omit<CopilotQuery, "project_id" | "consent"> & { consent: true; signal?: AbortSignal }) =>
+      api<CopilotAnswer>("/copilot/query", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...body, project_id: projectId }),
+        signal,
+      }),
   });
 
 export const useVocabPacks = () =>

@@ -27,7 +27,7 @@ test("mentions become typed pieces next to bold and code", () => {
     { kind: "mention", type: "element", id: "2O2Fr$t4X7Zf8NOew3FLOH" },
     { kind: "text", text: "**" },
   ]);
-  assert.equal(mentionHref("calc", "12", { projectId: 3 }), "/projects/3/calculations");
+  assert.equal(mentionHref("calc", "12", { projectId: 3 }), "/projects/3/calculations?calc=12");
   assert.equal(mentionHref("clash", "9", { projectId: 3 }), "/projects/3");
   assert.equal(mentionHref("finding", "f-1", { projectId: 3 }), null);
   assert.equal(mentionHref("element", "a$b", { projectId: 3, revisionId: 5 }), "/revisions/5/explorer?focus=a%24b");
