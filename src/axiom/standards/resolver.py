@@ -22,6 +22,7 @@ class Pack:
     dir: Path
     ids_files: tuple[Path, ...]
     naming: Path | None = None  # ISO 19650 container ID profile (standards/iso19650/)
+    title: str = ""  # short display name for labels; falls back to the id
 
     @property
     def draft(self) -> bool:
@@ -78,6 +79,7 @@ def list_packs(root: Path | None = None) -> list[Pack]:
                 dir=folder,
                 ids_files=tuple(folder / name for name in e["ids"]),
                 naming=folder / e["naming"] if e.get("naming") else None,
+                title=e.get("title") or e["id"],
             )
         )
     return packs

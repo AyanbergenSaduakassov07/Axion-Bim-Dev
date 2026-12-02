@@ -109,6 +109,22 @@ export function useRequestComparison(base: number, head: number) {
   return { start: () => m.mutate(), busy, error };
 }
 
+/** Queue a fresh audit of this revision; when the job finishes the revision points at the new audit. */
+export function useReaudit(revisionId: number) {
+  const qc = useQueryClient();
+  const m = useMutation({ mutationFn: () => postJson<{ job_id: number }>(`/revisions/${revisionId}/audits`, {}) });
+  const job = useJob(m.data?.job_id).data;
+  useEffect(() => {
+    if (job?.status === "done") {
+      qc.invalidateQueries({ queryKey: ["revision", revisionId] });
+      qc.invalidateQueries({ queryKey: ["audits", revisionId] });
+    }
+  }, [job?.status, revisionId, qc]);
+  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "failed");
+  const error = m.error?.message ?? (job?.status === "failed" ? job.error_message ?? "" : null);
+  return { start: () => m.mutate(), busy, error };
+}
+
 export const useQuantities = (revisionId: number, by: string, against: number | undefined) =>
   useQuery({
     queryKey: ["quantities", revisionId, by, against],

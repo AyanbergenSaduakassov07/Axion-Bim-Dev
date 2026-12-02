@@ -13,6 +13,8 @@ from sqlalchemy import Engine
 
 from axiom.config import Settings
 from axiom.ids import load_ids
+from axiom.repo import browse as browse_repo
+from axiom.repo import comparisons as audit_repo
 from axiom.repo import revisions
 from axiom.services import browse, gate, jobs
 
@@ -51,6 +53,21 @@ def accept_revision(
         raise ValueError("unknown ids_hash; upload the IDS file first")
     sha = store_ifc(engine, settings, project_id, src, filename)
     payload = pipeline_payload(model_id, sha, ids_hash, geometry) | {"stage": stage}
+    return jobs.enqueue(engine, "pipeline", payload, kinds=kinds)
+
+
+def reaudit(engine: Engine, revision_id: int, *, kinds: dict[str, str] = jobs.KINDS) -> int:
+    """Queue a fresh audit of a stored revision with the IDS and geometry setting of its latest audit; the
+    pipeline job runs the project's current packs. Returns the job id."""
+    with engine.connect() as conn:
+        rev = browse_repo.get_revision(conn, revision_id)
+        if rev is None:
+            raise LookupError(f"revision {revision_id} not found")
+        last = audit_repo.latest_audit(conn, revision_id)
+    repro = last.summary_json.get("reproducibility", {}) if last else {}
+    payload = pipeline_payload(
+        rev.model_id, rev.file_sha256, last and last.ids_hash, bool(repro.get("geometry"))
+    )
     return jobs.enqueue(engine, "pipeline", payload, kinds=kinds)
 
 

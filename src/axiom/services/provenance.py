@@ -7,6 +7,7 @@ from sqlalchemy import Connection
 from axiom.repo import browse as repo
 from axiom.repo import ids_library
 from axiom.report.sources import by_rule
+from axiom.standards import list_packs
 
 
 def ids_name(conn: Connection, audit) -> str | None:
@@ -18,5 +19,23 @@ def ids_name(conn: Connection, audit) -> str | None:
     return entry.name if entry else None
 
 
+def packs_checked(summary: dict) -> list[dict]:
+    """Packs the audit recorded (id, version, hash), with the pack file's title and whether it has changed
+    since. The version shown is always the recorded one, never the file on disk (P11)."""
+    disk = {p.id: p for p in list_packs()}
+    out = []
+    for rec in (summary.get("reproducibility") or {}).get("packs") or []:
+        cur = disk.get(rec["id"])
+        out.append(
+            {
+                **rec,
+                "title": cur.title if cur else rec["id"],
+                "current_version": cur.version if cur else None,
+                "outdated": cur is None or cur.hash != rec["sha256"],
+            }
+        )
+    return out
+
+
 def finding_sources(conn: Connection, audit, summary: dict) -> dict[str, dict]:
-    return by_rule(summary.get("rules") or [], ids_name(conn, audit))
+    return by_rule(summary.get("rules") or [], ids_name(conn, audit), packs_checked(summary))

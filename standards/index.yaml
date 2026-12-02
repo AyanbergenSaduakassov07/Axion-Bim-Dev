@@ -3,6 +3,7 @@
 # stages use the project delivery stages: concept | design | working | as_built.
 packs:
   - id: kz-itz-template-buildings
+    title: KZ ИТЗ
     version: "0.2"
     jurisdiction: KZ
     object_types: [building]
@@ -11,6 +12,7 @@ packs:
     path: kz
     ids: [itz-template-buildings.ids]
   - id: iso19650-uk-na-guidance
+    title: ISO 19650 UK NA
     version: "0.1"
     jurisdiction: GB
     object_types: [building, infrastructure]
