@@ -105,13 +105,26 @@ def _openrouter() -> bool:
     return not os.environ.get("ANTHROPIC_API_KEY") and bool(os.environ.get("OPENROUTER_API_KEY"))
 
 
+def _gemini() -> bool:
+    """Last resort after Anthropic and OpenRouter: GEMINI_API_KEY through the Messages-shaped adapter."""
+    return (
+        not os.environ.get("ANTHROPIC_API_KEY")
+        and not _openrouter()
+        and bool(os.environ.get("GEMINI_API_KEY"))
+    )
+
+
 def has_credentials() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY")) or _openrouter()
+    return bool(os.environ.get("ANTHROPIC_API_KEY")) or _openrouter() or _gemini()
 
 
 def client_from_env() -> Any:
     import anthropic  # noqa: PLC0415 - keep the SDK import off the no-key path
 
+    if _gemini():
+        from axiom.copilot.gemini import GeminiClient  # noqa: PLC0415
+
+        return GeminiClient(os.environ["GEMINI_API_KEY"], timeout=REQUEST_TIMEOUT_S)
     limits = {"timeout": REQUEST_TIMEOUT_S, "max_retries": MAX_RETRIES}
     if _openrouter():
         return anthropic.Anthropic(
@@ -121,7 +134,15 @@ def client_from_env() -> Any:
 
 
 def model_name() -> str:
-    return os.environ.get("AXIOM_COPILOT_MODEL") or (OPENROUTER_MODEL if _openrouter() else DEFAULT_MODEL)
+    if model := os.environ.get("AXIOM_COPILOT_MODEL"):
+        return model
+    if _openrouter():
+        return OPENROUTER_MODEL
+    if _gemini():
+        from axiom.copilot.gemini import DEFAULT_MODEL as GEMINI_MODEL  # noqa: PLC0415
+
+        return GEMINI_MODEL
+    return DEFAULT_MODEL
 
 
 def ask(

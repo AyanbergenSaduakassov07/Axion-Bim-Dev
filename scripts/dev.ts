@@ -10,6 +10,8 @@ const API = "http://127.0.0.1:8000";
 const env: Record<string, string | undefined> = { ...process.env };
 if (existsSync(`${demo}/axiom.db`)) {
   Object.assign(env, { AXIOM_AUTH: "off", AXIOM_DATA_DIR: demo, AXIOM_DB_URL: `sqlite:///${demo}/axiom.db` });
+  // public sample models only, so Copilot may call an external model unless the shell says otherwise
+  env.AXIOM_COPILOT_EGRESS ??= "on";
   console.log("axiom: real-model demo database (demo/real)");
 } else {
   console.log("axiom: demo/real not found, using default data dir");

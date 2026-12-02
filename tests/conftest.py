@@ -34,6 +34,12 @@ _CONFORMANCE: dict = {}
 
 
 @pytest.fixture(autouse=True)
+def _no_ambient_gemini_key(monkeypatch):
+    """A developer's shell GEMINI_API_KEY would make the copilot look configured; tests opt in explicitly."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _memo_conformance(monkeypatch):
     """Speed only: audits in tests reuse one validator run per file content. tests/test_conformance.py
     calls the adapter directly, and tests that patch schema_check.validate_file override this."""
