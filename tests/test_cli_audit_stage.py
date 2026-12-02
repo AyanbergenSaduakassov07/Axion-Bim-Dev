@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import click
 import ifcopenshell
 import ifcopenshell.api
 import pytest
@@ -28,7 +29,8 @@ def test_audit_requires_an_explicit_stage(ifc_path, data_dir: Path, options: lis
     result = runner.invoke(app, ["audit", str(ifc_path("clean")), *options])
 
     assert result.exit_code == 2, result.output
-    assert "--stage" in result.output and error in result.output
+    output = click.unstyle(result.output)  # rich colours the help box on CI runners
+    assert "--stage" in output and error in output
     assert not data_dir.exists()
 
 

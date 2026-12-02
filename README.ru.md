@@ -9,7 +9,7 @@
 ![Python 3.12](https://img.shields.io/badge/python-3.12-FF5B1F?labelColor=0F1110&logo=python&logoColor=white)
 ![React + TypeScript](https://img.shields.io/badge/react-typescript-ECEAE4?labelColor=0F1110&logo=react&logoColor=white)
 ![IFC4](https://img.shields.io/badge/IFC-2X3%20%C2%B7%204%20%C2%B7%204X3-FF5B1F?labelColor=0F1110)
-![Tests](https://img.shields.io/badge/tests-1126%20%2B%2036%20e2e-9BD15A?labelColor=0F1110)
+![Tests](https://img.shields.io/badge/tests-1491%20%2B%2051%20e2e-9BD15A?labelColor=0F1110)
 
 **[Сайт](https://axiomlabs.pages.dev)** &nbsp;·&nbsp;
 **[Как работает](#как-проходит-проверка)** &nbsp;·&nbsp;
@@ -24,7 +24,7 @@
 
 <br>
 
-<img src="docs/readme/stats.svg" alt="23 реальные ревизии IFC, 758 шагов API без единого сбоя, 65 МБ за 30 с, 12 242 коллизии за 112 с, MHI +15,8 после исправления, 1126 серверных тестов" width="100%">
+<img src="docs/readme/stats.svg" alt="23 реальные ревизии IFC, 758 шагов API без единого сбоя, 65 МБ за 30 с, 12 242 коллизии за 112 с, MHI +15,8 после исправления, 1491 серверный тест" width="100%">
 
 <br>
 
@@ -334,8 +334,9 @@ uv run axiom cobie model.ifc --format xlsx -o cobie.xlsx        # листы COB
 
 <br>
 
-Задайте `ANTHROPIC_API_KEY` (модель по умолчанию `claude-sonnet-5-5`) или `OPENROUTER_API_KEY` перед запуском
-API. Без ключа панель скрыта, всё остальное работает. Ключи остаются на сервере.
+Задайте `ANTHROPIC_API_KEY` (модель по умолчанию `claude-sonnet-5-5`), `OPENROUTER_API_KEY` или
+`GEMINI_API_KEY` (`gemini-2.5-flash`) перед запуском API. Без ключа панель скрыта, всё остальное работает.
+Ключи остаются на сервере.
 
 </details>
 
@@ -343,7 +344,7 @@ API. Без ключа панель скрыта, всё остальное ра
 
 | | |
 |---|---|
-| **Тесты** | 1126 серверных тестов на сгенерированных IFC с эталонными `expected.yaml`, корпус известных ответов для каждого состояния доказательств ([матрица](docs/p15/fixture-matrix.md)), 46 модульных веб-тестов и 36 сквозных тестов Playwright. CI запускает их на каждый push |
+| **Тесты** | 1491 серверный тест на сгенерированных IFC с эталонными `expected.yaml`, корпус известных ответов для каждого состояния доказательств ([матрица](docs/p15/fixture-matrix.md)), 86 модульных веб-тестов и 51 сквозной тест Playwright. CI запускает их на каждый push |
 | **Безопасность ассистента** | Набор оценок, тесты на prompt-инъекции, пост-проверка ссылок. Ответ модели никогда не попадает в базу |
 | **Безопасность** | Белый список хостов против DNS rebinding, проверка Origin на запись, запрет раскрытия XML-сущностей в IDS, строгий CSP, контейнеры без root, лимиты запросов ([проверка релиза](docs/release-check.md)) |
 | **Инструменты** | uv, ruff, миграции Alembic, типизированный OpenAPI-клиент для фронтенда |

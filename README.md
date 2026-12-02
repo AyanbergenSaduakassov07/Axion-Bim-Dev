@@ -9,7 +9,7 @@
 ![Python 3.12](https://img.shields.io/badge/python-3.12-FF5B1F?labelColor=0F1110&logo=python&logoColor=white)
 ![React + TypeScript](https://img.shields.io/badge/react-typescript-ECEAE4?labelColor=0F1110&logo=react&logoColor=white)
 ![IFC4](https://img.shields.io/badge/IFC-2X3%20%C2%B7%204%20%C2%B7%204X3-FF5B1F?labelColor=0F1110)
-![Tests](https://img.shields.io/badge/tests-1126%20%2B%2036%20e2e-9BD15A?labelColor=0F1110)
+![Tests](https://img.shields.io/badge/tests-1491%20%2B%2051%20e2e-9BD15A?labelColor=0F1110)
 
 **[Website](https://axiomlabs.pages.dev)** &nbsp;·&nbsp;
 **[How it works](#how-an-audit-works)** &nbsp;·&nbsp;
@@ -24,7 +24,7 @@
 
 <br>
 
-<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 1,126 backend tests" width="100%">
+<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 1,491 backend tests" width="100%">
 
 <br>
 
@@ -333,8 +333,9 @@ uv run axiom cobie model.ifc --format xlsx -o cobie.xlsx        # COBie 2.4 hand
 
 <br>
 
-Set `ANTHROPIC_API_KEY` (default model `claude-sonnet-5-5`) or `OPENROUTER_API_KEY` before starting the API.
-Without a key the panel is hidden and everything else works. Keys stay on the server.
+Set `ANTHROPIC_API_KEY` (default model `claude-sonnet-5-5`), `OPENROUTER_API_KEY` or `GEMINI_API_KEY`
+(`gemini-2.5-flash`) before starting the API. Without a key the panel is hidden and everything else works.
+Keys stay on the server.
 
 </details>
 
@@ -342,7 +343,7 @@ Without a key the panel is hidden and everything else works. Keys stay on the se
 
 | | |
 |---|---|
-| **Tests** | 1,126 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/p15/fixture-matrix.md)), 46 web unit tests and 36 Playwright end-to-end tests. CI runs them on every push |
+| **Tests** | 1,491 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/p15/fixture-matrix.md)), 86 web unit tests and 51 Playwright end-to-end tests. CI runs them on every push |
 | **Copilot safety** | Live evaluation suite, prompt-injection fixtures, citation post-check. Model output never reaches the database |
 | **Security** | Host allowlist against DNS rebinding, Origin check on writes, XML entity expansion blocked in IDS, strict CSP, non-root containers, rate limits ([release check](docs/release-check.md)) |
 | **Tooling** | uv, ruff, Alembic migrations, typed OpenAPI client generated for the frontend |

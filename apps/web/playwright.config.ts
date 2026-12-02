@@ -21,7 +21,7 @@ export default defineConfig({
       command: `rm -rf apps/web/.e2e && uv run python scripts/e2e_fixtures.py apps/web/.e2e && uv run python scripts/e2e_seed_evidence.py apps/web/.e2e && AXIOM_DATA_DIR=apps/web/.e2e/data uv run axiom serve --port ${API_PORT}`,
       cwd: "../..",
       // pin auth and DB so an inherited AXIOM_AUTH / AXIOM_DB_URL can never reach a real database
-      env: { ANTHROPIC_API_KEY: "", OPENROUTER_API_KEY: "", AXIOM_AUTH: "off", AXIOM_DB_URL: "sqlite:///apps/web/.e2e/data/axiom.db" },
+      env: { ANTHROPIC_API_KEY: "", OPENROUTER_API_KEY: "", GEMINI_API_KEY: "", AXIOM_COPILOT_EGRESS: "", AXIOM_AUTH: "off", AXIOM_DB_URL: "sqlite:///apps/web/.e2e/data/axiom.db" },
       url: `http://127.0.0.1:${API_PORT}/api/v1/projects`,
       reuseExistingServer: false,
       timeout: 60_000,
@@ -36,7 +36,7 @@ export default defineConfig({
       command: `rm -rf .e2e-auth && uv run python scripts/e2e_auth_seed.py .e2e-auth/data && AXIOM_DATA_DIR=.e2e-auth/data uv run axiom serve --port ${AUTH_API_PORT}`,
       cwd: "../..",
       // data dir sits at the repo root, outside the Vite root, so tokens.json is never served
-      env: { ANTHROPIC_API_KEY: "", OPENROUTER_API_KEY: "", AXIOM_AUTH: "on", AXIOM_DB_URL: AUTH_DB_URL },
+      env: { ANTHROPIC_API_KEY: "", OPENROUTER_API_KEY: "", GEMINI_API_KEY: "", AXIOM_COPILOT_EGRESS: "", AXIOM_AUTH: "on", AXIOM_DB_URL: AUTH_DB_URL },
       url: `http://127.0.0.1:${AUTH_API_PORT}/api/v1/projects`, // 401 counts as ready
       reuseExistingServer: false,
       timeout: 60_000,

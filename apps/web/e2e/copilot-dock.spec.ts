@@ -2,14 +2,16 @@ import { expect, test } from "@playwright/test";
 
 const SHOTS = process.env.AXIOM_SHOTS; // optional screenshot dir (scratchpad), never the repo
 const EGRESS_OFF = "Copilot is off. This server blocks sending data to external models.";
+// same rule as src/shell/copilotShortcut.ts: macOS takes Cmd+J, Windows and Linux Alt+J (Ctrl+J is downloads)
+const DOCK = process.platform === "darwin" ? "Meta+j" : "Alt+j";
 
-test("P24 T7: Ctrl+J opens the copilot dock; egress off shows the disabled message", async ({ page, request }) => {
+test("P24 T7: the copilot shortcut opens the dock; egress off shows the disabled message", async ({ page, request }) => {
   await page.addInitScript(() => localStorage.setItem("axiom.lang", "en"));
   const { id } = (await (await request.post("/api/v1/projects", { data: { name: `Dock off ${Date.now()}` } })).json()) as { id: number };
   await page.goto(`/projects/${id}`);
   const dock = page.getByRole("complementary", { name: "Copilot dock" });
   await expect(dock).toHaveCount(0);
-  await page.keyboard.press("ControlOrMeta+j");
+  await page.keyboard.press(DOCK);
   await expect(dock).toContainText(EGRESS_OFF);
   await expect(dock.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Copilot dock" }).click(); // ribbon toggle closes it
@@ -42,7 +44,7 @@ test("P24 T7: send from the dock; the server's 403 shows the disabled message, n
 
   // the thread is kept per project and listed under the dock's chats
   await page.reload();
-  await page.keyboard.press("ControlOrMeta+j");
+  await page.keyboard.press(DOCK);
   await dock.getByRole("button", { name: "Show sidebar" }).click();
   await expect(dock.getByRole("complementary", { name: "Chats" })).toContainText("Which walls lack a fire rating?");
 });

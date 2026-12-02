@@ -34,7 +34,8 @@ test("Ctrl+K then FIT zooms the explorer back to the whole model", async ({ page
   await viewerApi(page);
   await page.goto(explorerUrl(11));
   await page.getByRole("button", { name: /^Near box IfcBuildingElementProxy/ }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __axiomViewer?: Probe }).__axiomViewer?.lastFocused())).toBe(SHARED);
+  // the tree renders before the fragments finish loading; a loaded CI runner needs longer than the 5 s default
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __axiomViewer?: Probe }).__axiomViewer?.lastFocused()), { timeout: 60_000 }).toBe(SHARED);
   await expect.poll(() => distance(page)).toBeLessThan(5);
   const close = await distance(page);
 
