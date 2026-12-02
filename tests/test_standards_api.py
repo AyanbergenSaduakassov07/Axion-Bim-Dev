@@ -15,7 +15,7 @@ def test_catalog_and_selection_roundtrip(client):  # noqa: F811
     c = client
     pid = _project_id(c, _model(c))
     packs = {p["id"]: p for p in c.get(f"{V1}/standards/packs").json()}
-    assert set(packs) == {"kz-itz-template-buildings", "iso19650-uk-na-guidance"}
+    assert set(packs) == {"kz-itz-template-buildings", "kz-itz-template-mep", "iso19650-uk-na-guidance"}
     assert all(p["draft"] for p in packs.values())
     assert c.get(f"{V1}/projects/{pid}/standards").json() == {
         "jurisdiction": None, "object_type": None, "packs": [],
@@ -44,14 +44,15 @@ def test_audit_runs_pack_and_certificate_records_it(client, ifc_path):  # noqa: 
     )
     aid = _upload(c, mid, ifc_path("rev1"))["result"]["audit_run_id"]
     summary = c.get(f"{V1}/audits/{aid}").json()
-    (rec,) = summary["reproducibility"]["packs"]
+    rec, mep = summary["reproducibility"]["packs"]
     assert rec["id"] == "kz-itz-template-buildings" and rec["status"] == "draft"
-    kz_rules = [r for r in summary["rules"] if r["id"].startswith("IDS:KZ-")]
+    assert mep["id"] == "kz-itz-template-mep"
+    kz_rules = [r for r in summary["rules"] if "kz-itz-template-buildings@" in r["source"]["reference"]]
     assert len(kz_rules) == 14
     assert all("kz-itz-template-buildings@0.2 [draft]" in r["source"]["reference"] for r in kz_rules)
 
     cert = c.post(f"{V1}/audits/{aid}/certificates", json={"issued_by": "t"}).json()
-    (p,) = cert["payload"]["packs"]
+    p, _mep = cert["payload"]["packs"]
     assert p["pack"] == "kz-itz-template-buildings@0.2" and p["sha256"] == rec["sha256"]
     assert cert["valid"] is True
 

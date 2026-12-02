@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <info>
+    <title>Axiom KZ: базовый LOI инженерных систем по СП РК 1.02-114-2018 (draft)</title>
+    <version>0.1</version>
+    <description>Базовые требования к атрибутивной информации (LOI) элементов инженерных систем на стадиях П, РП, РД: СП РК 1.02-114-2018 п. 7.7 и Приложение Е (табл. Е.3 инженерные системы, Е.4 ВК, Е.5 ОВ, Е.6 ЭЛ). В IDS включены только атрибуты с однозначным соответствием в ISO 16739 (IFC); сопоставление и не включённые атрибуты — в standards/kz-mep/sources.yaml. Сопоставление — прочтение Axiom, требует проверки казахстанским BIM-специалистом. Заказчик дополняет требования в ИТЗ (п. 7.4, 7.7).</description>
+  </info>
+  <specifications>
+    <specification name="Инженерные системы: название — табл. Е.3" identifier="KZ-IS-SYS" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute></requirements>
+    </specification>
+    <specification name="Инженерные системы (IFC2X3): название — табл. Е.3" identifier="KZ-IS-SYS-2X3" ifcVersion="IFC2X3">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCSYSTEM</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute></requirements>
+    </specification>
+    <specification name="Трубы: вид/наименование, материал, система, DN, рабочее давление — табл. Е.4 разд. 1, 2" identifier="KZ-VK-PIPE" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCPIPESEGMENT</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf><property dataType="IFCPOSITIVELENGTHMEASURE"><propertySet><simpleValue>Pset_PipeSegmentTypeCommon</simpleValue></propertySet><baseName><simpleValue>NominalDiameter</simpleValue></baseName></property><property dataType="IFCPRESSUREMEASURE"><propertySet><simpleValue>Pset_PipeSegmentTypeCommon</simpleValue></propertySet><baseName><simpleValue>WorkingPressure</simpleValue></baseName></property></requirements>
+    </specification>
+    <specification name="Фитинги трубопроводов: вид/наименование, материал, система — табл. Е.4 разд. 1, 3" identifier="KZ-VK-FIT" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCPIPEFITTING</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf></requirements>
+    </specification>
+    <specification name="Трубопроводная и вентиляционная арматура: вид/наименование, материал, система — табл. Е.4 разд. 1, 4; табл. Е.5 разд. 1, 4" identifier="KZ-VK-VALVE" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCVALVE"/><xs:enumeration value="IFCFILTER"/><xs:enumeration value="IFCFLOWMETER"/><xs:enumeration value="IFCFLOWTERMINAL"/></xs:restriction></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf></requirements>
+    </specification>
+    <specification name="Санитарно-технические приборы: вид/наименование, материал, система — табл. Е.4 разд. 1, 5" identifier="KZ-VK-SAN" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSANITARYTERMINAL"/><xs:enumeration value="IFCWASTETERMINAL"/></xs:restriction></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf></requirements>
+    </specification>
+    <specification name="Оборудование ВК (отстойник, насос, резервуар): вид/наименование, материал, система — табл. Е.4 разд. 1, 6" identifier="KZ-VK-EQ" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCINTERCEPTOR"/><xs:enumeration value="IFCPUMP"/><xs:enumeration value="IFCTANK"/></xs:restriction></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf></requirements>
+    </specification>
+    <specification name="Воздуховоды: вид/наименование, материал, система, рабочее давление — табл. Е.5 разд. 1, 2" identifier="KZ-OV-DUCT" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCDUCTSEGMENT</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf><property dataType="IFCPRESSUREMEASURE"><propertySet><simpleValue>Pset_DuctSegmentTypeCommon</simpleValue></propertySet><baseName><simpleValue>WorkingPressure</simpleValue></baseName></property></requirements>
+    </specification>
+    <specification name="Фитинги воздуховодов: вид/наименование, материал, система — табл. Е.5 разд. 1, 3" identifier="KZ-OV-DFIT" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCDUCTFITTING</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf></requirements>
+    </specification>
+    <specification name="Воздухораспределительные устройства: вид/наименование, материал, система — табл. Е.5 разд. 1, 5" identifier="KZ-OV-AT" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCAIRTERMINAL</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf></requirements>
+    </specification>
+    <specification name="Вентиляционное оборудование: вид/наименование, материал, система — табл. Е.5 разд. 1, 6 (вентиляционное)" identifier="KZ-OV-VENT" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCFAN"/><xs:enumeration value="IFCAIRTOAIRHEATRECOVERY"/><xs:enumeration value="IFCCHILLER"/><xs:enumeration value="IFCCONDENSER"/><xs:enumeration value="IFCUNITARYEQUIPMENT"/></xs:restriction></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf></requirements>
+    </specification>
+    <specification name="Отопительное оборудование: вид/наименование, материал, система — табл. Е.5 разд. 1, 6 (отопительное)" identifier="KZ-OV-HEAT" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCENERGYCONVERSIONDEVICE"/><xs:enumeration value="IFCBOILER"/><xs:enumeration value="IFCBURNER"/><xs:enumeration value="IFCHEATEXCHANGER"/><xs:enumeration value="IFCSPACEHEATER"/></xs:restriction></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/><partOf relation="IFCRELASSIGNSTOGROUP"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCSYSTEM"/><xs:enumeration value="IFCDISTRIBUTIONSYSTEM"/></xs:restriction></name></entity></partOf></requirements>
+    </specification>
+    <specification name="ВРУ, силовые и распределительные щиты: вид/наименование, степень защиты (IP) — табл. Е.6 разд. 1, 2" identifier="KZ-EL-DB" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCELECTRICDISTRIBUTIONBOARD</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><property dataType="IFCLABEL"><propertySet><simpleValue>Pset_ElectricalDeviceCommon</simpleValue></propertySet><baseName><simpleValue>IP_Code</simpleValue></baseName></property></requirements>
+    </specification>
+    <specification name="Кабельные изделия: вид/наименование, материал — табл. Е.6 разд. 3 «Кабельные изделия»" identifier="KZ-EL-CABLE" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCCABLESEGMENT</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/></requirements>
+    </specification>
+    <specification name="Электромонтажные изделия (лотки): вид/наименование, материал — табл. Е.6 разд. 3 «Электромонтажные устройства и изделия»" identifier="KZ-EL-TRAY" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCCABLECARRIERSEGMENT</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><material/></requirements>
+    </specification>
+    <specification name="Осветительные приборы: вид/наименование, степень защиты (IP) — табл. Е.6 разд. 4" identifier="KZ-EL-LIGHT" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCLIGHTFIXTURE</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute><property dataType="IFCLABEL"><propertySet><simpleValue>Pset_ElectricalDeviceCommon</simpleValue></propertySet><baseName><simpleValue>IP_Code</simpleValue></baseName></property></requirements>
+    </specification>
+    <specification name="Электроустановочные изделия: вид/наименование — табл. Е.6 разд. 5" identifier="KZ-EL-SW" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCSWITCHINGDEVICE</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute></requirements>
+    </specification>
+    <specification name="Источник электроснабжения (КТП): вид/наименование — табл. Е.6 разд. 6" identifier="KZ-EL-TR" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><simpleValue>IFCTRANSFORMER</simpleValue></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute></requirements>
+    </specification>
+    <specification name="Элементы инженерных систем (IFC2X3, без класса элемента): вид/наименование — табл. Е.4 разд. 1, Е.5 разд. 1, Е.6" identifier="KZ-IS-2X3" ifcVersion="IFC2X3">
+      <applicability minOccurs="0" maxOccurs="unbounded"><entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCFLOWSEGMENT"/><xs:enumeration value="IFCFLOWFITTING"/><xs:enumeration value="IFCFLOWTERMINAL"/><xs:enumeration value="IFCFLOWCONTROLLER"/><xs:enumeration value="IFCFLOWMOVINGDEVICE"/><xs:enumeration value="IFCFLOWSTORAGEDEVICE"/><xs:enumeration value="IFCFLOWTREATMENTDEVICE"/><xs:enumeration value="IFCENERGYCONVERSIONDEVICE"/></xs:restriction></name></entity></applicability>
+      <requirements><attribute><name><simpleValue>Name</simpleValue></name></attribute></requirements>
+    </specification>
+  </specifications>
+</ids>

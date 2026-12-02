@@ -1,0 +1,197 @@
+# Provenance for standards/kz-mep/itz-template-mep.ids. Every specification needs an entry.
+# Kept in its own folder because a pack's provenance is <pack dir>/sources.yaml and the pack hash covers it:
+# sharing standards/kz/sources.yaml would change the buildings pack hash on every MEP edit.
+# definition: where the IFC class/property is defined (must be a published standard).
+# requirement: who makes the requirement binding. status: verified | customer_choice | pending_source.
+pack: kz-itz-template-mep
+version: "0.1"
+status: draft
+sources:
+  iso16739:
+    title: ISO 16739-1 (IFC 4.0.2.1) and IFC2X3 TC1 property set templates, as shipped in ifcopenshell 0.9.0
+    url: https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/
+  ids10:
+    title: buildingSMART Information Delivery Specification 1.0
+    url: https://github.com/buildingSMART/IDS
+  rds-rk-1.02-04-2018:
+    title: РДС РК 1.02-04-2018, IFC 2x3 or newer as the exchange format
+    url: https://adilet.zan.kz/rus/docs/V1800017950
+  gosexpertiza-2026-08-20:
+    title: Госэкспертиза, «Обязательный BIM» — ЭМ СО в IFC + ИТЗ; модель проверяется на соответствие ИТЗ
+    url: https://www.gosexpertiza.kz/node/316190
+  sp-rk-1.02-114-2018:
+    title: "СП РК 1.02-114-2018 Жизненный цикл строительных объектов. Часть 3: п. 7.4, 7.7, Приложение Е (LOI), табл. Е.3–Е.6"
+    url: https://new-shop.ksm.kz/media/egfntd/ntdgo/SP_RK_1.02-114-2018.pdf
+    publisher: ЕГФНТД (Единый государственный фонд нормативно-технической документации), free official text
+    sha256: 0d64df2c02789765a8e426d95d9b5cb686fafd8e7188b6be29145634540a81a9
+    retrieved: "2026-12-01"
+ifc_versions: {status: verified, source: rds-rk-1.02-04-2018, note: "IFC2X3, IFC4, IFC4X3_ADD2 all satisfy 'IFC 2x3 or newer'. IFC2X3 has no occurrence classes for MEP elements (pipe, duct, cable are all IfcFlowSegment), so IFC2X3 gets only KZ-IS-SYS-2X3 and KZ-IS-2X3."}
+requirement_basis: {status: verified, source: [sp-rk-1.02-114-2018, gosexpertiza-2026-08-20], clause: "7.4, 7.7", note: "п. 7.7: базовые требования LOI по Прил. Е; п. 7.4: уровень задаёт ИТЗ (EIR). Прил. Е одна для стадий П, РП, РД. Е.4/Е.5 сноски 3, 4: каждому элементу ВК/ОВ задаются атрибуты разд. 1, затем атрибуты своего класса; трубопроводы отопления — по Е.4."}
+# IFC mapping of Annex Е attribute names is Axiom's reading of ISO 16739 and needs review by a Kazakh BIM specialist.
+# Mapped where ISO 16739 has a single equivalent: Название / Вид/наименование → IfcRoot.Name; Материал → IfcRelAssociatesMaterial;
+# Система («каждый элемент должен относиться к определенной системе», Е.4/Е.5 разд. 1) → IfcRelAssignsToGroup to IfcSystem
+# (IFC2X3) or IfcDistributionSystem (IFC4); DN → Pset_PipeSegmentTypeCommon.NominalDiameter; Рабочее давление (трубы, воздуховоды)
+# → Pset_*SegmentTypeCommon.WorkingPressure; Степень защиты (IP) → Pset_ElectricalDeviceCommon.IP_Code (IFC4+ only).
+# Not mapped (no single IFC equivalent or composite text): Обозначение (Е.3 «В1, К1»), Назначение, Транспортируемое вещество,
+# Обозначение по ГОСТ, Тип/марка (ГОСТ), Код изделия, Изготовитель, Поставщик, Ед. изм., Масса ед. изм., Примечание;
+# Диаметр (обозначение «32х3,2»), Способ соединения, Материал оплетки, Угол, DN отвода (fittings: IFC4 Pset_PipeFittingTypeCommon
+# has no NominalDiameter), арматура: DN (Pset_ValveTypeCommon.Size is a connection size, not DN), длина/высота строительная,
+# класс герметичности, kvs, расходные характеристики; приборы и оборудование: Ширина/Длина/Высота (Annex defines them from the plan
+# view, not IFC nominal dimensions), Способ установки, напор, подача, мощность, напряжение, класс защиты двигателя; воздуховоды:
+# Длина/Ширина/Диаметр сечения, Толщина стенки, Расход, Потери давления, Степень огнестойкости, Класс воздуховодов, Скорость;
+# ЭЛ: Тип монтажа, Материал корпуса, Количество жил или сечение, Тип лампы и мощность, Конструктивное исполнение, мощность КТП.
+# Изоляция (Е.4 разд. 7, Е.5 разд. 7, IfcCovering): not checked — IFC4 has both INSULATION and WRAPPING covering types and
+# building insulation shares INSULATION, so a pipe/duct insulation selector is not unambiguous. Толщина comes from geometry.
+specifications:
+  KZ-IS-SYS:
+    definition: iso16739
+    terms: [IfcSystem, IfcDistributionSystem, IfcRoot.Name]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.3"
+    mapping: "Класс IFC IfcSystem (IFC4 exports usually write the subtype IfcDistributionSystem); Название → Name"
+    not_mapped: "Обозначение (В1, К1…), Назначение, Транспортируемое вещество"
+  KZ-IS-SYS-2X3:
+    definition: iso16739
+    terms: [IfcSystem, IfcRoot.Name]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.3"
+    mapping: "Класс IFC IfcSystem; Название → Name"
+    not_mapped: "Обозначение, Назначение, Транспортируемое вещество"
+  KZ-VK-PIPE:
+    definition: iso16739
+    terms: [IfcPipeSegment, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem, Pset_PipeSegmentTypeCommon.NominalDiameter, Pset_PipeSegmentTypeCommon.WorkingPressure]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.4 разд. 1 «Атрибуты общие для всех элементов ВК», разд. 2 «Атрибуты труб и гибких подводок»; табл. Е.5 сноска 4"
+    mapping: "Annex writes IfcPipe; the ISO 16739 occurrence class is IfcPipeSegment (гибкая подводка = FLEXIBLESEGMENT). Вид/наименование → Name; Материал → material; Система → system group; DN → NominalDiameter; Рабочее давление → WorkingPressure (unit Pa in IFC, МПа in Annex; only presence is checked)"
+    not_mapped: "Диаметр (обозначение с толщиной стенки), Способ соединения, Материал оплетки, Обозначение по ГОСТ, Тип/марка, Изготовитель, Поставщик, Масса"
+  KZ-VK-FIT:
+    definition: iso16739
+    terms: [IfcPipeFitting, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.4 разд. 1, разд. 3 «Атрибуты фитингов»"
+    mapping: "Вид/наименование → Name; Материал → material; Система → system group"
+    not_mapped: "Диаметр, DN, DN отвода (no NominalDiameter in IFC4 Pset_PipeFittingTypeCommon), Способ соединения, Рабочее давление, Угол"
+  KZ-VK-VALVE:
+    definition: iso16739
+    terms: [IfcValve, IfcFilter, IfcFlowMeter, IfcFlowTerminal, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.4 разд. 1, разд. 4 «Атрибуты трубопроводной арматуры»; табл. Е.5 разд. 1, разд. 4 «Атрибуты вентиляционной арматуры»"
+    mapping: "Classes as listed in Е.4 4.1 and Е.5 4.1 (IfcFlowTerminal only as the exact generic class). Вид/наименование → Name; Материал → material; Система → system group"
+    not_mapped: "DN, Способ соединения, Рабочее давление, строительные длина/высота, Материал корпуса (vs разд. 1 Материал), t min/max, разд. 4.2–4.5; IFC4 IfcDamper is not named in Е.5 4.1 and is not checked"
+  KZ-VK-SAN:
+    definition: iso16739
+    terms: [IfcSanitaryTerminal, IfcWasteTerminal, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.4 разд. 1, разд. 5 «Атрибуты санитарно-технических приборов»"
+    mapping: "Вид/наименование → Name; Материал → material; Система → system group"
+    not_mapped: "Ширина, Длина, Высота (plan-view definitions), Диаметр выпуска/подвода, Способ установки, Способ подачи воды, Пропускная способность"
+  KZ-VK-EQ:
+    definition: iso16739
+    terms: [IfcInterceptor, IfcPump, IfcTank, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.4 разд. 1, разд. 6 «Атрибуты оборудования» (6.2 отстойник, 6.3 насос, 6.4 резервуар)"
+    mapping: "Вид/наименование → Name; Материал → material; Система → system group"
+    not_mapped: "Габариты, диаметры патрубков, напор, подача, мощность, напряжение, класс защиты, Объем (candidate Pset_TankTypeCommon.NominalCapacity — needs specialist confirmation)"
+  KZ-OV-DUCT:
+    definition: iso16739
+    terms: [IfcDuctSegment, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem, Pset_DuctSegmentTypeCommon.WorkingPressure]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.5 разд. 1 «Атрибуты общие для всех элементов ОВ», разд. 2 «Атрибуты воздуховодов»"
+    mapping: "Вид/наименование → Name; Материал → material; Система → system group; Рабочее давление → WorkingPressure (presence only)"
+    not_mapped: "Длина/Ширина/Диаметр сечения, Расход, Толщина стенки, Потери давления, Степень огнестойкости, Класс воздуховодов, Скорость"
+  KZ-OV-DFIT:
+    definition: iso16739
+    terms: [IfcDuctFitting, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.5 разд. 1, разд. 3 «Атрибуты фитингов воздуховодов»"
+    mapping: "Вид/наименование → Name; Материал → material; Система → system group"
+    not_mapped: "Тип (тройник, отвод… — IFC PredefinedType is close but not the Annex list), размеры, Толщина стенки, Рабочее давление"
+  KZ-OV-AT:
+    definition: iso16739
+    terms: [IfcAirTerminal, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.5 разд. 1, разд. 5 «Атрибуты воздухораспределительных устройств»"
+    mapping: "Вид/наименование → Name; Материал → material; Система → system group"
+    not_mapped: "Ширина, Длина"
+  KZ-OV-VENT:
+    definition: iso16739
+    terms: [IfcFan, IfcAirToAirHeatRecovery, IfcChiller, IfcCondenser, IfcUnitaryEquipment, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.5 разд. 1, разд. 6 «Атрибуты вентиляционного оборудования»"
+    mapping: "Classes as listed in the Annex (IfcEnergyConversionDevice is checked under KZ-OV-HEAT). Вид/наименование → Name; Материал → material; Система → system group"
+    not_mapped: "Габариты, Расход, Мощность, Мощность двигателя, Напряжение/частота, Частота вращения"
+  KZ-OV-HEAT:
+    definition: iso16739
+    terms: [IfcEnergyConversionDevice, IfcBoiler, IfcBurner, IfcHeatExchanger, IfcSpaceHeater, IfcRoot.Name, IfcRelAssociatesMaterial, IfcRelAssignsToGroup, IfcDistributionSystem]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.5 разд. 1, разд. 6 «Атрибуты отопительного оборудования»"
+    mapping: "Annex writes IfcHeater (радиатор) and IfcElectricHeater, which are not ISO 16739 IFC4 classes; Axiom reads both as IfcSpaceHeater (IFC4 PredefinedType RADIATOR/CONVECTOR…). Вид/наименование → Name; Материал → material; Система → system group"
+    not_mapped: "Габариты, Мощность, Напряжение, Сила тока, Предельная температура теплоносителя, Давление"
+  KZ-EL-DB:
+    definition: iso16739
+    terms: [IfcElectricDistributionBoard, IfcRoot.Name, Pset_ElectricalDeviceCommon.IP_Code]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.6 разд. 1 «Вводно-распределительные устройства (ВРУ)», разд. 2 «Силовые и распределительные щиты»"
+    mapping: "Вид/наименование → Name; Степень защиты (IP) → IP_Code. Е.6 has no Система attribute, so system membership is not required for ЭЛ"
+    not_mapped: "Обозначение по ГОСТ, Тип монтажа, Материал корпуса, Код изделия, Изготовитель, Поставщик, Масса"
+  KZ-EL-CABLE:
+    definition: iso16739
+    terms: [IfcCableSegment, IfcRoot.Name, IfcRelAssociatesMaterial]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.6 разд. 3 «Кабельные изделия»"
+    mapping: "Вид/наименование → Name; Материал (медь, алюминий) → material"
+    not_mapped: "Количество жил или сечение, Обозначение по ГОСТ (марка кабеля), Изготовитель, Поставщик, Масса"
+  KZ-EL-TRAY:
+    definition: iso16739
+    terms: [IfcCableCarrierSegment, IfcRoot.Name, IfcRelAssociatesMaterial]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.6 разд. 3 «Электромонтажные устройства и изделия» (the Annex numbers two sections 3)"
+    mapping: "Вид/наименование → Name; Материал → material"
+    not_mapped: "Тип/марка, Изготовитель, Поставщик, Масса; IfcCableCarrierFitting is not named in the Annex"
+  KZ-EL-LIGHT:
+    definition: iso16739
+    terms: [IfcLightFixture, IfcRoot.Name, Pset_ElectricalDeviceCommon.IP_Code]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.6 разд. 4 «Осветительные приборы»"
+    mapping: "Вид/наименование → Name; Степень защиты (IP) → IP_Code"
+    not_mapped: "Тип лампы и мощность (one composite text; IFC splits it over Pset_LightFixtureTypeCommon), Тип/марка, Изготовитель"
+  KZ-EL-SW:
+    definition: iso16739
+    terms: [IfcSwitchingDevice, IfcRoot.Name]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.6 разд. 5 «Электроустановочные изделия»"
+    mapping: "Вид/наименование → Name. Sockets (IfcOutlet) are not named in the Annex and are not checked"
+    not_mapped: "Тип/марка, Изготовитель, Поставщик, Масса"
+  KZ-EL-TR:
+    definition: iso16739
+    terms: [IfcTransformer, IfcRoot.Name]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.6 разд. 6 «Источник электроснабжения»"
+    mapping: "Вид/наименование → Name"
+    not_mapped: "Тип/марка, Конструктивное исполнение, Исполнение по сети, Число и мощность трансформаторов"
+  KZ-IS-2X3:
+    definition: iso16739
+    terms: [IfcFlowSegment, IfcFlowFitting, IfcFlowTerminal, IfcFlowController, IfcFlowMovingDevice, IfcFlowStorageDevice, IfcFlowTreatmentDevice, IfcEnergyConversionDevice, IfcRoot.Name]
+    requirement: verified
+    source: sp-rk-1.02-114-2018
+    clause: "7.7; табл. Е.4 разд. 1, табл. Е.5 разд. 1, табл. Е.6 (Вид/наименование)"
+    mapping: "IFC2X3 has only generic distribution classes, so the element kind (pipe, duct, cable) is unknown and only Вид/наименование → Name applies to every kind"
+    not_mapped: "Материал and Система: required by Е.4/Е.5 but not by Е.6, and IFC2X3 cannot tell ВК/ОВ from ЭЛ elements by class"
