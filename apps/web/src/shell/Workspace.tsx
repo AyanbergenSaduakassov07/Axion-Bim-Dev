@@ -11,6 +11,7 @@ import { selectElement, useActiveViewer } from "./activeViewer";
 import { SystemsPanel } from "./InspectorSystems";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { CopilotDock } from "./CopilotDock";
+import { copilotShortcutLabel, isCopilotShortcut, onMac } from "./copilotShortcut";
 import { carryContext, commandPath, parseCommand, routeContext, sectionCut, suggest, type RouteContext } from "./commands";
 import { closeTab, readTabs, tabKey, TABS_STORAGE, visitTab } from "./tabs";
 
@@ -43,7 +44,7 @@ export function Workspace() {
   const [dock, setDock] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
+      if (isCopilotShortcut(e, onMac())) {
         e.preventDefault();
         setDock((d) => !d);
       }
@@ -244,7 +245,7 @@ function Ribbon({ ctx, left, right, dock, onLeft, onRight, onDock }: {
             </button>
           ))}
         </div>
-        <button type="button" className={`ml-auto ${toggle}`} aria-expanded={dock} aria-label={t("Copilot dock")} title={`${t("Copilot dock")} (Ctrl/Cmd+J)`} onClick={onDock}>
+        <button type="button" className={`ml-auto ${toggle}`} aria-expanded={dock} aria-label={t("Copilot dock")} title={`${t("Copilot dock")} (${copilotShortcutLabel(onMac())})`} onClick={onDock}>
           <Bot size={14} aria-hidden />
         </button>
         <button type="button" className={toggle} aria-expanded={right} aria-label={t("Properties")} onClick={onRight}>

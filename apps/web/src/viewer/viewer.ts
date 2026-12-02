@@ -8,6 +8,7 @@ import { wheelIntent } from "./trackpad";
 import { boxCorners, elementKey, fitBounds, MIN_ORBIT_DISTANCE, navBounds, sectionBounds, sectionPlanes, walkStride } from "./scene";
 import type { ElementRef, Extent, RevisionFile } from "./scene";
 import { measure, type Measurement } from "./measure";
+import { isLargeModel, nextFrame, revealInChunks, storeyGroups, toChunks } from "./progressive";
 
 export type FocusResult = "ok" | "no_geometry" | "not_found";
 export type LoadStats = { ms: number; cached: boolean; bytes: number };
@@ -35,6 +36,8 @@ export type Viewer = {
   /** Walks in steps of a quarter stride: forward along the floor, right, up. Moves camera and pivot together. */
   walk(forward: number, right: number, up: number): Promise<void>;
   fitAll(): Promise<void>;
+  /** Large models show a storey at a time; the callback gets elements shown and total until all are visible. */
+  onReveal(cb: (shown: number, total: number) => void): () => void;
   dispose(): void;
 };
 
@@ -146,6 +149,7 @@ async function hideSpaces(model: FRAGS.FragmentsModel) {
   const byCat = await model.getItemsOfCategories([/^IFCSPACE$/i]);
   const ids = Object.values(byCat).flat();
   if (ids.length) await model.setVisible(ids, false);
+  return new Set(ids);
 }
 
 async function loadRevision(
@@ -240,7 +244,7 @@ export function createViewer(el: HTMLElement): Viewer {
       world.scene.three.add(model.object);
       model.object.updateMatrixWorld(true);
       model.useClippingPlanes(clipping);
-      await hideSpaces(model);
+      const spaces = await hideSpaces(model);
       const geometry = new Set(await model.getItemsIdsWithGeometry());
       const box = geometry.size ? await model.getMergedBox([...geometry]) : new THREE.Box3();
       models.set(file.revisionId, { model, geometry });
@@ -249,10 +253,48 @@ export function createViewer(el: HTMLElement): Viewer {
       // MEP and infrastructure models have no envelope classes and fall back to the whole model.
       const envelope = Object.values(await model.getItemsOfCategories(FIT_CLASSES)).flat().filter((id) => geometry.has(id));
       focus.union(envelope.length ? await model.getMergedBox(envelope) : box);
+      if (isLargeModel(geometry.size)) { // fit above used the whole model; only visibility is staged
+        const shown = new Set([...geometry].filter((id) => !spaces.has(id)));
+        const chunks = toChunks(storeyGroups(await model.getSpatialStructure(), shown));
+        await model.setVisible([...shown], false);
+        chunks.forEach((ids) => staged.set(ids, model));
+      }
     }
     if (focus.isEmpty()) focus.copy(bounds);
     world.camera.controls.setBoundary(navBounds(bounds));
   }
+
+  // Large models: chunks of element ids still hidden, each with its model. Isolate takes over visibility and stops the reveal.
+  const staged = new Map<number[], FRAGS.FragmentsModel>();
+  const revealListeners = new Set<(shown: number, total: number) => void>();
+  let revealCancelled = false;
+  const notifyReveal = (shown: number, total: number) => revealListeners.forEach((cb) => cb(shown, total));
+  const showChunk = (ids: number[]) => staged.get(ids)!.setVisible(ids, true);
+
+  /** First chunk before the first frame, the rest one per task so the page stays responsive. */
+  async function startReveal() {
+    const chunks = [...staged.keys()];
+    if (!chunks.length) return;
+    const total = chunks.reduce((n, c) => n + c.length, 0);
+    await showChunk(chunks[0]);
+    notifyReveal(chunks[0].length, total);
+    const done = () => {
+      revealCancelled = true;
+      notifyReveal(total, total);
+    };
+    void revealInChunks(chunks.slice(1), showChunk, nextFrame, (n) => {
+      notifyReveal(chunks[0].length + n, total);
+      void render();
+    }, () => revealCancelled || abort.signal.aborted).then(done, (err: unknown) => {
+      if (!abort.signal.aborted) console.warn("[viewer] staged reveal failed", err);
+    });
+  }
+  const takeOverVisibility = () => {
+    if (!staged.size || revealCancelled) return;
+    revealCancelled = true;
+    const total = [...staged.keys()].reduce((n, c) => n + c.length, 0);
+    notifyReveal(total, total);
+  };
 
   async function restore(id: number) {
     const color = painted.get(id);
@@ -367,6 +409,7 @@ export function createViewer(el: HTMLElement): Viewer {
     const t0 = performance.now();
     const loaded = await loadFiles(fragments, files, world.camera.three, abort.signal, onProgress);
     await mountModels(loaded);
+    await startReveal();
     await fit(focus, false);
     await render();
     abort.signal.throwIfAborted();
@@ -440,6 +483,7 @@ export function createViewer(el: HTMLElement): Viewer {
       return "ok";
     },
     async isolate(guids) {
+      takeOverVisibility();
       const { model: m } = need();
       if (guids == null) {
         await m.resetVisible();
@@ -478,6 +522,10 @@ export function createViewer(el: HTMLElement): Viewer {
       await fit(focus);
       await render();
     },
+    onReveal(cb) {
+      revealListeners.add(cb);
+      return () => revealListeners.delete(cb);
+    },
     onSelect(cb) {
       listeners.add(cb);
       return () => listeners.delete(cb);
@@ -499,6 +547,7 @@ export function createViewer(el: HTMLElement): Viewer {
       offWheel();
       world.camera.controls.removeEventListener("update", onCameraUpdate);
       listeners.clear();
+      revealListeners.clear();
       sectionOutline.removeFromParent();
       sectionOutline.dispose();
       const hooks = window as unknown as Record<string, { owner: Viewer } | undefined>;

@@ -316,6 +316,7 @@ export const kk: Record<string, string> = {
   "Click two points on the model. Esc stops.": "Модельдегі екі нүктені басыңыз. Esc — шығу.",
   "Between picked surface points; precision follows the display mesh.": "Таңдалған беттік нүктелер арасында; дәлдік көрсету торына байланысты.",
   "3D navigation": "3D навигация",
+  "Large model: showing it storey by storey ({shown} of {total} elements).": "Үлкен модель: қабат-қабатымен көрсетілуде ({shown} / {total} элемент).",
   "Preparing 3D model…": "3D модель дайындалуда…",
   "3D model viewer. Arrow keys orbit, Shift+arrows pan, plus and minus zoom, F fits the model.":
     "3D модель көрсеткіші. Бағыт пернелері — айналдыру, Shift+бағыттар — жылжыту, плюс пен минус — масштаб, F — модельді толық көрсету.",

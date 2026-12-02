@@ -342,6 +342,7 @@ export const ru: Record<string, string> = {
   "Click two points on the model. Esc stops.": "Щёлкните две точки на модели. Esc — выход.",
   "Between picked surface points; precision follows the display mesh.": "Между выбранными точками поверхности; точность зависит от сетки отображения.",
   "3D navigation": "Навигация в 3D",
+  "Large model: showing it storey by storey ({shown} of {total} elements).": "Большая модель: показываю по этажам ({shown} из {total} элементов).",
   "Preparing 3D model…": "Подготовка 3D-модели…",
   "3D model viewer. Arrow keys orbit, Shift+arrows pan, plus and minus zoom, F fits the model.":
     "Просмотр 3D-модели. Стрелки — вращение, Shift+стрелки — сдвиг, плюс и минус — масштаб, F — показать всю модель.",
