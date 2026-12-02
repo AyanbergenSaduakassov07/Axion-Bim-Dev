@@ -77,6 +77,7 @@ class RevisionMeta(Frozen):
     georef: dict[str, Scalar] | None
     file_sha256: str
     file_size: int
+    has_grid_axes: bool | None = None  # None: legacy snapshot without grid evidence
 
 
 class Snapshot(Frozen):

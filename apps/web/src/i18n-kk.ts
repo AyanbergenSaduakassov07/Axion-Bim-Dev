@@ -962,4 +962,11 @@ export const kk: Record<string, string> = {
   "Only classes the clash check does not compare were found: {classes}.": "Тек коллизия тексеруі салыстырмайтын сыныптар табылды: {classes}.",
   "Site coordinates": "Учаске координаталары",
   "Site coordinates look like an exporter default": "Учаске координаталары экспорттаушының әдепкі мәніне ұқсайды",
+  "Base model grid and levels": "Базалық модельдің осьтері мен деңгейлері",
+  "Grid axes unavailable": "Осьтер туралы деректер қолжетімсіз",
+  "Tagged U and V axes present": "Белгіленген U және V осьтері бар",
+  "Tagged U and V axes missing": "Белгіленген U және V осьтері жетіспейді",
+  "No model provides an IfcGrid with tagged U and V axes.": "Ешбір модельде белгіленген U және V осьтері бар IfcGrid жоқ.",
+  "Some storeys are missing elevations.": "Кейбір қабаттардың биіктік белгісі жоқ.",
+  "Storey elevations differ between models.": "Модельдердегі қабаттардың биіктік белгілері әртүрлі.",
 };

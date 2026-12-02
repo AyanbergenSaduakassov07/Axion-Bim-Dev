@@ -1,5 +1,5 @@
 """Cross-model consistency inside one project (audit gap G5): do the discipline models share units,
-georeferencing and storey levels? Pure functions over facts already in each revision's snapshot.
+georeferencing and storey levels, and is a base grid present? Pure functions over revision facts.
 
 A difference is reported per model. Nothing here is geometry or clash detection.
 """
@@ -10,7 +10,8 @@ import math
 from dataclasses import dataclass
 from itertools import combinations
 
-STOREY_TOLERANCE_M = 0.01  # storeys closer than this are the same level
+STOREY_TOLERANCE_M = 0.01  # storeys within this distance are the same level
+BASE_GRID_SOURCE = "СП РК 1.02-117-2018 п. 7.2.2"
 DECISION_RANK = ("accepted", "accepted_with_comments", "undecided", "rejected")  # best -> worst
 EARTH_MEAN_RADIUS_M = 6_371_008.8
 MAP_AXES = ("eastings", "northings", "orthogonal_height")
@@ -30,6 +31,7 @@ class ModelFacts:
     length_unit: str | None
     georef: dict | None
     storeys: tuple[tuple[str | None, float | None], ...]  # (name, elevation in metres)
+    has_grid_axes: bool | None = None
 
 
 def worst_decision(decisions: list[str | None]) -> str:
@@ -39,12 +41,14 @@ def worst_decision(decisions: list[str | None]) -> str:
     return max((d or "undecided" for d in decisions), key=DECISION_RANK.index)
 
 
-def check(models: list[ModelFacts]) -> list[dict]:
+def check(models: list[ModelFacts], *, undelivered: tuple[str, ...] = ()) -> list[dict]:
+    storeys = _storeys(models)
     return [
         _same("length_unit", models, lambda m: m.length_unit),
         _georef(models),
         _site_coordinates(models),
-        _storeys(models),
+        storeys,
+        _base_grid(models, undelivered, storeys["status"] == "warning"),
     ]
 
 
@@ -221,4 +225,28 @@ def _storeys(models: list[ModelFacts]) -> dict:
 
 
 def _has_level(levels: list[float], elevation: float) -> bool:
-    return any(abs(e - elevation) <= STOREY_TOLERANCE_M for e in levels)
+    return any(max(e, elevation) <= min(e, elevation) + STOREY_TOLERANCE_M for e in levels)
+
+
+def _base_grid(models: list[ModelFacts], undelivered: tuple[str, ...], levels_differ: bool) -> dict:
+    """Report available grid and level evidence as an advisory project check."""
+    actual = {
+        m.name: {
+            "has_grid_axes": m.has_grid_axes,
+            "storeys": [{"name": name, "elevation_m": elevation} for name, elevation in m.storeys],
+        }
+        for m in models
+    }
+    reasons = []
+    if not any(m.has_grid_axes for m in models):
+        reasons.append("No model provides an IfcGrid with tagged U and V axes.")
+    if any(e is None for m in models for _, e in m.storeys):
+        reasons.append("Some storeys are missing elevations.")
+    elif levels_differ:
+        reasons.append("Storey elevations differ between models.")
+    status = "warning" if reasons else "pass"
+    return {
+        **_result("base_grid", status, {**actual, **dict.fromkeys(undelivered)}),
+        "source": BASE_GRID_SOURCE,
+        "reasons": reasons,
+    }

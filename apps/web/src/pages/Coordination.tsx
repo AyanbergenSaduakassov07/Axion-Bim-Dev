@@ -9,6 +9,7 @@ function checkLabel(t: T, c: Coordination["checks"][number]["check"]): string {
   if (c === "length_unit") return t("Length unit");
   if (c === "georeferencing") return t("Georeferencing");
   if (c === "site_coordinates") return t("Site coordinates");
+  if (c === "base_grid") return t("Base model grid and levels");
   return t("Storey levels");
 }
 
@@ -21,6 +22,23 @@ function value(v: unknown): string {
   if (typeof v === "object") return Object.entries(v).filter(([k]) => k !== "map_unit_scale")
     .map(([k, x]) => `${k} ${round(x, 6)}`).join(", "); // ~0.1 m
   return String(v);
+}
+
+type BaseGridEvidence = {
+  has_grid_axes: boolean | null;
+  storeys: { name: string | null; elevation_m: number | null }[];
+};
+
+function gridValue(t: T, evidence: BaseGridEvidence | null): string {
+  if (!evidence) return t("no delivery");
+  const axes = evidence.has_grid_axes == null
+    ? t("Grid axes unavailable")
+    : t(evidence.has_grid_axes ? "Tagged U and V axes present" : "Tagged U and V axes missing");
+  const levels = evidence.storeys.map(({ name, elevation_m }) => {
+    const elevation = elevation_m == null ? "—" : t("{value} m", { value: round(elevation_m, 3) });
+    return name ? `${name} (${elevation})` : elevation;
+  });
+  return [axes, ...levels].join(" · ");
 }
 
 const OFFSET_LABELS = [
@@ -48,13 +66,19 @@ function offsetValue(t: T, offset: unknown): string {
 
 function CheckValues({ check, t }: { check: Coordination["checks"][number]; t: T }) {
   const offsets = check.offsets;
-  return Object.entries(check.actual).map(([model, v]) => (
-    <div key={model}>
-      {model}: {value(v)}
-      {check.check === "site_coordinates" && <div className="text-xs">{t("Site coordinates look like an exporter default")}</div>}
-      {offsets && <div className="text-xs">{t("Georeference offsets")} · {offsetValue(t, offsets[model])}</div>}
-    </div>
-  ));
+  return (
+    <>
+      {Object.entries(check.actual).map(([model, v]) => (
+        <div key={model}>
+          {model}: {check.check === "base_grid" ? gridValue(t, v as BaseGridEvidence | null) : value(v)}
+          {check.check === "site_coordinates" && <div className="text-xs">{t("Site coordinates look like an exporter default")}</div>}
+          {offsets && <div className="text-xs">{t("Georeference offsets")} · {offsetValue(t, offsets[model])}</div>}
+        </div>
+      ))}
+      {check.reasons?.map((reason) => <div className="text-xs" key={reason}>{t(reason)}</div>)}
+      {check.source && <div className="text-xs">{check.source}</div>}
+    </>
+  );
 }
 
 /** Project-level decision over every model's latest delivery and cross-model consistency (D-39). */

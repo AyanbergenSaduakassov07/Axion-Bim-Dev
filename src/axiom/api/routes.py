@@ -217,9 +217,11 @@ def list_certificates(db: Db, audit_run_id: int) -> list[dict]:
     response_model=Coordination,
     dependencies=[require("read", ("project", "project_id"))],
 )
-def project_coordination(db: Db, project_id: int, stage: Stage | None = None) -> dict:
+def project_coordination(request: Request, db: Db, project_id: int, stage: Stage | None = None) -> dict:
     """Project-level delivery decision and cross-model consistency of the latest revisions (D-39, D-46)."""
-    return coordination.project_coordination(db, project_id, stage)
+    return coordination.project_coordination(
+        db, project_id, stage, files_dir=request.app.state.settings.files_dir
+    )
 
 
 @router.get(
