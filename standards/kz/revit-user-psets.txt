@@ -1,0 +1,12 @@
+# Revit IFC exporter user-defined property sets from itz-template-buildings.ids (scripts/export_revit_psets.py).
+# Do not edit by hand. Load in Revit: Export IFC > Modify setup > Property Sets >
+# "Export user defined property sets" and select this file. Create a Revit shared parameter with
+# each property name below (same spelling, Revit type in brackets) on the listed categories.
+# Format (revit-ifc): PropertySet: <name> <I|T> <IFC classes>, then <property> TAB <data type>.
+
+PropertySet:	Pset_DoorCommon	I	IFCDOOR
+	FireRating	Label
+
+PropertySet:	Pset_WallCommon	I	IFCWALL,IFCWALLSTANDARDCASE
+	IsExternal	Boolean
+	LoadBearing	Boolean
