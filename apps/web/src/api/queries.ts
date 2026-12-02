@@ -1,7 +1,7 @@
 import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type FindingGroup, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
+import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type FindingGroup, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
 import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, FrameFormIn, FrameIfcIn, FrameResult, ProjectPage, ProjectPageIn, ProjectPagePatch, QueryResult, ReadQuery, StructuralAnalysis, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 import type { RequiredSections } from "./client";
@@ -30,9 +30,6 @@ export const useRevision = (revisionId: number | undefined) =>
     queryFn: () => api<RevisionSummary>(`/revisions/${revisionId}`),
     enabled: revisionId != null,
   });
-
-export const useAudits = (revisionId: number) =>
-  useQuery({ queryKey: ["audits", revisionId], queryFn: () => api<Audit[]>(`/revisions/${revisionId}/audits`) });
 
 export const useAuditSummary = (auditId: number | null | undefined) =>
   useQuery({

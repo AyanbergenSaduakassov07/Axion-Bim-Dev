@@ -1,6 +1,6 @@
 # P19/R7 contract — concept authoring, first slice
 
-Frozen 2026-11-21 by the lead on private main 344a85d. Plan: `docs/p19/plan.md` (R7 section).
+Frozen 2026-11-21 by the lead on private main 344a85d. Plan: `docs/archive/p19/plan.md` (R7 section).
 Owner decisions (2026-11-21): pilot user **BIM coordinator** checking envelope dimensions; acceptance tool
 **Revit**. Development uses synthetic briefs only; no external model call.
 

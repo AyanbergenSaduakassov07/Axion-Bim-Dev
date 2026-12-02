@@ -24,7 +24,7 @@ Lead change to the draft: the first slice takes a **structured brief form**, not
 into a brief is slice 2 and reuses the existing copilot path (egress off by default, D-55 rules), so slice 1
 needs no parser and no model call.
 
-**Contract (to freeze in `docs/p19/r7-contract.md` after approval).**
+**Contract (to freeze in `docs/archive/p19/r7-contract.md` after approval).**
 - `ConceptBriefV1`: `name`, external `length_m`, `width_m`, `wall_height_m`, `wall_thickness_m`,
   `slab_thickness_m`; finite, positive, inside agreed ranges, positive interior footprint. Assumptions
   returned with it: slab below floor level, no openings, material unspecified.
@@ -51,7 +51,7 @@ undo round-trip keeps GlobalIds and the label. Invalid dimensions → 422; viewe
 | Owner | Files |
 |---|---|
 | Codex, `agent/p19-codex-concept-gen` | new `src/axiom/concept.py`, new `tests/test_concept_generator.py` |
-| Claude, `agent/p19-claude-concept-api` (after the generator merges) | `docs/p19/r7-contract.md`, migration 0020, `repo/tables.py`, new `services/concepts.py`, new `api/concepts.py` + router registration, `services/certificates.py`, report label, web form + label (`apps/web/src/pages/`), generated API types, `tests/test_api_concepts.py`, `apps/web/e2e/concepts.spec.ts` |
+| Claude, `agent/p19-claude-concept-api` (after the generator merges) | `docs/archive/p19/r7-contract.md`, migration 0020, `repo/tables.py`, new `services/concepts.py`, new `api/concepts.py` + router registration, `services/certificates.py`, report label, web form + label (`apps/web/src/pages/`), generated API types, `tests/test_api_concepts.py`, `apps/web/e2e/concepts.spec.ts` |
 
 **Non-goals.** Free-form building generation, openings, roofs, structural design, geometry editing in
 Axiom, construction documents.

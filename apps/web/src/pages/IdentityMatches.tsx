@@ -7,7 +7,7 @@ import { useT } from "../i18n";
 type T = ReturnType<typeof useT>["t"];
 
 // stable codes from src/axiom/revision/match.py; a reviewer decides on these, so they read as evidence
-export function reasonLabel(t: T, code: string): string {
+function reasonLabel(t: T, code: string): string {
   const pct = code.match(/^properties:(\d+)$/);
   if (pct) return t("{n}% of property values equal", { n: pct[1] });
   const words: Record<string, string> = {

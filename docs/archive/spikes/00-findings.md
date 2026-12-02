@@ -1,7 +1,7 @@
 # P00 spike findings — 2026-11-09
 
 Sample: `Ifc4_SampleHouse.ifc` (2.27 MB, IFC4, Revit 2015 via xBIM, 67 IfcElement) from github.com/youshengCode/IfcSampleFiles — **repo has no license: local use only, never commit or redistribute.** Find a licensed public model for benchmarks/README in P13.
-Spike code copied to `docs/spikes/` (s1_parse.py, s2_ids.py, s3_diff.py, req.ids, viewer/).
+Spike code copied to `docs/archive/spikes/` (s1_parse.py, s2_ids.py, s3_diff.py, req.ids, viewer/).
 
 ## Go / no-go
 

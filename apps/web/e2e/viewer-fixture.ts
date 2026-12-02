@@ -4,16 +4,16 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import type { ClashResult, ClashRun, Coordination, RevisionSummary, SpatialTree } from "../src/api/client";
 
-export const PROJECT = 294;
+const PROJECT = 294;
 export const SHARED = "0000000000000000000001";
 export const FAR = "0000000000000000000002";
-export const MISSING = "0000000000000000000003";
+const MISSING = "0000000000000000000003";
 
 type Item = { guid: string; x?: number; name: string };
 
 // Metre units. Put each solid in its own IfcLocalPlacement so recentering models
 // independently would move the two revisions' shared GlobalId to the same place.
-export function boxes(items: Item[]): string {
+function boxes(items: Item[]): string {
   const products = items.map(({ guid, x, name }, index) => {
     const n = 20 + 10 * index;
     if (x == null) return `#${n}=IFCBUILDINGELEMENTPROXY('${guid}',$,'${name}',$,$,$,$,$,.NOTDEFINED.);`;

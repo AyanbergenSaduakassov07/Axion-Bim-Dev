@@ -125,7 +125,7 @@ vs inherited source gives the same digest), full SemVer 2.0 versions.
 |---|---|---|
 | Claude | `agent/p16-claude-vocab`, `../axiom-bim-p16-vocab` | `src/axiom/vocab/**`, `tests/test_vocab.py` |
 | Codex | `agent/p16-codex-query`, `../axiom-bim-p16-query` | `src/axiom/query/**`, `src/axiom/services/query.py`, `src/axiom/copilot/**`, `src/axiom/services/copilot.py`, `src/axiom/config.py`, `src/axiom/api/**`, `apps/web/**`, `tests/test_query*.py`, `tests/test_privacy*.py`, `tests/copilot/**`, `tests/test_api.py`, `scripts/export_openapi.py` |
-| Claude (lead) | private `main` | `docs/p16/**`, `prompts/**`, `docs/DECISIONS.md`, README |
+| Claude (lead) | private `main` | `docs/archive/p16/**`, `prompts/**`, `docs/DECISIONS.md`, README |
 
 The vocab branch merges first; Codex branches from the updated `main`.
 

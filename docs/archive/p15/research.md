@@ -1,6 +1,6 @@
 # P15 research — what each Axiom check proves (2026-11-16)
 
-Branch `agent/p15-audit-research`, base `4742bb0`. Research only: no production code changed. Input to P15 and roadmap stage R1 ([roadmap](../roadmap.md)).
+Branch `agent/p15-audit-research`, base `4742bb0`. Research only: no production code changed. Input to P15 and roadmap stage R1 ([roadmap](../../roadmap.md)).
 
 **Legend.** **S** = source claim (docstring, rule `description`, README, DECISIONS, limitations). **V** = verified behaviour: read in code at `4742bb0`, covered by a named test, or reproduced by a probe in §4. A claim marked only S has not been checked.
 

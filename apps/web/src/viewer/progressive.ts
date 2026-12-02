@@ -3,7 +3,7 @@
  * elements and ~1.55 M triangles; the 57 MB school 4 766; every sample below ~3 500 elements is a single room-sized job. */
 export const LARGE_MODEL_ELEMENTS = 4000;
 /** Elements shown per step: about 140-400 k triangles on the measured models. */
-export const REVEAL_CHUNK_ELEMENTS = 1000;
+const REVEAL_CHUNK_ELEMENTS = 1000;
 /** A reveal step that takes longer than this counts as a long task (budget from the P5 acceptance: 1 s). */
 export const LONG_TASK_MS = 1000;
 

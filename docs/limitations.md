@@ -20,7 +20,7 @@ This document records the intentional design boundaries, known trade-offs, and o
   `working` and `as_built` retain the normal blocking policy, as do schema-layer failures and duplicate GlobalIds
   (`IfcRoot.UR1`) at every stage. The MHI calculation is unchanged. A score below the policy minimum can still
   reject a delivery, and unresolved required checks prevent acceptance. Stage-specific MHI defaults and further
-  schema and waiver changes still await [owner decisions](p20/c2-corpus.md).
+  schema and waiver changes still await [owner decisions](archive/p20/c2-corpus.md).
 
 ---
 

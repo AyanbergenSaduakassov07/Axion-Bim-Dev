@@ -12,7 +12,7 @@ export type Command = {
   needs: "viewer" | "revision" | "project" | "model";
 };
 
-export const COMMANDS: Command[] = [
+const COMMANDS: Command[] = [
   { id: "fit", aliases: ["FIT", "ZE", "Z E", "ZOOM E", "ZOOM EXTENTS"], label: "Fit the model in view", needs: "viewer" },
   { id: "section", aliases: ["SECTION", "SEC"], label: "Cut at a height in percent (SECTION 40), SECTION OFF clears", needs: "viewer" },
   { id: "measure", aliases: ["MEASURE", "DIST", "DI"], label: "Distance between two picked points", needs: "viewer" },

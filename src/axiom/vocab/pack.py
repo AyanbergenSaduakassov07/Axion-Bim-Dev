@@ -1,4 +1,4 @@
-"""Vocabulary pack loader (P16, docs/p16/contract.md §1).
+"""Vocabulary pack loader (P16, docs/archive/p16/contract.md §1).
 
 A pack maps project words (en/ru/kk) to IFC classes and element data paths. Validation is strict: an
 unknown key, a dangling reference or an unsupported path is a PackError naming its location, so a typo

@@ -1,7 +1,7 @@
 // Fragments cache keyed by IFC sha256. Every call degrades to "no cache" (private mode, quota, blocked storage).
 const DB = "axiom-viewer";
 const STORE = "fragments";
-export const FORMAT = "frag-3.6.1"; // bump when @thatopen/fragments changes so stale buffers are never loaded
+const FORMAT = "frag-3.6.1"; // bump when @thatopen/fragments changes so stale buffers are never loaded
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

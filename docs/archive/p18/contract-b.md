@@ -1,6 +1,6 @@
 # P18b contract — clearance clashes and auth-on browser test (follow-up slice)
 
-Frozen 2026-11-21 by the lead on private main 2fa549f. Builds on `docs/p18/contract.md` (L1–L10 stay).
+Frozen 2026-11-21 by the lead on private main 2fa549f. Builds on `docs/archive/p18/contract.md` (L1–L10 stay).
 
 ## Outcome
 

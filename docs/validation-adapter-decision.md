@@ -47,7 +47,7 @@ EXPRESS rules cost 2–3× the schema layer and stay ≤16 s and <0.5 GB on ever
 
 ## Rejected or deferred
 
-- **buildingSMART Gherkin rules** (github.com/buildingSMART/ifc-gherkin-rules, used by validate.buildingsmart.org): conflicting dependency pins and Django coupling (see docs/p15/research.md). Revisit only as a pinned optional subprocess with its own environment, after checking the license of each submodule and fixture.
+- **buildingSMART Gherkin rules** (github.com/buildingSMART/ifc-gherkin-rules, used by validate.buildingsmart.org): conflicting dependency pins and Django coupling (see docs/archive/p15/research.md). Revisit only as a pinned optional subprocess with its own environment, after checking the license of each submodule and fixture.
 - **Hosted buildingSMART validation service**: uploads the IFC to a third party. Ruled out by "no external IFC transmission".
 - **simple_spf**: see above.
 

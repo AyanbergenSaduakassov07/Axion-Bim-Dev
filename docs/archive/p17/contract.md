@@ -201,7 +201,7 @@ def undo(engine, settings, action_id, *, proposed_by) -> Action                #
 | O3 copilot tools | Codex | merged `da2e500` | `src/axiom/copilot/**`, `tests/copilot/**` | done |
 | O4 edit panel UI | Claude | `813a75d` | `apps/web/src/edits/**`, element view hook-in | done |
 | e2e, review, integration | Claude (lead) | main | Playwright journey, merges | after O4 |
-| docs | Claude (lead) | main | `docs/p17/**`, `docs/DECISIONS.md`, `prompts/**` | |
+| docs | Claude (lead) | main | `docs/archive/p17/**`, `docs/DECISIONS.md`, `prompts/**` | |
 
 ## 6. Acceptance gate (from prompts/P17)
 

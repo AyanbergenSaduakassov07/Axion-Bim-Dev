@@ -1,8 +1,8 @@
 # P20 contract — real-model hardening, first wave (C1 + C2)
 
-Frozen 2026-11-21 at private main `b5ce6be`. Source: [assessment](../assessment/2026-11-21-real-models.md) §2 P0,
-data [RESULTS-enterprise](../../benchmarks/RESULTS-enterprise.md), phase prompt
-P20 (prompt retired; see [INDEX](../../prompts/INDEX.md)). C3–C6 get their own contract rows after this wave merges.
+Frozen 2026-11-21 at private main `b5ce6be`. Source: [assessment](../../assessment/2026-11-21-real-models.md) §2 P0,
+data [RESULTS-enterprise](../../../benchmarks/RESULTS-enterprise.md), phase prompt
+P20 (prompt retired; see [INDEX](../../../prompts/INDEX.md)). C3–C6 get their own contract rows after this wave merges.
 
 ## Outcome
 
@@ -118,7 +118,7 @@ Acceptance: a failing test first for each; `uv run ruff check . && uv run ruff f
 
 Owned paths: `src/axiom/score/gate.py`, `src/axiom/services/gate.py`, `tests/test_gate*.py`,
 `tests/test_completeness_gate.py`, `apps/web/src/pages/Gate.tsx`, gate reason strings in i18n en/ru/kk,
-`docs/p20/c2-corpus.md`.
+`docs/archive/p20/c2-corpus.md`.
 
 - `decide(...)` takes `report_only: set[str]` (identity keys, default empty). Those findings never count as
   `blocking_findings`; they still count in `open_findings` and make the decision at best `accepted_with_comments`.
@@ -127,7 +127,7 @@ Owned paths: `src/axiom/score/gate.py`, `src/axiom/services/gate.py`, `tests/tes
   `schema_blocks: bool` next to `policy`.
 - Gate page shows the new reason and, when stage is unset, a hint that concept/design relax schema where-rules.
 - Corpus rerun on `demo/real/`: table of every revision, decision before → after and the reason codes that
-  changed, in `docs/p20/c2-corpus.md`.
+  changed, in `docs/archive/p20/c2-corpus.md`.
 - MHI floor evidence (lead amendment 2026-11-21): `c2-corpus.md` states, per concept/design revision, whether
   `score_below_minimum` alone still rejects after L2. The displayed MHI and `min_score` stay unchanged. If the
   floor still rejects early-stage vendor exports, record it as an open lead question (options: stage-specific

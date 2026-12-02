@@ -90,7 +90,7 @@ internal critique, not an external review; the qualified-engineer gate (R6) is s
 - The five run defects: fixed, merged and pushed at 5a60240.
 - Trackpad navigation: fixed in this change.
 - Everything else became stage P20 "Real-model hardening" in [docs/roadmap.md](../roadmap.md), with an execution
-  contract in [docs/p20/contract.md](../p20/contract.md).
+  contract in [docs/archive/p20/contract.md](../archive/p20/contract.md).
 
 ## Correction 2026-11-22
 

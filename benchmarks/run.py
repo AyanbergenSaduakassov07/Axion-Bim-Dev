@@ -5,7 +5,7 @@ outside the repo. `--local DIR` benchmarks every *.ifc in DIR instead (heavier p
 yourself). Each model runs in a fresh subprocess (so peak RSS is per model) through the same services as an
 upload: ingest (extract) → audit (rules + IDS + MHI) → gate → geometry pass (QTO-002) → HTML + BCF report →
 Writes benchmarks/RESULTS.md (or `--out FILE`).
-Viewer load time is measured separately (docs/spikes/00-findings.md, P10).
+Viewer load time is measured separately (docs/archive/spikes/00-findings.md, P10).
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""P16 vocabulary packs: validation, lookup and reproducible digests (docs/p16/contract.md §1)."""
+"""P16 vocabulary packs: validation, lookup and reproducible digests (docs/archive/p16/contract.md §1)."""
 
 from __future__ import annotations
 

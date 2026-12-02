@@ -1,4 +1,4 @@
-# R7 slice 2 eval: prompt -> concept brief (docs/p19/r7-slice2-contract.md, "Eval").
+# R7 slice 2 eval: prompt -> concept brief (docs/archive/p19/r7-slice2-contract.md, "Eval").
 # Grading: exact match on every field listed under `expect` (fields not listed must come back as source "default"),
 # plus the set of `errors` keys and whether `unsupported` is non-empty.
 # Billed: run live only after the owner approves the spend. Defaults: Concept, 8, 6, 3, 0.2, 0.15.

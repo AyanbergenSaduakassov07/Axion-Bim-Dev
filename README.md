@@ -12,6 +12,7 @@
 ![Tests](https://img.shields.io/badge/tests-1491%20%2B%2051%20e2e-9BD15A?labelColor=0F1110)
 
 **[Website](https://axiomlabs.pages.dev)** &nbsp;·&nbsp;
+**[Status](#where-it-stands-december-2026)** &nbsp;·&nbsp;
 **[How it works](#how-an-audit-works)** &nbsp;·&nbsp;
 **[Real models](#proof-on-real-models)** &nbsp;·&nbsp;
 **[Vision](#the-vision)** &nbsp;·&nbsp;
@@ -45,6 +46,25 @@ On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 o
 <p align="center">
   <img src="docs/images/real-quality.png" alt="Quality Center: a wall without FireRating highlighted in the 3D model" width="100%">
 </p>
+
+## Where it stands (December 2026)
+
+**Ready for a supervised pilot with one design institute. Not yet for unsupervised use by an expertise body.**
+
+| Area | State |
+|---|---|
+| **Ingestion** | Pilot-ready. 21 of 22 real exports from a pilot run ingested (up to 73 MB and 11k elements, 4–154 s); IFC4X2/X1 drafts get a clear 400 ([pilot e2e](docs/assessment/2026-12-01-pilot-e2e.md)) |
+| **Rules** | 11 Axiom rules, 54 buildingSMART validation rules at upstream fixture parity (492/492), IDS 1.0, property-consistency checks |
+| **Kazakhstan (S1)** | СП РК 1.02-114 Annex Е pack, 1.02-117 mapped (30 checks: 9 automated, 11 process), МГН accessibility from СП РК 3.06-101, model sections, findings and quantities as XLSX. Norm texts are licensed and stay out of git |
+| **Verdicts** | The gate stays *undecided* while a required input is missing and lists "Decidable after: …" per rule (D-59), so it never passes silently |
+| **Large models** | Above 4,000 elements the viewer reveals storey by storey (11k-element hospital: 3D ready in 8.2 s, no main-thread task over 1 s) |
+| **Team** | Password sign-in, invite links, roles, personal API tokens, project audit log; auth-on e2e passes with two browser contexts |
+| **AI** | Copilot dock (⌘J / Alt+J) on Anthropic, OpenRouter or Gemini; Axiom Labs MCP server lets an agent author a multi-storey IFC and audit it |
+| **CI** | Green on `main`: ruff, 1,491 pytest, 86 web unit, 51 Playwright e2e |
+
+**Before a wider rollout (owner sign-offs, not code):** KZ structural engineer review of the beam and frame checks,
+a native linguist pass on the Russian and Kazakh UI, a KZ BIM specialist review of the standards packs, a meeting
+with Gosexpertiza, and a pilot institute agreement. Open items are tracked in the [roadmap](docs/roadmap.md).
 
 ## Why it exists
 
@@ -199,24 +219,26 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 | | Capability | |
 |:-:|---|---|
 | 🧾 | **Extraction** | Elements, property sets, materials, classifications, quantities, units and spatial structure into versioned snapshots |
-| ✅ | **Validation** | IFC schema and EXPRESS rules, IDS 1.0 via IfcTester, and 11 deterministic rules (naming, materials, classification, containment, storeys, 3D body, placement outliers, quantities, declared vs geometric volume) |
-| 📚 | **Source on every finding** | Each finding names its source kind, reference, edition and clause; Axiom's own rules are labelled *Axiom guidance*. Certificates list every source and IDS hash. Standards packs resolve per project and jurisdiction (a draft Kazakh ИТЗ template today) |
+| ✅ | **Validation** | IFC schema and EXPRESS rules, IDS 1.0 via IfcTester, 54 buildingSMART validation rules (georeferencing, semantics, psets, representation, IFC4X3 alignment) at upstream parity, 11 deterministic Axiom rules (naming, materials, classification, containment, storeys, 3D body, placement outliers, quantities, declared vs geometric volume) and advisory property-consistency checks |
+| 📚 | **Source on every finding** | Each finding names its source kind, reference, edition and clause; Axiom's own rules are labelled *Axiom guidance*. Certificates list every source and IDS hash. Standards packs resolve per project and jurisdiction: Kazakh СП РК 1.02-114 Annex Е, МГН accessibility (СП РК 3.06-101), ИТЗ template, bSI IFC common psets |
 | 🔬 | **Evidence-grade audits** | A missing input is `insufficient_data` with the exact missing item, never a pass. Every audit freezes a hashed evidence manifest |
 | 📈 | **Model Health Index** | Seven weighted dimensions, versioned config, separate coverage |
 | 🛂 | **Delivery gate** | Per-project, per-stage policy from concept to as-built, hash-frozen certificate, CI exit code. Axiom guidance rules add comments but never reject a delivery |
 | 🔁 | **Revisions** | Diff, finding history, MHI waterfall, recurring-issue detection, re-export matching |
 | 💥 | **Clash detection** | Hard clashes and clearance up to 2 m, between discipline models or inside one (ducts against beams). Insulation thickness is added when the model states it. Clash groups become tracked issues. BVH tree in world metres, BCF export |
-| 🧭 | **3D viewer** | ThatOpen / web-ifc in the browser: click a finding to focus the element, colour by finding, point-to-point measure, Mac trackpad walk-through |
+| 🧭 | **3D viewer** | ThatOpen / web-ifc in the browser: mouse-first navigation (drag to orbit, right-drag to pan, double-click to set the pivot), click a finding to focus the element, colour by finding, section box, point-to-point measure, federated models, storey-by-storey reveal for large models |
 | 🗂️ | **Issues** | State, assignee, due date, waivers, full history, Markdown digest per assignee |
 | 🔄 | **BCF 3.0 / 2.1** | Stable topic GUIDs; every viewpoint carries the GlobalId *and* the Revit ElementId, so issues open on the element in Revit, ACC, BIMcollab and Solibri ([Revit workflow](docs/revit.md)). Import works too: a returning topic updates its issue, comments join the history, unknown GUIDs are reported, never dropped |
+| 📊 | **XLSX exports** | Findings, quantities grouped by any property, and model sections as spreadsheets |
 | 📋 | **COBie 2.4** | Contact, Facility, Floor, Space, Zone, Type, Component and System sheets as a CSV zip or xlsx; missing required cells and empty required sheets are counted per sheet |
 | ✏️ | **Controlled edits** | Typed property edits: preview, approval, new revision with the original hash kept, undo |
 | 📐 | **Beam check** | One simply supported beam under UDL from the IFC axis: bending and shear stress, deflection against an assumed L/250. Rectangular, I and arbitrary polygon sections, rolled to any angle. Always labelled *engineering aid, not a code check* |
 | 🏗️ | **Concept authoring** | A structured brief becomes a one-storey IFC4 concept model that enters the audit loop |
+| 🔌 | **Axiom Labs MCP server** | `axiom-mcp` gives Claude Code (or any MCP client) tools to author a multi-storey IFC4 building (walls, doors, windows, slabs, spaces, columns, beams, stairs, furniture, coloured surfaces), copy typical floors, upload it and read the audit back. A 6-storey office with interiors scores MHI 93.75 |
 | 🌐 | **Coordination** | Every discipline side by side: units, georeferencing (IFC4 and IFC2x3), storey levels |
 | 👥 | **Team access** | Viewer, editor and owner roles; non-members get 404; backups and quotas |
 | 🗣️ | **Three languages** | App, reports and finding messages in English, Russian and Kazakh |
-| 🤖 | **Copilot** *(optional)* | Read-only assistant that answers through tools over stored results; a post-check strips any element id it didn't see |
+| 🤖 | **Copilot** *(optional)* | Read-only assistant in a dock (⌘J / Alt+J) that answers through tools over stored results; Anthropic, OpenRouter or Gemini key; data leaves the server only with egress on and per-question consent; a post-check strips any element id it didn't see |
 
 ## Architecture
 
@@ -255,7 +277,7 @@ Models are about to be written by agents. Claude Code, Codex and Cursor can alre
 will produce it faster than any team can review. The bottleneck moves from *making* a model to *trusting*
 one. Axiom is built to be the trust layer:
 
-- **Build.** Axiom as an MCP server, with generate, check, fix and sign tools any coding agent can call.
+- **Build.** Axiom as an MCP server any coding agent can call: generate and check work today (`axiom-mcp`), fix and sign come next.
 - **Prove.** What runs today: audit, compare, clash, gate, certify. A customer's information requirements
   (ИТЗ / EIR) are checked when written as IDS; a draft Kazakh ИТЗ template pack ships today; СП РК packs follow once the official texts are in hand.
 - **Convert.** Old DWG and PDF plans back as clean, checked IFC4.
@@ -334,8 +356,26 @@ uv run axiom cobie model.ifc --format xlsx -o cobie.xlsx        # COBie 2.4 hand
 <br>
 
 Set `ANTHROPIC_API_KEY` (default model `claude-sonnet-5-5`), `OPENROUTER_API_KEY` or `GEMINI_API_KEY`
-(`gemini-2.5-flash`) before starting the API. Without a key the panel is hidden and everything else works.
-Keys stay on the server.
+(`gemini-2.5-flash`) before starting the API, plus `AXIOM_COPILOT_EGRESS=on` to allow sending questions to
+the model (`bun run dev` turns it on for the demo). Without a key the dock shows a setup card and everything else
+works. Keys stay on the server.
+
+</details>
+
+<details>
+<summary><b>Axiom Labs MCP server</b></summary>
+
+<br>
+
+```bash
+claude mcp add axiom-labs -- uv run --directory "$PWD" --extra mcp axiom-mcp   # register in Claude Code
+bun run dev                                                                      # the API the tools upload to
+```
+
+Then ask the agent for a building ("a 6-storey office, 36 × 18 m, core with stair and WCs, open offices and
+meeting rooms"). Tools: `create_building`, `add_elements`, `copy_storey`, `building_summary`, `save_ifc`,
+`upload_to_axiom`, `list_projects`, `audit_summary`. Env: `AXIOM_API_URL`, `AXIOM_WEB_URL`, `AXIOM_TOKEN` (auth on).
+Geometry is concept-level and not for construction.
 
 </details>
 
@@ -343,7 +383,7 @@ Keys stay on the server.
 
 | | |
 |---|---|
-| **Tests** | 1,491 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/p15/fixture-matrix.md)), 86 web unit tests and 51 Playwright end-to-end tests. CI runs them on every push |
+| **Tests** | 1,491 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/archive/p15/fixture-matrix.md)), 86 web unit tests and 51 Playwright end-to-end tests. CI runs them on every push |
 | **Copilot safety** | Live evaluation suite, prompt-injection fixtures, citation post-check. Model output never reaches the database |
 | **Security** | Host allowlist against DNS rebinding, Origin check on writes, XML entity expansion blocked in IDS, strict CSP, non-root containers, rate limits ([release check](docs/release-check.md)) |
 | **Tooling** | uv, ruff, Alembic migrations, typed OpenAPI client generated for the frontend |
@@ -366,8 +406,10 @@ apps/landing/   axiomlabs.pages.dev
 tests/          pytest suite; fixtures/ holds generated IFCs with golden expected.yaml
 benchmarks/     timings on public models (results in RESULTS*.md)
 examples/       sample IDS requirements and model sources
-scripts/        OpenAPI export, e2e seeding, BCF verification bundle
-docs/           roadmap, architecture, decision log, limitations (index: docs/README.md)
+scripts/        dev launcher, OpenAPI export, e2e seeding, BCF verification bundle
+docs/           roadmap, architecture, decision log, limitations, current phases p23/p24,
+                assessments; finished phases in docs/archive/ (index: docs/README.md)
+prompts/        agent orchestration guide and phase queue
 ```
 
 </details>
