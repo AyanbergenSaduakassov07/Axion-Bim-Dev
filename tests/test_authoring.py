@@ -56,6 +56,8 @@ def test_builds_storeys_with_every_element_type_and_valid_geometry() -> None:
         "NetVolume"
     ]
     assert m.by_type("IfcProjectedCRS")[0].Name == "EPSG:32642"
+    window_items = m.by_type("IfcWindow")[0].Representation.Representations[0].Items
+    assert window_items[0].StyledByItem, "windows carry a glass colour for the viewer"
 
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", True)

@@ -20,6 +20,7 @@ import ifcopenshell.api.project
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
+import ifcopenshell.api.style
 import ifcopenshell.api.unit
 import numpy as np
 
@@ -28,6 +29,16 @@ MAX_SPAN_M = 300.0
 CONCRETE = "Reinforced concrete C30/37"
 # structural classes get concrete by default; walls choose their own material in _wall
 DEFAULT_MATERIAL = {"IfcColumn": CONCRETE, "IfcBeam": CONCRETE, "IfcSlab": CONCRETE, "IfcStair": CONCRETE}
+# viewer colours (r, g, b, transparency), keyed by material name first, then IFC class
+COLOURS = {
+    CONCRETE: (0.72, 0.71, 0.68, 0.0),
+    "Gypsum board partition": (0.93, 0.92, 0.89, 0.0),
+    "IfcWindow": (0.55, 0.75, 0.9, 0.55),
+    "IfcDoor": (0.62, 0.45, 0.3, 0.0),
+    "IfcFurniture": (0.78, 0.62, 0.42, 0.0),
+    "IfcRoof": (0.35, 0.36, 0.38, 0.0),
+    "IfcSpace": (0.6, 0.8, 0.65, 0.85),
+}
 RISER_TARGET_M = 0.165  # comfortable office riser; actual riser = storey height / risers
 
 # kind → (IfcFurniture predefined type, default width, depth, height in m)
@@ -126,6 +137,7 @@ class Building:
             ifcopenshell.api.georeference.add_georeferencing(self.model)
             ifcopenshell.api.georeference.edit_georeferencing(self.model, projected_crs={"Name": crs})
         self.materials: dict[str, ifcopenshell.entity_instance] = {}
+        self.styles: dict[str, ifcopenshell.entity_instance] = {}
         self.storeys: list[Storey] = []
         elevation = 0.0
         for i, h in enumerate(storey_heights):
@@ -210,12 +222,13 @@ class Building:
             ifcopenshell.api.spatial.assign_container(
                 self.model, products=[product], relating_structure=st.entity
             )
-        if product.is_a() in DEFAULT_MATERIAL:
-            self.material(product, DEFAULT_MATERIAL[product.is_a()])
         if representation is not None:
             ifcopenshell.api.geometry.assign_representation(
                 self.model, product=product, representation=representation
             )
+            self.paint(product, product.is_a())
+        if product.is_a() in DEFAULT_MATERIAL:
+            self.material(product, DEFAULT_MATERIAL[product.is_a()])
         world = matrix.copy()
         world[2, 3] += st.elevation
         ifcopenshell.api.geometry.edit_object_placement(self.model, product=product, matrix=world)
@@ -251,6 +264,29 @@ class Building:
         ifcopenshell.api.material.assign_material(
             self.model, products=[product], material=self.materials[name]
         )
+        self.paint(product, name)
+
+    def paint(self, product: ifcopenshell.entity_instance, key: str) -> None:
+        """Colour the body geometry so viewers show walls, glass and furniture apart (not white-on-white)."""
+        if key not in COLOURS or not product.Representation:
+            return
+        if key not in self.styles:
+            r, g, b, transparency = COLOURS[key]
+            style = ifcopenshell.api.style.add_style(self.model, name=key)
+            ifcopenshell.api.style.add_surface_style(
+                self.model,
+                style=style,
+                ifc_class="IfcSurfaceStyleShading",
+                attributes={
+                    "SurfaceColour": {"Name": None, "Red": r, "Green": g, "Blue": b},
+                    "Transparency": transparency,
+                },
+            )
+            self.styles[key] = style
+        for shape in product.Representation.Representations:
+            ifcopenshell.api.style.assign_representation_styles(
+                self.model, shape_representation=shape, styles=[self.styles[key]]
+            )
 
     def pset(
         self, product: ifcopenshell.entity_instance, name: str, props: dict[str, Any], qto: bool = False
