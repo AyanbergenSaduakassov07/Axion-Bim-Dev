@@ -63,7 +63,11 @@ def to_csv(rows: Iterable[QuantityRow], deltas: Iterable[QuantityDelta]) -> str:
     out = io.StringIO()
     w = csv.DictWriter(out, fieldnames=COLUMNS, lineterminator="\n")
     w.writeheader()
-    w.writerows(_export_rows(rows, deltas))
+    for row in _export_rows(rows, deltas):
+        group = str(row["group"])
+        if group.lstrip().startswith(("=", "+", "-", "@", "＝", "＋", "－", "＠")):
+            group = f"'{group}"
+        w.writerow({**row, "group": group})
     return BOM + out.getvalue()
 
 

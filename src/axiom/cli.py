@@ -301,7 +301,9 @@ def compare(
 def report(
     audit_id: int = typer.Argument(..., help="Audit number, as printed by `axiom audit`."),
     fmt: str = typer.Option(
-        "json", "--format", help="json | csv | html | bcf (3.0) | bcf21 (BCF 2.1, Revit); bcf needs --out."
+        "json",
+        "--format",
+        help="json | csv | xlsx | html | bcf (3.0) | bcf21 (2.1); XLSX and BCF need --out.",
     ),
     comparison: int | None = typer.Option(None, help="Comparison to include; default: the latest one."),
     out: Path | None = typer.Option(None, "--out", help="Write here instead of stdout."),
@@ -316,7 +318,8 @@ def report(
         raise typer.Exit(2) from e
     if isinstance(body, bytes):
         if out is None:
-            typer.echo("error: BCF is a zip archive; pass --out FILE.bcf", err=True)
+            extension = "xlsx" if fmt == "xlsx" else "bcf"
+            typer.echo(f"error: {fmt.upper()} requires --out FILE.{extension}", err=True)
             raise typer.Exit(2)
         out.write_bytes(body)
     elif out is None:

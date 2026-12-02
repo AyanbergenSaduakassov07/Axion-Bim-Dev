@@ -16,7 +16,7 @@ const INDIRECT = [
   ...["material completeness", "classification quality", "model consistency"],
   ...["element removed", "rule version changed"],
   ...["added", "removed", "modified", "new finding", "recurring finding"],
-  ...["class", "storey", "material", "classification", "qto", "geometry"],
+  ...["class", "storey", "material", "classification", "property", "qto", "geometry"],
   ...["metadata", "identity", "spatial", "quantity"],
   ...["open", "in progress", "disputed", "accepted", "closed", "overdue", "Issue"],
   ...["Severity", "Status", "Category", "Rule", "Class", "Element", "GlobalId", "Message"],

@@ -54,7 +54,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 4 | Compare models | mandatory | `checks today`: `axiom compare`, `src/axiom/revision/diff.py`, `apps/web/src/pages/ComparisonView.tsx` |
 | 5 | Visualise model | mandatory | `checks today`: `apps/web/src/viewer/` |
 | 6 | Navigate model | mandatory | `checks today`: `ViewControls.tsx`, `SectionControls.tsx` |
-| 7 | Group elements by property values | mandatory | `checks today` (partial): quantities by class/storey/material/classification (`quantities/aggregate.py` `GROUPS`), clash groups. Arbitrary property: `can check` (S) |
+| 7 | Group elements by property values | mandatory | `checks today`: `src/axiom/quantities/aggregate.py` groups quantities by the value of a selected IFC property set and property. The quantities API exposes the same grouping in JSON, CSV and XLSX. |
 | 8 | Split model into elements (walls, doors, windows) | recommended | `checks today`: element-level extraction and explorer |
 | 9 | Show selected elements only | mandatory | `checks today`: `isolate()` in `viewer.ts` |
 | 10 | Intersection (clash) check | mandatory | `checks today`: `src/axiom/clash/` |
@@ -68,11 +68,11 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 18 | Accessibility for low-mobility groups (МГН) | mandatory | `checks today` (partial, advisory with the KZ building pack). `src/axiom/rules/kz_mgn.py` applies СП РК 3.06-101-2012 §§4.3.2.4 and 4.3.2.14 (0.90 m clear width for doors marked accessible in IFC, with overall width as an upper bound), §4.3.2.22 (1.20 m ramp flight clear width), and §4.3.2.30 (5% longitudinal slope from a plane-angle property or a straight 3D axis). Constrained-site eligibility for the 8% allowance requires review. Manual checks include accessible route continuity and evacuation widths (§4.2.3), sports wheelchair allowances (§4.3.2.4), entrance and ramp landings (§§4.3.2.2, 4.3.2.21), thresholds (§4.3.2.5), tactile cues (§§4.3.2.3, 4.3.2.19, 4.3.2.21, 4.3.2.32), spiral ramp exceptions (§4.3.2.20), and handrails (§§4.3.2.25, 4.3.2.33–4.3.2.37). |
 | 19 | Evacuation path length | recommended | `can check` (L): no code today |
 | 20 | Visualise check results | mandatory | `checks today`: findings focus in `apps/web/src/pages/Quality.tsx`, BCF viewpoints |
-| 21 | Report forms: BCF; XLSX | BCF mandatory, XLSX recommended | BCF `checks today` (`report/bcf.py`); XLSX `can check` (S): reports are JSON/CSV/HTML/BCF; openpyxl already used by COBie export |
+| 21 | Report forms: BCF; XLSX | BCF mandatory, XLSX recommended | `checks today`: BCF (`src/axiom/report/bcf.py`) and XLSX findings report with summary (`src/axiom/report/__init__.py`). |
 | 22 | Export of volumes and quantities | mandatory | `checks today`: `axiom quantities`, `quantities/export.py` (CSV), JSON |
 | 23 | Units: length, width, thickness, height, perimeter, area, volume, weight, slope, diameter, count | mandatory | `checks today` (partial): values from Qto base quantities scaled to SI (m, m², m³, kg) plus element count and geometric volume; slope, diameter, thickness only when the model's Qto carries them |
 | 24 | Quantities structured by a classifier | mandatory | `checks today`: group by `classification` (`aggregate.py`). Classifier codes are not validated (CLS-001 checks presence only) |
-| 25 | Export formats: XLSX; XML | XLSX mandatory, XML recommended | `can check` (S): CSV/JSON today |
+| 25 | Export formats: XLSX; XML | XLSX mandatory, XML recommended | XLSX `checks today`: grouped quantities (`src/axiom/quantities/export.py`) and findings (`src/axiom/report/__init__.py`). Recommended XML export remains pending. |
 
 ### 2.3 Counts
 

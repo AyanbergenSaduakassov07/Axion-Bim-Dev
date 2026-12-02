@@ -65,6 +65,19 @@ def test_group_by_storey_and_material(ifc_path):
     assert ("C30/37", "GrossVolume") in material
 
 
+def test_group_by_property_keeps_false_distinct_from_missing(ifc_path) -> None:
+    snap = extract(ifc_path("clean"))
+    rows = aggregate(snap, by="property", pset="Pset_WallCommon", prop="LoadBearing")
+    groups = {(r.group, r.qto): r.count for r in rows if r.quantity == "GrossVolume"}
+    assert groups == {
+        ("False", "Qto_WallBaseQuantities"): 2,
+        ("True", "Qto_WallBaseQuantities"): 4,
+        ("(none)", "Qto_BeamBaseQuantities"): 4,
+        ("(none)", "Qto_ColumnBaseQuantities"): 4,
+        ("(none)", "Qto_SlabBaseQuantities"): 2,
+    }
+
+
 def test_missing_quantity_is_listed_not_zeroed(ifc_path):
     snap = extract(ifc_path("clean"))
     c1 = next(e for e in snap.elements if e.name == "C1")

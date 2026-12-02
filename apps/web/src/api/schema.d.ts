@@ -4860,7 +4860,7 @@ export interface operations {
     audit_report_api_v1_audits__audit_id__reports_post: {
         parameters: {
             query?: {
-                format?: "json" | "csv" | "html" | "bcf" | "bcf21";
+                format?: "json" | "csv" | "xlsx" | "html" | "bcf" | "bcf21";
                 comparison_id?: number | null;
                 lang?: "en" | "ru" | "kk";
             };
@@ -4879,6 +4879,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
                     "application/zip": unknown;
                     "text/csv": unknown;
                     "text/html": unknown;
@@ -9482,6 +9483,10 @@ export interface operations {
             query?: {
                 by?: string;
                 against?: number | null;
+                /** @description Required when by=property. */
+                pset?: string | null;
+                /** @description Required when by=property. */
+                prop?: string | null;
                 format?: "json" | "csv" | "xlsx";
             };
             header?: never;
@@ -9534,6 +9539,10 @@ export interface operations {
             query?: {
                 by?: string;
                 against?: number | null;
+                /** @description Required when by=property. */
+                pset?: string | null;
+                /** @description Required when by=property. */
+                prop?: string | null;
                 format?: "csv" | "xlsx";
             };
             header?: never;

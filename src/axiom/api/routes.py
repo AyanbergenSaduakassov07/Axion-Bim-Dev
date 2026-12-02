@@ -6,7 +6,7 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import Engine
 
@@ -20,7 +20,6 @@ from axiom.api.auth import (
     require,
     visible_projects,
 )
-from axiom.api.cobie import XLSX_MEDIA_TYPE
 from axiom.api.schemas import (
     Accepted,
     AuditOut,
@@ -78,7 +77,7 @@ from axiom.i18n import Lang
 from axiom.quantities import GROUPS, QuantityDelta, QuantityRow
 from axiom.quantities.export import to_csv, to_xlsx
 from axiom.query import QueryResult, ReadQuery
-from axiom.report import FORMATS, SUFFIX
+from axiom.report import FORMATS, SUFFIX, XLSX_MEDIA_TYPE
 from axiom.revision import FindingEvent
 from axiom.score.gate import GatePolicy
 from axiom.services import (
@@ -512,19 +511,33 @@ QUANTITY_EXPORT_CONTENT = {
     "text/csv": {},
     XLSX_MEDIA_TYPE: {"schema": {"type": "string", "format": "binary"}},
 }
+PropertyName = Annotated[str | None, Query(pattern=r"\S", description="Required when by=property.")]
 
 
 def _quantity_rows(
-    request: Request, db: Db, revision_id: int, by: str, against: int | None
+    request: Request,
+    db: Db,
+    revision_id: int,
+    by: str,
+    against: int | None,
+    *,
+    pset: str | None,
+    prop: str | None,
 ) -> tuple[tuple[QuantityRow, ...], tuple[QuantityDelta, ...]]:
     if by not in GROUPS:
         raise ValueError(f"unknown grouping {by!r}; use one of {', '.join(GROUPS)}")
+    if by == "property" and (pset is None or prop is None):
+        raise HTTPException(422, "pset and prop are required when by=property")
     if against is not None:
         authorize(request, ("revision", against))
     browse.revision_summary(db, revision_id)  # 404 for an unknown revision
     files = request.app.state.settings.files_dir
-    rows = quantities.report(db, revision_id, by, files_dir=files)
-    deltas = quantities.delta(db, against, revision_id, by, files_dir=files) if against is not None else ()
+    rows = quantities.report(db, revision_id, by, files_dir=files, pset=pset, prop=prop)
+    deltas = (
+        quantities.delta(db, against, revision_id, by, files_dir=files, pset=pset, prop=prop)
+        if against is not None
+        else ()
+    )
     return rows, deltas
 
 
@@ -559,10 +572,12 @@ def get_quantities(
     *,
     by: str = "class",
     against: int | None = None,
+    pset: PropertyName = None,
+    prop: PropertyName = None,
     fmt: Annotated[Literal["json", "csv", "xlsx"], Query(alias="format")] = "json",
 ) -> QuantitiesOut | Response:
     """Qto totals (method=qto), plus geometry volumes cached by a geometry audit (method=geometry)."""
-    rows, deltas = _quantity_rows(request, db, revision_id, by, against)
+    rows, deltas = _quantity_rows(request, db, revision_id, by, against, pset=pset, prop=prop)
     if fmt == "json":
         return QuantitiesOut(rows=rows, delta=deltas)
     return _quantity_download(rows, deltas, revision_id, by, fmt)
@@ -581,10 +596,12 @@ def export_quantities(
     *,
     by: str = "class",
     against: int | None = None,
+    pset: PropertyName = None,
+    prop: PropertyName = None,
     format: Literal["csv", "xlsx"] = "csv",
 ) -> Response:
     """Download the grouped quantity results, including units and any revision deltas."""
-    rows, deltas = _quantity_rows(request, db, revision_id, by, against)
+    rows, deltas = _quantity_rows(request, db, revision_id, by, against, pset=pset, prop=prop)
     return _quantity_download(rows, deltas, revision_id, by, format)
 
 
@@ -683,7 +700,7 @@ def audit_report(
     db: Db,
     audit_id: int,
     *,
-    fmt: Annotated[Literal["json", "csv", "html", "bcf", "bcf21"], Query(alias="format")] = "json",
+    fmt: Annotated[Literal["json", "csv", "xlsx", "html", "bcf", "bcf21"], Query(alias="format")] = "json",
     comparison_id: int | None = None,
     lang: Lang = "en",
 ) -> Response:

@@ -325,6 +325,7 @@ export function ReportExport({ auditId, comparisonId }: { auditId: number | null
       <div className="absolute right-0 z-20 mt-1 w-56 rounded border border-line bg-panel py-1 shadow-lg">
         {form("html", t("Printable HTML"))}
         {form("csv", t("Findings CSV (Excel)"))}
+        {form("xlsx", t("Findings XLSX (Excel)"))}
         {form("bcf", t("BCF 3.0 issues (Revit, Solibri, BIMcollab)"))}
         {form("bcf21", t("BCF 2.1 for Revit add-ins and Autodesk Construction Cloud"))}
         {form("json", "JSON")}

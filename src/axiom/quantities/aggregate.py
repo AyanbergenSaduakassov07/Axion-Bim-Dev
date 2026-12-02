@@ -81,7 +81,21 @@ def si_unit(raw: str | None) -> str | None:
     return "kg" if is_mass_unit(raw) else raw
 
 
-def _groupers(snap: Snapshot) -> dict[str, Callable[[Element], str]]:
+GROUPS = ("class", "storey", "material", "classification", "property")
+
+
+def _property_group(element: Element, pset: str, prop: str) -> str:
+    value = next((p.value for p in element.properties if (p.pset, p.name) == (pset, prop)), None)
+    return NONE if value is None else str(value)
+
+
+def _grouper(snap: Snapshot, by: str, pset: str | None, prop: str | None) -> Callable[[Element], str]:
+    if by == "property":
+        if pset is None or prop is None or not pset.strip() or not prop.strip():
+            raise ValueError("pset and prop are required when by=property")
+        return lambda e: _property_group(e, pset, prop)
+    if by not in GROUPS:
+        raise ValueError(f"unknown grouping {by!r}; use one of {', '.join(GROUPS)}")
     storeys = {n.global_id: n.name or n.global_id for n in snap.spatial}
     return {
         "class": lambda e: e.ifc_class,
@@ -91,10 +105,7 @@ def _groupers(snap: Snapshot) -> dict[str, Callable[[Element], str]]:
             ", ".join(sorted(f"{c.system or '?'}:{c.identification or '?'}" for c in e.classifications))
             or NONE
         ),
-    }
-
-
-GROUPS = ("class", "storey", "material", "classification")
+    }[by]
 
 
 def aggregate(
@@ -104,11 +115,11 @@ def aggregate(
     *,
     include_suspect: bool = False,
     rebar: Mapping[int, RebarDetails] | None = None,
+    pset: str | None = None,
+    prop: str | None = None,
 ) -> tuple[QuantityRow, ...]:
     """Aggregate Qto, geometry volume and reinforcement mass without mixing measurement methods."""
-    if by not in GROUPS:
-        raise ValueError(f"unknown grouping {by!r}; use one of {', '.join(GROUPS)}")
-    group_of = _groupers(snap)[by]
+    group_of = _grouper(snap, by, pset, prop)
     rows: dict[RowKey, _RowValues] = {}
     members: dict[tuple[str, str], set[int]] = defaultdict(set)
     for e in snap.elements:
@@ -127,7 +138,7 @@ def aggregate(
             rows.setdefault(key, _RowValues("m3")).values[step_id] = volume
         if e.ifc_class in REBAR_CLASSES:
             details = rebar.get(step_id, RebarDetails()) if rebar else RebarDetails()
-            mass_group = f"{group} · {details.label}" if details.label else group
+            mass_group = f"{group} · {details.label}" if by != "property" and details.label else group
             members[mass_group, e.ifc_class].add(step_id)
             mass = declared_mass(tuple(q for q in e.quantities if include_suspect or q not in issues))
             if mass is not None:

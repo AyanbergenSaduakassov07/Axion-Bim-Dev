@@ -1,10 +1,13 @@
 """T27: findings pagination, groups and the per-rule detail cap in reports."""
 
+import csv
 import json
 import zipfile
-from io import BytesIO
+from collections import Counter
+from io import BytesIO, StringIO
 
 import pytest
+from openpyxl import load_workbook
 from sqlalchemy import insert, select
 
 from axiom.repo.tables import findings
@@ -105,3 +108,47 @@ def test_api_html_report_shows_the_omitted_line(client, audit):
     assert f"{BULK - DETAIL_CAP} more of rule BULK-1 not listed" in html
     z = client.post(f"{V1}/audits/{audit}/reports", params={"format": "bcf"}).content
     assert zipfile.is_zipfile(BytesIO(z))
+
+
+def test_api_xlsx_report_matches_uncapped_csv_and_summarizes_the_audit(client, audit) -> None:
+    url = f"{V1}/audits/{audit}/reports"
+    gate = client.get(f"{V1}/audits/{audit}/gate").json()
+    response = client.post(url, params={"format": "xlsx"})
+    assert response.status_code == 200, response.text
+    assert (
+        response.headers["content-type"]
+        == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    assert response.headers["content-disposition"] == f'attachment; filename="axiom-audit-{audit}.xlsx"'
+
+    csv_rows = list(csv.reader(StringIO(client.post(url, params={"format": "csv"}).text)))
+    with BytesIO(response.content) as data:
+        workbook = load_workbook(data)
+    assert workbook.sheetnames == ["Findings", "Summary"]
+    header, *findings_rows = workbook["Findings"].values
+    assert list(header) == csv_rows[0]
+    assert [["" if cell is None else str(cell) for cell in row] for row in findings_rows] == csv_rows[1:]
+    assert sum(row[header.index("rule_id")] == "BULK-1" for row in findings_rows) == BULK
+
+    summary = list(workbook["Summary"].values)
+    assert summary[0][:2] == ("Gate decision", gate["decision"])
+    counts_start = next(i for i, row in enumerate(summary) if row[:3] == ("Severity", "Status", "Count"))
+    sources_start = next(i for i, row in enumerate(summary) if row[:3] == ("Rule", "Version", "Source kind"))
+    counts = {row[:2]: row[2] for row in summary[counts_start + 1 : sources_start] if row[0] is not None}
+    assert counts == Counter(
+        (row[header.index("severity")], row[header.index("status")]) for row in findings_rows
+    )
+    assert ("MAT-001", "1", "project_rule", "Axiom named material requirement", None, None, None) in summary
+
+
+def test_xlsx_keeps_user_supplied_finding_text_literal() -> None:
+    report = _bulk_report()
+    item = {**report["findings"][0], "issue": {"note": "=1+1\x01", "assignee": "#N/A"}}
+    body = render({**report, "findings": [item]}, "xlsx")
+    sheet = load_workbook(BytesIO(body))["Findings"]
+    columns = {cell.value: cell.column for cell in sheet[1]}
+    assert (sheet.cell(2, columns["note"]).value, sheet.cell(2, columns["note"]).data_type) == ("=1+1", "s")
+    assert (sheet.cell(2, columns["assignee"]).value, sheet.cell(2, columns["assignee"]).data_type) == (
+        "#N/A",
+        "s",
+    )
