@@ -1,4 +1,4 @@
-# P23 wave 7 contract — pilot follow-ups (frozen 2026-12-02)
+# P23 wave 7 contract — pilot follow-ups (frozen 2026-12-02, merged 2026-12-02)
 
 Same rules as [wave 1](contract.md): one worktree per task, owned files only, known-answer tests, green CI (`uv run ruff check . && uv run ruff format --check . && uv run pytest -q`; web: `npx tsc --noEmit && npm test` in `apps/web`), lead merges. After any API change: `uv run python scripts/export_openapi.py && (cd apps/web && npm run gen:api)`.
 Base: `main` at the commit that adds this file. Source: [pilot e2e assessment](../assessment/2026-12-01-pilot-e2e.md) "Findings, ranked" and "Next (proposed wave 7)".
@@ -47,3 +47,11 @@ Owns: `apps/web/src/viewer/*`, `apps/web/src/shell/activeViewer.ts`, the copilot
 ## Open for the owner
 
 - **P1 policy — decided 2026-12-02 (lead, owner delegated):** the gate stays undecided while any required check lacks input. A required check that did not run is unverified, not passed; accepting on it would misstate what was checked. Projects that do not need a rule remove it from their required set (existing policy), they do not downgrade it. T28's "Decidable after" list is the fix for "reads as broken".
+
+## Merged 2026-12-02 — known limits
+
+- Reports still load every finding before capping; the copilot `findings` tool still loads the full list (marked `shortcut:` in code).
+- The grouped findings view dropped column sorting, the class filter and name search; GlobalId search is exact. Bulk actions apply to expanded groups only.
+- Staged viewer loading has unit tests and measurements, but no browser run on the hospital yet.
+- T29's "outdated" flag also fires when pack content changes under the same version.
+- The Revit Boston sentinel is from the pilot observation, not a corpus fixture; P13 reasons not re-run on the IFC4.3 infra files.

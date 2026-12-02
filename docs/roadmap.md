@@ -69,4 +69,4 @@ The existing Axion-Bim GitHub repository stays public as the portfolio version. 
 
 ## Execution prompts
 
-P14–P22 are done; P19 R6/R7 first slices are in, R8 waits for an asset owner. **P23 (standards-first engine + track Q) is the active phase**; waves 1–2 merged 2026-11-30, wave 3 running. See [prompts/INDEX.md](../prompts/INDEX.md) for status. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.
+P14–P22 are done; P19 R6/R7 first slices are in, R8 waits for an asset owner. **P23 (standards-first engine + track Q) is the active phase**; waves 1–7 merged (wave 7 pilot follow-ups 2026-12-02); S1 blocked on СП РК texts. See [prompts/INDEX.md](../prompts/INDEX.md) for status. Each has a bounded deliverable and gate. Revisit later stages after real user feedback.
