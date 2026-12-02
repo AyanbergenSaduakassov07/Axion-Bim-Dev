@@ -1,5 +1,7 @@
 """Cross-model consistency inside a project and the project-level delivery decision (D-39, audit gap G5)."""
 
+import pytest
+
 from axiom.coordination import ModelFacts, check, worst_decision
 from tests.test_api import V1, _upload, client  # noqa: F401 - client is a fixture
 
@@ -16,7 +18,9 @@ def test_one_model_cannot_be_compared_so_nothing_passes():
 
 def test_identical_models_pass_every_check():
     twin = ModelFacts("STR", ARCH.length_unit, ARCH.georef, (("Level 0", 0.004), ("Level 1", 3.0)))
-    assert {c["status"] for c in check([ARCH, twin])} == {"pass"}  # 4 mm apart is the same storey
+    assert {c["status"] for c in check([ARCH, twin]) if c["check"] != "site_coordinates"} == {
+        "pass"
+    }  # 4 mm apart is the same storey
 
 
 def test_differences_are_named_per_model_and_missing_georef_is_not_a_pass():
@@ -88,3 +92,26 @@ def test_coordination_for_a_stage_takes_each_models_latest_delivery_at_that_stag
     assert {k["status"] for k in d["checks"]} == {"not_evaluated"}  # only one model has a design delivery
     assert c.get(f"{V1}/projects/{pid}/coordination").json()["models"][0]["seq"] == 2  # no stage: latest
     assert c.get(f"{V1}/projects/{pid}/coordination", params={"stage": "x"}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "flagged"),
+    [
+        (42.41, -71.26, True),  # the pilot hospital
+        (42.3584, -71.0598, True),  # Revit's Boston default
+        (42.40, -71.30, True),  # inside 0.05 deg
+        (24.47, 54.42, True),  # Abu Dhabi default (Schependomlaan)
+        (0.0, 0.0, True),
+        (42.50, -71.26, False),
+        (59.91, 10.75, False),  # Oslo
+    ],
+)
+def test_site_coordinates_that_look_like_an_exporter_default_warn(lat, lon, flagged):
+    got = _by_check([ModelFacts("HOSP", "METRE", {"ref_latitude": lat, "ref_longitude": lon}, ())])
+    check_ = got["site_coordinates"]
+    assert check_["status"] == ("warning" if flagged else "pass")
+    assert bool(check_["actual"]) is flagged
+
+
+def test_site_coordinates_not_evaluated_without_a_site():
+    assert _by_check([ModelFacts("A", "METRE", None, ())])["site_coordinates"]["status"] == "not_evaluated"

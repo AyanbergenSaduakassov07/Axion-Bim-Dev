@@ -946,4 +946,13 @@ export const kk: Record<string, string> = {
   "Table": "Кесте",
   "Divider": "Бөлгіш",
   "Callout": "Ескертпе",
+  "{rule}: evidence truncated at {n} violations": "{rule}: дәлелдер {n} бұзушылықта қысқартылды",
+  "{rule}: required input missing on {n} elements": "{rule}: {n} элементте кіріс деректері жоқ",
+  "{rule}: the check failed to run": "{rule}: тексеру орындалмады",
+  "{rule}: the check was not evaluated": "{rule}: тексеру бағаланбады",
+  "Decidable after": "Шешім мына жағдайдан кейін мүмкін",
+  "No IfcElement with geometry in the selected models, so there is nothing to compare.": "Таңдалған модельдерде геометриясы бар IfcElement жоқ, салыстыратын ештеңе жоқ.",
+  "Only classes the clash check does not compare were found: {classes}.": "Тек коллизия тексеруі салыстырмайтын сыныптар табылды: {classes}.",
+  "Site coordinates": "Учаске координаталары",
+  "Site coordinates look like an exporter default": "Учаске координаталары экспорттаушының әдепкі мәніне ұқсайды",
 };

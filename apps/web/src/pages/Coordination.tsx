@@ -8,6 +8,7 @@ import { decisionLabel, STAGES, stageLabel, TONE } from "./Gate";
 function checkLabel(t: T, c: Coordination["checks"][number]["check"]): string {
   if (c === "length_unit") return t("Length unit");
   if (c === "georeferencing") return t("Georeferencing");
+  if (c === "site_coordinates") return t("Site coordinates");
   return t("Storey levels");
 }
 
@@ -50,6 +51,7 @@ function CheckValues({ check, t }: { check: Coordination["checks"][number]; t: T
   return Object.entries(check.actual).map(([model, v]) => (
     <div key={model}>
       {model}: {value(v)}
+      {check.check === "site_coordinates" && <div className="text-xs">{t("Site coordinates look like an exporter default")}</div>}
       {offsets && <div className="text-xs">{t("Georeference offsets")} · {offsetValue(t, offsets[model])}</div>}
     </div>
   ));

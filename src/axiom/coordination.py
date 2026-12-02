@@ -17,6 +17,11 @@ MAP_AXES = ("eastings", "northings", "orthogonal_height")
 GEOREF_EVIDENCE_FIELDS = {"rotation_deg", "ref_elevation", "map_unit_scale"}
 GEOREF_TRANSLATION_TOLERANCE_M = 0.001
 GEOREF_AXIS_SCALE_TOLERANCE = 1e-9
+SITE_DEFAULT_TOLERANCE_DEG = 0.05
+# (latitude, longitude) an exporter writes when nobody set the site: Revit's Boston default and the
+# value a Revit export of the Norwegian pilot hospital carried (pilot P10), and the Abu Dhabi default
+# seen on the Schependomlaan utilities model (DECISIONS D-58). Exactly 0/0 is also treated as unset.
+SITE_DEFAULTS = ((42.3584, -71.0598), (42.41, -71.26), (24.47, 54.42))
 
 
 @dataclass(frozen=True)
@@ -35,7 +40,12 @@ def worst_decision(decisions: list[str | None]) -> str:
 
 
 def check(models: list[ModelFacts]) -> list[dict]:
-    return [_same("length_unit", models, lambda m: m.length_unit), _georef(models), _storeys(models)]
+    return [
+        _same("length_unit", models, lambda m: m.length_unit),
+        _georef(models),
+        _site_coordinates(models),
+        _storeys(models),
+    ]
 
 
 def _result(name: str, status: str, actual: dict) -> dict:
@@ -68,6 +78,31 @@ def _georef(models: list[ModelFacts]) -> dict:
     else:
         status = "pass" if len(conversions) == len(models) else "warning"
     return {**_result("georeferencing", status, actual), "offsets": _georef_offsets(actual)}
+
+
+def looks_like_default_site(georef: dict | None) -> bool:
+    """True for an IfcSite lat/long within 0.05 degrees of a known exporter default, or exactly 0/0."""
+    if georef is None or not _valid_site(georef):
+        return False
+    lat, lon = georef["ref_latitude"], georef["ref_longitude"]
+    if lat == 0 and lon == 0:
+        return True
+    return any(
+        abs(lat - d_lat) <= SITE_DEFAULT_TOLERANCE_DEG and abs(lon - d_lon) <= SITE_DEFAULT_TOLERANCE_DEG
+        for d_lat, d_lon in SITE_DEFAULTS
+    )
+
+
+def _site_coordinates(models: list[ModelFacts]) -> dict:
+    """Site coordinates that look like an exporter default place the model in the wrong city unnoticed."""
+    sited = [m for m in models if m.georef is not None and _valid_site(m.georef)]
+    flagged = {
+        m.name: f"{m.georef['ref_latitude']}, {m.georef['ref_longitude']}"
+        for m in sited
+        if looks_like_default_site(m.georef)
+    }
+    status = "warning" if flagged else ("pass" if sited else "not_evaluated")
+    return _result("site_coordinates", status, flagged)
 
 
 def _georef_map_same(left: dict, right: dict) -> bool:

@@ -3,7 +3,7 @@ import type { Gate, GatePolicy } from "../api/client";
 import { useAuthorName, useCertificates, useGate, useGatePolicy, useIssueCertificate, useSetGatePolicy, useSetStage } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
 import { btn, fmt, input, Panel } from "../ui";
-import { reasonText } from "./gate-reasons";
+import { decidableAfter, reasonText } from "./gate-reasons";
 
 const BLOCK_SEVERITIES = ["critical", "high", "medium", "low"] as const;
 export const TONE: Record<Gate["decision"], string> = {
@@ -59,7 +59,17 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
       {g.reasons.length > 0 && (
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">
           {g.reasons.map((r) => (
-            <li key={String(r.code)}>{reasonText(t, r, g.policy, fmt)}</li>
+            <li key={String(r.code)}>
+              {reasonText(t, r, g.policy, fmt)}
+              {decidableAfter(t, r).length > 0 && (
+                <div data-testid="decidable-after">
+                  {t("Decidable after")}:
+                  <ul className="list-[circle] pl-5">
+                    {decidableAfter(t, r).map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                </div>
+              )}
+            </li>
           ))}
         </ul>
       )}

@@ -30,3 +30,24 @@ export function reasonText(t: T, r: Gate["reasons"][number], policy: GatePolicy,
       return String(r.code);
   }
 }
+
+type Missing = { rule_id: string; outcome: string; elements?: number; truncated_at?: number };
+
+/** "Decidable after" lines: what each unresolved required rule still lacks. */
+export function decidableAfter(t: T, r: Gate["reasons"][number]): string[] {
+  return ((r.missing as Missing[] | undefined) ?? []).map((m) => {
+    const rule = m.rule_id;
+    if (m.truncated_at != null) return t("{rule}: evidence truncated at {n} violations", { rule, n: m.truncated_at });
+    if (m.outcome === "insufficient_data") return t("{rule}: required input missing on {n} elements", { rule, n: m.elements ?? 0 });
+    if (m.outcome === "error") return t("{rule}: the check failed to run", { rule });
+    return t("{rule}: the check was not evaluated", { rule });
+  });
+}
+
+/** Clash `not_evaluated` reason codes carry their own text; any other reason is already a sentence. */
+export function clashReasonText(t: T, reason: string): string {
+  const [code, classes] = reason.split(": ");
+  if (code === "no_element_pairs") return t("No IfcElement with geometry in the selected models, so there is nothing to compare.");
+  if (code === "unsupported_classes") return t("Only classes the clash check does not compare were found: {classes}.", { classes });
+  return reason;
+}
