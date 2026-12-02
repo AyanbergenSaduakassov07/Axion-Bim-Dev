@@ -40,6 +40,7 @@ from axiom.api.schemas import (
     Dashboard,
     DefaultIn,
     ElementPage,
+    FindingGroupOut,
     FindingOut,
     GateOut,
     GatePolicyIO,
@@ -547,8 +548,40 @@ def audit_summary(db: Db, audit_id: int) -> dict[str, Any]:
     "/audits/{audit_id}/findings",
     response_model=list[FindingOut],
     dependencies=[require("read", ("audit", "audit_id"))],
+    responses={200: {"headers": {"X-Total-Count": {"schema": {"type": "integer"}}}}},
 )
 def list_findings(
+    db: Db,
+    audit_id: int,
+    response: Response,
+    *,
+    status: str | None = None,
+    severity: str | None = None,
+    category: str | None = None,
+    rule: str | None = None,
+    global_id: str | None = None,
+    identity_key: str | None = None,  # deep links (?finding=) fetch one finding by its stable key
+    limit: Annotated[int | None, Query(ge=1, le=1000)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    lang: Lang = "en",
+) -> list[FindingOut]:
+    """Findings, optionally one page; `X-Total-Count` is the filtered total. No `limit`: all of them."""
+    filters = {"status": status, "severity": severity, "category": category, "rule": rule}
+    filters["identity_key"] = identity_key
+    response.headers["X-Total-Count"] = str(browse.count_findings(db, audit_id, filters, global_id))
+    sources = browse.finding_sources(db, audit_id)
+    return [
+        FindingOut(**f.model_dump(), source=sources.get(f.rule_id))
+        for f in browse.findings(db, audit_id, filters, lang, global_id=global_id, limit=limit, offset=offset)
+    ]
+
+
+@router.get(
+    "/audits/{audit_id}/findings/groups",
+    response_model=list[FindingGroupOut],
+    dependencies=[require("read", ("audit", "audit_id"))],
+)
+def list_finding_groups(
     db: Db,
     audit_id: int,
     *,
@@ -556,14 +589,11 @@ def list_findings(
     severity: str | None = None,
     category: str | None = None,
     rule: str | None = None,
+    global_id: str | None = None,
     lang: Lang = "en",
-) -> list[FindingOut]:
+) -> list[dict]:
     filters = {"status": status, "severity": severity, "category": category, "rule": rule}
-    sources = browse.finding_sources(db, audit_id)
-    return [
-        FindingOut(**f.model_dump(), source=sources.get(f.rule_id))
-        for f in browse.findings(db, audit_id, filters, lang)
-    ]
+    return browse.finding_groups(db, audit_id, filters, lang, global_id=global_id)
 
 
 @router.get(

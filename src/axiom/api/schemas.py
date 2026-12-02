@@ -232,6 +232,16 @@ class FindingOut(Finding):
     source: FindingSource | None = None  # None: the audit did not record where the rule comes from
 
 
+class FindingGroupOut(BaseModel):
+    rule_id: str
+    severity: str
+    status: str
+    category: str
+    n: int
+    message: str  # one sample message of the group
+    source: FindingSource | None = None
+
+
 class AuditSummaryOut(BaseModel):
     counts: dict[str, dict[str, int]]
     rules: list[dict[str, Any]]

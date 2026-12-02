@@ -97,8 +97,8 @@ function Groups({ d, el, revisionId, projectId, globalId }: {
 
 function FindingsGroup({ auditId, globalId }: { auditId: number | null | undefined; globalId: string }) {
   const { t } = useT();
-  const findings = useFindings(auditId);
-  const mine = findings.data?.filter((f) => f.global_id === globalId) ?? [];
+  const findings = useFindings(auditId, { global_id: globalId }, { size: 1000 });
+  const mine = findings.data ?? [];
   const empty = <p className="px-1 pt-1 text-muted">{t("No findings for this element in the latest audit.")}</p>;
   return (
     <Group title={`${t("Findings")} (${mine.length})`}>

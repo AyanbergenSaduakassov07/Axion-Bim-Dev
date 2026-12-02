@@ -1,7 +1,7 @@
 import { backendLang, useT } from "../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
+import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type InviteOut, type InvitePreview, type Me, type Member, type PersonalToken, type PersonalTokenCreated, type ProjectAuditRow, type Role, type IdsEntry, type Standards, type StandardsPack, type IdsDiff, type Gate, type GatePolicy, type Coordination, type Dashboard, type Issue, type IssueUpdate, type IssueEvent, type BcfImported, type CertificateOut, type CopilotAnswer, type CopilotStatus, type Audit, type Change, type IdentityMatch, type Comparison, type FindingEvent, type Quantities, type AuditSummary, type Element, type SpatialTree, type Finding, type FindingGroup, type Job, type Model, type Project, type Revision, type RevisionSummary } from "./client";
 import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, FrameFormIn, FrameIfcIn, FrameResult, ProjectPage, ProjectPageIn, ProjectPagePatch, QueryResult, ReadQuery, StructuralAnalysis, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 
@@ -35,11 +35,36 @@ export const useAuditSummary = (auditId: number | null | undefined) =>
     staleTime: Infinity, // audit runs are immutable
   });
 
-export const useFindings = (auditId: number | null | undefined) => {
+/** Server-side finding filters; `identity_key` and `global_id` pick one finding or one element. */
+export type FindingQuery = Partial<Record<"rule" | "severity" | "status" | "category" | "global_id" | "identity_key", string>>;
+export const FINDINGS_PAGE = 50;
+
+function findingParams(query: FindingQuery, lang: Parameters<typeof backendLang>[0], extra: Record<string, string | number> = {}) {
+  const p = new URLSearchParams({ lang: backendLang(lang), ...extra } as Record<string, string>);
+  for (const [k, v] of Object.entries(query)) if (v) p.set(k, v);
+  return p.toString();
+}
+
+/** One page of findings; the web never asks for an unbounded list. */
+export const useFindings = (auditId: number | null | undefined, query: FindingQuery = {}, opts: { page?: number; size?: number; enabled?: boolean } = {}) => {
   const { lang } = useT(); // rule texts are translated by the backend
+  const { page = 0, size = FINDINGS_PAGE, enabled = true } = opts;
+  const params = findingParams(query, lang, { limit: size, offset: page * size });
   return useQuery({
-    queryKey: ["findings", auditId, lang],
-    queryFn: () => api<Finding[]>(`/audits/${auditId}/findings?lang=${backendLang(lang)}`),
+    queryKey: ["findings", auditId, params],
+    queryFn: () => api<Finding[]>(`/audits/${auditId}/findings?${params}`),
+    enabled: auditId != null && enabled,
+    staleTime: Infinity,
+  });
+};
+
+/** One row per rule x severity x status x category with its count: what lists and counters read. */
+export const useFindingGroups = (auditId: number | null | undefined, query: FindingQuery = {}) => {
+  const { lang } = useT();
+  const params = findingParams(query, lang);
+  return useQuery({
+    queryKey: ["finding-groups", auditId, params],
+    queryFn: () => api<FindingGroup[]>(`/audits/${auditId}/findings/groups?${params}`),
     enabled: auditId != null,
     staleTime: Infinity,
   });

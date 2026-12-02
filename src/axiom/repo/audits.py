@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Connection, Row, insert, select
+from sqlalchemy import Connection, Row, func, insert, select
 
 from axiom.findings import Finding
 from axiom.repo.tables import audit_runs, findings, revisions
@@ -24,14 +24,51 @@ def _finding_row(run_id: int, f: Finding) -> dict:
     return {"audit_run_id": run_id, "evidence_json": data.pop("evidence"), **data}
 
 
-def load_findings(conn: Connection, audit_run_id: int) -> tuple[Finding, ...]:
-    rows = conn.execute(
-        select(findings).where(findings.c.audit_run_id == audit_run_id).order_by(findings.c.id)
-    ).mappings()
+def _where(audit_run_id: int, filters: dict[str, str] | None, global_id: str | None) -> list:
+    """Column filters are equality on stored values; keys are `findings` column names."""
+    conds = [findings.c.audit_run_id == audit_run_id]
+    conds += [findings.c[k] == v for k, v in (filters or {}).items()]
+    if global_id:
+        conds.append(findings.c.global_id == global_id)
+    return conds
+
+
+def load_findings(
+    conn: Connection,
+    audit_run_id: int,
+    filters: dict[str, str] | None = None,
+    *,
+    global_id: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> tuple[Finding, ...]:
+    q = select(findings).where(*_where(audit_run_id, filters, global_id)).order_by(findings.c.id)
+    if limit is not None:
+        q = q.limit(limit).offset(offset)
     return tuple(
         Finding(evidence=r["evidence_json"], **{k: r[k] for k in Finding.model_fields if k != "evidence"})
-        for r in rows
+        for r in conn.execute(q).mappings()
     )
+
+
+def count_findings(
+    conn: Connection, audit_run_id: int, filters: dict[str, str] | None = None, global_id: str | None = None
+) -> int:
+    q = select(func.count()).select_from(findings).where(*_where(audit_run_id, filters, global_id))
+    return conn.execute(q).scalar_one()
+
+
+def finding_groups(
+    conn: Connection, audit_run_id: int, filters: dict[str, str] | None = None, global_id: str | None = None
+) -> list[dict]:
+    """One row per (rule, severity, status, category) with its count and one sample message."""
+    cols = (findings.c.rule_id, findings.c.severity, findings.c.status, findings.c.category)
+    q = (
+        select(*cols, func.count().label("n"), func.min(findings.c.message).label("message"))
+        .where(*_where(audit_run_id, filters, global_id))
+        .group_by(*cols)
+    )
+    return [r._asdict() for r in conn.execute(q)]
 
 
 def load_audit_summary(conn: Connection, audit_run_id: int) -> dict:
