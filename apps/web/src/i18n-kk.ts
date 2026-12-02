@@ -482,6 +482,7 @@ export const kk: Record<string, string> = {
   "Save": "Сақтау",
   "Could not save the gate policy.": "Қабылдау ережелерін сақтау мүмкін болмады.",
   "Export CSV (Excel)": "CSV экспорты (Excel)",
+  "Download XLSX": "XLSX жүктеу",
   "Compare requirements: from": "Талаптарды салыстыру: бастапқы",
   "to": "жаңа",
   "Added specifications": "Қосылған спецификациялар",

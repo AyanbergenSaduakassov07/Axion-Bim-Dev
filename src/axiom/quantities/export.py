@@ -1,10 +1,13 @@
-"""Quantity table as CSV for estimators. Formatting only: numbers come from `aggregate`/`quantity_delta`."""
+"""Quantity tables as CSV and XLSX. Numbers come from `aggregate` and `quantity_delta`."""
 
 from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+
+from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 from axiom.quantities.aggregate import QuantityDelta, QuantityRow
 
@@ -37,24 +40,46 @@ def _change(d: QuantityDelta | None) -> dict:
     return {"previous": d.old, "change": change}
 
 
-def to_csv(rows: Iterable[QuantityRow], deltas: Iterable[QuantityDelta]) -> str:
+def _export_rows(
+    rows: Iterable[QuantityRow], deltas: Iterable[QuantityDelta]
+) -> Iterator[dict[str, str | int | float | None]]:
     """One line per (group, quantity, method). A group only the previous revision had keeps a line."""
     delta = {_key(d): d for d in deltas}
+    for r in rows:
+        yield {
+            **dict(zip(COLUMNS[:5], (*_key(r), r.unit), strict=True)),
+            "total": r.total,
+            "min": r.min,
+            "max": r.max,
+            "elements": r.count,
+            "missing": len(r.missing),
+            **_change(delta.pop(_key(r), None)),
+        }
+    for d in delta.values():  # present before, gone now
+        yield {**dict(zip(COLUMNS[:5], (*_key(d), d.unit), strict=True)), **_change(d)}
+
+
+def to_csv(rows: Iterable[QuantityRow], deltas: Iterable[QuantityDelta]) -> str:
     out = io.StringIO()
     w = csv.DictWriter(out, fieldnames=COLUMNS, lineterminator="\n")
     w.writeheader()
-    for r in rows:
-        w.writerow(
-            {
-                **dict(zip(COLUMNS[:5], (*_key(r), r.unit), strict=True)),
-                "total": r.total,
-                "min": r.min,
-                "max": r.max,
-                "elements": r.count,
-                "missing": len(r.missing),
-                **_change(delta.pop(_key(r), None)),
-            }
-        )
-    for d in delta.values():  # present before, gone now
-        w.writerow({**dict(zip(COLUMNS[:5], (*_key(d), d.unit), strict=True)), **_change(d)})
+    w.writerows(_export_rows(rows, deltas))
     return BOM + out.getvalue()
+
+
+def to_xlsx(rows: Iterable[QuantityRow], deltas: Iterable[QuantityDelta]) -> bytes:
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Quantities"
+    sheet.append(COLUMNS)
+    for row_number, row in enumerate(_export_rows(rows, deltas), start=2):
+        for column, name in enumerate(COLUMNS, start=1):
+            raw = row.get(name)
+            # XML 1.0 forbids control characters. IFC strings must stay text in Excel.
+            value = ILLEGAL_CHARACTERS_RE.sub("", raw) if isinstance(raw, str) else raw
+            cell = sheet.cell(row_number, column, value)
+            if isinstance(value, str):
+                cell.data_type = "s"
+    output = io.BytesIO()
+    workbook.save(output)
+    return output.getvalue()
