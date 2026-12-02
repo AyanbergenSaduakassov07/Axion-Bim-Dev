@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
+import yaml
 from sqlalchemy import Engine
 
 from axiom.findings import Category, CheckStatus, Severity
@@ -72,15 +73,29 @@ def packs_for_revision(engine: Engine, revision_id: int) -> list[Pack]:
     return resolve(jurisdiction, object_type, stage)
 
 
+def _clauses(pack: Pack) -> dict[str, str]:
+    """Specification identifier -> clause from the pack's sources.yaml."""
+    specs = (
+        yaml.safe_load((pack.dir / "sources.yaml").read_text(encoding="utf-8")).get("specifications") or {}
+    )
+    return {k: v["clause"] for k, v in specs.items() if v.get("clause")}
+
+
 def run_packs(packs: list[Pack], ifc_path: Path, model_id: int) -> list[AuditOutput]:
-    """One IDS run per pack file; each rule's source names the pack and its status."""
+    """One IDS run per pack file; each rule's source names the pack, its status and the spec's clause."""
     outs = []
     for pack in packs:
+        clauses = _clauses(pack)
         for ids_path in pack.ids_files:
             out = run_ids(ifc_path, ids_path, model_id)
             rules = tuple(
                 replace(
-                    m, source=replace(m.source, reference=f"{pack.ref} [{pack.status}] {m.source.reference}")
+                    m,
+                    source=replace(
+                        m.source,
+                        reference=f"{pack.ref} [{pack.status}] {m.source.reference}",
+                        clause=clauses.get(m.source.reference),
+                    ),
                 )
                 for m in out.rules
             )

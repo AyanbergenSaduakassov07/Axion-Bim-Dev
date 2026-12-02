@@ -490,6 +490,20 @@ def list_audits(db: Db, revision_id: int) -> list[dict]:
     return browse.list_audits(db, revision_id)
 
 
+@router.post(
+    "/revisions/{revision_id}/audits",
+    response_model=Accepted,
+    status_code=202,
+    dependencies=[require("write", ("revision", "revision_id"))],
+)
+def reaudit_revision(request: Request, revision_id: int) -> dict:
+    """Audit the stored revision again, e.g. after a standards pack changed. Poll the job for the result."""
+    s = request.app.state
+    job_id = uploads.reaudit(s.engine, revision_id, kinds=s.kinds)
+    s.wake()
+    return {"job_id": job_id}
+
+
 @router.get(
     "/revisions/{revision_id}/quantities",
     response_model=QuantitiesOut,

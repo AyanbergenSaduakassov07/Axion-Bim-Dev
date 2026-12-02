@@ -2,7 +2,7 @@ import { Highlighter, TriangleAlert, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router";
 import type { AuditSummary, Dimension, Finding, Mhi, RuleMeta } from "../api/client";
-import { useAuditSummary, useFindings, useGate, useIdsLibrary, useIssues, useRevision } from "../api/queries";
+import { useAuditSummary, useFindings, useGate, useIdsLibrary, useIssues, useReaudit, useRevision } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
 import { btn, Empty, fmt, Panel, Q, RevisionNav, SEVERITIES, Severity, Status, tokenColor } from "../ui";
 import { ReportExport } from "./ComparisonView";
@@ -11,6 +11,7 @@ import { FindingsTable } from "./FindingsTable";
 import { GateDecision } from "./Gate";
 import { countCriticalFindings } from "./critical-findings";
 import { reasonText } from "./gate-reasons";
+import { packLine } from "./pack-line";
 import { ruleSource } from "./rule-source";
 import { BcfImport, BulkIssueBar, IssueEditor } from "./IssueControls";
 
@@ -46,7 +47,7 @@ export function Quality() {
               {s.evidence_manifest_sha256 && <div className="mt-1 break-all font-mono text-xs text-muted">{t("Evidence manifest SHA-256")}: {s.evidence_manifest_sha256}</div>}
             </div>
             {auditId != null && <HealthHeader mhi={s.mhi} auditId={auditId} />}
-            <IdsUsed projectId={rev.data?.project_id} hash={s.reproducibility.ids_hash as string | null} />
+            <IdsUsed projectId={rev.data?.project_id} revisionId={revisionId} hash={s.reproducibility.ids_hash as string | null} packs={s.packs ?? []} />
           </>
         )}
       </Q>
@@ -302,14 +303,26 @@ function FindingDetail({ f, rule, onClose, children }: { f: Finding; rule?: Rule
   );
 }
 
-/** Which client requirements this audit was checked against: the library name, or the file hash if it was removed. */
-function IdsUsed({ projectId, hash }: { projectId: number | undefined; hash: string | null }) {
+/** Every requirement set this audit evaluated: the IDS (library name, or file hash if removed) and the packs
+ *  as recorded in the audit. A pack file that changed since offers a re-audit. */
+function IdsUsed({ projectId, revisionId, hash, packs }: { projectId: number | undefined; revisionId: number; hash: string | null; packs: NonNullable<AuditSummary["packs"]> }) {
   const name = useIdsLibrary(projectId).data?.find((e) => e.ids_hash === hash)?.name;
+  const reaudit = useReaudit(revisionId);
   const { t } = useT();
+  const lines = packs.map((p) => ({ id: p.id, ...packLine(t, p) }));
   return (
-    <p className="text-xs text-muted" title={hash ?? undefined}>
-      {hash ? t("Requirements checked: {name}", { name: name ?? `IDS ${hash.slice(0, 12)}` }) : t("No requirements file (IDS) was used in this audit.")}
-    </p>
+    <div className="text-xs text-muted" data-testid="requirements-checked">
+      <p title={hash ?? undefined}>
+        {hash ? t("Requirements checked: {name}", { name: name ?? `IDS ${hash.slice(0, 12)}` }) : t("No requirements file (IDS) was used in this audit.")}
+      </p>
+      {lines.map((l) => <p key={l.id}>{t("Standards pack: {name}", { name: l.text })}</p>)}
+      {lines.some((l) => l.outdated) && (
+        <p>
+          <button className={btn} onClick={reaudit.start} disabled={reaudit.busy}>{reaudit.busy ? t("Re-auditing…") : t("Re-audit")}</button>
+          {reaudit.error && <span role="alert" className="ml-2 text-sev-high">{reaudit.error}</span>}
+        </p>
+      )}
+    </div>
   );
 }
 

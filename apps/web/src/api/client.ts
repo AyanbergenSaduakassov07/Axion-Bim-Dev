@@ -120,6 +120,7 @@ export type AuditSummary = {
   evidence_manifest_sha256: string | null;
   conformance: Record<string, unknown> | null;
   ids_version_mismatch?: string | null;
+  packs?: S["PackCheckedOut"][]; // standards packs as recorded in the audit
 };
 
 export class ApiError extends Error {

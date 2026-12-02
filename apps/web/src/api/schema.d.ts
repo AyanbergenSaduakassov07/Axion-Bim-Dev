@@ -1281,7 +1281,11 @@ export interface paths {
         /** List Audits */
         get: operations["list_audits_api_v1_revisions__revision_id__audits_get"];
         put?: never;
-        post?: never;
+        /**
+         * Reaudit Revision
+         * @description Audit the stored revision again, e.g. after a standards pack changed. Poll the job for the result.
+         */
+        post: operations["reaudit_revision_api_v1_revisions__revision_id__audits_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1783,6 +1787,11 @@ export interface components {
             mhi: {
                 [key: string]: unknown;
             };
+            /**
+             * Packs
+             * @default []
+             */
+            packs: components["schemas"]["PackCheckedOut"][];
             /** Reproducibility */
             reproducibility: {
                 [key: string]: unknown;
@@ -3618,6 +3627,26 @@ export interface components {
             origin: number[] | null;
             /** Ref Direction */
             ref_direction: number[] | null;
+        };
+        /**
+         * PackCheckedOut
+         * @description A standards pack as the audit recorded it, next to the pack file's current state.
+         */
+        PackCheckedOut: {
+            /** Current Version */
+            current_version: string | null;
+            /** Id */
+            id: string;
+            /** Outdated */
+            outdated: boolean;
+            /** Sha256 */
+            sha256: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
         };
         /** PackOut */
         PackOut: {
@@ -8859,6 +8888,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditOut"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reaudit_revision_api_v1_revisions__revision_id__audits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accepted"];
                 };
             };
             /** @description A valid bearer token is required. */

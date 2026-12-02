@@ -141,6 +141,7 @@ def audit_summary(engine: Engine, audit_run_id: int) -> dict:
         return {
             **summary,
             "evidence_manifest_sha256": (summary["evidence_manifest"] or {}).get("sha256"),
+            "packs": provenance.packs_checked(summary),
         }
 
 

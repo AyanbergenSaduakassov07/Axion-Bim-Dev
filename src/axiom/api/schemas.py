@@ -232,6 +232,18 @@ class FindingOut(Finding):
     source: FindingSource | None = None  # None: the audit did not record where the rule comes from
 
 
+class PackCheckedOut(BaseModel):
+    """A standards pack as the audit recorded it, next to the pack file's current state."""
+
+    id: str
+    title: str
+    version: str  # audit-time
+    status: str
+    sha256: str  # audit-time
+    current_version: str | None  # None: the pack is no longer registered
+    outdated: bool  # the pack file differs from what the audit ran
+
+
 class AuditSummaryOut(BaseModel):
     counts: dict[str, dict[str, int]]
     rules: list[dict[str, Any]]
@@ -243,6 +255,7 @@ class AuditSummaryOut(BaseModel):
     evidence_manifest_sha256: str | None
     conformance: dict[str, Any] | None  # IFC-SCHEMA validator record; None for legacy or no file
     ids_version_mismatch: str | None = None  # why no IDS requirement ran
+    packs: list[PackCheckedOut] = []  # standards packs this audit evaluated
 
 
 class AuditOut(BaseModel):

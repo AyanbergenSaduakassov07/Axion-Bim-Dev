@@ -696,6 +696,14 @@
             "title": "Mhi",
             "type": "object"
           },
+          "packs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PackCheckedOut"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
           "reproducibility": {
             "additionalProperties": true,
             "title": "Reproducibility",
@@ -6569,6 +6577,57 @@
           "ref_direction"
         ],
         "title": "Orientation",
+        "type": "object"
+      },
+      "PackCheckedOut": {
+        "description": "A standards pack as the audit recorded it, next to the pack file's current state.",
+        "properties": {
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "version",
+          "status",
+          "sha256",
+          "current_version",
+          "outdated"
+        ],
+        "title": "PackCheckedOut",
         "type": "object"
       },
       "PackOut": {
@@ -15247,6 +15306,63 @@
           }
         ],
         "summary": "List Audits"
+      },
+      "post": {
+        "description": "Audit the stored revision again, e.g. after a standards pack changed. Poll the job for the result.",
+        "operationId": "reaudit_revision_api_v1_revisions__revision_id__audits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reaudit Revision"
       }
     },
     "/api/v1/revisions/{revision_id}/cobie": {
