@@ -482,3 +482,9 @@ Decision: coordination `georeferencing` fails only when two models carry differe
 Reason: real-model test (`benchmarks/RESULTS-enterprise.md`): every real multi-discipline set was blocked. Schependomlaan: only the utilities model has a site location (24.47 N, 54.42 E, a Revit default far from Nijmegen). Medical-Dental Clinic: the HVAC model's site differs from ARC/STR by ~3°. buildingSMART Revit office: ARC and STR sites differ by ~2.6°. IfcSite lat/long is approximate metadata and does not move IFC world coordinates, so it cannot prove a misalignment; an IfcMapConversion can.
 Cost: models exported in different local origins without map conversions are no longer stopped by this check; the warning stays visible in the coordination panel.
 Revisit when: projects carry real map conversions often enough that missing ones should block.
+
+## D-59 · Missing input keeps the gate undecided (2026-12-02)
+Decision: a required check that returns `insufficient_data`, `error` or truncated evidence keeps the gate `undecided`, whatever the rule's severity. The gate reason lists, per rule, what is missing ("Decidable after: …", P23 wave 7 T28).
+Reason: pilot P1 (`docs/assessment/2026-12-01-pilot-e2e.md`). An unrun check is unverified, not passed; accepting on it would misstate what was checked to the person signing. Projects that do not need a rule take it out of their required set; they do not downgrade it.
+Cost: real exports (Archicad QTO-002, IFC4.3 SPA-002) stay undecided until the author adds the input or the project drops the rule.
+Revisit when: an owner policy needs a stage where some required rules are "best effort", then add that as an explicit per-rule policy flag, not a severity default.

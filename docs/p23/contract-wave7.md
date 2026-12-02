@@ -46,4 +46,4 @@ Owns: `apps/web/src/viewer/*`, `apps/web/src/shell/activeViewer.ts`, the copilot
 
 ## Open for the owner
 
-- **P1 policy.** Should `insufficient_data` on medium/low-severity required rules stop blocking the gate (advisory), or must the gate stay undecided until every required check has input? T28 only explains; it does not change decisions.
+- **P1 policy — decided 2026-12-02 (lead, owner delegated):** the gate stays undecided while any required check lacks input. A required check that did not run is unverified, not passed; accepting on it would misstate what was checked. Projects that do not need a rule remove it from their required set (existing policy), they do not downgrade it. T28's "Decidable after" list is the fix for "reads as broken".
