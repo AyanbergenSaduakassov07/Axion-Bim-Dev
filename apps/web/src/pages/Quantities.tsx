@@ -22,6 +22,7 @@ export function Quantities() {
   const set = (key: string, value: string) => setParams({ ...Object.fromEntries(params), [key]: value });
   const q = useQuantities(revisionId, by, prev?.id);
   const { t } = useT();
+  const exportUrl = `/revisions/${revisionId}/quantities/export?by=${encodeURIComponent(by)}${prev ? `&against=${prev.id}` : ""}`;
   const groupBy = (
     <label className="flex items-center gap-2 text-sm">
       {t("Group by")}
@@ -55,8 +56,11 @@ export function Quantities() {
                 </select>
               </label>
             )}
-            <button className={btn} onClick={() => download(`/revisions/${revisionId}/quantities?by=${by}&format=csv${prev ? `&against=${prev.id}` : ""}`)}>
+            <button className={btn} onClick={() => download(`${exportUrl}&format=csv`)}>
               {t("Export CSV (Excel)")}
+            </button>
+            <button className={btn} onClick={() => download(`${exportUrl}&format=xlsx`)}>
+              {t("Download XLSX")}
             </button>
           </div>
         }

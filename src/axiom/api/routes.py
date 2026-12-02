@@ -20,6 +20,7 @@ from axiom.api.auth import (
     require,
     visible_projects,
 )
+from axiom.api.cobie import XLSX_MEDIA_TYPE
 from axiom.api.schemas import (
     Accepted,
     AuditOut,
@@ -74,8 +75,8 @@ from axiom.api.schemas import (
 from axiom.concept import ConceptBriefV1
 from axiom.extract.snapshot import Element
 from axiom.i18n import Lang
-from axiom.quantities import GROUPS
-from axiom.quantities.export import to_csv
+from axiom.quantities import GROUPS, QuantityDelta, QuantityRow
+from axiom.quantities.export import to_csv, to_xlsx
 from axiom.query import QueryResult, ReadQuery
 from axiom.report import FORMATS, SUFFIX
 from axiom.revision import FindingEvent
@@ -505,10 +506,48 @@ def reaudit_revision(request: Request, revision_id: int) -> dict:
     return {"job_id": job_id}
 
 
+QUANTITY_EXPORT_CONTENT = {
+    "text/csv": {},
+    XLSX_MEDIA_TYPE: {"schema": {"type": "string", "format": "binary"}},
+}
+
+
+def _quantity_rows(
+    request: Request, db: Db, revision_id: int, by: str, against: int | None
+) -> tuple[tuple[QuantityRow, ...], tuple[QuantityDelta, ...]]:
+    if by not in GROUPS:
+        raise ValueError(f"unknown grouping {by!r}; use one of {', '.join(GROUPS)}")
+    if against is not None:
+        authorize(request, ("revision", against))
+    browse.revision_summary(db, revision_id)  # 404 for an unknown revision
+    files = request.app.state.settings.files_dir
+    rows = quantities.report(db, revision_id, by, files_dir=files)
+    deltas = quantities.delta(db, against, revision_id, by, files_dir=files) if against is not None else ()
+    return rows, deltas
+
+
+def _quantity_download(
+    rows: tuple[QuantityRow, ...],
+    deltas: tuple[QuantityDelta, ...],
+    revision_id: int,
+    by: str,
+    fmt: Literal["csv", "xlsx"],
+) -> Response:
+    body, media_type = (
+        (to_xlsx(rows, deltas), XLSX_MEDIA_TYPE)
+        if fmt == "xlsx"
+        else (to_csv(rows, deltas), "text/csv; charset=utf-8")
+    )
+    name = f"axiom-quantities-r{revision_id}-by-{by}.{fmt}"
+    return Response(
+        body, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{name}"'}
+    )
+
+
 @router.get(
     "/revisions/{revision_id}/quantities",
     response_model=QuantitiesOut,
-    responses={200: {"content": {"text/csv": {}}}},
+    responses={200: {"content": QUANTITY_EXPORT_CONTENT}},
     dependencies=[require("read", ("revision", "revision_id"))],
 )
 def get_quantities(
@@ -518,25 +557,33 @@ def get_quantities(
     *,
     by: str = "class",
     against: int | None = None,
-    fmt: Annotated[Literal["json", "csv"], Query(alias="format")] = "json",
+    fmt: Annotated[Literal["json", "csv", "xlsx"], Query(alias="format")] = "json",
 ) -> QuantitiesOut | Response:
     """Qto totals (method=qto), plus geometry volumes cached by a geometry audit (method=geometry)."""
-    if by not in GROUPS:
-        raise ValueError(f"unknown grouping {by!r}; use one of {', '.join(GROUPS)}")
-    if against is not None:
-        authorize(request, ("revision", against))
-    browse.revision_summary(db, revision_id)  # 404 for an unknown revision
-    files = request.app.state.settings.files_dir
-    rows = quantities.report(db, revision_id, by, files_dir=files)
-    deltas = quantities.delta(db, against, revision_id, by, files_dir=files) if against is not None else ()
-    if fmt == "csv":
-        name = f"axiom-quantities-r{revision_id}-by-{by}.csv"
-        return Response(
-            to_csv(rows, deltas),
-            media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="{name}"'},
-        )
-    return QuantitiesOut(rows=rows, delta=deltas)
+    rows, deltas = _quantity_rows(request, db, revision_id, by, against)
+    if fmt == "json":
+        return QuantitiesOut(rows=rows, delta=deltas)
+    return _quantity_download(rows, deltas, revision_id, by, fmt)
+
+
+@router.get(
+    "/revisions/{revision_id}/quantities/export",
+    response_class=Response,
+    responses={200: {"content": QUANTITY_EXPORT_CONTENT}},
+    dependencies=[require("read", ("revision", "revision_id"))],
+)
+def export_quantities(
+    request: Request,
+    db: Db,
+    revision_id: int,
+    *,
+    by: str = "class",
+    against: int | None = None,
+    format: Literal["csv", "xlsx"] = "csv",
+) -> Response:
+    """Download the grouped quantity results, including units and any revision deltas."""
+    rows, deltas = _quantity_rows(request, db, revision_id, by, against)
+    return _quantity_download(rows, deltas, revision_id, by, format)
 
 
 @router.get(

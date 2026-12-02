@@ -509,6 +509,7 @@ export const ru: Record<string, string> = {
   "Save": "Сохранить",
   "Could not save the gate policy.": "Не удалось сохранить правила приёмки.",
   "Export CSV (Excel)": "Экспорт CSV (Excel)",
+  "Download XLSX": "Скачать XLSX",
   "Compare requirements: from": "Сравнить требования: от",
   "to": "к",
   "Added specifications": "Добавленные спецификации",
