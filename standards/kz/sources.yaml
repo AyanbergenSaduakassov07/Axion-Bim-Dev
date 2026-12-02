@@ -26,6 +26,11 @@ sources:
     publisher: ЕГФНТД (Единый государственный фонд нормативно-технической документации), free official text
     sha256: 0d64df2c02789765a8e426d95d9b5cb686fafd8e7188b6be29145634540a81a9
     retrieved: "2026-12-01"
+  sp-rk-3.06-101-2012:
+    title: "СП РК 3.06-101-2012. Проектирование зданий и сооружений с учетом доступности для маломобильных групп населения. Общие положения"
+    url: https://new-shop.ksm.kz/media/egfntd/ntdgo/SP_RK_3.06-101-2012.pdf
+    publisher: ЕГФНТД (Единый государственный фонд нормативно-технической документации), free official text
+    sha256: 1ac7cacad8541557a8b7c0dc0c88557d673cfbfe482aa83f9a4983adef3f5d0f
 ifc_versions: {status: verified, source: rds-rk-1.02-04-2018, note: "IFC2X3, IFC4, IFC4X3_ADD2 all satisfy 'IFC 2x3 or newer'"}
 requirement_basis: {status: verified, source: [sp-rk-1.02-114-2018, gosexpertiza-2026-08-20], clause: "7.4, 7.7", note: "п. 7.7: базовые требования LOI определяются по Прил. Е; п. 7.4: уровень задаёт ИТЗ (EIR). Прил. Е одна для стадий П, РП, РД. Заказчик может добавить атрибуты (п. 7.7)."}
 # IFC mapping of Annex Е attribute names is Axiom's reading of ISO 16739 and needs review by a Kazakh BIM specialist.
