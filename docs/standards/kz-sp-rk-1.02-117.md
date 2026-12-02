@@ -65,7 +65,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 15 | Room programme: counts per type/name/category, total area in range | recommended | `can check` (M): IfcSpace counts and Qto areas vs a room table from the ИТЗ |
 | 16 | Required number of objects in rooms | recommended | `can check` (M): element-in-space relation plus a per-room-type table |
 | 17 | Architectural vs structural model match (walls, slabs, stairs, openings) | recommended | `can check` (L) |
-| 18 | Accessibility for low-mobility groups (МГН) | mandatory | `can check` (L): needs the КЗ accessibility norms encoded; no code today |
+| 18 | Accessibility for low-mobility groups (МГН) | mandatory | `checks today` (partial, advisory with the KZ building pack). `src/axiom/rules/kz_mgn.py` applies СП РК 3.06-101-2012 §§4.3.2.4 and 4.3.2.14 (0.90 m clear width for doors marked accessible in IFC, with overall width as an upper bound), §4.3.2.22 (1.20 m ramp flight clear width), and §4.3.2.30 (5% longitudinal slope from a plane-angle property or a straight 3D axis). Constrained-site eligibility for the 8% allowance requires review. Manual checks include accessible route continuity and evacuation widths (§4.2.3), sports wheelchair allowances (§4.3.2.4), entrance and ramp landings (§§4.3.2.2, 4.3.2.21), thresholds (§4.3.2.5), tactile cues (§§4.3.2.3, 4.3.2.19, 4.3.2.21, 4.3.2.32), spiral ramp exceptions (§4.3.2.20), and handrails (§§4.3.2.25, 4.3.2.33–4.3.2.37). |
 | 19 | Evacuation path length | recommended | `can check` (L): no code today |
 | 20 | Visualise check results | mandatory | `checks today`: findings focus in `apps/web/src/pages/Quality.tsx`, BCF viewpoints |
 | 21 | Report forms: BCF; XLSX | BCF mandatory, XLSX recommended | BCF `checks today` (`report/bcf.py`); XLSX `can check` (S): reports are JSON/CSV/HTML/BCF; openpyxl already used by COBie export |
@@ -79,10 +79,10 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | | checks today | can check | process |
 |---|---|---|---|
 | 2.1 normative (25 rows) | 10 | 4 | 11 |
-| 2.2 Annex Б (25 items) | 16 | 9 | 0 |
-| **Total (50)** | **26** | **13** | **11** |
+| 2.2 Annex Б (25 items) | 17 | 8 | 0 |
+| **Total (50)** | **27** | **12** | **11** |
 
-Rows with two parts are counted by their main status: 8.1 (2) as `checks today` (clash) with rooms/openings listed in gaps; Б.1 items 1 and 21 as `checks today`; Б.1 item 7 and 23 as `checks today` (partial). 7.2.4 (first row) and 7.3 count as `checks today` with the gaps stated in the row.
+Rows with two parts are counted by their main status: 8.1 (2) as `checks today` (clash) with rooms/openings listed in gaps; Б.1 items 1 and 21 as `checks today`; Б.1 items 7, 18 and 23 as `checks today` (partial). 7.2.4 (first row) and 7.3 count as `checks today` with the gaps stated in the row.
 
 ## 3. Proposed Gosexpertiza pre-check profile
 
@@ -113,4 +113,4 @@ Certificate wording: "pre-check against СП РК 1.02-117-2018 п. 7.2.1–7.2.
 7. Remarks format: does the Portal accept or issue BCF, which version (Annex А3 describes up to 2.1)?
 8. Is 1.02-117 (2018) still current, or superseded by later Госэкспертиза "Обязательный BIM" rules (2026-08-20 notice in `sources.yaml`)? Does Order 299 now reference it directly?
 9. Classifier for quantity structuring (Б.1 item 24): which one (СТ РК 12006-2 based, КСИ, other)? Is there a machine-readable code list?
-10. Accessibility (Б.1 item 18, mandatory): which КЗ norm and which checks does the expert software run for МГН?
+10. Accessibility (Б.1 item 18, mandatory): which МГН checks does the expert software run, and how does it establish accessible routes and exceptions?

@@ -20,6 +20,7 @@ from axiom.repo import projects as projects_repo
 from axiom.rules import run_rules
 from axiom.rules.bsi import run_bsi
 from axiom.rules.engine import AuditOutput
+from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
 from axiom.schema_check import not_evaluated, run_schema_check
 from axiom.score import MhiResult, ScoringConfig, compute_mhi, load_config
 from axiom.score.completeness import rule_completeness
@@ -56,7 +57,7 @@ def run_audit(
     """Built-in rules and IFC schema validation, plus IDS checks when `ids_path` is given and QTO-002
     when `geometry` is set. Schema, IDS and QTO-002 read the IFC in `files_dir`; without it the schema
     layer is not_evaluated. `packs` None = the packs the project's standards selection resolves for the
-    revision's stage; they run as IDS too."""
+    revision's stage, with advisory accessibility checks for the KZ building pack."""
     snap = load_snapshot(engine, revision_id)
     with engine.connect() as conn:
         model_id = repo.model_id_for_revision(conn, revision_id)
@@ -84,6 +85,9 @@ def run_audit(
         rule_kinds={m.id: m.source.kind for m in out.rules},
     )
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
+    # МГН dimensions are advisory and stay outside acceptance scoring and required-rule completeness.
+    if ifc and ifc.exists() and any(p.id == MGN_PACK_ID for p in packs):
+        out = _merge(out, run_mgn(ifc, model_id))
     repro = {
         "file_sha256": snap.meta.file_sha256,
         "ruleset_version": out.ruleset_version,
