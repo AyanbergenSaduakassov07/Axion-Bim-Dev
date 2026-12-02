@@ -160,3 +160,31 @@ def test_service_passes_not_evaluated_counts_as_partial():
     from axiom.services.comparisons import _partial  # noqa: PLC0415
 
     assert _partial({"R": {"pass": 3, "not_evaluated": 1}, "S": {"pass": 2}}) == {"R"}
+
+
+def test_incomplete_reason_explains_what_is_missing_without_changing_the_decision(audit_env):  # noqa: F811
+    engine, rev, _ = audit_env
+    aid = audits.run_audit(engine, rev).audit_run_id  # no IFC file: IFC-SCHEMA not evaluated
+    g = _gate(engine, aid)
+    reason = next(r for r in g["reasons"] if r["code"] == "required_checks_incomplete")
+    assert reason["missing"] == [{"rule_id": "IFC-SCHEMA", "outcome": "not_evaluated", "elements": 0}]
+    assert g["decision"] == "undecided"
+
+
+def test_missing_hints_count_elements_and_report_truncation():
+    def f(rule, gid, evidence=None):
+        return Finding(
+            identity_key=f"{rule}{gid}", rule_id=rule, rule_version="1", status="insufficient_data",
+            severity="medium", category="geometry", dimension="d", issue_key="i", global_id=gid,
+            step_id=None, ifc_class=None, element_name=None, expected=None, actual=None,
+            message="m", evidence=evidence or {},
+        )  # fmt: skip
+
+    stored = [f("QTO-002", "a"), f("QTO-002", "b"),
+              f("IFC-SCHEMA", None, {"assertions_total": 900, "assertions_retained": 500})]  # fmt: skip
+    completeness = {"reasons": [{"rule_id": "QTO-002", "code": "insufficient_data", "n": 2},
+                                {"rule_id": "IFC-SCHEMA", "code": "insufficient_data", "n": 1}]}  # fmt: skip
+    assert gate._missing_hints(completeness, stored) == [
+        {"rule_id": "QTO-002", "outcome": "insufficient_data", "elements": 2},
+        {"rule_id": "IFC-SCHEMA", "outcome": "insufficient_data", "elements": 0, "truncated_at": 500},
+    ]

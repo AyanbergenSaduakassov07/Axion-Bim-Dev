@@ -5,6 +5,7 @@ import { download, type ClashIgnoreRule, type ClashResult } from "../api/client"
 import { useClashRuns, useCoordination, useJob, useRunClash } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, Status } from "../ui";
+import { clashReasonText } from "./gate-reasons";
 import { Triage } from "./clash/Triage";
 import { clashScene, ClashViewer, type SceneRequest } from "./clash/ClashViewer";
 
@@ -245,7 +246,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
               </span>
               <span>{fmt(run.duration_s, 2)} s</span>
               <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
-              {run.reason && <span>{run.reason}</span>}
+              {run.reason && <span>{clashReasonText(t, run.reason)}</span>}
             </p>
             {run.status === "done" && <Triage key={run.id} run={run} runs={runs.data ?? []} canWrite={canWrite} onOpenClash={openClash} />}
           </div>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reasonText } from "./gate-reasons.ts";
+import { clashReasonText, decidableAfter, reasonText } from "./gate-reasons.ts";
 import { ru } from "../i18n-ru.ts";
 import { kk } from "../i18n-kk.ts";
 
@@ -26,5 +26,40 @@ for (const [lang, dict] of [["ru", ru], ["kk", kk]] as const) {
     };
     assert.match(reasonText(translate, { code: "required_checks_incomplete", n: 2, rule_ids: ["R1", "R2"] }, policy, fmt), /R1, R2/);
     assert.notEqual(reasonText(translate, { code: "rerun_required" }, policy, fmt), "Legacy audit — rerun required");
+  });
+}
+
+test("decidable-after lines name the outcome and the amount", () => {
+  const r = { code: "required_checks_incomplete", n: 3, rule_ids: ["IFC-SCHEMA", "QTO-002", "SPA-002"], missing: [
+    { rule_id: "IFC-SCHEMA", outcome: "insufficient_data", elements: 0, truncated_at: 500 },
+    { rule_id: "QTO-002", outcome: "insufficient_data", elements: 111 },
+    { rule_id: "SPA-002", outcome: "not_evaluated", elements: 0 },
+  ] };
+  assert.deepEqual(decidableAfter(t, r), [
+    "IFC-SCHEMA: evidence truncated at 500 violations",
+    "QTO-002: required input missing on 111 elements",
+    "SPA-002: the check was not evaluated",
+  ]);
+  assert.deepEqual(decidableAfter(t, { code: "rerun_required" }), []);
+});
+
+test("clash reasons: coded ones get text, plain sentences pass through", () => {
+  assert.match(clashReasonText(t, "no_element_pairs"), /nothing to compare/);
+  assert.match(clashReasonText(t, "unsupported_classes: IfcAlignment, IfcRoad"), /IfcAlignment, IfcRoad/);
+  assert.equal(clashReasonText(t, "the models' georeferencing differs"), "the models' georeferencing differs");
+});
+
+for (const [lang, dict] of [["ru", ru], ["kk", kk]] as const) {
+  test(`${lang} translates decidable-after and clash reason strings`, () => {
+    const translate = (text: string, vars?: Record<string, string | number>) => {
+      assert.ok(dict[text], `missing ${lang}: ${text}`);
+      return t(dict[text], vars);
+    };
+    decidableAfter(translate, { code: "x", missing: [
+      { rule_id: "A", outcome: "insufficient_data", truncated_at: 5 }, { rule_id: "B", outcome: "insufficient_data" },
+      { rule_id: "C", outcome: "error" }, { rule_id: "D", outcome: "not_run" } ] });
+    clashReasonText(translate, "no_element_pairs");
+    clashReasonText(translate, "unsupported_classes: IfcRoad");
+    translate("Decidable after");
   });
 }

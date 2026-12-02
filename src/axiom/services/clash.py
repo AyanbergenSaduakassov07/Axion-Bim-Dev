@@ -21,6 +21,7 @@ from typing import Literal
 
 import ifcopenshell
 from ifcopenshell.util.element import get_aggregate, get_container
+from ifcopenshell.util.representation import get_representations_iter
 from sqlalchemy import Engine
 
 from axiom.clash import Clash, Clearance, check_clearance, clash_clearance
@@ -42,6 +43,8 @@ MAX_TOLERANCE_M = 0.5
 MAX_SKIPPED = 200
 MAX_RESOLVED = 500
 MAX_ISSUES = 500  # clashes turned into issues per request
+NO_ELEMENT_PAIRS = "no_element_pairs"  # reason codes; the web translates them
+UNSUPPORTED_CLASSES = "unsupported_classes"
 DEFAULT_IGNORE_RULES = (
     {"a_class": "IfcCovering", "b_class": "*"},
     {"a_class": "IfcFurnishingElement", "b_class": "*"},
@@ -80,6 +83,36 @@ def _resolve_pairs(model_ids: Iterable[int], pairs: list[tuple[int, int]] | None
 def validate_model_pairs(engine: Engine, project_id: int, pairs: list[tuple[int, int]]) -> None:
     with engine.connect() as conn:
         _resolve_pairs(repo.model_ids_with_revisions(conn, project_id), pairs)
+
+
+class NotEvaluated(Exception):
+    """The run cannot say anything about these models; `args[0]` is the stored reason."""
+
+
+def _has_body(element: ifcopenshell.entity_instance) -> bool:
+    return any(
+        (rep.RepresentationIdentifier or rep.ContextOfItems.ContextIdentifier) == "Body"
+        for rep in get_representations_iter(element)
+    )
+
+
+def _empty_side_reason(model: ifcopenshell.file) -> str | None:
+    """Why a model offers nothing to clash (P13), or None when it has an IfcElement with a Body.
+    `unsupported_classes` lists geometry-bearing products that are not IfcElement (IFC4.3 infra)."""
+    if any(_has_body(e) for e in model.by_type("IfcElement") if not e.is_a("IfcOpeningElement")):
+        return None
+    other = sorted(
+        {p.is_a() for p in model.by_type("IfcProduct") if not p.is_a("IfcElement") and p.Representation}
+    )
+    return f"{UNSUPPORTED_CLASSES}: {', '.join(other)}" if other else NO_ELEMENT_PAIRS
+
+
+def _require_clashable(files: dict[int, ifcopenshell.file], pairs: list[tuple[int, int]]) -> None:
+    """Raise NotEvaluated when every pair has a side with nothing to clash."""
+    reasons = {m: _empty_side_reason(f) for m, f in files.items()}
+    if all(reasons[a] or reasons[b] for a, b in pairs):
+        first = next(r for a, b in pairs for r in (reasons[a], reasons[b]) if r)
+        raise NotEvaluated(first)
 
 
 def _georef_mismatch(coordination: dict, pairs: list[tuple[int, int]], all_pairs: bool) -> bool:
@@ -144,6 +177,8 @@ def run(
                 rules=rules,
                 classes=(tuple(a_classes or ()), tuple(b_classes or ())),
             )
+    except NotEvaluated as exc:
+        status, reason, results, ignored, skipped = "not_evaluated", str(exc), [], 0, []
     except Exception:
         log.exception("clash run failed for project %s", project_id)
         status, reason, pairs = "error", GENERIC_ERROR, []
@@ -233,6 +268,7 @@ def _clash(
     with engine.connect() as conn:
         shas = {model: browse_repo.get_revision(conn, rev).file_sha256 for model, rev in revision_ids.items()}
     files = {model: ifcopenshell.open(str(files_dir / f"{sha}.ifc")) for model, sha in shas.items()}
+    _require_clashable(files, pairs)
     results, ignored, skipped = [], 0, {}
 
     def record_skip(rev: int, element: ifcopenshell.entity_instance, reason: str) -> None:

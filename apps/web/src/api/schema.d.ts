@@ -2550,7 +2550,7 @@ export interface components {
              * Check
              * @enum {string}
              */
-            check: "length_unit" | "georeferencing" | "storey_elevations";
+            check: "length_unit" | "georeferencing" | "site_coordinates" | "storey_elevations";
             /** Offsets */
             offsets?: {
                 [key: string]: {

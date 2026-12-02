@@ -2998,6 +2998,7 @@
             "enum": [
               "length_unit",
               "georeferencing",
+              "site_coordinates",
               "storey_elevations"
             ],
             "title": "Check",

@@ -973,4 +973,13 @@ export const ru: Record<string, string> = {
   "Table": "Таблица",
   "Divider": "Разделитель",
   "Callout": "Выноска",
+  "{rule}: evidence truncated at {n} violations": "{rule}: доказательства усечены на {n} нарушениях",
+  "{rule}: required input missing on {n} elements": "{rule}: нет входных данных у {n} элементов",
+  "{rule}: the check failed to run": "{rule}: проверка не выполнилась",
+  "{rule}: the check was not evaluated": "{rule}: проверка не оценивалась",
+  "Decidable after": "Решение возможно после",
+  "No IfcElement with geometry in the selected models, so there is nothing to compare.": "В выбранных моделях нет IfcElement с геометрией, сравнивать нечего.",
+  "Only classes the clash check does not compare were found: {classes}.": "Найдены только классы, которые проверка коллизий не сравнивает: {classes}.",
+  "Site coordinates": "Координаты площадки",
+  "Site coordinates look like an exporter default": "Координаты площадки похожи на значение по умолчанию экспортёра",
 };

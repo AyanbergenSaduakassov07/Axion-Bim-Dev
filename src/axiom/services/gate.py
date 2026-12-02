@@ -50,6 +50,24 @@ def _rule_kinds(summary: dict) -> dict[str, str]:
     return {r["id"]: (r.get("source") or {}).get("kind") for r in summary.get("rules") or []}
 
 
+def _missing_hints(completeness: dict | None, stored) -> list[dict]:
+    """Per unresolved required rule: the outcome and how much is affected, read from the stored results.
+    Explanation only; `decide` never sees it."""
+    hints = []
+    for r in (completeness or {}).get("reasons", []):
+        rows = [f for f in stored if f.rule_id == r["rule_id"] and f.status == r["code"]]
+        hint = {
+            "rule_id": r["rule_id"],
+            "outcome": r["code"],
+            "elements": len({f.global_id for f in rows if f.global_id}),
+        }
+        truncated = next((f.evidence for f in rows if "assertions_total" in f.evidence), None)
+        if truncated:
+            hint["truncated_at"] = truncated["assertions_retained"]
+        hints.append(hint)
+    return hints
+
+
 def for_audit(conn: Connection, audit) -> dict:
     rev = repo.get_revision(conn, audit.revision_id)
     model = repo.get_model(conn, rev.model_id)
@@ -72,8 +90,13 @@ def for_audit(conn: Connection, audit) -> dict:
         report_only=_report_only(stored, rev.stage),
         advisory=advisory_keys(stored, _rule_kinds(summary)),
     )
+    hints = _missing_hints(summary["completeness"], stored)
+    reasons = [
+        {**r, "missing": hints} if r["code"] == "required_checks_incomplete" else r for r in result["reasons"]
+    ]
     return {
         **result,
+        "reasons": reasons,
         "policy": asdict(policy),
         "stage": rev.stage,
         "schema_blocks": schema_blocks(rev.stage),

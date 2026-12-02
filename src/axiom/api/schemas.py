@@ -470,7 +470,7 @@ class ModelDelivery(BaseModel):
 
 
 class CoordinationCheck(BaseModel):
-    check: Literal["length_unit", "georeferencing", "storey_elevations"]
+    check: Literal["length_unit", "georeferencing", "site_coordinates", "storey_elevations"]
     status: Literal["pass", "fail", "warning", "not_evaluated"]
     actual: dict[str, Any]  # model name -> value found (storeys: the levels no other model has)
     # georeferencing only: model name -> offset from the first comparable model by name
