@@ -11,6 +11,15 @@ packs:
     status: draft
     path: kz
     ids: [itz-template-buildings.ids]
+  - id: kz-itz-template-mep
+    title: KZ ИТЗ ИС
+    version: "0.1"
+    jurisdiction: KZ
+    object_types: [building]
+    stages: [design, working]
+    status: draft
+    path: kz-mep
+    ids: [itz-template-mep.ids]
   - id: iso19650-uk-na-guidance
     title: ISO 19650 UK NA
     version: "0.1"

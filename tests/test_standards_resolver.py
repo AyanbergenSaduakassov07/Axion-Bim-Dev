@@ -17,9 +17,10 @@ def _root(tmp_path: Path, *statuses: str) -> Path:
     return root
 
 
-def test_kz_building_design_resolves_the_draft_kz_pack():
-    (pack,) = resolve("KZ", "building", "design")
+def test_kz_building_design_resolves_the_draft_kz_packs():
+    pack, mep = resolve("KZ", "building", "design")
     assert (pack.ref, pack.status, pack.draft) == ("kz-itz-template-buildings@0.2", "draft", True)
+    assert (mep.ref, mep.title, mep.draft) == ("kz-itz-template-mep@0.1", "KZ ИТЗ ИС", True)
 
 
 def test_no_selection_or_other_jurisdiction_resolves_nothing():
@@ -29,7 +30,7 @@ def test_no_selection_or_other_jurisdiction_resolves_nothing():
 
 def test_stage_filters_but_unstaged_revision_keeps_the_pack():
     assert resolve("KZ", "building", "concept") == []
-    assert len(resolve("KZ", "building", None)) == 1
+    assert len(resolve("KZ", "building", None)) == 2
 
 
 def test_only_draft_and_verified_resolve(tmp_path):
@@ -52,6 +53,6 @@ def test_pack_hash_covers_ids_and_sources_yaml(tmp_path):
 
 
 def test_pack_refs_record_id_version_status_hash():
-    (ref,) = pack_refs(resolve("KZ", "building"))
+    ref, _mep = pack_refs(resolve("KZ", "building"))
     assert ref.as_dict()["id"] == "kz-itz-template-buildings" and ref.version == "0.2"
     assert ref.status == "draft" and len(ref.sha256) == 64

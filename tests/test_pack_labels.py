@@ -58,7 +58,7 @@ def test_stored_audit_keeps_pack_version_after_pack_changes(client, ifc_path, tm
     aid = _audited(c, ifc_path)["audit_run_id"]
     _pack_changed(tmp_path, monkeypatch)
 
-    (pack,) = c.get(f"{V1}/audits/{aid}").json()["packs"]
+    pack, _mep = c.get(f"{V1}/audits/{aid}").json()["packs"]
     assert (pack["id"], pack["version"], pack["current_version"], pack["outdated"]) == (
         "kz-itz-template-buildings", "0.2", "0.3", True,
     )  # fmt: skip
@@ -66,7 +66,7 @@ def test_stored_audit_keeps_pack_version_after_pack_changes(client, ifc_path, tm
     labels = {
         f["source"]["label"]
         for f in c.get(f"{V1}/audits/{aid}/findings").json()
-        if f["rule_id"].startswith("IDS:KZ-")
+        if "kz-itz-template-buildings@" in f["source"]["reference"]
     }
     assert labels and all(label.startswith("KZ ИТЗ 0.2 · ") for label in labels)
 
@@ -78,7 +78,7 @@ def test_reaudit_records_a_new_audit_of_the_same_revision(client, ifc_path):  # 
     assert r.status_code == 202
     new = _wait(c, r.json()["job_id"])["result"]
     assert new["revision_id"] == result["revision_id"] and new["audit_run_id"] != result["audit_run_id"]
-    (pack,) = c.get(f"{V1}/audits/{new['audit_run_id']}").json()["packs"]
+    pack, _mep = c.get(f"{V1}/audits/{new['audit_run_id']}").json()["packs"]
     assert (pack["version"], pack["outdated"]) == ("0.2", False)
     assert c.get(f"{V1}/revisions/{result['revision_id']}").json()["latest_audit_id"] == new["audit_run_id"]
 
