@@ -3007,7 +3007,8 @@
               "length_unit",
               "georeferencing",
               "site_coordinates",
-              "storey_elevations"
+              "storey_elevations",
+              "base_grid"
             ],
             "title": "Check",
             "type": "string"
@@ -3042,6 +3043,31 @@
               }
             ],
             "title": "Offsets"
+          },
+          "reasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasons"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
           },
           "status": {
             "enum": [

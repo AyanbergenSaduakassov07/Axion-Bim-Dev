@@ -2599,13 +2599,17 @@ export interface components {
              * Check
              * @enum {string}
              */
-            check: "length_unit" | "georeferencing" | "site_coordinates" | "storey_elevations";
+            check: "length_unit" | "georeferencing" | "site_coordinates" | "storey_elevations" | "base_grid";
             /** Offsets */
             offsets?: {
                 [key: string]: {
                     [key: string]: number | null;
                 } | null;
             } | null;
+            /** Reasons */
+            reasons?: string[] | null;
+            /** Source */
+            source?: string | null;
             /**
              * Status
              * @enum {string}

@@ -990,4 +990,11 @@ export const ru: Record<string, string> = {
   "Only classes the clash check does not compare were found: {classes}.": "Найдены только классы, которые проверка коллизий не сравнивает: {classes}.",
   "Site coordinates": "Координаты площадки",
   "Site coordinates look like an exporter default": "Координаты площадки похожи на значение по умолчанию экспортёра",
+  "Base model grid and levels": "Оси и отметки базовой модели",
+  "Grid axes unavailable": "Данные об осях недоступны",
+  "Tagged U and V axes present": "Есть оси U и V с обозначениями",
+  "Tagged U and V axes missing": "Не хватает осей U и V с обозначениями",
+  "No model provides an IfcGrid with tagged U and V axes.": "Ни в одной модели нет IfcGrid с обозначенными осями U и V.",
+  "Some storeys are missing elevations.": "У некоторых этажей отсутствуют отметки.",
+  "Storey elevations differ between models.": "Отметки этажей в моделях различаются.",
 };

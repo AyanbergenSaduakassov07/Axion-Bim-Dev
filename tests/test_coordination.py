@@ -1,8 +1,14 @@
 """Cross-model consistency inside a project and the project-level delivery decision (D-39, audit gap G5)."""
 
+from pathlib import Path
+
+import ifcopenshell
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select, update
 
 from axiom.coordination import ModelFacts, check, worst_decision
+from axiom.repo.tables import revisions
 from tests.test_api import V1, _upload, client  # noqa: F401 - client is a fixture
 
 ARCH = ModelFacts("ARCH", "METRE", {"crs": "EPSG:32642", "eastings": 1.0}, (("L0", 0.0), ("L1", 3.0)))
@@ -12,12 +18,14 @@ def _by_check(models):
     return {c["check"]: c for c in check(models)}
 
 
-def test_one_model_cannot_be_compared_so_nothing_passes():
-    assert {c["status"] for c in check([ARCH])} == {"not_evaluated"}
+def test_one_model_without_grid_warns_while_cross_model_checks_are_not_evaluated():
+    checks = _by_check([ARCH])
+    assert checks.pop("base_grid")["status"] == "warning"
+    assert {c["status"] for c in checks.values()} == {"not_evaluated"}
 
 
 def test_identical_models_pass_every_check():
-    twin = ModelFacts("STR", ARCH.length_unit, ARCH.georef, (("Level 0", 0.004), ("Level 1", 3.0)))
+    twin = ModelFacts("STR", ARCH.length_unit, ARCH.georef, (("Level 0", 0.004), ("Level 1", 3.0)), True)
     assert {c["status"] for c in check([ARCH, twin]) if c["check"] != "site_coordinates"} == {
         "pass"
     }  # 4 mm apart is the same storey
@@ -89,7 +97,10 @@ def test_coordination_for_a_stage_takes_each_models_latest_delivery_at_that_stag
     d = c.get(f"{V1}/projects/{pid}/coordination", params={"stage": "design"}).json()
     assert d["stage"] == "design"
     assert [(m["name"], m["seq"]) for m in d["models"]] == [("ARCH", 1), ("MEP", None)]
-    assert {k["status"] for k in d["checks"]} == {"not_evaluated"}  # only one model has a design delivery
+    checks = {row["check"]: row for row in d["checks"]}
+    grid = checks.pop("base_grid")
+    assert grid["status"] == "warning" and grid["actual"]["MEP"] is None
+    assert {row["status"] for row in checks.values()} == {"not_evaluated"}
     assert c.get(f"{V1}/projects/{pid}/coordination").json()["models"][0]["seq"] == 2  # no stage: latest
     assert c.get(f"{V1}/projects/{pid}/coordination", params={"stage": "x"}).status_code == 422
 
@@ -115,3 +126,102 @@ def test_site_coordinates_that_look_like_an_exporter_default_warn(lat, lon, flag
 
 def test_site_coordinates_not_evaluated_without_a_site():
     assert _by_check([ModelFacts("A", "METRE", None, ())])["site_coordinates"]["status"] == "not_evaluated"
+
+
+def _grid_delivery(path: Path, levels: tuple[tuple[str, float | None], ...], v_tag: str | None) -> Path:
+    model = ifcopenshell.file(schema="IFC4")
+    model.create_entity("IfcProject", GlobalId=ifcopenshell.guid.new())
+    for name, elevation in levels:
+        model.create_entity(
+            "IfcBuildingStorey", GlobalId=ifcopenshell.guid.new(), Name=name, Elevation=elevation
+        )
+    if v_tag is not None:
+        origin = model.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0))
+        u_end = model.create_entity("IfcCartesianPoint", Coordinates=(1.0, 0.0))
+        v_end = model.create_entity("IfcCartesianPoint", Coordinates=(0.0, 1.0))
+        u_curve = model.create_entity("IfcPolyline", Points=(origin, u_end))
+        v_curve = model.create_entity("IfcPolyline", Points=(origin, v_end))
+        u = model.create_entity("IfcGridAxis", AxisTag="A", AxisCurve=u_curve, SameSense=True)
+        v = model.create_entity("IfcGridAxis", AxisTag=v_tag, AxisCurve=v_curve, SameSense=True)
+        model.create_entity("IfcGrid", GlobalId=ifcopenshell.guid.new(), UAxes=(u,), VAxes=(v,))
+    model.write(str(path))
+    return path
+
+
+@pytest.mark.parametrize(
+    ("v_tag", "section_elevation", "has_grid", "reasons"),
+    [
+        ("1", 3.01, True, []),
+        (None, 3.0, False, ["No model provides an IfcGrid with tagged U and V axes."]),
+        (" ", 3.0, False, ["No model provides an IfcGrid with tagged U and V axes."]),
+        ("1", 3.011, True, ["Storey elevations differ between models."]),
+        ("1", None, True, ["Some storeys are missing elevations."]),
+    ],
+)
+def test_base_grid_reports_ifc_evidence_without_changing_the_gate(
+    client: TestClient,  # noqa: F811
+    tmp_path: Path,
+    *,
+    v_tag: str | None,
+    section_elevation: float | None,
+    has_grid: bool,
+    reasons: list[str],
+) -> None:
+    pid = client.post(f"{V1}/projects", json={"name": "Federation"}).json()["id"]
+    for name, levels, tag in (
+        ("Base", (("L0", 0.0), ("L1", 3.0)), v_tag),
+        ("Section", (("Ground", 0.0), ("First", section_elevation)), None),
+    ):
+        model_id = client.post(f"{V1}/projects/{pid}/models", json={"name": name}).json()["id"]
+        path = _grid_delivery(tmp_path / f"{name}.ifc", levels, tag)
+        assert _upload(client, model_id, path)["status"] == "done"
+    client.post(f"{V1}/projects/{pid}/models", json={"name": "Pending"})
+
+    url = f"{V1}/projects/{pid}/coordination"
+    response = client.get(url)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    checks = {c["check"]: c for c in result["checks"]}
+    grid = checks["base_grid"]
+    assert grid["status"] == ("warning" if reasons else "pass")
+    assert grid["reasons"] == reasons
+    assert grid["source"] == "СП РК 1.02-117-2018 п. 7.2.2"
+    assert grid["actual"] == {
+        "Base": {
+            "has_grid_axes": has_grid,
+            "storeys": [{"name": "L0", "elevation_m": 0.0}, {"name": "L1", "elevation_m": 3.0}],
+        },
+        "Section": {
+            "has_grid_axes": False,
+            "storeys": [
+                {"name": "Ground", "elevation_m": 0.0},
+                {"name": "First", "elevation_m": section_elevation},
+            ],
+        },
+        "Pending": None,
+    }
+    assert result["decision"] == worst_decision([m["decision"] for m in result["models"]])
+
+
+def test_base_grid_reads_the_stored_ifc_for_legacy_snapshots(client: TestClient, tmp_path: Path) -> None:  # noqa: F811
+    pid = client.post(f"{V1}/projects", json={"name": "Legacy"}).json()["id"]
+    model_id = client.post(f"{V1}/projects/{pid}/models", json={"name": "Base"}).json()["id"]
+    path = _grid_delivery(tmp_path / "Base.ifc", (("L0", 0.0),), "1")
+    assert _upload(client, model_id, path)["status"] == "done"
+
+    with client.app.state.engine.begin() as conn:
+        revision = conn.execute(select(revisions).where(revisions.c.model_id == model_id)).one()
+        meta = {k: v for k, v in revision.metadata_json.items() if k != "has_grid_axes"}
+        conn.execute(update(revisions).where(revisions.c.id == revision.id).values(metadata_json=meta))
+
+    url = f"{V1}/projects/{pid}/coordination"
+    result = client.get(url).json()
+    grid = next(c for c in result["checks"] if c["check"] == "base_grid")
+    assert grid["status"] == "pass"
+    assert grid["actual"]["Base"]["has_grid_axes"] is True
+
+    (client.app.state.settings.files_dir / f"{revision.file_sha256}.ifc").unlink()
+    result = client.get(url).json()
+    grid = next(c for c in result["checks"] if c["check"] == "base_grid")
+    assert grid["status"] == "warning"
+    assert grid["actual"]["Base"]["has_grid_axes"] is None

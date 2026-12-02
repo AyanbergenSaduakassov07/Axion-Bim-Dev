@@ -70,6 +70,20 @@ def _meta(f: ifcopenshell.file, path: Path, length_scale: float) -> RevisionMeta
         georef=_georef(f),
         file_sha256=file_sha256(path),
         file_size=path.stat().st_size,
+        has_grid_axes=has_grid_axes(f),
+    )
+
+
+def has_grid_axes(f: ifcopenshell.file) -> bool:
+    return any(
+        all(
+            any(
+                axis is not None and axis.is_a("IfcGridAxis") and axis.AxisTag and axis.AxisTag.strip()
+                for axis in axes or ()
+            )
+            for axes in (grid.UAxes, grid.VAxes)
+        )
+        for grid in f.by_type("IfcGrid")
     )
 
 
