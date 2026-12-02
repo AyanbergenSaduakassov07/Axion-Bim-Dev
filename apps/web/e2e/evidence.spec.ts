@@ -14,9 +14,9 @@ test("perfect partial score keeps an undecided gate and exposes missing inputs a
   await expect(page.getByTestId("check-completeness")).toContainText("Unresolved rules: IFC-SCHEMA, SPA-001");
   await expect(page.getByText(`Evidence manifest SHA-256: ${cases.manifest}`)).toBeVisible();
   await page.getByRole("combobox", { name: "Status" }).selectOption("insufficient_data");
-  const grid = page.getByRole("grid", { name: "Findings" });
-  await grid.locator("[tabindex='0']").focus();
-  await page.keyboard.press("ArrowDown");
+  const list = page.getByRole("list", { name: "Findings" });
+  await list.getByRole("button", { expanded: false }).first().click();
+  await list.getByRole("row").first().press("Enter");
   const detail = page.getByRole("region", { name: "Finding detail" });
   await expect(detail.getByText("Missing inputs")).toBeVisible();
   await expect(detail.getByText("IfcBuildingStorey or IfcFacility", { exact: true })).toBeVisible();
@@ -31,9 +31,9 @@ test("historical audit requires a rerun and identifies unavailable source proven
   await page.goto(`/revisions/${cases.legacy}/quality`);
   await expect(page.getByTestId("check-completeness")).toContainText("Legacy audit — rerun required");
   await expect(page.getByTestId("gate-decision")).toHaveText("Not decided");
-  const grid = page.getByRole("grid", { name: "Findings" });
-  await grid.locator("[tabindex='0']").focus();
-  await page.keyboard.press("ArrowDown");
+  const list = page.getByRole("list", { name: "Findings" });
+  await list.getByRole("button", { expanded: false }).first().click();
+  await list.getByRole("row").first().press("Enter");
   await expect(page.getByRole("region", { name: "Finding detail" }).getByText("Source not recorded for this audit")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/legacy-evidence.png`, fullPage: true });
 });

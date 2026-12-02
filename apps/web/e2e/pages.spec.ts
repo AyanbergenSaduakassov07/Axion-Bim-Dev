@@ -46,10 +46,10 @@ test("P24 T9: write a page with a checklist and an @calc mention, reload, see it
   await expect(preview.getByRole("checkbox")).toHaveCount(2);
   await expect(preview.getByRole("checkbox").nth(1)).toBeChecked();
   const mention = preview.getByRole("link", { name: `@calc:${calcId}` });
-  await expect(mention).toHaveAttribute("href", `/projects/${id}/calculations`);
+  await expect(mention).toHaveAttribute("href", `/projects/${id}/calculations?calc=${calcId}`);
   await expect(page.getByRole("complementary", { name: "Pages" }).getByRole("button", { name: "Pour 3 handover", exact: true })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pages.png` });
 
   await mention.click();
-  await expect(page).toHaveURL(`/projects/${id}/calculations`);
+  await expect(page).toHaveURL(`/projects/${id}/calculations?calc=${calcId}`);
 });

@@ -32,9 +32,9 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   await expect(page.getByTestId("gate-decision")).toHaveText("Accepted with comments"); // open high findings, none critical
   await expect(page.getByText("Requirements checked: structural-basic")).toBeVisible(); // library name, not a hash
 
-  const grid = page.getByRole("grid", { name: "Findings" });
-  await grid.locator("[tabindex='0']").focus();
-  await page.keyboard.press("ArrowDown");
+  const list = page.getByRole("list", { name: "Findings" });
+  await list.getByRole("button", { expanded: false }).first().click();
+  await list.getByRole("row").first().press("Enter");
   const detail = page.getByRole("region", { name: "Finding detail" });
   await expect(detail).toBeVisible();
   // issue history (D-41): a state change is recorded and listed with the name typed by the user
@@ -50,14 +50,17 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   await detail.getByRole("combobox", { name: "State", exact: true }).selectOption("open"); // restore: the rest of the test expects open findings
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/quality.png`, fullPage: true });
 
-  await page.getByLabel("GlobalId or name").fill("C3");
-  await expect(page.getByTestId("finding-count")).toHaveText("2 of 4 findings");
+  // groups load their rows on expand; the search is an exact GlobalId filter on the server (P23 T27)
+  for (const b of await list.getByRole("button", { expanded: false }).all()) await b.click();
+  const c3 = (await list.getByRole("row").filter({ hasText: "C3" }).first().getByRole("gridcell").nth(2).textContent())!.trim();
+  await page.getByLabel("GlobalId", { exact: true }).fill(c3);
+  await expect(page.getByTestId("finding-count")).toHaveText("2 of 2 findings");
 
   // finding row → viewer focuses the same GlobalId (dev-only hook)
   await page.waitForFunction(() => (window as any).__axiomViewer, null, { timeout: 60_000 });
-  const row = grid.getByRole("row").nth(1);
+  const row = list.getByRole("row").first();
   await row.click();
-  const gid = (await row.getByRole("gridcell").nth(5).textContent())!.trim();
+  const gid = (await row.getByRole("gridcell").nth(2).textContent())!.trim();
   await expect.poll(() => page.evaluate(() => (window as any).__axiomViewer.lastFocused())).toBe(gid);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/quality-3d.png`, fullPage: true });
 

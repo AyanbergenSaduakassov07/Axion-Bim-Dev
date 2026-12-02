@@ -198,6 +198,8 @@ _FINDING_BRIEF = (
 
 def findings(scope: Scope, a: dict) -> dict:
     audit_id = _latest_audit(scope, a["revision_id"])
+    # shortcut: loads every matching finding to drop passes and page in Python;
+    # push "status != pass" into SQL if copilot is used on 100k+ finding audits
     items = browse.findings(
         scope.engine, audit_id, {"status": a["status"], "severity": a["severity"], "rule": a["rule_id"]}
     )
@@ -209,9 +211,8 @@ def findings(scope: Scope, a: dict) -> dict:
 
 def finding_detail(scope: Scope, a: dict) -> dict:
     audit_id = _latest_audit(scope, a["revision_id"])
-    for f in browse.findings(scope.engine, audit_id, {}):
-        if f.identity_key == a["identity_key"]:
-            return {k: getattr(f, k) for k in (*_FINDING_BRIEF, "rule_version")}
+    for f in browse.findings(scope.engine, audit_id, {"identity_key": a["identity_key"]}, limit=1):
+        return {k: getattr(f, k) for k in (*_FINDING_BRIEF, "rule_version")}
     raise ToolError(f"finding {a['identity_key']} not found in revision {a['revision_id']}")
 
 

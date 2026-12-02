@@ -80,7 +80,7 @@ def test_element_and_finding_tool_results_redact_ifc_text_before_egress(monkeypa
     )
     monkeypatch.setattr(tools, "_require_revision", lambda *_: {"latest_audit_id": 1})
     monkeypatch.setattr(tools.browse, "get_element", lambda *_: element)
-    monkeypatch.setattr(tools.browse, "findings", lambda *_: [finding])
+    monkeypatch.setattr(tools.browse, "findings", lambda *_, **__: [finding])
     fake = FakeClient(
         reply(
             "tool_use",

@@ -278,7 +278,7 @@ function FindingDetail({ f, rule, onClose, children }: { f: Finding; rule?: Rule
           <dt className="text-muted">{t("Status")}</dt>
           <dd><Status value={f.status} /></dd>
           <dt className="text-muted">{t("Rule source")}</dt>
-          <dd>{ruleSource(t, rule)}</dd>
+          <dd>{rule?.source?.kind === "ids" && f.source ? f.source.label : ruleSource(t, rule)}</dd>
           {rule?.required_inputs && <>
             <dt className="text-muted">{t("Required inputs")}</dt>
             <dd>{rule.required_inputs.join(", ") || "—"}</dd>
