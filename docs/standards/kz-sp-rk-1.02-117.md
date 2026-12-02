@@ -54,7 +54,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 4 | Compare models | mandatory | `checks today`: `axiom compare`, `src/axiom/revision/diff.py`, `apps/web/src/pages/ComparisonView.tsx` |
 | 5 | Visualise model | mandatory | `checks today`: `apps/web/src/viewer/` |
 | 6 | Navigate model | mandatory | `checks today`: `ViewControls.tsx`, `SectionControls.tsx` |
-| 7 | Group elements by property values | mandatory | `checks today` (partial): quantities by class/storey/material/classification (`quantities/aggregate.py` `GROUPS`), clash groups. Arbitrary property: `can check` (S) |
+| 7 | Group elements by property values | mandatory | `checks today`: `src/axiom/quantities/aggregate.py` groups quantities by the value of a selected IFC property set and property. The quantities API exposes the same grouping in JSON, CSV and XLSX. |
 | 8 | Split model into elements (walls, doors, windows) | recommended | `checks today`: element-level extraction and explorer |
 | 9 | Show selected elements only | mandatory | `checks today`: `isolate()` in `viewer.ts` |
 | 10 | Intersection (clash) check | mandatory | `checks today`: `src/axiom/clash/` |
@@ -68,21 +68,21 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 18 | Accessibility for low-mobility groups (МГН) | mandatory | `can check` (L): needs the КЗ accessibility norms encoded; no code today |
 | 19 | Evacuation path length | recommended | `can check` (L): no code today |
 | 20 | Visualise check results | mandatory | `checks today`: findings focus in `apps/web/src/pages/Quality.tsx`, BCF viewpoints |
-| 21 | Report forms: BCF; XLSX | BCF mandatory, XLSX recommended | BCF `checks today` (`report/bcf.py`); XLSX `can check` (S): reports are JSON/CSV/HTML/BCF; openpyxl already used by COBie export |
+| 21 | Report forms: BCF; XLSX | BCF mandatory, XLSX recommended | `checks today`: BCF (`src/axiom/report/bcf.py`) and XLSX findings report with summary (`src/axiom/report/__init__.py`). |
 | 22 | Export of volumes and quantities | mandatory | `checks today`: `axiom quantities`, `quantities/export.py` (CSV), JSON |
 | 23 | Units: length, width, thickness, height, perimeter, area, volume, weight, slope, diameter, count | mandatory | `checks today` (partial): values from Qto base quantities scaled to SI (m, m², m³, kg) plus element count and geometric volume; slope, diameter, thickness only when the model's Qto carries them |
 | 24 | Quantities structured by a classifier | mandatory | `checks today`: group by `classification` (`aggregate.py`). Classifier codes are not validated (CLS-001 checks presence only) |
-| 25 | Export formats: XLSX; XML | XLSX mandatory, XML recommended | `can check` (S): CSV/JSON today |
+| 25 | Export formats: XLSX; XML | XLSX mandatory, XML recommended | XLSX `checks today`: grouped quantities (`src/axiom/quantities/export.py`) and findings (`src/axiom/report/__init__.py`). Recommended XML export remains pending. |
 
 ### 2.3 Counts
 
 | | checks today | can check | process |
 |---|---|---|---|
 | 2.1 normative (25 rows) | 10 | 4 | 11 |
-| 2.2 Annex Б (25 items) | 16 | 9 | 0 |
-| **Total (50)** | **26** | **13** | **11** |
+| 2.2 Annex Б (25 items) | 17 | 8 | 0 |
+| **Total (50)** | **27** | **12** | **11** |
 
-Rows with two parts are counted by their main status: 8.1 (2) as `checks today` (clash) with rooms/openings listed in gaps; Б.1 items 1 and 21 as `checks today`; Б.1 item 7 and 23 as `checks today` (partial). 7.2.4 (first row) and 7.3 count as `checks today` with the gaps stated in the row.
+Rows with two parts are counted by their main status: 8.1 (2) as `checks today` (clash) with rooms/openings listed in gaps; Б.1 items 1 and 25 as `checks today`; Б.1 item 23 as `checks today` (partial). 7.2.4 (first row) and 7.3 count as `checks today` with the gaps stated in the row.
 
 ## 3. Proposed Gosexpertiza pre-check profile
 

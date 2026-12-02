@@ -2,10 +2,10 @@ import { useParams, useSearchParams } from "react-router";
 import { download, type Quantities as Q_, type QuantityDelta } from "../api/client";
 import { decisionLabel } from "./Gate";
 import { useQuantities, useRevision, useRevisions } from "../api/queries";
-import { btn, fmt, input, Panel, Q, RevisionNav } from "../ui";
+import { btn, Empty, fmt, input, Panel, Q, RevisionNav } from "../ui";
 import { useT } from "../i18n";
 
-const GROUPS = ["class", "storey", "material", "classification"] as const;
+const GROUPS = ["class", "storey", "material", "classification", "property"] as const;
 const SUSPECT_LABEL = { en: "suspect", ru: "сомнительно", kk: "күмәнді" };
 const keyOf = (r: Pick<QuantityDelta, "group" | "qto" | "quantity" | "method">) =>
   JSON.stringify([r.group, r.qto, r.quantity, r.method]);
@@ -15,14 +15,23 @@ export function Quantities() {
   const revisionId = Number(useParams().revisionId);
   const [params, setParams] = useSearchParams();
   const by = params.get("by") ?? "class";
+  const pset = params.get("pset") ?? "";
+  const prop = params.get("prop") ?? "";
   const rev = useRevision(revisionId).data;
   const revs = useRevisions(rev?.model_id ?? 0).data;
   const earlier = revs?.filter((r) => rev && r.seq < rev.seq) ?? [];
   const prev = earlier.find((r) => String(r.id) === params.get("against")) ?? earlier.at(-1);
   const set = (key: string, value: string) => setParams({ ...Object.fromEntries(params), [key]: value });
-  const q = useQuantities(revisionId, by, prev?.id);
+  const canLoad = by !== "property" || Boolean(pset.trim() && prop.trim());
+  const search = new URLSearchParams({ by });
+  if (prev) search.set("against", String(prev.id));
+  if (by === "property" && canLoad) {
+    search.set("pset", pset);
+    search.set("prop", prop);
+  }
+  const q = useQuantities(revisionId, search.toString(), canLoad);
   const { t } = useT();
-  const exportUrl = `/revisions/${revisionId}/quantities/export?by=${encodeURIComponent(by)}${prev ? `&against=${prev.id}` : ""}`;
+  const exportUrl = `/revisions/${revisionId}/quantities/export?${search}`;
   const groupBy = (
     <label className="flex items-center gap-2 text-sm">
       {t("Group by")}
@@ -43,6 +52,27 @@ export function Quantities() {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-3">
             {groupBy}
+            {by === "property" && (
+              <form
+                key={JSON.stringify([pset, prop])}
+                className="flex flex-wrap items-center gap-2 text-sm"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const fields = new FormData(event.currentTarget);
+                  setParams({ ...Object.fromEntries(params), pset: String(fields.get("pset")), prop: String(fields.get("prop")) });
+                }}
+              >
+                <label className="flex items-center gap-2">
+                  {t("Property set")}
+                  <input className={`${input} w-40`} name="pset" defaultValue={pset} required pattern=".*\S.*" />
+                </label>
+                <label className="flex items-center gap-2">
+                  {t("Property name")}
+                  <input className={`${input} w-40`} name="prop" defaultValue={prop} required pattern=".*\S.*" />
+                </label>
+                <button className={btn} type="submit">{t("Apply")}</button>
+              </form>
+            )}
             {earlier.length > 1 && (
               <label className="flex items-center gap-2 text-sm">
                 {t("Compare with")}
@@ -56,19 +86,21 @@ export function Quantities() {
                 </select>
               </label>
             )}
-            <button className={btn} onClick={() => download(`${exportUrl}&format=csv`)}>
+            <button className={btn} disabled={!canLoad} onClick={() => download(`${exportUrl}&format=csv`)}>
               {t("Export CSV (Excel)")}
             </button>
-            <button className={btn} onClick={() => download(`${exportUrl}&format=xlsx`)}>
+            <button className={btn} disabled={!canLoad} onClick={() => download(`${exportUrl}&format=xlsx`)}>
               {t("Download XLSX")}
             </button>
           </div>
         }
       />
       <Panel>
-        <Q q={q} empty={(d) => d.rows.length === 0 && t("No quantity sets (Qto_*) in this revision.")}>
-          {(d: Q_) => <div className="max-h-[66dvh] overflow-auto"><QuantityTable data={d} prevSeq={prev?.seq} /></div>}
-        </Q>
+        {canLoad ? (
+          <Q q={q} empty={(d) => d.rows.length === 0 && t("No quantity sets (Qto_*) in this revision.")}>
+            {(d: Q_) => <div className="max-h-[66dvh] overflow-auto"><QuantityTable data={d} prevSeq={prev?.seq} /></div>}
+          </Q>
+        ) : <Empty>{t("Enter a property set and property name to group quantities.")}</Empty>}
       </Panel>
       <p className="text-xs text-muted">
         {t(

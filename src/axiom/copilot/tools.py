@@ -481,7 +481,7 @@ _IMPLS: dict[str, tuple[ToolFn, str, dict]] = {
         quantity_report,
         "Quantity totals and ranges of a revision grouped by class, storey, material or "
         "classification, with unit, method and elements missing the quantity.",
-        {"revision_id": _REV, "by": {"type": "string", "enum": list(GROUPS)}},
+        {"revision_id": _REV, "by": {"type": "string", "enum": [g for g in GROUPS if g != "property"]}},
     ),
     "preview_edit": (
         preview_edit,

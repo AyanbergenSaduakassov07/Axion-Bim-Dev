@@ -22,6 +22,8 @@ def report(
     geometry: bool = False,
     files_dir: Path | None = None,
     include_suspect: bool = False,
+    pset: str | None = None,
+    prop: str | None = None,
 ) -> tuple[QuantityRow, ...]:
     """Qto totals and any geometry measurements available from this run or a previous audit."""
     snap = load_snapshot(engine, revision_id)
@@ -33,7 +35,7 @@ def report(
         if ifc and any(e.ifc_class in REBAR_CLASSES for e in snap.elements) and ifc.is_file()
         else None
     )
-    return aggregate(snap, by, volumes, include_suspect=include_suspect, rebar=rebar)
+    return aggregate(snap, by, volumes, include_suspect=include_suspect, rebar=rebar, pset=pset, prop=prop)
 
 
 def delta(
@@ -45,10 +47,13 @@ def delta(
     geometry: bool = False,
     files_dir: Path | None = None,
     include_suspect: bool = False,
+    pset: str | None = None,
+    prop: str | None = None,
 ) -> tuple[QuantityDelta, ...]:
+    options = {"geometry": geometry, "files_dir": files_dir, "include_suspect": include_suspect}
     return quantity_delta(
-        report(engine, base, by, geometry=geometry, files_dir=files_dir, include_suspect=include_suspect),
-        report(engine, head, by, geometry=geometry, files_dir=files_dir, include_suspect=include_suspect),
+        report(engine, base, by, **options, pset=pset, prop=prop),
+        report(engine, head, by, **options, pset=pset, prop=prop),
     )
 
 

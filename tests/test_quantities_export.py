@@ -6,6 +6,8 @@ import io
 import pytest
 from openpyxl import load_workbook
 
+from axiom.quantities import QuantityRow
+from axiom.quantities.export import to_csv, to_xlsx
 from tests.test_api import V1, _model, _upload, client  # noqa: F401 - client is a fixture
 
 COLUMNS = [
@@ -87,3 +89,55 @@ def test_quantities_xlsx_matches_csv(client, ifc_path, suffix: str) -> None:  # 
     ]
     assert len(workbook_rows) == len(csv_rows) + 1
     assert workbook_rows[1:] == expected_rows
+
+
+def test_property_grouping_is_shared_by_quantity_report_and_exports(client, ifc_path) -> None:  # noqa: F811
+    model = _model(client)
+    r1 = _upload(client, model, ifc_path("rev1"))["result"]["revision_id"]
+    r2 = _upload(client, model, ifc_path("rev2"))["result"]["revision_id"]
+    url = f"{V1}/revisions/{r2}/quantities"
+    params = {"by": "property", "pset": "Pset_WallCommon", "prop": "FireRating", "against": r1}
+    response = client.get(url, params=params)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert {r["group"] for r in data["rows"]} == {"(none)", "REI60", "REI90"}
+    wall_lengths = {
+        r["group"]: (r["old"], r["new"])
+        for r in data["delta"]
+        if r["qto"] == "Qto_WallBaseQuantities" and r["quantity"] == "Length"
+    }
+    assert wall_lengths == {"REI60": (33.0, 24.0), "REI90": (None, 6.0)}
+
+    for export_url in (url, f"{url}/export"):
+        csv_download = client.get(export_url, params=params | {"format": "csv"})
+        xlsx_download = client.get(export_url, params=params | {"format": "xlsx"})
+        assert csv_download.status_code == xlsx_download.status_code == 200
+        csv_rows = list(csv.DictReader(io.StringIO(csv_download.content.decode("utf-8-sig"))))
+        sheet = load_workbook(io.BytesIO(xlsx_download.content)).active
+        header, *xlsx_rows = sheet.values
+        xlsx_keys = {(r[0], r[1], r[2], r[3]) for r in xlsx_rows}
+        assert header[:4] == ("group", "qto", "quantity", "method")
+        assert xlsx_keys == {(r["group"], r["qto"], r["quantity"], r["method"]) for r in csv_rows}
+        assert {r[0] for r in xlsx_keys} == {"(none)", "REI60", "REI90"}
+
+
+def test_property_grouping_requires_both_nonblank_names(client, ifc_path) -> None:  # noqa: F811
+    revision = _upload(client, _model(client), ifc_path("rev1"))["result"]["revision_id"]
+    url = f"{V1}/revisions/{revision}/quantities"
+    for path in (url, f"{url}/export"):
+        for names in (
+            {},
+            {"pset": "Pset_WallCommon"},
+            {"prop": "FireRating"},
+            {"pset": " ", "prop": "FireRating"},
+        ):
+            response = client.get(path, params={"by": "property", **names})
+            assert response.status_code == 422, response.text
+
+
+def test_quantity_group_exports_keep_formula_like_labels_as_text() -> None:
+    row = QuantityRow("=1+1", "Qto_WallBaseQuantities", "Length", "qto", "m", 6, 1, ())
+    _, csv_row = csv.reader(io.StringIO(to_csv((row,), ()).lstrip("﻿")))
+    assert csv_row[0] == "'=1+1"
+    cell = load_workbook(io.BytesIO(to_xlsx((row,), ()))).active["A2"]
+    assert (cell.value, cell.data_type) == ("=1+1", "s")

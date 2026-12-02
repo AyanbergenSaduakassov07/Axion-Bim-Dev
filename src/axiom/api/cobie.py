@@ -6,12 +6,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, require
+from axiom.report import XLSX_MEDIA_TYPE
 from axiom.report.cobie import export_cobie as build_export
 from axiom.services import browse
 
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
 
-XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 CSV_MEDIA_TYPE = "application/zip"
 
 

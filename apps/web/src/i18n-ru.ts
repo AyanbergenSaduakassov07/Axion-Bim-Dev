@@ -103,6 +103,7 @@ export const ru: Record<string, string> = {
   storey: "этаж",
   material: "материал",
   classification: "классификация",
+  property: "свойство",
   qto: "qto (из модели)",
   geometry: "геометрия",
   metadata: "метаданные",
@@ -236,6 +237,9 @@ export const ru: Record<string, string> = {
 
   // quantities
   "Group by": "Группировать по",
+  "Property set": "Набор свойств",
+  "Property name": "Имя свойства",
+  "Enter a property set and property name to group quantities.": "Укажите набор и имя свойства, чтобы сгруппировать объёмы и количества.",
   "Compare with": "Сравнить с",
   "No quantity sets (Qto_*) in this revision.": "В этой ревизии нет наборов количеств (Qto_*).",
   "Method qto: values declared in the model's Qto_* property sets. Method geometry: volume measured from the element's 3D shape (shown after a geometry audit). Missing: elements of the group without that quantity.":
@@ -302,6 +306,7 @@ export const ru: Record<string, string> = {
   "Export report": "Экспорт отчёта",
   "Printable HTML": "HTML для печати",
   "Findings CSV (Excel)": "Замечания CSV (Excel)",
+  "Findings XLSX (Excel)": "Замечания XLSX (Excel)",
   "BCF 3.0 issues (Revit, Solibri, BIMcollab)": "Замечания BCF 3.0 (Revit, Solibri, BIMcollab)",
   "BCF 2.1 for Revit add-ins and Autodesk Construction Cloud": "BCF 2.1 для надстроек Revit и Autodesk Construction Cloud",
 

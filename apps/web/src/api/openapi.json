@@ -9896,6 +9896,7 @@
               "enum": [
                 "json",
                 "csv",
+                "xlsx",
                 "html",
                 "bcf",
                 "bcf21"
@@ -9940,6 +9941,7 @@
           "200": {
             "content": {
               "application/json": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
               "application/zip": {},
               "text/csv": {},
               "text/html": {}
@@ -16308,6 +16310,44 @@
             }
           },
           {
+            "description": "Required when by=property.",
+            "in": "query",
+            "name": "pset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required when by=property.",
+              "title": "Pset"
+            }
+          },
+          {
+            "description": "Required when by=property.",
+            "in": "query",
+            "name": "prop",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required when by=property.",
+              "title": "Prop"
+            }
+          },
+          {
             "in": "query",
             "name": "format",
             "required": false,
@@ -16412,6 +16452,44 @@
                 }
               ],
               "title": "Against"
+            }
+          },
+          {
+            "description": "Required when by=property.",
+            "in": "query",
+            "name": "pset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required when by=property.",
+              "title": "Pset"
+            }
+          },
+          {
+            "description": "Required when by=property.",
+            "in": "query",
+            "name": "prop",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required when by=property.",
+              "title": "Prop"
             }
           },
           {

@@ -150,10 +150,11 @@ export function useReaudit(revisionId: number) {
   return { start: () => m.mutate(), busy, error };
 }
 
-export const useQuantities = (revisionId: number, by: string, against: number | undefined) =>
+export const useQuantities = (revisionId: number, query: string, enabled: boolean) =>
   useQuery({
-    queryKey: ["quantities", revisionId, by, against],
-    queryFn: () => api<Quantities>(`/revisions/${revisionId}/quantities?by=${by}${against != null ? `&against=${against}` : ""}`),
+    queryKey: ["quantities", revisionId, query],
+    queryFn: () => api<Quantities>(`/revisions/${revisionId}/quantities?${query}`),
+    enabled,
     staleTime: Infinity,
   });
 
