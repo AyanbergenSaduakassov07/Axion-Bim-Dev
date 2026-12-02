@@ -14,6 +14,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
+from axiom.rules.property_consistency import PROPERTY_CONSISTENCY_PREFIX
 from axiom.score.gate import (
     GatePolicy,
     advisory_keys,
@@ -73,7 +74,12 @@ def for_audit(conn: Connection, audit) -> dict:
     model = repo.get_model(conn, rev.model_id)
     policy = _effective(conn, repo.get_project(conn, model.project_id), rev.stage)
     waived = {i.identity_key for i in issue_repo.list_issues(conn, model.id) if i.state == WAIVED_STATE}
-    stored = audit_repo.load_findings(conn, audit.id)
+    # Configurable pair findings are advisory and do not contribute even to the gate's comment count.
+    stored = tuple(
+        f
+        for f in audit_repo.load_findings(conn, audit.id)
+        if not f.rule_id.startswith(PROPERTY_CONSISTENCY_PREFIX)
+    )
     findings = [(f.severity, f.status, f.identity_key) for f in stored]
     summary = audit_repo.load_audit_summary(conn, audit.id)
     has_ids = audit.ids_hash is not None or bool(summary.get("reproducibility", {}).get("packs"))
