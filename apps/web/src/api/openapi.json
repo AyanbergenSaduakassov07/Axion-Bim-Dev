@@ -5943,6 +5943,11 @@
           "end": {
             "$ref": "#/components/schemas/EndForces"
           },
+          "max_chord_deflection_m": {
+            "default": 0.0,
+            "title": "Max Chord Deflection M",
+            "type": "number"
+          },
           "max_m_nm": {
             "title": "Max M Nm",
             "type": "number"

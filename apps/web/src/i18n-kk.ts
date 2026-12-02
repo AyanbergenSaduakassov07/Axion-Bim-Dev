@@ -856,6 +856,7 @@ export const kk: Record<string, string> = {
   "Maximum |V|": "Ең үлкен |V|",
   "Maximum |M|": "Ең үлкен |M|",
   "Maximum transverse displacement": "Ең үлкен көлденең орын ауыстыру",
+  "Maximum deflection from chord": "Хордаға қатысты ең үлкен иілу",
   "3D model: plane solver not applicable": "Үш өлшемді модель. Жазық рама есебін қолдану мүмкін емес.",
   "mechanism: the frame has no restrained degrees of freedom": "Механизм. Раманың ешбір еркіндік дәрежесі бекітілмеген.",
   "mechanism: the frame stiffness matrix is singular or numerically ill-conditioned": "Механизм. Раманың қатаңдық матрицасы ерекше немесе нашар шартталған.",

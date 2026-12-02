@@ -97,6 +97,8 @@ class MemberForces:
     max_v_n: float
     max_m_nm: float
     max_transverse_displacement_m: float
+    # Deflection relative to the line between the deformed member ends: the value an L/x check uses.
+    max_chord_deflection_m: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -239,7 +241,8 @@ def _displacements(stiffness: Vector, force: Vector, fixed: NDArray[np.bool_]) -
     return answer
 
 
-def _max_deflection(element: _Element, local: Vector) -> float:
+def _max_deflection(element: _Element, local: Vector) -> tuple[float, float]:
+    """Return (max absolute transverse displacement, max deflection from the end chord)."""
     length = element.length
     v0, slope0, v1, slope1 = local[[1, 2, 4, 5]]
     r0, r1 = slope0 * length, slope1 * length
@@ -247,7 +250,12 @@ def _max_deflection(element: _Element, local: Vector) -> float:
     udl = element.udl * length**4 / (24 * element.ei)
     v = Polynomial([v0, r0, 3 * (v1 - v0) - 2 * r0 - r1 + udl, 2 * (v0 - v1) + r0 + r1 - 2 * udl, udl])
     stations = [root.real for root in v.deriv().roots() if np.isreal(root) and 0 < root.real < 1]
-    return float(max(abs(v0), abs(v1), *(abs(v(x)) for x in stations)))
+    sag = v - Polynomial([v0, v1 - v0])
+    sag_stations = [root.real for root in sag.deriv().roots() if np.isreal(root) and 0 < root.real < 1]
+    return (
+        float(max(abs(v0), abs(v1), *(abs(v(x)) for x in stations))),
+        float(max([0.0, *(abs(sag(x)) for x in sag_stations)])),
+    )
 
 
 def _member_forces(element: _Element, displacement: Vector) -> MemberForces:
@@ -265,7 +273,7 @@ def _member_forces(element: _Element, displacement: Vector) -> MemberForces:
         max(abs(start.n_n), abs(end.n_n)),
         max(abs(start.v_n), abs(end.v_n)),
         moment,
-        _max_deflection(element, local),
+        *_max_deflection(element, local),
     )
 
 

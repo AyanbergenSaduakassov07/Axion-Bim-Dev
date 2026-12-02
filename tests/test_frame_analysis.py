@@ -237,3 +237,53 @@ def test_frame_api_scopes_source_revision_and_does_not_save(tmp_path: Path) -> N
             ).status_code
             == 404
         )
+
+
+def test_chord_deflection_excludes_sway_and_matches_simple_span() -> None:
+    e, i, length, h, w = 210e9, 8.0e-5, 6.0, 4.0, -10e3
+    nodes = [
+        solver.FrameNode(1, 0.0, 0.0),
+        solver.FrameNode(2, 0.0, h),
+        solver.FrameNode(3, length, h),
+        solver.FrameNode(4, length, 0.0),
+    ]
+    members = [
+        solver.FrameMember(1, 1, 2, e, 1.0, i),
+        solver.FrameMember(2, 2, 3, e, 1.0, i),
+        solver.FrameMember(3, 4, 3, e, 1.0, i),
+    ]
+    fixed = [solver.FrameSupport(1, True, True, True), solver.FrameSupport(4, True, True, True)]
+    sway = solver.solve_frame(nodes, members, fixed, [solver.NodalLoad(2, fx_n=50e3)])
+    # The column top sways ~11 mm; measured from its chord the column bends far less.
+    column = sway.member_forces[1]
+    assert column.max_transverse_displacement_m > 0.01
+    assert column.max_chord_deflection_m < 0.2 * column.max_transverse_displacement_m
+    beam = solver.solve_frame(
+        [solver.FrameNode(1, 0.0, 0.0), solver.FrameNode(2, length, 0.0)],
+        [solver.FrameMember(1, 1, 2, e, 1.0, i)],
+        [solver.FrameSupport(1, True, True), solver.FrameSupport(2, False, True)],
+        [solver.MemberLoad(1, w)],
+    )
+    assert beam.member_forces[1].max_chord_deflection_m == pytest.approx(
+        5 * abs(w) * length**4 / (384 * e * i)
+    )
+
+
+def test_portal_moments_match_closed_form() -> None:
+    # Fixed-base portal, k = (Ib/L)/(Ic/h) = 1: base = Ph/2·(3k+1)/(6k+1), top = Ph/2·3k/(6k+1).
+    e, ic, length, h, p = 210e9, 8.0e-5, 6.0, 4.0, 50e3
+    nodes = [
+        solver.FrameNode(1, 0.0, 0.0),
+        solver.FrameNode(2, 0.0, h),
+        solver.FrameNode(3, length, h),
+        solver.FrameNode(4, length, 0.0),
+    ]
+    members = [
+        solver.FrameMember(1, 1, 2, e, 1e3, ic),
+        solver.FrameMember(2, 2, 3, e, 1e3, ic * length / h),
+        solver.FrameMember(3, 4, 3, e, 1e3, ic),
+    ]
+    fixed = [solver.FrameSupport(1, True, True, True), solver.FrameSupport(4, True, True, True)]
+    result = solver.solve_frame(nodes, members, fixed, [solver.NodalLoad(2, fx_n=p)])
+    assert abs(result.reactions[1].mz_nm) == pytest.approx(p * h / 2 * 4 / 7, rel=1e-4)
+    assert abs(result.member_forces[1].end.m_nm) == pytest.approx(p * h / 2 * 3 / 7, rel=1e-4)

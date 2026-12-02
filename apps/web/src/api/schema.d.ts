@@ -3475,6 +3475,11 @@ export interface components {
         /** MemberForces */
         MemberForces: {
             end: components["schemas"]["EndForces"];
+            /**
+             * Max Chord Deflection M
+             * @default 0
+             */
+            max_chord_deflection_m: number;
             /** Max M Nm */
             max_m_nm: number;
             /** Max N N */

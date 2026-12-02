@@ -883,6 +883,7 @@ export const ru: Record<string, string> = {
   "Maximum |V|": "Максимум |V|",
   "Maximum |M|": "Максимум |M|",
   "Maximum transverse displacement": "Максимальное поперечное перемещение",
+  "Maximum deflection from chord": "Максимальный прогиб относительно хорды",
   "3D model: plane solver not applicable": "Трёхмерная модель. Расчёт плоской рамы неприменим.",
   "mechanism: the frame has no restrained degrees of freedom": "Механизм. Не закреплена ни одна степень свободы рамы.",
   "mechanism: the frame stiffness matrix is singular or numerically ill-conditioned": "Механизм. Матрица жёсткости рамы вырождена или плохо обусловлена.",

@@ -334,6 +334,7 @@ function IfcFrameFields({ projectId, state, onChange }: {
 const MAX_RESULT_FIELDS = [
   ["Maximum |N|", "N", "max_n_n"], ["Maximum |V|", "N", "max_v_n"], ["Maximum |M|", "N·m", "max_m_nm"],
   ["Maximum transverse displacement", "m", "max_transverse_displacement_m"],
+  ["Maximum deflection from chord", "m", "max_chord_deflection_m"],
 ] as const;
 
 function FrameAid({ projectId }: { projectId: number }) {
