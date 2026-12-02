@@ -1,6 +1,6 @@
 import pytest
 
-from axiom.i18n import localize_finding, tr
+from axiom.i18n import localize_finding, token, tr
 
 
 @pytest.mark.parametrize(
@@ -62,10 +62,49 @@ def test_every_report_label_has_a_russian_entry():
     assert keys and [k for k in keys if k not in RU] == []
 
 
+@pytest.mark.parametrize(
+    ("lang", "source", "expected"),
+    [
+        ("kk", "Findings", "Ескертпелер"),
+        ("kk", "No findings: every evaluated check passed or did not apply.", "Ескертпе жоқ"),
+        ("kk", "{n} findings remain open.", "Ашық ескертпелер: 2."),
+        (
+            "kk",
+            "{n} IFC schema where-rule findings from the exporter are reported "
+            "but do not block at this stage.",
+            "ескертпелер: 2",
+        ),
+        ("kk", "Changes since revision {n}", "2-ревизиядан бергі өзгерістер"),
+        (
+            "ru",
+            "{n} open findings at severity {severity} or above block acceptance.",
+            "с критичностью «высокая»",
+        ),
+        (
+            "ru",
+            "Gate policy: minimum MHI {minimum}; blocking severity {severity}; "
+            "requirements file required: {ids}.",
+            "блокирующая критичность «высокая»",
+        ),
+        ("ru", "Delivery decision", "Решение по выдаче"),
+        (
+            "ru",
+            "The MHI was not computed, so the delivery cannot be accepted.",
+            "выдача не может быть принята",
+        ),
+    ],
+)
+def test_report_glossary(lang: str, source: str, expected: str) -> None:
+    text = tr(lang, source, n=2, severity="высокая", minimum=80, ids="да")
+    assert text is not None and expected in text
+
+
+def test_kazakh_warning_label() -> None:
+    assert token("kk", "warning") == "ескерту"
+
+
 @pytest.mark.parametrize("lang", ["en", "ru", "kk"])
 def test_incomplete_status_labels_and_gate_reasons_are_localized(lang):
-    from axiom.i18n import token  # noqa: PLC0415
-
     labels = [
         token(lang, s) for s in ("fail", "not_applicable", "not_evaluated", "insufficient_data", "error")
     ]
