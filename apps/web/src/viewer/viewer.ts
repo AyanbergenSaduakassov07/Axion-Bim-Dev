@@ -4,7 +4,7 @@ import * as FRAGS from "@thatopen/fragments";
 import * as THREE from "three";
 import { getCached, putCached } from "./cache";
 import { authFetch } from "../api/client";
-import { wheelIntent } from "./trackpad";
+import { wheelClassifier } from "./trackpad";
 import { boxCorners, elementKey, fitBounds, MIN_ORBIT_DISTANCE, navBounds, sectionBounds, sectionPlanes, walkStride } from "./scene";
 import type { ElementRef, Extent, RevisionFile } from "./scene";
 import { measure, type Measurement } from "./measure";
@@ -88,9 +88,10 @@ function trackpadNavigation(dom: HTMLElement, controls: Controls): () => void {
   controls.infinityDolly = true;
   controls.minDistance = MIN_ORBIT_DISTANCE;
   const relayed = new WeakSet<Event>();
+  const classify = wheelClassifier();
   const onWheel = (e: WheelEvent) => {
     if (relayed.has(e)) return;
-    const intent = wheelIntent(e as WheelEvent & { wheelDeltaY?: number });
+    const intent = classify(e as WheelEvent & { wheelDeltaY?: number }, e.timeStamp);
     controls.mouseButtons.wheel = intent === "pan" ? ACTION_TRUCK : ACTION_DOLLY;
     if (intent !== "pinch") return;
     // camera-controls turns ctrl+wheel into a lens zoom that never moves the camera; relay it as a dolly
