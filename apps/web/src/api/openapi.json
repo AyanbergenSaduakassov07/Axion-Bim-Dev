@@ -3239,6 +3239,18 @@
             "title": "Consent",
             "type": "boolean"
           },
+          "element_global_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-3][0-9A-Za-z_$]{21}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Element Global Id"
+          },
           "history": {
             "default": [],
             "items": {
@@ -3257,6 +3269,17 @@
             "minLength": 1,
             "title": "Question",
             "type": "string"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
           }
         },
         "required": [
@@ -11394,6 +11417,9 @@
           },
           "403": {
             "description": "Project role, model egress or request consent forbids this action."
+          },
+          "404": {
+            "description": "Project or project revision was not found."
           },
           "422": {
             "content": {

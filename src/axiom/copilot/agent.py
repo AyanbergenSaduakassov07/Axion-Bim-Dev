@@ -6,6 +6,7 @@ the model gets one corrective retry; ids still unverified are stripped from the 
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -15,12 +16,14 @@ from typing import Any
 
 from axiom.copilot import cancel_event
 from axiom.copilot.tools import (
+    CONTEXT_TOOLS,
     MAX_TOOL_RESULT_CHARS,
     TOOLS,
     TRUNCATED,
     Scope,
     ToolError,
     render_result,
+    resolve_tool_args,
     run_tool,
     truncate_result,
 )
@@ -177,11 +180,23 @@ def ask(
 def _loop(client: Any, scope: Scope, turn: _Turn, model: str, max_rounds: int) -> tuple[str, str]:
     cancelled = cancel_event.get()
     system = [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}]
+    tools = TOOLS
+    if scope.revision_id is not None:
+        context = {"revision_id": scope.revision_id, "element_global_id": scope.element_global_id}
+        system.append(
+            {
+                "type": "text",
+                "text": f"Page context: {json.dumps(context)}\n"
+                "This revision is the default for omitted revision_id or head_revision_id tool arguments. "
+                "For comparisons, supply the base revision explicitly.",
+            }
+        )
+        tools = CONTEXT_TOOLS
     for _ in range(max_rounds):
         if cancelled is not None and cancelled.is_set():
             return "", "cancelled"
         resp = client.messages.create(
-            model=model, max_tokens=MAX_TOKENS, system=system, tools=TOOLS, messages=turn.messages
+            model=model, max_tokens=MAX_TOKENS, system=system, tools=tools, messages=turn.messages
         )
         content = resp.content or []  # some OpenRouter upstreams send null content when overloaded
         turn.messages.append({"role": "assistant", "content": content})
@@ -211,6 +226,7 @@ def _final_text(stop_reason: str, content: list) -> str:
 def _execute(scope: Scope, block: Any, turn: _Turn) -> dict:
     args = block.input if isinstance(block.input, dict) else {}
     turn.calls.append({"name": block.name, "input": args})
+    args = resolve_tool_args(scope, block.name, args)
     limit = min(MAX_TOOL_RESULT_CHARS, MAX_TOOL_CHARS_PER_QUESTION - turn.tool_chars)
     response = {"type": "tool_result", "tool_use_id": block.id}
     if limit < len(TRUNCATED):

@@ -55,12 +55,20 @@ class Scope:
     files_dir: Path | None = None
     role: Role = "owner"
     actor_name: str = "copilot"
+    revision_id: int | None = None
+    element_global_id: str | None = None
 
 
-def _schema(props: dict[str, dict]) -> dict:
-    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+def _schema(props: dict[str, dict], optional: tuple[str, ...] = ()) -> dict:
+    return {
+        "type": "object",
+        "properties": props,
+        "required": [key for key in props if key not in optional],
+        "additionalProperties": False,
+    }
 
 
+_CONTEXT_REVISION_ARGS = ("revision_id", "head_revision_id")
 _REV = {"type": "integer", "description": "Revision id from project_summary (not the seq number)."}
 _LIMIT = {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT}
 _OFFSET = {"type": "integer", "minimum": 0}
@@ -505,10 +513,25 @@ _IMPLS: dict[str, tuple[ToolFn, str, dict]] = {
         _EDIT_ARGS,
     ),
 }
-TOOLS: list[dict[str, Any]] = [
-    {"name": n, "description": d, "strict": True, "input_schema": _schema(p)}
-    for n, (_, d, p) in _IMPLS.items()
-]
+
+
+def _tool_definitions(optional: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    return [
+        {"name": name, "description": desc, "strict": True, "input_schema": _schema(props, optional)}
+        for name, (_, desc, props) in _IMPLS.items()
+    ]
+
+
+TOOLS = _tool_definitions()
+CONTEXT_TOOLS = _tool_definitions(_CONTEXT_REVISION_ARGS)
+
+
+def resolve_tool_args(scope: Scope, name: str, args: dict) -> dict:
+    if scope.revision_id is None or name not in _IMPLS:
+        return args
+    _, _, props = _IMPLS[name]
+    defaults = {key: scope.revision_id for key in _CONTEXT_REVISION_ARGS if key in props}
+    return defaults | args
 
 
 def run_tool(scope: Scope, name: str, args: dict) -> dict:
