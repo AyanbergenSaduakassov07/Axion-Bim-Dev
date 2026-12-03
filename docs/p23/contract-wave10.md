@@ -39,7 +39,9 @@ majors. Gate: CI run green on push.
 Worktree `../axiom-bim-dev-p23-t44`, branch `agent/p23-codex-t44`.
 Owned: new `src/axiom/clash/zones.py`, `src/axiom/services/clash.py` (new mode only), the clash run route and its
 request schema in `src/axiom/api/`, regenerated `apps/web/src/api/openapi.json` + `apps/web/src/api/schema.d.ts`
-(`scripts/export_openapi.py`, `npm run gen:api`), new `tests/test_clash_zones.py`.
+(`scripts/export_openapi.py`, `npm run gen:api`), new `tests/test_clash_zones.py`; extended 2026-12-03 on Codex request:
+the clash job worker (pass `zone_names`), clash table metadata + one new migration (store `mode="zones"`, zone
+names, and per-clash `kind` soft/hard + reason), and the clash response schemas.
 - Lead decision (wave 3 open question): true containment, not bounding boxes. Use the ifcopenshell geometry tree the
   clash module already builds (`select(..., completely_within=True)` vs intersection).
 - `mode="zones"`, with `zone_names: list[str] | None` (fnmatch globs on `IfcSpace.Name`/`LongName`; None = every
