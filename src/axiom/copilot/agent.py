@@ -198,6 +198,8 @@ def _loop(client: Any, scope: Scope, turn: _Turn, model: str, max_rounds: int) -
         resp = client.messages.create(
             model=model, max_tokens=MAX_TOKENS, system=system, tools=tools, messages=turn.messages
         )
+        if cancelled is not None and cancelled.is_set():
+            return "", "cancelled"
         content = resp.content or []  # some OpenRouter upstreams send null content when overloaded
         turn.messages.append({"role": "assistant", "content": content})
         if resp.stop_reason == "pause_turn":
