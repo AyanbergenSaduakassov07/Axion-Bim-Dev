@@ -1,8 +1,7 @@
 """Gemini behind the Anthropic Messages interface the copilot loop already speaks.
 
-Only what agent._loop and concept_intake use: messages.create(model, max_tokens, system, tools,
-messages, tool_choice?) returning .content blocks (text / tool_use) and .stop_reason. Stdlib HTTP,
-key in the x-goog-api-key header (never in the URL, so it stays out of access logs).
+Messages calls return .content blocks (text / tool_use) and .stop_reason. The API key goes in
+the x-goog-api-key header so it stays out of URL logs.
 """
 
 import json
@@ -13,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import anthropic
+import httpx
 
 log = logging.getLogger(__name__)
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -117,16 +117,21 @@ class _Messages:
     def __init__(self, client: "GeminiClient") -> None:
         self._client = client
 
-    def create(
-        self,
+    def create(self, *, model: str, **kwargs: Any) -> Response:
+        return _response(self._client.post(model, self._body(**kwargs)))
+
+    async def create_async(self, *, model: str, **kwargs: Any) -> Response:
+        return _response(await self._client.post_async(model, self._body(**kwargs)))
+
+    @staticmethod
+    def _body(
         *,
-        model: str,
         max_tokens: int,
         system: Any = None,
         tools: list[dict] | None = None,
         messages: list[dict[str, Any]],
         tool_choice: dict[str, Any] | None = None,
-    ) -> Response:
+    ) -> dict[str, Any]:
         body: dict[str, Any] = {
             "contents": _contents(messages),
             "generationConfig": {"maxOutputTokens": max_tokens},
@@ -147,12 +152,13 @@ class _Messages:
             body["toolConfig"] = {
                 "functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": [tool_choice["name"]]}
             }
-        return _response(self._client.post(model, body))
+        return body
 
 
 class GeminiClient:
     def __init__(self, api_key: str, timeout: float = 60.0) -> None:
-        self._key, self._timeout = api_key, timeout
+        self._headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
+        self._timeout = timeout
         self.messages = _Messages(self)
 
     def with_options(self, **_: Any) -> "GeminiClient":
@@ -163,7 +169,7 @@ class GeminiClient:
             API.format(model=model),
             data=json.dumps(body).encode(),
             method="POST",
-            headers={"Content-Type": "application/json", "x-goog-api-key": self._key},
+            headers=self._headers,
         )
         try:
             with urllib.request.urlopen(req, timeout=self._timeout) as resp:  # noqa: S310 - fixed https host
@@ -173,4 +179,17 @@ class GeminiClient:
             log.warning("gemini HTTP %s: %s", e.code, detail)
             raise GeminiError(f"Gemini API returned HTTP {e.code}") from e
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            raise GeminiError(f"Gemini API request failed: {e}") from e
+
+    async def post_async(self, model: str, body: dict[str, Any]) -> dict[str, Any]:
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                response = await client.post(API.format(model=model), json=body, headers=self._headers)
+                response.raise_for_status()
+                return response.json()
+        except httpx.HTTPStatusError as e:
+            code = e.response.status_code
+            log.warning("gemini HTTP %s: %s", code, e.response.text[:300])
+            raise GeminiError(f"Gemini API returned HTTP {code}") from e
+        except (httpx.RequestError, json.JSONDecodeError) as e:
             raise GeminiError(f"Gemini API request failed: {e}") from e

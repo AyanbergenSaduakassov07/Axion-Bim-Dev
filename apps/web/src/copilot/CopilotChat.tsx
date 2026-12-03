@@ -97,7 +97,7 @@ export function ProjectChat({ projectId, compact = false, context }: ProjectChat
     );
   };
   // Stop aborts the fetch. The server stops before the next model or tool call.
-  // shortcut: An in-flight model call runs to completion. Upgrade when the copilot can cancel provider requests.
+  // The server also cancels an in-flight provider request.
   const stop = () => {
     controller.current?.abort();
     request.current += 1;

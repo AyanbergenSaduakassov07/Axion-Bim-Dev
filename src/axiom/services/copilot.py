@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import logging
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import anthropic
 from sqlalchemy import Engine
 
 from axiom.auth import Role, User
-from axiom.copilot import agent
+from axiom.copilot import agent, cancel_event
+from axiom.copilot.gemini import GeminiClient
 from axiom.copilot.tools import Scope
 from axiom.repo.scope import project_of
 from axiom.services import browse
@@ -80,7 +83,49 @@ def status(egress: bool) -> dict:
 
 @functools.cache
 def _client() -> Any:
-    return agent.client_from_env()
+    client = agent.client_from_env()
+
+    def create(**kwargs: Any) -> Any:
+        stopped = cancel_event.get()
+        if stopped is None:
+            return client.messages.create(**kwargs)
+        request = (
+            client.messages.create_async(**kwargs)
+            if isinstance(client, GeminiClient)
+            else _stream_message(client, stopped, **kwargs)
+        )
+        return asyncio.run(_cancel_on_stop(request, stopped))
+
+    return SimpleNamespace(messages=SimpleNamespace(create=create))
+
+
+async def _stream_message(client: anthropic.Anthropic, stopped: threading.Event, **kwargs: Any) -> Any:
+    async with (
+        anthropic.AsyncAnthropic(
+            api_key=client.api_key,
+            auth_token=client.auth_token,
+            base_url=client.base_url,
+            timeout=client.timeout,
+            max_retries=client.max_retries,
+        ) as sdk,
+        sdk.messages.stream(**kwargs) as stream,
+    ):
+        async for _ in stream:
+            if stopped.is_set():
+                return None
+        return await stream.get_final_message()
+
+
+async def _cancel_on_stop(request: Coroutine[Any, Any, Any], stopped: threading.Event) -> Any:
+    task = asyncio.create_task(request)
+    # Check even when the provider is silent, including before response headers arrive.
+    while not stopped.is_set():
+        done, _ = await asyncio.wait((task,), timeout=0.05)
+        if done and not stopped.is_set():
+            return task.result()
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    return None
 
 
 def query(
