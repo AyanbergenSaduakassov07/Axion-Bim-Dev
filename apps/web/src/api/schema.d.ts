@@ -2363,6 +2363,14 @@ export interface components {
             /** Issue State */
             issue_state?: ("open" | "in_progress" | "disputed" | "accepted" | "closed") | null;
             /**
+             * Kind
+             * @default hard
+             * @enum {string}
+             */
+            kind: "hard" | "soft";
+            /** Reason */
+            reason?: string | null;
+            /**
              * Status
              * @enum {string}
              */
@@ -2409,8 +2417,11 @@ export interface components {
              * @default hard
              * @enum {string}
              */
-            mode: "hard" | "clearance";
-            /** Model Pairs */
+            mode: "hard" | "clearance" | "zones";
+            /**
+             * Model Pairs
+             * @description In zones mode, each pair lists the zone model first and the element model second.
+             */
             model_pairs?: [
                 number,
                 number
@@ -2420,6 +2431,11 @@ export interface components {
              * @default 0.01
              */
             tolerance_m: number;
+            /**
+             * Zone Names
+             * @description IfcSpace Name or LongName globs in zones mode. Omit for all spaces with a Body.
+             */
+            zone_names?: string[] | null;
         };
         /** ClashRunOut */
         ClashRunOut: {
@@ -2454,7 +2470,7 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "hard" | "clearance";
+            mode: "hard" | "clearance" | "zones";
             /** Model Pairs */
             model_pairs: [
                 number,
@@ -2479,6 +2495,8 @@ export interface components {
             status: "done" | "not_evaluated" | "error";
             /** Tolerance M */
             tolerance_m: number;
+            /** Zone Names */
+            zone_names?: string[] | null;
         };
         /** ClashStatusCounts */
         ClashStatusCounts: {

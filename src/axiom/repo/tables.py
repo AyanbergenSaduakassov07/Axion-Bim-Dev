@@ -445,8 +445,9 @@ clash_runs = Table(  # P18 R4: one hard-clash check over the latest revision of 
     _fk("project_id", "projects"),
     _created(),
     Column("tolerance_m", Float, nullable=False),
-    Column("mode", Text, nullable=False, server_default="hard"),  # P18b: hard | clearance
+    Column("mode", Text, nullable=False, server_default="hard"),
     Column("clearance_m", Float),
+    Column("zone_names", JSON),
     Column("status", Text, nullable=False),
     Column("reason", Text),
     Column("revision_ids", JSON, nullable=False),
@@ -460,7 +461,7 @@ clash_runs = Table(  # P18 R4: one hard-clash check over the latest revision of 
     Column("engine", Text, nullable=False),
     Column("duration_s", Float, nullable=False),
     CheckConstraint("status IN ('done', 'not_evaluated', 'error')", name="ck_clash_runs_status"),
-    CheckConstraint("mode IN ('hard', 'clearance')", name="ck_clash_runs_mode"),
+    CheckConstraint("mode IN ('hard', 'clearance', 'zones')", name="ck_clash_runs_mode"),
 )
 
 clash_results = Table(
@@ -478,6 +479,8 @@ clash_results = Table(
     Column("a_storey", Text),
     Column("b_storey", Text),
     Column("depth_m", Float, nullable=False),
+    Column("kind", Text, nullable=False, server_default="hard"),
+    Column("reason", Text),
     Column("distance_m", Float),  # clearance runs only
     Column("inflated_by_m", Float, nullable=False, server_default="0"),  # P23 T10: insulation offset applied
     Column("insulation", Text, nullable=False, server_default="none"),  # applied | unknown | none

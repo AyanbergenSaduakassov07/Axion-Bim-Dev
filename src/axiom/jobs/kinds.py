@@ -72,6 +72,7 @@ def clash_check(payload: dict, settings: Settings) -> dict:
         ignore_rules=payload.get("ignore_rules"),
         a_classes=payload.get("a_classes"),
         b_classes=payload.get("b_classes"),
+        zone_names=payload.get("zone_names"),
     )
     return {"clash_run_id": run_id}
 

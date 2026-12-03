@@ -2220,6 +2220,26 @@
             ],
             "title": "Issue State"
           },
+          "kind": {
+            "default": "hard",
+            "enum": [
+              "hard",
+              "soft"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "status": {
             "enum": [
               "new",
@@ -2364,7 +2384,8 @@
             "default": "hard",
             "enum": [
               "hard",
-              "clearance"
+              "clearance",
+              "zones"
             ],
             "title": "Mode",
             "type": "string"
@@ -2391,6 +2412,7 @@
                 "type": "null"
               }
             ],
+            "description": "In zones mode, each pair lists the zone model first and the element model second.",
             "title": "Model Pairs"
           },
           "tolerance_m": {
@@ -2399,6 +2421,21 @@
             "minimum": 0.0,
             "title": "Tolerance M",
             "type": "number"
+          },
+          "zone_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IfcSpace Name or LongName globs in zones mode. Omit for all spaces with a Body.",
+            "title": "Zone Names"
           }
         },
         "title": "ClashRunIn",
@@ -2464,7 +2501,8 @@
           "mode": {
             "enum": [
               "hard",
-              "clearance"
+              "clearance",
+              "zones"
             ],
             "title": "Mode",
             "type": "string"
@@ -2535,6 +2573,20 @@
           "tolerance_m": {
             "title": "Tolerance M",
             "type": "number"
+          },
+          "zone_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Names"
           }
         },
         "required": [
