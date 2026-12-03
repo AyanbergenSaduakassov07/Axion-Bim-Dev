@@ -35,5 +35,24 @@ Gate: `uv run pytest tests/test_copilot_cancel.py tests/ -k copilot -q`, ruff ch
 `.github/workflows/*.yml`: bump `actions/checkout`, `astral-sh/setup-uv`, `actions/setup-node` to their Node 24
 majors. Gate: CI run green on push.
 
+## T44 (Codex) — spaces as clearance zones (EX-15, Q7 remainder)
+Worktree `../axiom-bim-dev-p23-t44`, branch `agent/p23-codex-t44`.
+Owned: new `src/axiom/clash/zones.py`, `src/axiom/services/clash.py` (new mode only), the clash run route and its
+request schema in `src/axiom/api/`, regenerated `apps/web/src/api/openapi.json` + `apps/web/src/api/schema.d.ts`
+(`scripts/export_openapi.py`, `npm run gen:api`), new `tests/test_clash_zones.py`.
+- Lead decision (wave 3 open question): true containment, not bounding boxes. Use the ifcopenshell geometry tree the
+  clash module already builds (`select(..., completely_within=True)` vs intersection).
+- `mode="zones"`, with `zone_names: list[str] | None` (fnmatch globs on `IfcSpace.Name`/`LongName`; None = every
+  space with a Body). Zones come from the first model of each pair, elements (IfcElement with Body, no openings,
+  no spaces) from the second; a pair (m, m) works inside one model.
+- An element completely within a zone → soft clash ("inside zone"); an element intersecting the zone but not within
+  → hard clash ("crosses zone boundary"). Elements outside → nothing. Reuse the existing Clash record and the
+  stored run shape; the zone's GlobalId is one side, the element the other.
+- A pair with no matching zone → `not_evaluated` with a reason naming the globs, never an empty pass.
+- Tests on a synthetic IFC built in the test (ifcopenshell.api): one space box, one element inside, one crossing,
+  one outside; plus the no-zone reason.
+Gate: `uv run pytest tests/test_clash_zones.py tests/ -k clash -q`, ruff check + format, openapi/schema regen diff
+committed.
+
 ## Rules
 Blocking checks unchanged; no gate/score change; no IFCs, secrets or provider calls in git or tests.
