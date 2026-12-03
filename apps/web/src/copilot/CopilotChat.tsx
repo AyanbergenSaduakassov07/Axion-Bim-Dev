@@ -91,8 +91,8 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
       },
     );
   };
-  // Stop closes the connection (the browser cancels the fetch). shortcut: the sync FastAPI handler is not cancelled on
-  // disconnect, so the server finishes the model call and discards it; upgrade to an async handler that checks request.is_disconnected().
+  // Stop aborts the fetch. The server stops before the next model or tool call.
+  // shortcut: An in-flight model call runs to completion. Upgrade when the copilot can cancel provider requests.
   const stop = () => {
     controller.current?.abort();
     request.current += 1;
