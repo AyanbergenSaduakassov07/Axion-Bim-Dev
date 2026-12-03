@@ -58,3 +58,17 @@ committed.
 
 ## Rules
 Blocking checks unchanged; no gate/score change; no IFCs, secrets or provider calls in git or tests.
+
+## T45 (Codex) — zones mode in the clash panel (follow-up to T44, added 2026-12-03)
+Worktree `../axiom-bim-dev-p23-t45`, branch `agent/p23-codex-t45`.
+Owned: `apps/web/src/pages/Clash.tsx` and the clash results table it renders, `apps/web/src/i18n-ru.ts` +
+`apps/web/src/i18n-kk.ts` (new strings only), `apps/web/e2e/clash.spec.ts`, `apps/web/e2e/viewer-fixture.ts` if needed.
+No backend or schema change (the API from T44 is final).
+- Mode select gets "Spaces as zones". In zones mode: a "Zones from" model select and an "Elements from" model select
+  (may be the same model), and an optional zone-name globs input (comma/space separated, empty = all spaces).
+  Submit `{mode:"zones", model_pairs:[[zoneModel, elementModel]], zone_names: globs.length ? globs : null}`; no
+  tolerance, clearance, ignore rules or class filters (hide those inputs).
+- Run label: "Zones" plus the globs when set. Result rows show the kind: "Inside zone" (soft, muted tone) vs
+  "Crosses boundary" (hard, warning tone), from `kind`; hard/clearance runs look as today.
+- RU/KK translations for every new string.
+Gate: `npx tsc --noEmit -p .`, `npm test`, `npx playwright test e2e/clash.spec.ts --workers=1` (mocked API is fine).
