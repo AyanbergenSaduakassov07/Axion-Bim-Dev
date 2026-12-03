@@ -64,7 +64,7 @@ def cap_detail(report: dict, cap: int = DETAIL_CAP) -> dict:
 
 def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
     """`lang` translates labels and rule texts for display; JSON stays canonical (English)."""
-    if fmt not in ("csv", "xlsx"):
+    if fmt not in ("csv", "xlsx") and "findings_omitted" not in report:
         report = cap_detail(report)
     if fmt == "json":
         return json.dumps(report, indent=2, default=str)

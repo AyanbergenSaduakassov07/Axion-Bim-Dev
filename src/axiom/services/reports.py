@@ -6,20 +6,23 @@ from dataclasses import asdict
 
 from sqlalchemy import Connection, Engine
 
+from axiom.findings import Finding
 from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
-from axiom.report import FORMAT_VERSION, render  # noqa: F401  (render re-exported for callers)
+from axiom.report import DETAIL_CAP, FORMAT_VERSION, OPEN, render  # noqa: F401  (report entry points re-exported)
 from axiom.services import gate, provenance
 from axiom.services.issues import EDITABLE
 
 REVISION_META = ("project_name", "authoring_app")
 
 
-def build(engine: Engine, audit_run_id: int, comparison_id: int | None = None) -> dict:
-    """Audit + MHI + reproducibility, plus the comparison headed by this audit (latest, or the given one)."""
+def build(
+    engine: Engine, audit_run_id: int, comparison_id: int | None = None, *, detail_cap: int | None = None
+) -> dict:
+    """Audit report with optional per-rule finding detail cap and the comparison headed by this audit."""
     with engine.connect() as conn:
         audit = repo.get_audit(conn, audit_run_id)
         if audit is None:
@@ -32,6 +35,10 @@ def build(engine: Engine, audit_run_id: int, comparison_id: int | None = None) -
         )
         if comparison_id and (cmp is None or cmp.head_audit_run_id != audit_run_id):
             raise LookupError(f"comparison {comparison_id} not found for audit {audit_run_id}")
+        if detail_cap is None:
+            items, omitted = audit_repo.load_findings(conn, audit_run_id), []
+        else:
+            items, omitted = audit_repo.load_capped_findings(conn, audit_run_id, detail_cap, OPEN)
         return {
             "format": FORMAT_VERSION,
             "audit": {
@@ -49,13 +56,16 @@ def build(engine: Engine, audit_run_id: int, comparison_id: int | None = None) -
             "rules": summary["rules"],
             "ids_version_mismatch": summary.get("ids_version_mismatch"),
             "findings": _findings(
-                conn, audit_run_id, audit.revision_id, provenance.finding_sources(conn, audit, summary)
+                conn, audit.revision_id, provenance.finding_sources(conn, audit, summary), items
             ),
             "comparison": _comparison(conn, cmp) if cmp else None,
+            **({"findings_omitted": omitted} if omitted else {}),
         }
 
 
-def _findings(conn: Connection, audit_run_id: int, revision_id: int, sources: dict[str, dict]) -> list[dict]:
+def _findings(
+    conn: Connection, revision_id: int, sources: dict[str, dict], items: tuple[Finding, ...]
+) -> list[dict]:
     locators = repo.element_locators(conn, revision_id)  # for BCF viewpoints
     model_id = repo.get_revision(conn, revision_id).model_id
     triage = {
@@ -71,7 +81,7 @@ def _findings(conn: Connection, audit_run_id: int, revision_id: int, sources: di
             "issue": triage.get(f.identity_key),
             "history": history.get(f.identity_key, []),
         }
-        for f in audit_repo.load_findings(conn, audit_run_id)
+        for f in items
     ]
 
 

@@ -743,7 +743,8 @@ def audit_report(
     """Render the audit report (with the comparison headed by this audit, if any). HTML opens inline."""
     if comparison_id is not None:
         authorize(request, ("comparison", comparison_id))
-    body = reports.render(reports.build(db, audit_id, comparison_id), fmt, lang)
+    detail_cap = None if fmt in ("csv", "xlsx") else reports.DETAIL_CAP
+    body = reports.render(reports.build(db, audit_id, comparison_id, detail_cap=detail_cap), fmt, lang)
     disposition = "inline" if fmt == "html" else "attachment"
     suffix = SUFFIX.get(fmt, f".{fmt}")
     return Response(

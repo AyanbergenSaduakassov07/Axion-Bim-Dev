@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Connection, Row, func, insert, select
+from sqlalchemy import Connection, Row, Select, func, insert, select
 
 from axiom.findings import Finding
 from axiom.repo.tables import audit_runs, findings, revisions
@@ -24,12 +24,16 @@ def _finding_row(run_id: int, f: Finding) -> dict:
     return {"audit_run_id": run_id, "evidence_json": data.pop("evidence"), **data}
 
 
-def _where(audit_run_id: int, filters: dict[str, str] | None, global_id: str | None) -> list:
+def _where(
+    audit_run_id: int, filters: dict[str, str] | None, global_id: str | None, *, exclude_pass: bool = False
+) -> list:
     """Column filters are equality on stored values; keys are `findings` column names."""
     conds = [findings.c.audit_run_id == audit_run_id]
     conds += [findings.c[k] == v for k, v in (filters or {}).items()]
     if global_id:
         conds.append(findings.c.global_id == global_id)
+    if exclude_pass:
+        conds.append(findings.c.status != "pass")
     return conds
 
 
@@ -41,10 +45,19 @@ def load_findings(
     global_id: str | None = None,
     limit: int | None = None,
     offset: int = 0,
+    exclude_pass: bool = False,
 ) -> tuple[Finding, ...]:
-    q = select(findings).where(*_where(audit_run_id, filters, global_id)).order_by(findings.c.id)
+    q = (
+        select(findings)
+        .where(*_where(audit_run_id, filters, global_id, exclude_pass=exclude_pass))
+        .order_by(findings.c.id)
+    )
     if limit is not None:
         q = q.limit(limit).offset(offset)
+    return _read_findings(conn, q)
+
+
+def _read_findings(conn: Connection, q: Select) -> tuple[Finding, ...]:
     return tuple(
         Finding(evidence=r["evidence_json"], **{k: r[k] for k in Finding.model_fields if k != "evidence"})
         for r in conn.execute(q).mappings()
@@ -52,10 +65,52 @@ def load_findings(
 
 
 def count_findings(
-    conn: Connection, audit_run_id: int, filters: dict[str, str] | None = None, global_id: str | None = None
+    conn: Connection,
+    audit_run_id: int,
+    filters: dict[str, str] | None = None,
+    global_id: str | None = None,
+    *,
+    exclude_pass: bool = False,
 ) -> int:
-    q = select(func.count()).select_from(findings).where(*_where(audit_run_id, filters, global_id))
+    q = (
+        select(func.count())
+        .select_from(findings)
+        .where(*_where(audit_run_id, filters, global_id, exclude_pass=exclude_pass))
+    )
     return conn.execute(q).scalar_one()
+
+
+def load_capped_findings(
+    conn: Connection, audit_run_id: int, cap: int, open_statuses: tuple[str, ...]
+) -> tuple[tuple[Finding, ...], list[dict]]:
+    ranked = (
+        select(
+            findings.c.id,
+            findings.c.rule_id,
+            func.row_number()
+            .over(
+                partition_by=findings.c.rule_id,
+                order_by=(findings.c.status.not_in(open_statuses), findings.c.id),
+            )
+            .label("rank"),
+        )
+        .where(findings.c.audit_run_id == audit_run_id)
+        .subquery()
+    )
+    kept = (
+        select(findings)
+        .join(ranked, ranked.c.id == findings.c.id)
+        .where(ranked.c.rank <= cap)
+        .order_by(findings.c.id)
+    )
+    # Match the report's order of first omitted occurrence, even when open rows were kept first.
+    omitted = (
+        select(ranked.c.rule_id, func.count().label("n"))
+        .where(ranked.c.rank > cap)
+        .group_by(ranked.c.rule_id)
+        .order_by(func.min(ranked.c.id))
+    )
+    return _read_findings(conn, kept), [r._asdict() for r in conn.execute(omitted)]
 
 
 def finding_groups(
