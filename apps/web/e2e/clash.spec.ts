@@ -137,12 +137,14 @@ test("T45: submit ordered zone models and optional globs, then show both result 
     model_pairs: [[2, 1]], revision_ids: [12, 13], a_classes: [], b_classes: [],
   };
   const inside: ClashResult = {
-    id: 1, clash_key: `2:${SHARED}|1:${SHARED}`, status: "new", kind: "soft", depth_m: 0, distance_m: null, x: 0, y: 0, z: 0,
+    id: 1, clash_key: `2:${SHARED}|1:${SHARED}`, status: "new", kind: "soft", reason: "inside zone", depth_m: 0, distance_m: null, x: 0, y: 0, z: 0,
     a_revision_id: 12, a_model: "Services", a_ifc_class: "IfcSpace", a_global_id: SHARED, a_storey: null,
     b_revision_id: 13, b_model: "Structure", b_ifc_class: "IfcBeam", b_global_id: SHARED, b_storey: null,
     inflated_by_m: 0, insulation: "none",
   };
-  const crossing: ClashResult = { ...inside, id: 2, clash_key: `2:${SHARED}|1:${FAR}`, kind: "hard", b_global_id: FAR };
+  const crossing: ClashResult = {
+    ...inside, id: 2, clash_key: `2:${SHARED}|1:${FAR}`, kind: "hard", reason: "crosses zone boundary", b_global_id: FAR,
+  };
   const allSpacesRun: ClashRun = { ...run, id: 23, zone_names: null, model_pairs: [[2, 2]], revision_ids: [12], result_count: 0 };
   const runs = [run, allSpacesRun];
   let posted = 0;
@@ -186,6 +188,11 @@ test("T45: submit ordered zone models and optional globs, then show both result 
   const results = page.getByTestId("clash-results");
   await expect(results.getByRole("cell", { name: "Inside zone" })).toBeVisible();
   await expect(results.getByRole("cell", { name: "Crosses boundary" })).toBeVisible();
+  await results.getByRole("button", { name: `View clash in 3D: ${SHARED} / ${SHARED}` }).click();
+  const viewer = page.getByRole("dialog", { name: "Clash in 3D" });
+  await expect(viewer.getByText("Zone · Services", { exact: true })).toBeVisible();
+  await expect(viewer.getByText("Inside zone · Structure", { exact: true })).toBeVisible();
+  await viewer.getByRole("button", { name: "Close 3D viewer" }).click();
 
   await elements.selectOption({ label: "Services" });
   await globs.clear();

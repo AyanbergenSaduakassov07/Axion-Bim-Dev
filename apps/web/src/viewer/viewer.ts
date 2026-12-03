@@ -15,7 +15,7 @@ export type LoadStats = { ms: number; cached: boolean; bytes: number };
 export type Viewer = {
   load(fileUrl: string, sha: string, onProgress?: (p: number) => void): Promise<LoadStats>;
   loadRevisions(files: readonly RevisionFile[], onProgress?: (p: number) => void): Promise<LoadStats>;
-  focusElements(elements: readonly ElementRef[]): Promise<Map<string, FocusResult>>;
+  focusElements(elements: readonly FocusRef[]): Promise<Map<string, FocusResult>>;
   sectionExtent(): Extent | null;
   setSection(section: Extent | null): void;
   /** Replace all highlights: one colour per group of GlobalIds. Empty map clears. */
@@ -43,6 +43,11 @@ export type Viewer = {
 
 const FOCUS_COLOR = "#ffb300";
 export const CLASH_COLORS = [FOCUS_COLOR, "#35c9ff"] as const;
+/** Zones runs: the space is a see-through ghost so the element inside stays visible; inside-zone elements are muted. */
+export const ZONE_LOOK = { color: "#94a3b8", opacity: 0.25 } as const;
+export const SOFT_COLOR = "#94a3b8";
+/** An element to highlight; colour and opacity default to the side's clash colour, opaque. */
+export type FocusRef = ElementRef & { color?: string; opacity?: number };
 const SINGLE_REVISION = -1;
 const CONVERSION_LANES = 3;
 const DEG = Math.PI / 180;
@@ -52,11 +57,11 @@ const ACTION_DOLLY = 0b10000;
 const PINCH_GAIN = 1.5;
 const WALK_STEP = 0.25; // of the stride per key press; key repeat makes holding W a steady walk
 
-const material = (color: string): FRAGS.MaterialDefinition => ({
+const material = (color: string, opacity = 1): FRAGS.MaterialDefinition => ({
   color: new THREE.Color(color),
   renderedFaces: FRAGS.RenderedFaces.TWO,
-  opacity: 1,
-  transparent: false,
+  opacity,
+  transparent: opacity < 1,
 });
 
 function createWorld(el: HTMLElement) {
@@ -440,7 +445,7 @@ export function createViewer(el: HTMLElement): Viewer {
           continue;
         }
         const { m, id } = item;
-        await m.model.highlight([id], material(CLASH_COLORS[i % CLASH_COLORS.length]));
+        await m.model.highlight([id], material(ref.color ?? CLASH_COLORS[i % CLASH_COLORS.length], ref.opacity));
         clashHighlights.push(item);
         box.union(await m.model.getMergedBox([id]));
         result.set(key, "ok");

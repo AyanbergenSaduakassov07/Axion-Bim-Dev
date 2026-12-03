@@ -569,6 +569,7 @@ export const ru: Record<string, string> = {
   "Zones from": "Модель зон",
   "Elements from": "Модель элементов",
   "Zone name globs (comma or space separated, empty = all spaces)": "Шаблоны названий зон (через запятую или пробел, пусто = все помещения)",
+  "Zone": "Зона",
   "Inside zone": "Внутри зоны",
   "Crosses boundary": "Пересекает границу зоны",
   "Scope": "Область",

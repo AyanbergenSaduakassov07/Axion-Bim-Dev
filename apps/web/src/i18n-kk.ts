@@ -542,6 +542,7 @@ export const kk: Record<string, string> = {
   "Zones from": "Аймақтар алынатын модель",
   "Elements from": "Элементтер алынатын модель",
   "Zone name globs (comma or space separated, empty = all spaces)": "Аймақ атауларының үлгілері (үтірмен не бос орынмен бөліңіз, бос болса — барлық үй-жай)",
+  "Zone": "Аймақ",
   "Inside zone": "Аймақ ішінде",
   "Crosses boundary": "Аймақ шекарасын кесіп өтеді",
   "Scope": "Аймақ",
