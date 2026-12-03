@@ -223,12 +223,12 @@ function Ribbon({ ctx, left, right, dock, onLeft, onRight, onDock }: {
 }) {
   const { t } = useT();
   const all = tabs(t, ctx);
-  const [active, setActive] = useState("home");
+  // A tab the user picks wins while they stay on that page; otherwise the ribbon opens on the page's own group.
+  // `at` is read from window.location so a click between a URL change and React's commit still sticks.
+  const [chosen, setChosen] = useState<{ id: string; at: string } | null>(null);
   const { pathname } = useLocation();
   const routeTab = all.find((x) => x.items.some((i) => i.to === pathname))?.id;
-  useEffect(() => {
-    if (routeTab) setActive(routeTab); // the ribbon opens on the group of the page you are on
-  }, [routeTab]);
+  const active = chosen?.at === pathname ? chosen.id : routeTab ?? chosen?.id ?? "home";
   const tab = all.find((x) => x.id === active) ?? all[0];
   const toggle = "cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-raised hover:text-fg aria-expanded:text-accent";
   return (
@@ -246,7 +246,7 @@ function Ribbon({ ctx, left, right, dock, onLeft, onRight, onDock }: {
               id={`ribbon-${x.id}`}
               aria-selected={x.id === tab.id}
               aria-controls="ribbon-panel"
-              onClick={() => setActive(x.id)}
+              onClick={() => setChosen({ id: x.id, at: window.location.pathname })}
               className={`cursor-pointer border-b-2 px-3 transition-colors ${x.id === tab.id ? "border-accent font-semibold text-fg" : "border-transparent text-muted hover:text-fg"}`}
             >
               {x.label}
