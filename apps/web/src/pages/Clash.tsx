@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { download, type ClashIgnoreRule, type ClashResult } from "../api/client";
+import { download, type ClashIgnoreRule, type ClashResult, type ClashRun } from "../api/client";
 import { useClashRuns, useCoordination, useJob, useRunClash } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, Status } from "../ui";
@@ -17,10 +17,11 @@ const DEFAULT_IGNORE_RULES: ClashIgnoreRule[] = [
   { a_class: "IfcFurnishingElement", b_class: "*" },
 ];
 
-type Mode = "hard" | "clearance";
+type Mode = ClashRun["mode"];
 type Pair = [number, number];
 type Model = { id: number; name: string };
 const pairKey = ([a, b]: Pair) => `${a}-${b}`;
+const zoneRunLabel = (label: string, names: ClashRun["zone_names"]) => names?.length ? `${label} · ${names.join(", ")}` : label;
 
 /** Every cross-model pair, checked by default; sends null (all pairs) while all stay checked. */
 function PairPicker({ models, off, setOff }: { models: Model[]; off: Set<string>; setOff: (s: Set<string>) => void }) {
@@ -84,7 +85,20 @@ function IgnoreRules({ rules, setRules }: { rules: ClashIgnoreRule[]; setRules: 
   );
 }
 
-/** Hard or clearance clashes between the latest revisions of the project's models (P18 R4). */
+function ZoneModelSelect({ label, models, value, onChange }: {
+  label: string; models: Model[]; value: number | undefined; onChange: (id: number) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted">
+      {label}
+      <select className={`${input} text-fg`} value={value ?? ""} disabled={!models.length} onChange={(e) => onChange(Number(e.target.value))}>
+        {models.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** Clash checks across the latest revisions of the project's models. */
 export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrite: boolean }) {
   const { t } = useT();
   const qc = useQueryClient();
@@ -113,6 +127,11 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const [scope, setScope] = useState<number | "models">("models"); // a model id: clashes inside that model
   const [aClasses, setAClasses] = useState("");
   const [bClasses, setBClasses] = useState("");
+  const [zoneModelId, setZoneModelId] = useState<number>();
+  const [elementModelId, setElementModelId] = useState<number>();
+  const [zoneNames, setZoneNames] = useState("");
+  const zoneModel = models.find((m) => m.id === zoneModelId)?.id ?? models[0]?.id;
+  const elementModel = models.find((m) => m.id === elementModelId)?.id ?? models[0]?.id;
   const [jobId, setJobId] = useState<number>();
   const [selected, setSelected] = useState<number>();
   const job = useJob(jobId).data;
@@ -129,15 +148,23 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    const split = (v: string) => v.split(/[\s,]+/).filter(Boolean);
+    const onSuccess = (r: { job_id: number }) => setJobId(r.job_id);
+    if (mode === "zones") {
+      if (zoneModel == null || elementModel == null) return;
+      const globs = split(zoneNames);
+      start.mutate({ mode, model_pairs: [[zoneModel, elementModel]], zone_names: globs.length ? globs : null }, { onSuccess });
+      return;
+    }
     // clearance runs omit the hidden hard-mode tolerance so the API default applies
     const base = mode === "clearance" ? { mode, clearance_m: clearanceMm / 1000 } : { tolerance_m: toleranceMm / 1000 };
-    const split = (v: string) => v.split(/[\s,]+/).filter(Boolean);
     const pairs: Pair[] | null = scope !== "models" ? [[scope, scope]] : pairsOff.size ? selectedPairs(models, pairsOff) : null;
     const body = { ...base, model_pairs: pairs, ignore_rules: rules, a_classes: split(aClasses), b_classes: split(bClasses) };
-    start.mutate(body, { onSuccess: (r) => setJobId(r.job_id) });
+    start.mutate(body, { onSuccess });
   };
   const busy = start.isPending || jobId != null;
-  const noPairs = pairsOff.size > 0 && selectedPairs(models, pairsOff).length === 0;
+  const noPairs = mode === "zones" ? zoneModel == null || elementModel == null
+    : pairsOff.size > 0 && selectedPairs(models, pairsOff).length === 0;
 
   return (
     <Panel title={t("Clash detection")} actions={
@@ -156,9 +183,10 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             <select className={`${input} text-fg`} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
               <option value="hard">{t("Hard clashes")}</option>
               <option value="clearance">{t("Clearance")}</option>
+              <option value="zones">{t("Spaces as zones")}</option>
             </select>
           </label>
-          {mode === "hard" ? (
+          {mode === "hard" && (
             <label className="flex flex-col gap-1 text-xs text-muted">
               {t("Tolerance, mm")}
               <input
@@ -172,7 +200,8 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
                 onChange={(e) => setToleranceMm(Number(e.target.value))}
               />
             </label>
-          ) : (
+          )}
+          {mode === "clearance" && (
             <label className="flex flex-col gap-1 text-xs text-muted">
               {t("Clearance, mm")}
               <input
@@ -187,6 +216,16 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
               />
             </label>
           )}
+          {mode === "zones" && (
+            <>
+              <ZoneModelSelect label={t("Zones from")} models={models} value={zoneModel} onChange={setZoneModelId} />
+              <ZoneModelSelect label={t("Elements from")} models={models} value={elementModel} onChange={setElementModelId} />
+              <label className="flex flex-col gap-1 text-xs text-muted">
+                {t("Zone name globs (comma or space separated, empty = all spaces)")}
+                <input className={`${input} text-fg`} value={zoneNames} onChange={(e) => setZoneNames(e.target.value)} />
+              </label>
+            </>
+          )}
           <button className={btnPrimary} type="submit" disabled={busy || noPairs}>
             {busy ? t("Checking clashes…") : t("Run clash check")}
           </button>
@@ -197,6 +236,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
                 {runs.data.map((r) => (
                   <option key={r.id} value={r.id}>
                     #{r.id} · {date(r.created_at)} · {t("{n} clashes", { n: r.result_count })}
+                    {r.mode === "zones" && ` · ${zoneRunLabel(t("Zones"), r.zone_names)}`}
                   </option>
                 ))}
               </select>
@@ -208,30 +248,34 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             </button>
           )}
         </form>
-        <label className="flex flex-col gap-1 text-xs text-muted">
-          {t("Scope")}
-          <select className={`${input} w-56 text-fg`} aria-label={t("Scope")} value={scope} onChange={(e) => setScope(e.target.value === "models" ? "models" : Number(e.target.value))}>
-            <option value="models">{t("Between models")}</option>
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>{t("Inside {name}", { name: m.name })}</option>
-            ))}
-          </select>
-        </label>
-        {scope !== "models" ? (
-          <div className="flex flex-wrap items-end gap-2 text-xs text-muted" data-testid="clash-classes">
-            <label className="flex flex-col gap-1">
-              {t("Classes A (empty = all)")}
-              <input className={`${input} w-56 text-fg`} placeholder="IfcDuctSegment" value={aClasses} onChange={(e) => setAClasses(e.target.value)} />
+        {mode !== "zones" && (
+          <>
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              {t("Scope")}
+              <select className={`${input} w-56 text-fg`} aria-label={t("Scope")} value={scope} onChange={(e) => setScope(e.target.value === "models" ? "models" : Number(e.target.value))}>
+                <option value="models">{t("Between models")}</option>
+                {models.map((m) => (
+                  <option key={m.id} value={m.id}>{t("Inside {name}", { name: m.name })}</option>
+                ))}
+              </select>
             </label>
-            <label className="flex flex-col gap-1">
-              {t("Classes B (empty = all)")}
-              <input className={`${input} w-56 text-fg`} placeholder="IfcBeam" value={bClasses} onChange={(e) => setBClasses(e.target.value)} />
-            </label>
-          </div>
-        ) : (
-          <PairPicker models={models} off={pairsOff} setOff={setPairsOff} />
+            {scope !== "models" ? (
+              <div className="flex flex-wrap items-end gap-2 text-xs text-muted" data-testid="clash-classes">
+                <label className="flex flex-col gap-1">
+                  {t("Classes A (empty = all)")}
+                  <input className={`${input} w-56 text-fg`} placeholder="IfcDuctSegment" value={aClasses} onChange={(e) => setAClasses(e.target.value)} />
+                </label>
+                <label className="flex flex-col gap-1">
+                  {t("Classes B (empty = all)")}
+                  <input className={`${input} w-56 text-fg`} placeholder="IfcBeam" value={bClasses} onChange={(e) => setBClasses(e.target.value)} />
+                </label>
+              </div>
+            ) : (
+              <PairPicker models={models} off={pairsOff} setOff={setPairsOff} />
+            )}
+            <IgnoreRules rules={rules} setRules={setRules} />
+          </>
         )}
-        <IgnoreRules rules={rules} setRules={setRules} />
         {start.isError && <ErrorState error={start.error} />}
         {job?.status === "error" && <p className="text-sev-critical">{job.error_message ?? t("The clash check failed.")}</p>}
         {runs.isError && <ErrorState error={runs.error} retry={() => runs.refetch()} />}
@@ -242,7 +286,9 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
               <span>
                 {run.mode === "clearance"
                   ? t("Clearance {mm} mm", { mm: fmt((run.clearance_m ?? 0) * 1000, 0) })
-                  : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) })}
+                  : run.mode === "zones"
+                    ? zoneRunLabel(t("Zones"), run.zone_names)
+                    : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) })}
               </span>
               <span>{fmt(run.duration_s, 2)} s</span>
               <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
@@ -251,9 +297,11 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             {run.status === "done" && <Triage key={run.id} run={run} runs={runs.data ?? []} canWrite={canWrite} onOpenClash={openClash} />}
           </div>
         )}
-        <p className="text-xs text-muted">
-          {t("Checks the latest revision of each selected model pair, or one model against itself by class. Parts of one aggregate are not compared.")}
-        </p>
+        {mode !== "zones" && (
+          <p className="text-xs text-muted">
+            {t("Checks the latest revision of each selected model pair, or one model against itself by class. Parts of one aggregate are not compared.")}
+          </p>
+        )}
       </div>
     </Panel>
   );

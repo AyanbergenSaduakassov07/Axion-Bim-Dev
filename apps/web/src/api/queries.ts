@@ -381,12 +381,13 @@ export const useRunClash = (projectId: number) =>
   useMutation({
     mutationFn: (body: {
       tolerance_m?: number;
-      mode?: "hard" | "clearance";
+      mode?: ClashRun["mode"];
       clearance_m?: number;
       model_pairs?: [number, number][] | null;
       ignore_rules?: ClashIgnoreRule[];
       a_classes?: string[] | null;
       b_classes?: string[] | null;
+      zone_names?: string[] | null;
     }) => postJson<{ job_id: number }>(`/projects/${projectId}/clash-runs`, body),
   });
 

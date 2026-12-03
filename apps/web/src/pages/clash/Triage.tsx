@@ -101,10 +101,16 @@ function ResultRow({ r, mode, projectId, runId, canWrite, onOpenClash }: {
       <td className="py-1 pr-3">
         {r.a_ifc_class} × {r.b_ifc_class}
       </td>
-      <td className="py-1 pr-3 text-right tabular-nums">
-        {mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}
-        {mode === "hard" && <div className="text-xs text-muted">{insulationNote(t, r)}</div>}
-      </td>
+      {mode === "zones" ? (
+        <td className={`py-1 pr-3 ${r.kind === "soft" ? "text-muted" : "text-sev-high"}`}>
+          {r.kind === "soft" ? t("Inside zone") : t("Crosses boundary")}
+        </td>
+      ) : (
+        <td className="py-1 pr-3 text-right tabular-nums">
+          {mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}
+          {mode === "hard" && <div className="text-xs text-muted">{insulationNote(t, r)}</div>}
+        </td>
+      )}
       <td className="space-y-0.5 py-1 pr-3">
         <div>
           <ElementLink revisionId={r.a_revision_id} model={r.a_model} globalId={r.a_global_id} />
@@ -143,7 +149,7 @@ function Results({ run, filter, canWrite, onOpenClash }: {
   if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return null;
   if (q.data.total === 0) {
-    if (filter.status || filter.group) return <p className="text-muted">{t("No clashes match.")}</p>;
+    if (run.mode === "zones" || filter.status || filter.group) return <p className="text-muted">{t("No clashes match.")}</p>;
     return (
       <p className="text-muted">
         {run.mode === "clearance" ? t("No elements closer than the clearance.") : t("No hard clashes deeper than the tolerance.")}
@@ -157,7 +163,11 @@ function Results({ run, filter, canWrite, onOpenClash }: {
         <thead className="text-xs text-muted">
           <tr>
             <th className="py-1 pr-3 font-normal">{t("Classes")}</th>
-            <th className="py-1 pr-3 text-right font-normal">{run.mode === "clearance" ? t("Gap, mm") : t("Depth, mm")}</th>
+            {run.mode === "zones" ? (
+              <th className="py-1 pr-3 font-normal">{t("Kind")}</th>
+            ) : (
+              <th className="py-1 pr-3 text-right font-normal">{run.mode === "clearance" ? t("Gap, mm") : t("Depth, mm")}</th>
+            )}
             <th className="py-1 pr-3 font-normal">{t("Elements")}</th>
             <th className="py-1 font-normal">{t("Status")}</th>
           </tr>
