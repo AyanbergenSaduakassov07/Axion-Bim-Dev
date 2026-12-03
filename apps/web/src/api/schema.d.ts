@@ -2700,6 +2700,8 @@ export interface components {
              * @default false
              */
             consent: boolean;
+            /** Element Global Id */
+            element_global_id?: string | null;
             /**
              * History
              * @default []
@@ -2709,6 +2711,8 @@ export interface components {
             project_id: number;
             /** Question */
             question: string;
+            /** Revision Id */
+            revision_id?: number | null;
         };
         /** CopilotStatus */
         CopilotStatus: {
@@ -5819,6 +5823,13 @@ export interface operations {
             };
             /** @description Project role, model egress or request consent forbids this action. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Project or project revision was not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

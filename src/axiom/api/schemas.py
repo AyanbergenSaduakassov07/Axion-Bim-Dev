@@ -440,9 +440,17 @@ class CopilotExchange(BaseModel):
 class CopilotQuery(BaseModel):
     project_id: int  # the UI session's project; tools never take a project from the model
     question: str = Field(min_length=1, max_length=2000)
+    revision_id: int | None = None
+    element_global_id: str | None = Field(default=None, pattern=r"^[0-3][0-9A-Za-z_$]{21}$")
     consent: StrictBool = False
     # earlier turns of the same chat, oldest first
     history: list[CopilotExchange] = Field(default=[], max_length=10)
+
+    @model_validator(mode="after")
+    def _element_requires_revision(self) -> CopilotQuery:
+        if self.element_global_id is not None and self.revision_id is None:
+            raise ValueError("element_global_id requires revision_id")
+        return self
 
 
 class VocabEntry(BaseModel):

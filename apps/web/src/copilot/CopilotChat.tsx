@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowUp, Check, Copy, MessageSquare, PanelLeft, RotateCcw, S
 import { CopilotMark } from "./CopilotMark";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ApiError, type CopilotAnswer } from "../api/client";
+import { ApiError, type CopilotAnswer, type CopilotQuery } from "../api/client";
 import { useCopilotAsk, useCopilotStatus, useProjects } from "../api/queries";
 import { useT } from "../i18n";
 import { Breadcrumb, ErrorState, Skeleton } from "../ui";
@@ -18,8 +18,14 @@ export function CopilotChat() {
   return <ProjectChat key={projectId} projectId={projectId} />;
 }
 
-/** The chat body; `compact` lays it out for the workspace dock, `context` is prepended to each question there. */
-export function ProjectChat({ projectId, compact = false, context }: { projectId: number; compact?: boolean; context?: string }) {
+type ProjectChatProps = {
+  projectId: number;
+  compact?: boolean;
+  context?: Pick<CopilotQuery, "revision_id" | "element_global_id">;
+};
+
+/** The chat body, with a compact layout for the workspace dock. */
+export function ProjectChat({ projectId, compact = false, context }: ProjectChatProps) {
   const [params, setParams] = useSearchParams();
   const status = useCopilotStatus();
   const project = useProjects().data?.find((p) => p.id === projectId);
@@ -82,9 +88,8 @@ export function ProjectChat({ projectId, compact = false, context }: { projectId
     };
     setPending(true);
     controller.current = new AbortController();
-    // shortcut: CopilotQuery has no page-context fields, so the dock sends project/revision/element as a question prefix; add fields to the API when the copilot tools use them
     ask.mutate(
-      { question: context ? `${context}\n\n${q}` : q, history: historyOf(prior), consent: true, signal: controller.current.signal },
+      { ...context, question: q, history: historyOf(prior), consent: true, signal: controller.current.signal },
       {
         onSuccess: (a) => done({ role: "assistant", answer: a }),
         onError: (e) => done({ role: "error", text: e instanceof ApiError && e.status === 403 ? t(EGRESS_OFF) : e.message }),

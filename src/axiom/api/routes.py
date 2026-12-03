@@ -823,7 +823,10 @@ def copilot_status(request: Request) -> dict:
 @router.post(
     "/copilot/query",
     response_model=CopilotAnswer,
-    responses={403: {"description": "Project role, model egress or request consent forbids this action."}},
+    responses={
+        403: {"description": "Project role, model egress or request consent forbids this action."},
+        404: {"description": "Project or project revision was not found."},
+    },
     dependencies=[require("read")],
 )
 async def copilot_query(request: Request, db: Db, body: CopilotQuery, user: CurrentUser) -> dict:
@@ -851,6 +854,8 @@ async def copilot_query(request: Request, db: Db, body: CopilotQuery, user: Curr
             files_dir=request.app.state.settings.files_dir,
             role=role,
             user=user,
+            revision_id=body.revision_id,
+            element_global_id=body.element_global_id,
         )
         return answer.as_dict()
     finally:
