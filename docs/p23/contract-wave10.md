@@ -1,0 +1,39 @@
+# P23 wave 10 — scale and cancel follow-ups (frozen 2026-12-03)
+
+Base: main d7dabdb. Lead: Claude. Merge order: T43 → T41 → T42.
+
+## T41 (Codex) — findings cap and paging in SQL
+Worktree `../axiom-bim-dev-p23-t41`, branch `agent/p23-codex-t41`.
+Owned: `src/axiom/repo/audits.py`, `src/axiom/services/reports.py`, `src/axiom/report/__init__.py` (cap only),
+`src/axiom/copilot/tools.py` (`findings` only), `src/axiom/api/routes.py` (report route call only), `src/axiom/cli.py`
+(report call only), new tests `tests/test_report_cap_sql.py`.
+- `reports.build(..., detail_cap: int | None = None)`: when set, load at most `detail_cap` findings per rule in SQL
+  (window `ROW_NUMBER() OVER (PARTITION BY rule_id ORDER BY open-first, id)`), and set `findings_omitted` from a
+  per-rule count. Output must equal today's `cap_detail(build(...))` exactly (same kept rows, same order, same
+  `findings_omitted`). Callers pass `DETAIL_CAP` for json/html/bcf/bcf21 and `None` for csv/xlsx.
+- `render` keeps calling `cap_detail` (idempotent safety net).
+- Copilot `findings` tool: when status is None, exclude `pass` in SQL and page with SQL `limit/offset`; the total
+  comes from a SQL count. Remove the `shortcut:` comment. Same tool output as today.
+- Known-answer test: an audit with >cap findings for one rule, mixed pass/fail, proves equality with the old path,
+  plus a copilot paging test.
+Gate: `uv run pytest tests/test_report_cap_sql.py tests/ -k "report or copilot" -q`, ruff check + format.
+
+## T42 (Codex) — copilot Stop cancels server work
+Worktree `../axiom-bim-dev-p23-t42`, branch `agent/p23-codex-t42`.
+Owned: `src/axiom/api/routes.py` (`copilot_query` only), `src/axiom/copilot/agent.py` (loop cancel check),
+`src/axiom/copilot/__init__.py` (pass-through only), `apps/web/src/copilot/CopilotChat.tsx` (comment only), new test
+`tests/test_copilot_cancel.py`.
+- `copilot_query` becomes async: runs the existing sync `copilot.query` in a threadpool with a `threading.Event`;
+  a watcher sets the event when `request.is_disconnected()`. The agent loop checks the event before each model
+  call and each tool call and stops (no further model calls). A model call already in flight finishes.
+- No change to the response schema, auth, consent or egress rules. Tests use the existing fake provider; no
+  real model calls.
+- Update the CopilotChat shortcut comment to state what remains (an in-flight model call is not aborted).
+Gate: `uv run pytest tests/test_copilot_cancel.py tests/ -k copilot -q`, ruff check + format.
+
+## T43 (Claude) — CI actions on Node 24
+`.github/workflows/*.yml`: bump `actions/checkout`, `astral-sh/setup-uv`, `actions/setup-node` to their Node 24
+majors. Gate: CI run green on push.
+
+## Rules
+Blocking checks unchanged; no gate/score change; no IFCs, secrets or provider calls in git or tests.
