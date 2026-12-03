@@ -144,6 +144,29 @@ def test_clash_zones_migration_preserves_legacy_results(tmp_path: Path) -> None:
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO clash_runs (id, project_id, tolerance_m, status, revision_ids, engine, "
+                "duration_s, mode) VALUES (2, 1, 0, 'done', :revisions, 'zones-engine', 0, 'zones')"
+            ),
+            {"revisions": f"[{revision}]"},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO clash_results (id, run_id, a_revision_id, b_revision_id, a_global_id, "
+                "b_global_id, a_ifc_class, b_ifc_class, depth_m, x, y, z, kind) "
+                "VALUES (2, 2, :revision, :revision, 'z', 'b', 'IfcSpace', 'IfcBeam', 0, 0, 0, 0, 'soft')"
+            ),
+            {"revision": revision},
+        )
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.downgrade(config, "0029")
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT id FROM clash_runs").scalars().all() == [1]
+        assert conn.exec_driver_sql("SELECT id FROM clash_results").scalars().all() == [1]
+
 
 def test_clash_zones_requires_model_pairs(tmp_path: Path) -> None:
     app = create_app(Settings(tmp_path, f"sqlite:///{tmp_path / 'zones.db'}"), run_jobs=False)

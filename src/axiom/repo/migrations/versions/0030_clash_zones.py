@@ -55,6 +55,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Zones runs cannot satisfy the restored mode check, and their table swap runs with foreign keys off.
+    op.execute("DELETE FROM clash_results WHERE run_id IN (SELECT id FROM clash_runs WHERE mode = 'zones')")
+    op.execute("DELETE FROM clash_runs WHERE mode = 'zones'")
     _rebuild_runs(zones=False)
     op.drop_column("clash_results", "reason")
     op.drop_column("clash_results", "kind")
