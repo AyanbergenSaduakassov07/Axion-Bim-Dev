@@ -9,7 +9,7 @@
 ![Python 3.12](https://img.shields.io/badge/python-3.12-FF5B1F?labelColor=0F1110&logo=python&logoColor=white)
 ![React + TypeScript](https://img.shields.io/badge/react-typescript-ECEAE4?labelColor=0F1110&logo=react&logoColor=white)
 ![IFC4](https://img.shields.io/badge/IFC-2X3%20%C2%B7%204%20%C2%B7%204X3-FF5B1F?labelColor=0F1110)
-![Tests](https://img.shields.io/badge/tests-1491%20%2B%2051%20e2e-9BD15A?labelColor=0F1110)
+![Tests](https://img.shields.io/badge/tests-1529%20%2B%2052%20e2e-9BD15A?labelColor=0F1110)
 
 **[Website](https://axiomlabs.pages.dev)** &nbsp;·&nbsp;
 **[Status](#where-it-stands-december-2026)** &nbsp;·&nbsp;
@@ -25,7 +25,7 @@
 
 <br>
 
-<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 1,491 backend tests" width="100%">
+<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 1,529 backend tests" width="100%">
 
 <br>
 
@@ -44,7 +44,7 @@ On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 o
 `FireRating`**. The health index climbs from 81.1 to 96.9, and Axiom names the five walls still missing it.
 
 <p align="center">
-  <img src="docs/images/real-quality.png" alt="Quality Center: a wall without FireRating highlighted in the 3D model" width="100%">
+  <img src="docs/images/real-quality.png" alt="Quality Center on the Revit sample office: delivery rejected by 66 critical findings, health index by dimension" width="100%">
 </p>
 
 ## Where it stands (December 2026)
@@ -60,7 +60,7 @@ On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 o
 | **Large models** | Above 4,000 elements the viewer reveals storey by storey (11k-element hospital: 3D ready in 8.2 s, no main-thread task over 1 s) |
 | **Team** | Password sign-in, invite links, roles, personal API tokens, project audit log; auth-on e2e passes with two browser contexts |
 | **AI** | Copilot dock (⌘J / Alt+J) on Anthropic, OpenRouter or Gemini; Axiom Labs MCP server lets an agent author a multi-storey IFC and audit it |
-| **CI** | Green on `main`: ruff, 1,491 pytest, 86 web unit, 51 Playwright e2e |
+| **CI** | Green on `main`: ruff, 1,529 pytest, 89 web unit, 52 Playwright e2e |
 
 **Before a wider rollout (owner sign-offs, not code):** KZ structural engineer review of the beam and frame checks,
 a native linguist pass on the Russian and Kazakh UI, a KZ BIM specialist review of the standards packs, a meeting
@@ -184,11 +184,11 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 <table>
 <tr>
 <td width="50%"><img src="docs/images/real-revisions.png" alt="Revision comparison r1 to r2"></td>
-<td width="50%"><img src="docs/images/real-coordination.png" alt="Project coordination across disciplines"></td>
+<td width="50%"><img src="docs/images/real-coordination.png" alt="Clash detection and coordination checks across architecture, structure and MEP"></td>
 </tr>
 <tr>
 <td align="center"><sub>Revision comparison: 42 findings resolved, MHI +15.8</sub></td>
-<td align="center"><sub>Coordination: units agree, georeferencing doesn't</sub></td>
+<td align="center"><sub>Coordination: 2,427 clashes, grid and level checks per СП РК 1.02-117</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/real-schependomlaan-3d.png" alt="Schependomlaan design model in the 3D viewer"></td>
@@ -208,7 +208,7 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 | | |
 |---|---|
 | ![Overview](docs/images/overview.png) | ![Explorer](docs/images/explorer.png) |
-| Project overview | Element explorer |
+| Project portfolio | Hospital R8 (73 MB Revit export) in the explorer |
 | ![Revisions](docs/images/revisions.png) | ![Copilot](docs/images/copilot.png) |
 | Revision history | Copilot with checked citations |
 
@@ -225,7 +225,7 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 | 📈 | **Model Health Index** | Seven weighted dimensions, versioned config, separate coverage |
 | 🛂 | **Delivery gate** | Per-project, per-stage policy from concept to as-built, hash-frozen certificate, CI exit code. Axiom guidance rules add comments but never reject a delivery |
 | 🔁 | **Revisions** | Diff, finding history, MHI waterfall, recurring-issue detection, re-export matching |
-| 💥 | **Clash detection** | Hard clashes and clearance up to 2 m, between discipline models or inside one (ducts against beams). Insulation thickness is added when the model states it. Clash groups become tracked issues. BVH tree in world metres, BCF export |
+| 💥 | **Clash detection** | Hard clashes and clearance up to 2 m, between discipline models or inside one (ducts against beams). Spaces can act as clearance zones: inside a zone is soft, crossing its boundary is hard, coloured apart in 3D. Insulation thickness is added when the model states it. Clash groups become tracked issues. BVH tree in world metres, BCF export |
 | 🧭 | **3D viewer** | ThatOpen / web-ifc in the browser: mouse-first navigation (drag to orbit, right-drag to pan, double-click to set the pivot), click a finding to focus the element, colour by finding, section box, point-to-point measure, federated models, storey-by-storey reveal for large models |
 | 🗂️ | **Issues** | State, assignee, due date, waivers, full history, Markdown digest per assignee |
 | 🔄 | **BCF 3.0 / 2.1** | Stable topic GUIDs; every viewpoint carries the GlobalId *and* the Revit ElementId, so issues open on the element in Revit, ACC, BIMcollab and Solibri ([Revit workflow](docs/revit.md)). Import works too: a returning topic updates its issue, comments join the history, unknown GUIDs are reported, never dropped |
@@ -383,7 +383,7 @@ Geometry is concept-level and not for construction.
 
 | | |
 |---|---|
-| **Tests** | 1,491 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/archive/p15/fixture-matrix.md)), 86 web unit tests and 51 Playwright end-to-end tests. CI runs them on every push |
+| **Tests** | 1,529 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/archive/p15/fixture-matrix.md)), 89 web unit tests and 52 Playwright end-to-end tests. CI runs them on every push |
 | **Copilot safety** | Live evaluation suite, prompt-injection fixtures, citation post-check. Model output never reaches the database |
 | **Security** | Host allowlist against DNS rebinding, Origin check on writes, XML entity expansion blocked in IDS, strict CSP, non-root containers, rate limits ([release check](docs/release-check.md)) |
 | **Tooling** | uv, ruff, Alembic migrations, typed OpenAPI client generated for the frontend |
