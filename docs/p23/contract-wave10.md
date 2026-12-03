@@ -72,3 +72,22 @@ No backend or schema change (the API from T44 is final).
   "Crosses boundary" (hard, warning tone), from `kind`; hard/clearance runs look as today.
 - RU/KK translations for every new string.
 Gate: `npx tsc --noEmit -p .`, `npm test`, `npx playwright test e2e/clash.spec.ts --workers=1` (mocked API is fine).
+
+## T46 (Codex) — copilot page context as API fields (removes the CopilotChat prefix shortcut)
+Worktree `../axiom-bim-dev-p23-t46`, branch `agent/p23-codex-t46`.
+Owned: `CopilotQuery` in `src/axiom/api/schemas.py`, `copilot_query` in `src/axiom/api/routes.py` (pass-through only;
+keep T42's cancel watcher intact), `src/axiom/copilot/` (context into the system prompt / tool defaults),
+`apps/web/src/copilot/CopilotChat.tsx` and its API hook, regenerated `apps/web/src/api/openapi.json` +
+`schema.d.ts`, new `tests/test_copilot_context.py`.
+- `CopilotQuery` gains optional `revision_id: int | None` and `element_global_id: str | None` (22-char IFC GlobalId
+  pattern). The route rejects a `revision_id` outside `project_id` (404, same as other cross-project reads) and an
+  element without a revision (422).
+- The agent gets the context as structured text in its system/context message (not in the user question), and tools
+  that take a revision default to the context revision when the model omits it. Tools still never take a project
+  from the model.
+- The dock sends the fields instead of prefixing the question; delete the `shortcut:` comment. The 2000-char limit
+  now applies to the user's words only.
+- Tests with the existing fake provider: context reaches the model input; cross-project revision → 404; element
+  without revision → 422; old clients (no fields) behave as today.
+Gate: `uv run pytest tests/test_copilot_context.py tests/ -k copilot -q`, ruff check + format, openapi/gen:api diff
+committed, `npx tsc --noEmit -p .`, `npm test`.
