@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { ClashResult, ClashRun } from "../src/api/client";
+import { FAR, projectUrl, SHARED, viewerApi } from "./viewer-fixture";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const API = "/api/v1";
@@ -121,4 +123,73 @@ test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", a
   await page.getByRole("button", { name: "Run clash check" }).click();
   await expect(page.getByLabel("Run").locator("option")).toHaveCount(4, { timeout: 60_000 });
   await expect(page.getByTestId("clash-compare")).toHaveText(/^Comparison unavailable: run #\d+ used different settings\.$/);
+});
+
+test("T45: submit ordered zone models and optional globs, then show both result kinds", async ({ page }) => {
+  await viewerApi(page);
+  const projectId = Number(projectUrl.split("/").at(-1));
+  const endpoint = `${API}${projectUrl}/clash-runs`;
+  const run: ClashRun = {
+    id: 22, project_id: projectId, created_at: "2026-01-02T00:00:00Z", status: "done",
+    engine: "fixture", mode: "zones", zone_names: ["Lab*", "Plant?", "Office*"],
+    tolerance_m: 0.01, clearance_m: null, duration_s: 0.1, reason: null,
+    result_count: 2, ignored_count: 0, ignore_rules: [], skipped_count: 0, skipped: [],
+    model_pairs: [[2, 1]], revision_ids: [12, 13], a_classes: [], b_classes: [],
+  };
+  const inside: ClashResult = {
+    id: 1, clash_key: `2:${SHARED}|1:${SHARED}`, status: "new", kind: "soft", depth_m: 0, distance_m: null, x: 0, y: 0, z: 0,
+    a_revision_id: 12, a_model: "Services", a_ifc_class: "IfcSpace", a_global_id: SHARED, a_storey: null,
+    b_revision_id: 13, b_model: "Structure", b_ifc_class: "IfcBeam", b_global_id: SHARED, b_storey: null,
+    inflated_by_m: 0, insulation: "none",
+  };
+  const crossing: ClashResult = { ...inside, id: 2, clash_key: `2:${SHARED}|1:${FAR}`, kind: "hard", b_global_id: FAR };
+  const allSpacesRun: ClashRun = { ...run, id: 23, zone_names: null, model_pairs: [[2, 2]], revision_ids: [12], result_count: 0 };
+  const runs = [run, allSpacesRun];
+  let posted = 0;
+  await page.route(`**${endpoint}`, (route) => {
+    if (route.request().method() === "POST") return route.fulfill({ json: { job_id: runs[posted++].id } });
+    return route.fulfill({ json: runs.slice(0, posted).reverse() });
+  });
+  for (const current of runs) {
+    await page.route(`**${API}/jobs/${current.id}`, (route) => route.fulfill({ json: { status: "done", result: { clash_run_id: current.id } } }));
+    await page.route(`**${API}/clash-runs/${current.id}/results?*`, (route) => route.fulfill({
+      json: { items: current.result_count ? [inside, crossing] : [], total: current.result_count, limit: 100, offset: 0 },
+    }));
+    await page.route(`**${API}/clash-runs/${current.id}/compare`, (route) => route.fulfill({
+      json: { against_run_id: null, new: current.result_count, active: 0, resolved: 0 },
+    }));
+  }
+
+  await page.goto(projectUrl);
+  await page.getByLabel("Scope", { exact: true }).selectOption("1");
+  await page.getByLabel("Classes A (empty = all)").fill("IfcBeam");
+  await page.getByLabel("Check").selectOption({ label: "Spaces as zones" });
+  for (const label of ["Scope", "Tolerance, mm", "Clearance, mm", "Classes A (empty = all)", "Classes B (empty = all)"]) {
+    await expect(page.getByLabel(label, { exact: true })).toBeHidden();
+  }
+  await expect(page.getByTestId("clash-ignore")).toBeHidden();
+
+  const zones = page.getByLabel("Zones from");
+  const elements = page.getByLabel("Elements from");
+  const globs = page.getByLabel(/^Zone name globs/);
+  await zones.selectOption({ label: "Services" });
+  await elements.selectOption({ label: "Structure" });
+  await globs.fill("  Lab*, Plant? Office*  ");
+
+  const submit = async () => {
+    const sent = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === endpoint);
+    await page.getByRole("button", { name: "Run clash check" }).click();
+    return (await sent).postDataJSON();
+  };
+  expect(await submit()).toEqual({ mode: "zones", model_pairs: [[2, 1]], zone_names: ["Lab*", "Plant?", "Office*"] });
+  await expect(page.getByTestId("clash-run")).toContainText("Zones · Lab*, Plant?, Office*");
+  const results = page.getByTestId("clash-results");
+  await expect(results.getByRole("cell", { name: "Inside zone" })).toBeVisible();
+  await expect(results.getByRole("cell", { name: "Crosses boundary" })).toBeVisible();
+
+  await elements.selectOption({ label: "Services" });
+  await globs.clear();
+  expect(await submit()).toEqual({ mode: "zones", model_pairs: [[2, 2]], zone_names: null });
+  await expect(page.getByText("No clashes match.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("clash-run").getByText("Zones", { exact: true })).toBeVisible();
 });
