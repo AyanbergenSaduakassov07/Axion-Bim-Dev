@@ -27,6 +27,7 @@ from axiom.edit.operations import Operation
 from axiom.quantities import GROUPS
 from axiom.query import ReadQuery, execute
 from axiom.query.models import AggregateFn, FilterOp
+from axiom.repo import audits as audit_repo
 from axiom.repo import edits as edit_repo
 from axiom.repo.scope import project_of
 from axiom.revision.regression import FindingEventKind
@@ -198,15 +199,23 @@ _FINDING_BRIEF = (
 
 def findings(scope: Scope, a: dict) -> dict:
     audit_id = _latest_audit(scope, a["revision_id"])
-    # shortcut: loads every matching finding to drop passes and page in Python;
-    # push "status != pass" into SQL if copilot is used on 100k+ finding audits
-    items = browse.findings(
-        scope.engine, audit_id, {"status": a["status"], "severity": a["severity"], "rule": a["rule_id"]}
-    )
-    if a["status"] is None:
-        items = [f for f in items if f.status != "pass"]
-    brief = [{k: getattr(f, k) for k in _FINDING_BRIEF} for f in items]
-    return {"audit_run_id": audit_id} | _page(brief, a["limit"], a["offset"])
+    filters = {k: a[k] for k in ("status", "severity", "rule_id") if a[k]}
+    exclude_pass = a["status"] is None
+    limit = max(1, min(a["limit"], MAX_LIMIT))
+    offset = a["offset"]
+    with scope.engine.connect() as conn:
+        total = audit_repo.count_findings(conn, audit_id, filters, exclude_pass=exclude_pass)
+        start, stop, _ = slice(offset, offset + limit).indices(total)
+        items = audit_repo.load_findings(
+            conn, audit_id, filters, limit=max(0, stop - start), offset=start, exclude_pass=exclude_pass
+        )
+    return {
+        "audit_run_id": audit_id,
+        "total": total,
+        "offset": offset,
+        "has_more": offset + len(items) < total,
+        "items": [{k: getattr(f, k) for k in _FINDING_BRIEF} for f in items],
+    }
 
 
 def finding_detail(scope: Scope, a: dict) -> dict:

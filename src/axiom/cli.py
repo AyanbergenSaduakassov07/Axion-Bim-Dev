@@ -312,7 +312,8 @@ def report(
     engine = get_engine(load_settings().db_url)
     migrate(engine)
     try:
-        body = reports.render(reports.build(engine, audit_id, comparison), fmt)
+        detail_cap = None if fmt in ("csv", "xlsx") else reports.DETAIL_CAP
+        body = reports.render(reports.build(engine, audit_id, comparison, detail_cap=detail_cap), fmt)
     except (LookupError, ValueError) as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(2) from e
