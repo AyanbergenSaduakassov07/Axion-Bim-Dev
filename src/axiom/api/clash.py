@@ -36,18 +36,23 @@ class ClashIgnoreRule(BaseModel):
 
 class ClashRunIn(BaseModel):
     tolerance_m: float = Field(clash.DEFAULT_TOLERANCE_M, ge=0, le=clash.MAX_TOLERANCE_M)
-    mode: Literal["hard", "clearance"] = "hard"
+    mode: clash.ClashMode = "hard"
     clearance_m: float | None = Field(
         None,
         validate_default=True,
         description=f"Required in clearance mode, in (0, {MAX_CLEARANCE_M}] metres.",
     )
-    model_pairs: list[tuple[int, int]] | None = None
+    model_pairs: list[tuple[int, int]] | None = Field(
+        None, description="In zones mode, each pair lists the zone model first and the element model second."
+    )
     ignore_rules: list[ClashIgnoreRule] | None = None
     a_classes: list[IfcClass] | None = Field(
         None, max_length=50, description="IFC classes for side A; omit for every class."
     )
     b_classes: list[IfcClass] | None = Field(None, max_length=50, description="IFC classes for side B.")
+    zone_names: list[str] | None = Field(
+        None, description="IfcSpace Name or LongName globs in zones mode. Omit for all spaces with a Body."
+    )
 
     @field_validator("clearance_m", mode="wrap")
     @classmethod
@@ -71,8 +76,9 @@ class ClashRunOut(BaseModel):
     project_id: int
     created_at: datetime
     tolerance_m: float
-    mode: Literal["hard", "clearance"]
+    mode: clash.ClashMode
     clearance_m: float | None
+    zone_names: list[str] | None = None
     status: Literal["done", "not_evaluated", "error"]
     reason: str | None
     revision_ids: list[int]
@@ -109,6 +115,8 @@ class ClashResultOut(ClashIdentity):
     issue_state: IssueState | None = None
     issue_assignee: str | None = None
     issue_due_date: date | None = None
+    kind: Literal["hard", "soft"] = "hard"
+    reason: str | None = None
     depth_m: float
     inflated_by_m: float = 0.0
     insulation: Literal["applied", "unknown", "none"] = "none"
@@ -169,7 +177,7 @@ def request_clash_run(request: Request, db: Db, project_id: int, body: ClashRunI
     project_of(db, "project", project_id)  # 404 also when auth is off
     if body.model_pairs is not None:
         try:
-            clash.validate_model_pairs(db, project_id, body.model_pairs)
+            clash.validate_model_pairs(db, project_id, body.model_pairs, mode=body.mode)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
     payload = {"project_id": project_id, **body.model_dump(mode="json")}
