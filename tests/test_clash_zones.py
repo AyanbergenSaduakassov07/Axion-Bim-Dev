@@ -143,3 +143,11 @@ def test_clash_zones_migration_preserves_legacy_results(tmp_path: Path) -> None:
     with engine.connect() as conn:
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
+def test_clash_zones_requires_model_pairs(tmp_path: Path) -> None:
+    app = create_app(Settings(tmp_path, f"sqlite:///{tmp_path / 'zones.db'}"), run_jobs=False)
+    with TestClient(app) as client:
+        project = projects.create_project(app.state.engine, "Tower")
+        response = client.post(f"/api/v1/projects/{project}/clash-runs", json={"mode": "zones"})
+    assert response.status_code == 422, response.text

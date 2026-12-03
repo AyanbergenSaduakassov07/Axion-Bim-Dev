@@ -14,6 +14,7 @@ from pydantic import (
     ValidationInfo,
     ValidatorFunctionWrapHandler,
     field_validator,
+    model_validator,
 )
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, CurrentUser, require
@@ -62,6 +63,13 @@ class ClashRunIn(BaseModel):
         if info.data.get("mode") == "clearance":
             return check_clearance(handler(value))
         return None
+
+    @model_validator(mode="after")
+    def zones_need_pairs(self) -> ClashRunIn:
+        # Default pairs are (low id, high id), which picks the zone side by id order.
+        if self.mode == "zones" and not self.model_pairs:
+            raise ValueError("zones mode needs model_pairs: [zone model, element model]")
+        return self
 
 
 class SkippedClashShape(BaseModel):
