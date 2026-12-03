@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from asyncio import CancelledError, create_task
+from contextlib import suppress
 from datetime import date, datetime
+from threading import Event
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import Engine
+from starlette.concurrency import run_in_threadpool
 
 from axiom import concept_intake
 from axiom.api.auth import (
@@ -77,6 +81,7 @@ from axiom.api.schemas import (
     VocabPack,
 )
 from axiom.concept import ConceptBriefV1
+from axiom.copilot import cancel_event
 from axiom.extract.snapshot import Element
 from axiom.i18n import Lang
 from axiom.quantities import GROUPS, QuantityDelta, QuantityRow
@@ -821,19 +826,39 @@ def copilot_status(request: Request) -> dict:
     responses={403: {"description": "Project role, model egress or request consent forbids this action."}},
     dependencies=[require("read")],
 )
-def copilot_query(request: Request, db: Db, body: CopilotQuery, user: CurrentUser) -> dict:
-    role = authorize(request, ("project", body.project_id))
-    return copilot.query(
-        db,
-        body.project_id,
-        body.question,
-        [(h.question, h.answer) for h in body.history],
-        egress=request.app.state.settings.copilot_egress,
-        consent=body.consent,
-        files_dir=request.app.state.settings.files_dir,
-        role=role,
-        user=user,
-    ).as_dict()
+async def copilot_query(request: Request, db: Db, body: CopilotQuery, user: CurrentUser) -> dict:
+    role = await run_in_threadpool(authorize, request, ("project", body.project_id))
+    cancelled = Event()
+
+    async def watch_disconnect() -> None:
+        while not await request.is_disconnected():
+            # Middleware can require a checkpoint to forward a disconnect.
+            if (await request.receive())["type"] == "http.disconnect":
+                break
+        cancelled.set()
+
+    token = cancel_event.set(cancelled)
+    watcher = create_task(watch_disconnect())
+    try:
+        answer = await run_in_threadpool(
+            copilot.query,
+            db,
+            body.project_id,
+            body.question,
+            [(h.question, h.answer) for h in body.history],
+            egress=request.app.state.settings.copilot_egress,
+            consent=body.consent,
+            files_dir=request.app.state.settings.files_dir,
+            role=role,
+            user=user,
+        )
+        return answer.as_dict()
+    finally:
+        cancelled.set()
+        cancel_event.reset(token)
+        watcher.cancel()
+        with suppress(CancelledError):
+            await watcher
 
 
 @router.get("/vocab/packs", response_model=list[VocabPack], dependencies=[require("authenticated")])

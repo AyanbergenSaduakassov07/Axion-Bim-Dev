@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from axiom.copilot import cancel_event
 from axiom.copilot.tools import (
     MAX_TOOL_RESULT_CHARS,
     TOOLS,
@@ -174,8 +175,11 @@ def ask(
 
 
 def _loop(client: Any, scope: Scope, turn: _Turn, model: str, max_rounds: int) -> tuple[str, str]:
+    cancelled = cancel_event.get()
     system = [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}]
     for _ in range(max_rounds):
+        if cancelled is not None and cancelled.is_set():
+            return "", "cancelled"
         resp = client.messages.create(
             model=model, max_tokens=MAX_TOKENS, system=system, tools=TOOLS, messages=turn.messages
         )
@@ -186,7 +190,12 @@ def _loop(client: Any, scope: Scope, turn: _Turn, model: str, max_rounds: int) -
         if resp.stop_reason != "tool_use":
             return _final_text(resp.stop_reason, content), resp.stop_reason
         uses = [b for b in content if b.type == "tool_use"]
-        turn.messages.append({"role": "user", "content": [_execute(scope, b, turn) for b in uses]})
+        results = []
+        for block in uses:
+            if cancelled is not None and cancelled.is_set():
+                return "", "cancelled"
+            results.append(_execute(scope, block, turn))
+        turn.messages.append({"role": "user", "content": results})
     return f"Stopped after {max_rounds} tool rounds without a final answer.", "max_rounds"
 
 
