@@ -77,7 +77,8 @@ Gate: `npx tsc --noEmit -p .`, `npm test`, `npx playwright test e2e/clash.spec.t
 Worktree `../axiom-bim-dev-p23-t46`, branch `agent/p23-codex-t46`.
 Owned: `CopilotQuery` in `src/axiom/api/schemas.py`, `copilot_query` in `src/axiom/api/routes.py` (pass-through only;
 keep T42's cancel watcher intact), `src/axiom/copilot/` (context into the system prompt / tool defaults), `src/axiom/services/copilot.py`
-(pass-through, added 2026-12-03 on Codex request),
+(pass-through, added 2026-12-03 on Codex request), `apps/web/src/shell/CopilotDock.tsx`,
+`apps/web/src/api/queries.ts` + `client.ts` (copilot hook/types only),
 `apps/web/src/copilot/CopilotChat.tsx` and its API hook, regenerated `apps/web/src/api/openapi.json` +
 `schema.d.ts`, new `tests/test_copilot_context.py`.
 - `CopilotQuery` gains optional `revision_id: int | None` and `element_global_id: str | None` (22-char IFC GlobalId
