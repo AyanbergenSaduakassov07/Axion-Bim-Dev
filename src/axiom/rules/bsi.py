@@ -22,6 +22,7 @@ import ifcopenshell
 import ifcopenshell.util.unit
 
 from axiom.findings import Category, CheckStatus, Finding, Severity, identity_key
+from axiom.rules.anchor import Anchors
 from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, RuleMeta, Scope
 from axiom.rules.provenance import RuleSource
 
@@ -127,7 +128,7 @@ def _meta(
 ) -> RuleMeta:
     return RuleMeta(
         id=f"bSI-{rule_id}",
-        version="1",
+        version="2",  # 2: identity anchored to survive re-export (anchor.py)
         name=name,
         category=category,
         severity=Severity.MEDIUM if warning else Severity.HIGH,  # industry-practice vs implementer-agreement
@@ -552,7 +553,9 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
     )
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
+    anchors = Anchors(model)
     for meta, fn in rules:
+        seen: Counter = Counter()
         tally: Counter = Counter()
         try:
             results = list(fn(model))
@@ -567,7 +570,11 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
             res = as_rule_severity(meta, raw)
             tally[res.status.value] += 1
             if res.status in REPORTED:
-                findings.append(_finding(model_id, meta, inst, res))
+                anchor = anchors.key(inst)
+                seen[(anchor, res.issue_key)] += 1
+                if (n := seen[(anchor, res.issue_key)]) > 1:  # identical content: tell apart by order
+                    anchor = f"{anchor}#{n}"
+                findings.append(_finding(model_id, meta, inst, res, anchor))
         counts[meta.id] = dict(tally)
     version = f"bsi@{PINNED_SHA[:12]}"
     return AuditOutput(tuple(findings), counts, version, tuple(m for m, _ in rules))
@@ -580,10 +587,16 @@ def as_rule_severity(meta: RuleMeta, res: CheckResult) -> CheckResult:
     return res
 
 
-def _finding(model_id: int, meta: RuleMeta, inst: Any, res: CheckResult) -> Finding:  # noqa: ANN401
+def _finding(
+    model_id: int,
+    meta: RuleMeta,
+    inst: Any,  # noqa: ANN401
+    res: CheckResult,
+    anchor: str | None = None,
+) -> Finding:
     gid = _get(inst, "GlobalId") if inst is not None else None
     return Finding(
-        identity_key=identity_key(model_id, meta.id, gid, res.issue_key),
+        identity_key=identity_key(model_id, meta.id, anchor or gid, res.issue_key),
         rule_id=meta.id,
         rule_version=meta.version,
         status=res.status,

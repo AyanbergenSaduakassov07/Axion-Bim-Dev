@@ -217,10 +217,7 @@ def _verdict(ok: bool, key: str, expected: object, actual: object, *, warning: b
 
 
 def _deprecated_finding(inst: entity_instance, field: str, expected: str, actual: object) -> _Result:
-    key = f"deprecated:{field}"
-    if not _get(inst, "GlobalId"):
-        key = f"{key}:{inst.id()}"
-    return inst, _verdict(False, key, expected, actual)
+    return inst, _verdict(False, f"deprecated:{field}", expected, actual)
 
 
 def _deprecated_items(model: file, schema: str) -> Iterable[_Result]:
@@ -291,7 +288,7 @@ def _ifc106(model: file) -> Iterable[_Result]:
                 inst,
                 _verdict(
                     inst.id() in visited,
-                    f"unreferenced:{inst.id()}",
+                    "unreferenced",
                     "a reference path from an IfcRoot",
                     f"no path to {inst.is_a()} #{inst.id()}",
                     warning=True,
@@ -441,7 +438,7 @@ def _swe002(model: file) -> Iterable[_Result]:
     if _schema(model) not in _MODERN_SCHEMAS:
         return
     for profile in _instances(model, "IfcDerivedProfileDef", exact=True):
-        if result := _profile_verdict(profile, f"Operator:{profile.id()}"):
+        if result := _profile_verdict(profile, "Operator"):
             yield profile, result
     for kind in ("IfcExtrudedAreaSolidTapered", "IfcRevolvedAreaSolidTapered"):
         for inst in _instances(model, kind):
@@ -449,7 +446,7 @@ def _swe002(model: file) -> Iterable[_Result]:
                 profile = _get(inst, attr)
                 if profile is None or profile.is_a() not in ("IfcDerivedProfileDef", "IfcMirroredProfileDef"):
                     continue
-                if result := _profile_verdict(profile, f"{attr}:{inst.id()}"):
+                if result := _profile_verdict(profile, attr):
                     yield inst, result
 
 
@@ -468,7 +465,7 @@ def _mpd001(model: file) -> Iterable[_Result]:
                 parent,
                 _verdict(
                     identifier == parent.RepresentationIdentifier,
-                    f"identifier:{parent.id()}:{item.id()}",
+                    f"identifier:{parent.Items.index(item)}",
                     parent.RepresentationIdentifier,
                     identifier,
                 ),
@@ -478,7 +475,7 @@ def _mpd001(model: file) -> Iterable[_Result]:
                 parent,
                 _verdict(
                     len(mapped_types) == 1,
-                    f"type:{parent.id()}",
+                    "type",
                     "identical mapped representation types",
                     sorted(map(str, mapped_types)),
                 ),

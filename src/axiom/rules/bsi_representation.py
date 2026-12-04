@@ -92,7 +92,7 @@ def _gem051(model: file) -> Iterable[_Result]:
     if not contexts:
         yield owners[0], _verdict(False, "contexts:empty", _GEOMETRIC_CONTEXT, "absent", warning=True)
     for owner, ctx in contexts:
-        key = f"context:{ctx.id()}"
+        key = f"context:{owner.RepresentationContexts.index(ctx)}"
         yield owner, _verdict(_is(ctx, _GEOMETRIC_CONTEXT), key, _GEOMETRIC_CONTEXT, ctx.is_a(), warning=True)
         yield (
             owner,
@@ -139,7 +139,7 @@ def _gem111(model: file) -> Iterable[_Result]:
             precision = _precision(model, curve)
             endpoints = (0, len(points) - 1)
             closed = kind == "IfcPolyline" and math.dist(points[0], points[-1]) < precision
-            key = f"curve:{curve.id()}"
+            key = "curve"
             if closed:
                 yield (
                     curve,
@@ -188,7 +188,7 @@ def _gem112(model: file) -> Iterable[_Result]:
                     curve,
                     _verdict(
                         math.dist(a, b) >= precision,
-                        f"curve:{curve.id()}:adjacent:{i}",
+                        f"curve:adjacent:{i}",
                         f"distance at least {precision:g}",
                         (a, b),
                     ),
@@ -232,7 +232,7 @@ def _gem113(model: file) -> Iterable[_Result]:
                     curve,
                     _verdict(
                         not _within_line_precision(a, b, c, precision),
-                        f"curve:{curve.id()}:arc:{i}",
+                        f"curve:arc:{i}",
                         f"non-collinear within {precision:g}",
                         seg[0],
                     ),
@@ -263,7 +263,7 @@ def _mvd_scope(model: file, view: str, excluded: frozenset[str]) -> Iterable[_Re
         populated = True
         if inst.is_a() in excluded:
             violations = True
-            yield inst, _verdict(False, f"mvd:{inst.id()}", f"in scope for {view}", inst.is_a(), warning=True)
+            yield inst, _verdict(False, "mvd", f"in scope for {view}", inst.is_a(), warning=True)
     if populated and not violations:
         yield None, PASS
 
