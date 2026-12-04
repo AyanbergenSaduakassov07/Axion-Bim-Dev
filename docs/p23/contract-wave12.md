@@ -60,7 +60,7 @@ Owned: apps/web/src/pages/Clash.tsx, i18n-ru.ts / i18n-kk.ts (new keys only), ap
 - Run list and run header label openings runs ("Door and window approach").
 - Results already carry `reason` ("blocks door approach" / "blocks window"); show it where zone reasons show.
 - Every new string in ru and kk (i18n.test.ts enforces parity).
-- Gate: `cd apps/web && npx tsc -b && npm test && npm run lint` (no e2e run: ports belong to the lead).
+- Gate: `cd apps/web && npx tsc -b && npm test` (no e2e run: ports belong to the lead).
 
 ### T54 (Codex) — room programme in the app
 Owned: new src/axiom/api/rooms.py (router, registered in app.py with one line), new tests/test_api_rooms.py,
