@@ -150,3 +150,16 @@ def test_removed_element_is_withdrawn_even_when_the_rule_version_changed(ifc_pat
     d = diff(a, extract(ifc_path("rev2")))
     (e,) = classify([], [[_f("k", gid=gid)]], d, version_changed={"R"})
     assert (e.event, e.note) == ("withdrawn", "element_removed")
+
+
+def test_step_ids_in_evidence_do_not_make_a_finding_changed():
+    old = _f("k").model_copy(
+        update={"evidence": {"layer": "express", "step_ids": [1], "examples": ["#1=IfcWall(...)"]}}
+    )
+    new = _f("k").model_copy(
+        update={"evidence": {"layer": "express", "step_ids": [9], "examples": ["#9=IfcWall(...)"]}}
+    )
+    moved = _f("k").model_copy(update={"evidence": {"layer": "schema", "step_ids": [9]}})
+
+    assert [e.event for e in classify([new], [[old]])] == ["persistent"]
+    assert [e.event for e in classify([moved], [[old]])] == ["changed"]

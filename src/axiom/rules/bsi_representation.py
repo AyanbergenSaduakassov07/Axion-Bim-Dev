@@ -88,11 +88,13 @@ def _gem051(model: file) -> Iterable[_Result]:
     owners = model.by_type("IfcProject" if schema == "IFC2X3" else "IfcContext")
     if not owners:
         return
-    contexts = [(owner, ctx) for owner in owners for ctx in (owner.RepresentationContexts or ()) if ctx]
+    contexts = [
+        (owner, i, ctx) for owner in owners for i, ctx in enumerate(owner.RepresentationContexts or ()) if ctx
+    ]
     if not contexts:
         yield owners[0], _verdict(False, "contexts:empty", _GEOMETRIC_CONTEXT, "absent", warning=True)
-    for owner, ctx in contexts:
-        key = f"context:{owner.RepresentationContexts.index(ctx)}"
+    for owner, i, ctx in contexts:
+        key = f"context:{i}"
         yield owner, _verdict(_is(ctx, _GEOMETRIC_CONTEXT), key, _GEOMETRIC_CONTEXT, ctx.is_a(), warning=True)
         yield (
             owner,
@@ -143,7 +145,12 @@ def _gem111(model: file) -> Iterable[_Result]:
             if closed:
                 yield (
                     curve,
-                    _verdict(refs[0] == refs[-1], f"{key}:closing_reference", refs[0].id(), refs[-1].id()),
+                    _verdict(
+                        refs[0] == refs[-1],
+                        f"{key}:closing_reference",
+                        "the first point",
+                        "the first point" if refs[0] == refs[-1] else "a different point",
+                    ),
                 )
             duplicates = False
             for i, j in combinations(range(len(points)), 2):

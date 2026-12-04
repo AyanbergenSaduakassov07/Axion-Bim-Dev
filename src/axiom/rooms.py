@@ -88,8 +88,12 @@ def _floor_area(space: ifcopenshell.entity_instance, scale: float) -> float | No
     return None
 
 
-def _outside(value: float, low: float | None, high: float | None) -> bool:
-    return (low is not None and value < low) or (high is not None and value > high)
+AREA_TOLERANCE = 1e-9  # relative; mm2 -> m2 scaling leaves 11.999999999 for 12
+
+
+def _outside(value: float, low: float | None, high: float | None, tol: float = 0.0) -> bool:
+    slack = tol * max(abs(value), 1.0)
+    return (low is not None and value < low - slack) or (high is not None and value > high + slack)
 
 
 def check_programme(model: ifcopenshell.file, rows: Iterable[ProgrammeRow]) -> list[RoomResult]:
@@ -116,7 +120,7 @@ def check_programme(model: ifcopenshell.file, rows: Iterable[ProgrammeRow]) -> l
             status = "pass"
         elif area_m2 is None:
             status = "not_evaluated"
-        elif _outside(area_m2, row.area_min_m2, row.area_max_m2):
+        elif _outside(area_m2, row.area_min_m2, row.area_max_m2, AREA_TOLERANCE):
             status = "fail"
         else:
             status = "pass"

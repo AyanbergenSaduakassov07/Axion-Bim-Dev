@@ -87,6 +87,7 @@ def test_rooms_match_each_space_once_and_convert_project_area_units(
         ("WC,1,1,1,5", (1, None, "not_evaluated"), 1),
         ("WC,1,1,,", (1, None, "pass"), 0),  # count-only row needs no area
         ("*,4,,1,", (3, None, "fail"), 1),
+        ("Office 101,,,12.5000000001,", (1, 12.5, "pass"), 0),  # float noise
     ],
 )
 def test_rooms_row_verdict(

@@ -384,7 +384,7 @@ def rooms(
     else:
         table = Table("Match", "Count", "Area (m²)")
         table.add_column("Status", no_wrap=True)
-        table.add_column("GlobalIds", no_wrap=True)
+        table.add_column("GlobalIds", overflow="fold")
         for result in results:
             count_min, count_max, area_min, area_max = (
                 "—" if bound is None else format(bound, "g")

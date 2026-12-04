@@ -290,7 +290,7 @@ def _ifc106(model: file) -> Iterable[_Result]:
                     inst.id() in visited,
                     "unreferenced",
                     "a reference path from an IfcRoot",
-                    f"no path to {inst.is_a()} #{inst.id()}",
+                    f"no path to {inst.is_a()}",
                     warning=True,
                 ),
             )
@@ -453,7 +453,7 @@ def _swe002(model: file) -> Iterable[_Result]:
 def _mpd001(model: file) -> Iterable[_Result]:
     for parent in _instances(model, "IfcShapeRepresentation"):
         mapped_types = set()
-        for item in parent.Items or ():
+        for index, item in enumerate(parent.Items or ()):
             if item is None or item.is_a() != "IfcMappedItem":
                 continue
             child = _get(item.MappingSource, "MappedRepresentation")
@@ -465,7 +465,7 @@ def _mpd001(model: file) -> Iterable[_Result]:
                 parent,
                 _verdict(
                     identifier == parent.RepresentationIdentifier,
-                    f"identifier:{parent.Items.index(item)}",
+                    f"identifier:{index}",
                     parent.RepresentationIdentifier,
                     identifier,
                 ),

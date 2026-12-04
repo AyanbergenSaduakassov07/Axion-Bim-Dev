@@ -84,10 +84,11 @@ def clash_openings(
     *,
     on_skip_a: OnSkip | None = None,
     on_skip_b: OnSkip | None = None,
-) -> list[tuple[Clash, str, str]]:
+) -> list[tuple[Clash, str, str]] | None:
+    """Return None when the filling model has no door or window with evaluable Body geometry."""
     fillings = filling_model.by_type("IfcDoor") + filling_model.by_type("IfcWindow")
     if not fillings:
-        return []
+        return None
 
     tree = ifcopenshell.geom.tree(backend="opencascade.brep")
     elements = (e for e in element_model.by_type("IfcElement") if not e.is_a("IfcOpeningElement"))
@@ -96,6 +97,7 @@ def clash_openings(
         tree.add_element(shape)
         points[element] = tuple(get_shape_matrix(shape)[:3, 3].tolist())
 
+    # shortcut: approach boxes accumulate in this scratch file (~6 entities each), fine below ~1e5 fillings.
     boxes = ifcopenshell.file(schema="IFC4")
     metres = boxes.createIfcSIUnit(UnitType="LENGTHUNIT", Name="METRE")
     boxes.createIfcProject(ifcopenshell.guid.new(), UnitsInContext=boxes.createIfcUnitAssignment([metres]))
@@ -105,7 +107,9 @@ def clash_openings(
     kernel = ifcopenshell.geom.kernel(settings, boxes)
 
     hits = []
+    evaluated = 0
     for filling, shape in _bodies(filling_model, fillings, on_skip_a):
+        evaluated += 1
         depth, reason = (
             (DOOR_DEPTH_M, "blocks door approach")
             if filling.is_a("IfcDoor")
@@ -115,4 +119,6 @@ def clash_openings(
         for blocker in _approach_blockers(shape, depth, tree, kernel, context):
             if blocker.GlobalId not in excluded:
                 hits.append((Clash(filling.GlobalId, blocker.GlobalId, 0.0, points[blocker]), "hard", reason))
+    if not evaluated:
+        return None
     return sorted(hits, key=lambda hit: (hit[0].a, hit[0].b))
