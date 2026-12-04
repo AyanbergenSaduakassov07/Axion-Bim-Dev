@@ -66,9 +66,11 @@ class ClashRunIn(BaseModel):
 
     @model_validator(mode="after")
     def zones_need_pairs(self) -> ClashRunIn:
-        # Default pairs are (low id, high id), which picks the zone side by id order.
+        # Default pairs are (low id, high id), so they cannot designate the first model by role.
         if self.mode == "zones" and not self.model_pairs:
             raise ValueError("zones mode needs model_pairs: [zone model, element model]")
+        if self.mode == "openings" and not self.model_pairs:
+            raise ValueError("openings mode needs model_pairs: [filling model, element model]")
         return self
 
 
