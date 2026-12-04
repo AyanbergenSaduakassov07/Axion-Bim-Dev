@@ -1532,6 +1532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Rooms
+         * @description Check a room programme against the revision's IFC spaces.
+         */
+        post: operations["check_rooms_api_v1_revisions__revision_id__rooms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/stage": {
         parameters: {
             query?: never;
@@ -4300,6 +4320,38 @@ export interface components {
             seq: number;
             /** Status */
             status: string;
+        };
+        /** RoomResult */
+        RoomResult: {
+            /** Area M2 */
+            area_m2: number | null;
+            /** Area Max M2 */
+            area_max_m2?: number | null;
+            /** Area Min M2 */
+            area_min_m2?: number | null;
+            /** Count */
+            count: number;
+            /** Count Max */
+            count_max?: number | null;
+            /** Count Min */
+            count_min?: number | null;
+            /** Global Ids */
+            global_ids: string[];
+            /** Match */
+            match: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "not_evaluated";
+        };
+        /** RoomsIn */
+        RoomsIn: {
+            /**
+             * Programme Csv
+             * @description Room programme CSV (max 256 KiB in UTF-8).
+             */
+            programme_csv: string;
         };
         /** RuleLoad */
         RuleLoad: {
@@ -9800,6 +9852,56 @@ export interface operations {
                 content: {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                     "text/csv": unknown;
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_rooms_api_v1_revisions__revision_id__rooms_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomResult"][];
                 };
             };
             /** @description A valid bearer token is required. */

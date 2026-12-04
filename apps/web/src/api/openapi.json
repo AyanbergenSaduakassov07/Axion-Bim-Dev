@@ -8449,6 +8449,113 @@
         "title": "RevisionSummary",
         "type": "object"
       },
+      "RoomResult": {
+        "properties": {
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area M2"
+          },
+          "area_max_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Max M2"
+          },
+          "area_min_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Min M2"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "count_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Max"
+          },
+          "count_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Min"
+          },
+          "global_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Global Ids",
+            "type": "array"
+          },
+          "match": {
+            "title": "Match",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_evaluated"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match",
+          "count",
+          "area_m2",
+          "global_ids",
+          "status"
+        ],
+        "title": "RoomResult",
+        "type": "object"
+      },
+      "RoomsIn": {
+        "properties": {
+          "programme_csv": {
+            "description": "Room programme CSV (max 256 KiB in UTF-8).",
+            "maxLength": 262144,
+            "title": "Programme Csv",
+            "type": "string"
+          }
+        },
+        "required": [
+          "programme_csv"
+        ],
+        "title": "RoomsIn",
+        "type": "object"
+      },
       "RuleLoad": {
         "properties": {
           "active": {
@@ -17030,6 +17137,79 @@
           }
         ],
         "summary": "Export Quantities"
+      }
+    },
+    "/api/v1/revisions/{revision_id}/rooms": {
+      "post": {
+        "description": "Check a room programme against the revision's IFC spaces.",
+        "operationId": "check_rooms_api_v1_revisions__revision_id__rooms_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoomResult"
+                  },
+                  "title": "Response Check Rooms Api V1 Revisions  Revision Id  Rooms Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Rooms"
       }
     },
     "/api/v1/revisions/{revision_id}/stage": {
