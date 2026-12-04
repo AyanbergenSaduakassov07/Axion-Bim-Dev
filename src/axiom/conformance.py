@@ -222,9 +222,8 @@ def _report_on_owners(path: str, assertions: list[dict]) -> list[dict]:
     return [
         {k: v for k, v in a.items() if k != "owned"}
         | (
-            {"global_id": next(iter(object_owners(model.by_id(a["step_id"]))), a["global_id"])}
-            if a["owned"]
-            else {}
+            # no owning object: the set/rel GlobalId is volatile, so group under the rule alone
+            {"global_id": next(iter(object_owners(model.by_id(a["step_id"]))), None)} if a["owned"] else {}
         )
         for a in assertions
     ]

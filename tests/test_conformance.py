@@ -1,6 +1,7 @@
 """Bounded local IFC validation (P15 Task 4): known answers for each adapter outcome."""
 
 import ifcopenshell
+import ifcopenshell.guid
 import ifcopenshell.validate
 import pytest
 
@@ -127,3 +128,12 @@ def test_quantity_set_violation_is_reported_on_the_owning_element(ifc_path, tmp_
     found = validate_file(_save(f, tmp_path), timeout_s=TIMEOUT).assertions
     [a] = [a for a in found if "UniqueQuantityNames" in a.rule]
     assert (a.global_id, a.step_id) == (owner.GlobalId, qset.id())  # re-exports regenerate the qset GUID
+
+
+def test_relationship_without_objects_reports_no_volatile_global_id(ifc_path, tmp_path):
+    f = ifcopenshell.open(str(ifc_path("clean")))
+    pset = f.createIfcPropertySet(ifcopenshell.guid.new(), None, "Orphan", None, ())
+    f.createIfcRelDefinesByProperties(ifcopenshell.guid.new(), None, None, None, (), pset)
+    found = validate_file(_save(f, tmp_path), timeout_s=TIMEOUT).assertions
+    rel = [a for a in found if a.rule.endswith("RelatedObjects")]
+    assert rel and all(a.global_id is None for a in rel)  # re-exports regenerate the rel GUID

@@ -27,10 +27,18 @@ class Anchors:
         if inst is None:
             return None
         if inst.is_a("IfcObjectDefinition"):
-            return inst.GlobalId
+            return self._object(inst)
         if inst.is_a("IfcRoot") and (owners := object_owners(inst)):
-            return f"{inst.is_a()}:{getattr(inst, 'Name', None) or ''}:{_digest(','.join(owners))}"
+            tokens = sorted(self._object(self.model.by_guid(g)) for g in owners)
+            return f"{inst.is_a()}:{getattr(inst, 'Name', None) or ''}:{_digest(','.join(tokens))}"
         return f"fp:{self.fingerprint(inst)}"
+
+    def _object(self, obj: entity_instance) -> str:
+        # Revit re-GUIDs some openings on export; the voided host and the placement are stable.
+        hosts = sorted(r.RelatingBuildingElement.GlobalId for r in getattr(obj, "VoidsElements", None) or ())
+        if obj.is_a("IfcOpeningElement") and hosts and obj.ObjectPlacement is not None:
+            return f"{','.join(hosts)}/{self.fingerprint(obj.ObjectPlacement)}"
+        return obj.GlobalId
 
     def fingerprint(self, inst: entity_instance, depth: int = FINGERPRINT_DEPTH) -> str:
         memo = (inst.id(), depth)

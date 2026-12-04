@@ -30,6 +30,34 @@ def _model() -> file:
         RelatedObjects=[wall],
         RelatingPropertyDefinition=qto,
     )
+    for x in (1.0, 2.0):  # two openings in one wall, told apart by placement
+        place = model.create_entity(
+            "IfcAxis2Placement3D", Location=model.createIfcCartesianPoint((x, 0.0, 0.0))
+        )
+        opening = model.create_entity(
+            "IfcOpeningElement",
+            GlobalId=ifcopenshell.guid.new(),
+            Name="W1",
+            ObjectPlacement=model.create_entity("IfcLocalPlacement", RelativePlacement=place),
+        )
+        model.create_entity(
+            "IfcRelVoidsElement",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatingBuildingElement=wall,
+            RelatedOpeningElement=opening,
+        )
+        model.create_entity(
+            "IfcRelDefinesByProperties",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatedObjects=[opening],
+            RelatingPropertyDefinition=model.create_entity(
+                "IfcElementQuantity",
+                GlobalId=ifcopenshell.guid.new(),
+                Name="Qto_OpeningElementBaseQuantities",
+                MethodOfMeasurement="Revit",
+                Quantities=[model.create_entity("IfcQuantityLength", Name="Width", LengthValue=x)],
+            ),
+        )
     for xyz in ((1.0, 2.0, 3.0), (5.0, 5.0, 5.0), (5.0, 5.0, 5.0)):  # bSI-IFC106: unreferenced, two identical
         model.create_entity("IfcCartesianPoint", Coordinates=xyz)
     return model
@@ -40,7 +68,8 @@ def _reexport(source: Path, target: Path) -> None:
     text = re.sub(r"#(\d+)", lambda m: f"#{int(m.group(1)) + STEP_SHIFT}", source.read_text())
     target.write_text(text)
     model = ifcopenshell.open(str(target))
-    for inst in (*model.by_type("IfcPropertyDefinition"), *model.by_type("IfcRelationship")):
+    regenerated = ("IfcPropertyDefinition", "IfcRelationship", "IfcOpeningElement")
+    for inst in (inst for cls in regenerated for inst in model.by_type(cls)):
         inst.GlobalId = ifcopenshell.guid.new()
     model.write(str(target))
 
@@ -59,6 +88,7 @@ def test_identity_keys_survive_reexport(tmp_path: Path) -> None:
 
     findings = run_bsi(first, 1).findings
     assert {f.rule_id for f in findings} >= rules
+    assert len([f for f in findings if f.issue_key == "set:method"]) == 3  # wall + two openings
     assert len([f for f in findings if f.rule_id == "bSI-IFC106" and f.ifc_class == "IfcCartesianPoint"]) == 3
     assert len(before) == len(set(before)), "identical entities must keep distinct identities"
     assert before == after
@@ -68,7 +98,8 @@ def test_changed_content_is_a_different_identity(tmp_path: Path) -> None:
     first, second = tmp_path / "r1.ifc", tmp_path / "r2.ifc"
     _model().write(str(first))
     model = ifcopenshell.open(str(first))
-    model.by_type("IfcCartesianPoint")[0].Coordinates = (9.0, 9.0, 9.0)
+    loose = next(p for p in model.by_type("IfcCartesianPoint") if not model.get_inverse(p))
+    loose.Coordinates = (9.0, 9.0, 9.0)
     model.write(str(second))
 
     before, after = set(_keys(first, {"bSI-IFC106"})), set(_keys(second, {"bSI-IFC106"}))
