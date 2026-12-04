@@ -75,3 +75,42 @@ def test_changed_content_is_a_different_identity(tmp_path: Path) -> None:
 
     assert len(before - after) == 1
     assert len(after - before) == 1
+
+
+def test_anchor_ignores_material_list_order_and_added_related_objects() -> None:
+    from axiom.rules.anchor import Anchors  # noqa: PLC0415
+
+    model = file(schema="IFC4")
+    glass, alu = (model.create_entity("IfcMaterial", Name=n) for n in ("Glass", "Aluminium"))
+    forward, reverse = (
+        model.create_entity("IfcMaterialList", Materials=m) for m in ([glass, alu], [alu, glass])
+    )
+    storey = model.create_entity("IfcBuildingStorey", GlobalId=ifcopenshell.guid.new())
+    walls = [model.create_entity("IfcWall", GlobalId=ifcopenshell.guid.new()) for _ in range(2)]
+    rel = model.create_entity(
+        "IfcRelContainedInSpatialStructure",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedElements=walls[:1],
+        RelatingStructure=storey,
+    )
+    anchors = Anchors(model)
+    before = anchors.key(rel)
+    rel.RelatedElements = walls
+
+    assert anchors.key(forward) == anchors.key(reverse)
+    assert Anchors(model).key(rel) == before
+
+
+def test_unreferenced_finding_has_no_step_id_in_compared_fields(tmp_path: Path) -> None:
+    first, second = tmp_path / "r1.ifc", tmp_path / "r2.ifc"
+    _model().write(str(first))
+    _reexport(first, second)
+
+    def compared(path: Path) -> list[tuple]:
+        return sorted(
+            (f.identity_key, f.status, f.actual, str(f.evidence))
+            for f in run_bsi(path, 1).findings
+            if f.rule_id == "bSI-IFC106"
+        )
+
+    assert compared(first) == compared(second)

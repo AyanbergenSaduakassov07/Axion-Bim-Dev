@@ -117,3 +117,13 @@ def test_invalid_base64_globalid_violation_is_named_by_attribute() -> None:
         SCHEMA_LAYER,
         wall.GlobalId,
     )
+
+
+def test_quantity_set_violation_is_reported_on_the_owning_element(ifc_path, tmp_path):
+    f = ifcopenshell.open(str(ifc_path("clean")))
+    qset = next(q for q in f.by_type("IfcElementQuantity") if q.Quantities and q.DefinesOccurrence)
+    qset.Quantities = (*qset.Quantities, qset.Quantities[0])
+    owner = qset.DefinesOccurrence[0].RelatedObjects[0]
+    found = validate_file(_save(f, tmp_path), timeout_s=TIMEOUT).assertions
+    [a] = [a for a in found if "UniqueQuantityNames" in a.rule]
+    assert (a.global_id, a.step_id) == (owner.GlobalId, qset.id())  # re-exports regenerate the qset GUID

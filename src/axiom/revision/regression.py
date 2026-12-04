@@ -30,6 +30,14 @@ class FindingEvent:
     note: str | None = None
 
 
+# STEP ids and the validator text that quotes them change on every re-export.
+_VOLATILE_EVIDENCE = frozenset({"step_ids", "examples"})
+
+
+def _stable(evidence: dict | None) -> dict:
+    return {k: v for k, v in (evidence or {}).items() if k not in _VOLATILE_EVIDENCE}
+
+
 def classify(
     current: Iterable[Finding],
     history: Sequence[Iterable[Finding]],
@@ -113,11 +121,11 @@ def _head_events(
             events.append(_event("uncertain", f, note))
             continue
         elif (p := prev.get(f.identity_key)) is not None:
-            same = (p.status, p.severity, p.actual, p.evidence) == (
+            same = (p.status, p.severity, p.actual, _stable(p.evidence)) == (
                 f.status,
                 f.severity,
                 f.actual,
-                f.evidence,
+                _stable(f.evidence),
             )
             kind = "persistent" if same else "changed"
         else:

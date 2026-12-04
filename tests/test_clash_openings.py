@@ -180,3 +180,24 @@ def test_clash_openings_migration_round_trip(tmp_path: Path) -> None:
             clash_repo.insert_run(conn, dict(values, mode="openings", engine="openings-v1"), [])
         command.upgrade(config, "0031")
         assert clash_repo.insert_run(conn, dict(values, mode="openings", engine="openings-v1"), [row])
+
+
+def test_clash_openings_without_doors_or_windows_is_not_evaluated(tmp_path: Path) -> None:
+    settings = Settings(tmp_path, f"sqlite:///{tmp_path / 'openings.db'}")
+    app = create_app(settings, run_jobs=False)
+    engine = app.state.engine
+    with TestClient(app) as client:
+        project = projects.create_project(engine, "Tower")
+        model_id = projects.create_model(engine, project, "No fillings")
+        model, body = _model()
+        _extrude(model, body, "IfcColumn", "Column", _rectangle(model, 0.1, 0.1), origin=(0, 0, 0), depth=1.0)
+        _ingest(engine, model_id, model, settings)
+        response = client.post(
+            f"/api/v1/projects/{project}/clash-runs",
+            json={"mode": "openings", "model_pairs": [[model_id, model_id]]},
+        )
+        assert Runner(engine, settings).run_once()
+        job = jobs.get_job(engine, response.json()["job_id"])
+        run = client.get(f"/api/v1/clash-runs/{job['result']['clash_run_id']}").json()
+    assert (run["status"], run["result_count"]) == ("not_evaluated", 0)
+    assert "door or window" in run["reason"]

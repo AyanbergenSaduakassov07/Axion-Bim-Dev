@@ -24,6 +24,7 @@ import ifcopenshell
 from axiom.config import Settings
 from axiom.extract import file_sha256
 from axiom.jobs.runner import _execute, _limit_memory
+from axiom.rules.anchor import object_owners
 
 ADAPTER = "ifcopenshell.validate"
 SCHEMA_LAYER = "schema"  # header, types, cardinalities, inverses, IfcRoot.UR1, GlobalId encoding
@@ -151,7 +152,9 @@ def _worker(payload: dict, _settings: Settings) -> dict:
     return {
         "schema": schema,
         "unsupported": unsupported,
-        "assertions": [_assertion(s) for s in logger.statements] if not unsupported else [],
+        "assertions": _report_on_owners(path, [_assertion(s) for s in logger.statements])
+        if not unsupported
+        else [],
         "resources": {"seconds": round(time.perf_counter() - started, 3), "peak_rss_mb": _peak_mb()},
     }
 
@@ -204,7 +207,27 @@ def _assertion(s: Mapping) -> dict:
         "step_id": inst.id() if is_inst else None,
         "global_id": gid if isinstance(gid, str) else None,  # a broken file can hold any value here
         "message": message[:MAX_MESSAGE],
+        "owned": bool(is_inst and gid and not inst.is_a("IfcObjectDefinition")),
     }
+
+
+def _report_on_owners(path: str, assertions: list[dict]) -> list[dict]:
+    """Exporters regenerate set/relationship GlobalIds: report those on the stable owning object.
+
+    The validator's own file is gone by now (its instances lose their inverses), so reopen it.
+    """
+    if not any(a["owned"] for a in assertions):
+        return [{k: v for k, v in a.items() if k != "owned"} for a in assertions]
+    model = ifcopenshell.open(path)
+    return [
+        {k: v for k, v in a.items() if k != "owned"}
+        | (
+            {"global_id": next(iter(object_owners(model.by_id(a["step_id"]))), a["global_id"])}
+            if a["owned"]
+            else {}
+        )
+        for a in assertions
+    ]
 
 
 def _peak_mb() -> float:

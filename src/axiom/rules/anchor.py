@@ -8,9 +8,12 @@ it attaches to, or on its content.
 import hashlib
 
 from ifcopenshell import entity_instance, file
+from ifcopenshell.ifcopenshell_wrapper import schema_by_name
 
 FINGERPRINT_DEPTH = 3  # deep enough to tell points/profiles apart, shallow enough for 10^5 findings
 _SKIPPED = frozenset({"GlobalId", "OwnerHistory"})
+# Lists whose order carries no meaning and that Revit reorders between exports.
+_UNORDERED = frozenset({("IfcMaterialList", "Materials")})
 
 
 class Anchors:
@@ -25,22 +28,9 @@ class Anchors:
             return None
         if inst.is_a("IfcObjectDefinition"):
             return inst.GlobalId
-        if inst.is_a("IfcRoot") and (owners := self._owners(inst)):
+        if inst.is_a("IfcRoot") and (owners := object_owners(inst)):
             return f"{inst.is_a()}:{getattr(inst, 'Name', None) or ''}:{_digest(','.join(owners))}"
         return f"fp:{self.fingerprint(inst)}"
-
-    def _owners(self, inst: entity_instance) -> list[str]:
-        rels = [inst] if inst.is_a("IfcRelationship") else self.model.get_inverse(inst)
-        return sorted(
-            {
-                ref.GlobalId
-                for rel in rels
-                if rel.is_a("IfcRelationship")
-                for value in rel
-                for ref in (value if isinstance(value, tuple) else (value,))
-                if isinstance(ref, entity_instance) and ref.is_a("IfcObjectDefinition")
-            }
-        )
 
     def fingerprint(self, inst: entity_instance, depth: int = FINGERPRINT_DEPTH) -> str:
         memo = (inst.id(), depth)
@@ -48,8 +38,14 @@ class Anchors:
             parts = [inst.is_a()]
             for i in range(len(inst)):  # pyright: ignore[reportArgumentType]
                 name = inst.attribute_name(i)
-                if name not in _SKIPPED:
-                    parts.append(f"{name}={self._value(inst[i], depth)}")
+                if name in _SKIPPED:
+                    continue
+                raw = inst[i]
+                if (inst.is_a(), name) in _UNORDERED and isinstance(raw, tuple):
+                    value = "(" + ",".join(sorted(self._value(v, depth) for v in raw)) + ")"
+                else:
+                    value = self._value(raw, depth)
+                parts.append(f"{name}={value}")
             self._memo[memo] = _digest("|".join(parts))
         return self._memo[memo]
 
@@ -65,6 +61,37 @@ class Anchors:
         if isinstance(value, float):
             return format(value, ".9g")
         return repr(value)
+
+
+def object_owners(inst: entity_instance) -> list[str]:
+    """Sorted GlobalIds of the objects a non-object root (set, relationship) belongs to."""
+    if inst.is_a("IfcRelationship"):
+        # The relating side only: adding a wall to a storey must not re-key the containment.
+        relating = _object_ids(
+            v for k, v in inst.get_info(recursive=False).items() if k.startswith("Relating")
+        )
+        return relating or _object_ids(inst)
+    schema, cls = inst.is_a(True).split(".")
+    inverses = schema_by_name(schema).declaration_by_name(cls).as_entity().all_inverse_attributes()
+    # shortcut: a set shared by several objects re-keys when one joins; Revit writes one set per object.
+    return _object_ids(
+        value
+        for attr in inverses
+        for rel in getattr(inst, attr.name()) or ()
+        if rel.is_a("IfcRelationship")
+        for value in rel
+    )
+
+
+def _object_ids(values: object) -> list[str]:
+    return sorted(
+        {
+            ref.GlobalId
+            for value in values  # pyright: ignore[reportGeneralTypeIssues]
+            for ref in (value if isinstance(value, tuple) else (value,))
+            if isinstance(ref, entity_instance) and ref.is_a("IfcObjectDefinition")
+        }
+    )
 
 
 def _digest(text: str) -> str:

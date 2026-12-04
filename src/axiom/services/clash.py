@@ -317,6 +317,8 @@ def _clash(
                 pair_hits = clash_zones(a_file, b_file, zone_names, on_skip_a=on_skip_a, on_skip_b=on_skip_b)
             else:
                 pair_hits = clash_openings(a_file, b_file, on_skip_a=on_skip_a, on_skip_b=on_skip_b)
+            if pair_hits is None and mode == "openings":
+                raise NotEvaluated(f"model {a_model} has no door or window with a Body")
             if pair_hits is None:
                 names = "all spaces" if zone_names is None else repr(zone_names)
                 raise NotEvaluated(f"model {a_model} has no matching zone with a Body for {names}")
