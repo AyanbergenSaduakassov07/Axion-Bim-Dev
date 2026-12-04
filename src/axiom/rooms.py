@@ -4,6 +4,7 @@ import csv
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from fnmatch import fnmatchcase
+from io import StringIO
 from math import fsum, isfinite
 from pathlib import Path
 from typing import Literal
@@ -59,24 +60,29 @@ def _parse_row(cells: dict[str, str], line: int) -> ProgrammeRow:
     return ProgrammeRow(match, count_min, count_max, area_min, area_max)
 
 
-def read_programme(path: Path) -> list[ProgrammeRow]:
-    """Read and validate programme rows before checking the model."""
+def parse_programme(text: str) -> list[ProgrammeRow]:
+    """Parse and validate CSV programme rows before checking the model."""
     rows = []
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream, strict=True)
-        try:
-            header = next(reader, [])
-            if sorted(header) != sorted(_COLUMNS):
-                raise ValueError(f"invalid room programme header: expected {','.join(_COLUMNS)}")
-            for fields in reader:
-                if not fields:
-                    continue
-                if len(fields) != len(header):
-                    raise ValueError(f"room programme line {reader.line_num}: expected {len(header)} fields")
-                rows.append(_parse_row(dict(zip(header, fields, strict=True)), reader.line_num))
-        except csv.Error as exc:
-            raise ValueError(f"room programme line {reader.line_num}: {exc}") from exc
+    reader = csv.reader(StringIO(text.removeprefix("\ufeff"), newline=""), strict=True)
+    try:
+        header = next(reader, [])
+        if sorted(header) != sorted(_COLUMNS):
+            raise ValueError(f"invalid room programme header: expected {','.join(_COLUMNS)}")
+        for fields in reader:
+            if not fields:
+                continue
+            if len(fields) != len(header):
+                raise ValueError(f"room programme line {reader.line_num}: expected {len(header)} fields")
+            rows.append(_parse_row(dict(zip(header, fields, strict=True)), reader.line_num))
+    except csv.Error as exc:
+        raise ValueError(f"room programme line {reader.line_num}: {exc}") from exc
     return rows
+
+
+def read_programme(path: Path) -> list[ProgrammeRow]:
+    """Read a UTF-8 programme file, preserving CSV line endings."""
+    with path.open(encoding="utf-8", newline="") as stream:
+        return parse_programme(stream.read())
 
 
 def _floor_area(space: ifcopenshell.entity_instance, scale: float) -> float | None:

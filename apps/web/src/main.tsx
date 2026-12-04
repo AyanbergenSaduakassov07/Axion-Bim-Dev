@@ -10,6 +10,7 @@ import { Quality } from "./pages/Quality";
 import { Quantities } from "./pages/Quantities";
 import { Query } from "./pages/Query";
 import { Revisions } from "./pages/Revisions";
+import { Rooms } from "./pages/Rooms";
 import { Upload } from "./pages/Upload";
 import { Account } from "./pages/Account";
 import { Invite } from "./pages/Invite";
@@ -49,6 +50,7 @@ w.__axiomRoot.render(
               <Route path="revisions/:revisionId/quality" element={<Quality />} />
               <Route path="revisions/:revisionId/explorer" element={<Explorer />} />
               <Route path="revisions/:revisionId/quantities" element={<Quantities />} />
+              <Route path="revisions/:revisionId/rooms" element={<Rooms />} />
               <Route path="revisions/:revisionId/query" element={<Query />} />
               <Route path="models/:modelId/revisions" element={<Revisions />} />
             </Route>

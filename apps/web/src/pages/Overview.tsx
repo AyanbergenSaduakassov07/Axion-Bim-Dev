@@ -190,7 +190,7 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
           </table>
         </div>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {r.latest_audit_id != null && (
           <Link className={btn} to={`/revisions/${r.id}/quality`}>
             {t("Open Quality Center")}
@@ -201,6 +201,9 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
         </Link>
         <Link className={btn} to={`/revisions/${r.id}/quantities`}>
           {t("Quantities")}
+        </Link>
+        <Link className={btn} to={`/revisions/${r.id}/rooms`}>
+          {t("Room programme")}
         </Link>
         <Link className={btn} to={`/revisions/${r.id}/query`}>
           {t("Query")}
