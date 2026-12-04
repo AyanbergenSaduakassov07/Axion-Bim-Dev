@@ -2417,7 +2417,7 @@ export interface components {
              * @default hard
              * @enum {string}
              */
-            mode: "hard" | "clearance" | "zones";
+            mode: "hard" | "clearance" | "zones" | "openings";
             /**
              * Model Pairs
              * @description In zones mode, each pair lists the zone model first and the element model second.
@@ -2470,7 +2470,7 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "hard" | "clearance" | "zones";
+            mode: "hard" | "clearance" | "zones" | "openings";
             /** Model Pairs */
             model_pairs: [
                 number,

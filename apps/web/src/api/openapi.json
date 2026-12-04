@@ -2385,7 +2385,8 @@
             "enum": [
               "hard",
               "clearance",
-              "zones"
+              "zones",
+              "openings"
             ],
             "title": "Mode",
             "type": "string"
@@ -2502,7 +2503,8 @@
             "enum": [
               "hard",
               "clearance",
-              "zones"
+              "zones",
+              "openings"
             ],
             "title": "Mode",
             "type": "string"
