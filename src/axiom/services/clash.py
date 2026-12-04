@@ -26,6 +26,7 @@ from sqlalchemy import Engine
 
 from axiom.clash import Clash, Clearance, check_clearance, clash_clearance
 from axiom.clash.insulation import clash_insulated
+from axiom.clash.openings import clash_openings
 from axiom.clash.zones import clash_zones
 from axiom.coordination import ModelFacts, check
 from axiom.jobs.runner import GENERIC_ERROR
@@ -40,6 +41,7 @@ log = logging.getLogger(__name__)
 ENGINE = "ifcopenshell-tree"
 CLEARANCE_ENGINE = "ifcopenshell-tree-clearance"
 ZONES_ENGINE = "ifcopenshell-tree-zones"
+OPENINGS_ENGINE = "openings-v1"
 DEFAULT_TOLERANCE_M = 0.010
 MAX_TOLERANCE_M = 0.5
 MAX_SKIPPED = 200
@@ -53,7 +55,8 @@ DEFAULT_IGNORE_RULES = (
 )
 GroupBy = Literal["element", "storey", "class_pair"]
 ClashStatus = Literal["new", "active", "approved"]
-ClashMode = Literal["hard", "clearance", "zones"]
+ClashMode = Literal["hard", "clearance", "zones", "openings"]
+_DIRECTED_MODES = ("zones", "openings")
 
 
 def project_of_model(engine: Engine, model_id: int) -> int:
@@ -89,7 +92,9 @@ def validate_model_pairs(
     engine: Engine, project_id: int, pairs: list[tuple[int, int]], *, mode: ClashMode = "hard"
 ) -> None:
     with engine.connect() as conn:
-        _resolve_pairs(repo.model_ids_with_revisions(conn, project_id), pairs, preserve_sides=mode == "zones")
+        _resolve_pairs(
+            repo.model_ids_with_revisions(conn, project_id), pairs, preserve_sides=mode in _DIRECTED_MODES
+        )
 
 
 class NotEvaluated(Exception):
@@ -156,18 +161,20 @@ def run(
 ) -> int:
     """Run the check and store it. Returns the clash run id."""
     check_tolerance(tolerance_m)
+    if mode == "openings" and not model_pairs:
+        raise ValueError("openings mode needs model_pairs: [filling model, element model]")
     clearance_m = check_clearance(clearance_m) if mode == "clearance" else None
     started = time.perf_counter()
     coordination = project_coordination(engine, project_id)
     latest = {m["model_id"]: m["revision_id"] for m in coordination["models"] if m["revision_id"]}
     rules = list(DEFAULT_IGNORE_RULES) if ignore_rules is None else ignore_rules
-    if mode == "zones":
+    if mode in _DIRECTED_MODES:
         rules, a_classes, b_classes = [], None, None
     status, reason, results, ignored, skipped = "done", None, [], 0, []
     revision_ids = latest if model_pairs is None else {}
     try:
         try:
-            pairs = _resolve_pairs(latest, model_pairs, preserve_sides=mode == "zones")
+            pairs = _resolve_pairs(latest, model_pairs, preserve_sides=mode in _DIRECTED_MODES)
         except ValueError as exc:
             pairs, reason = [], str(exc)
         if model_pairs is not None:
@@ -210,7 +217,12 @@ def run(
         "ignored_count": ignored,
         "skipped_count": len(skipped),
         "skipped": skipped[:MAX_SKIPPED],
-        "engine": {"hard": ENGINE, "clearance": CLEARANCE_ENGINE, "zones": ZONES_ENGINE}[mode],
+        "engine": {
+            "hard": ENGINE,
+            "clearance": CLEARANCE_ENGINE,
+            "zones": ZONES_ENGINE,
+            "openings": OPENINGS_ENGINE,
+        }[mode],
         "duration_s": time.perf_counter() - started,
     }
     with engine.begin() as conn:
@@ -283,7 +295,7 @@ def _clash(
     with engine.connect() as conn:
         shas = {model: browse_repo.get_revision(conn, rev).file_sha256 for model, rev in revision_ids.items()}
     files = {model: ifcopenshell.open(str(files_dir / f"{sha}.ifc")) for model, sha in shas.items()}
-    if mode != "zones":
+    if mode not in _DIRECTED_MODES:
         _require_clashable(files, pairs)
     results, ignored, skipped = [], 0, {}
 
@@ -298,18 +310,17 @@ def _clash(
     for a_model, b_model in pairs:
         a_file, b_file = files[a_model], files[b_model]
         a_rev, b_rev = revision_ids[a_model], revision_ids[b_model]
-        if mode == "zones":
-            zone_hits = clash_zones(
-                a_file,
-                b_file,
-                zone_names,
-                on_skip_a=partial(record_skip, a_rev),
-                on_skip_b=partial(record_skip, b_rev),
-            )
-            if zone_hits is None:
+        on_skip_a = partial(record_skip, a_rev)
+        on_skip_b = partial(record_skip, b_rev)
+        if mode in _DIRECTED_MODES:
+            if mode == "zones":
+                pair_hits = clash_zones(a_file, b_file, zone_names, on_skip_a=on_skip_a, on_skip_b=on_skip_b)
+            else:
+                pair_hits = clash_openings(a_file, b_file, on_skip_a=on_skip_a, on_skip_b=on_skip_b)
+            if pair_hits is None:
                 names = "all spaces" if zone_names is None else repr(zone_names)
                 raise NotEvaluated(f"model {a_model} has no matching zone with a Body for {names}")
-            for hit, kind, reason in zone_hits:
+            for hit, kind, reason in pair_hits:
                 row = _result_values(
                     hit, (a_model, b_model), revision_ids, a_file.by_guid(hit.a), b_file.by_guid(hit.b)
                 )
@@ -320,8 +331,8 @@ def _clash(
             b_file,
             threshold_m,
             preserve_sides=a_model != b_model,
-            on_skip_a=partial(record_skip, a_rev),
-            on_skip_b=partial(record_skip, b_rev),
+            on_skip_a=on_skip_a,
+            on_skip_b=on_skip_b,
             a_classes=classes[0],
             b_classes=classes[1],
         )
