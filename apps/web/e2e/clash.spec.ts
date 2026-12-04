@@ -200,3 +200,59 @@ test("T45: submit ordered zone models and optional globs, then show both result 
   await expect(page.getByText("No clashes match.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("clash-run").getByText("Zones", { exact: true })).toBeVisible();
 });
+
+test("T53: check door and window approaches with the filling model first", async ({ page }) => {
+  await viewerApi(page);
+  const endpoint = `${API}${projectUrl}/clash-runs`;
+  const run: ClashRun = {
+    id: 24, project_id: Number(projectUrl.split("/").at(-1)), created_at: "2026-01-02T00:00:00Z", status: "done",
+    engine: "fixture", mode: "openings", tolerance_m: 0.01, clearance_m: null, duration_s: 0.1, reason: null,
+    result_count: 2, ignored_count: 0, ignore_rules: [], skipped_count: 0, skipped: [],
+    model_pairs: [[2, 1]], revision_ids: [12, 13], a_classes: [], b_classes: [],
+  };
+  const door: ClashResult = {
+    id: 1, clash_key: `2:${SHARED}|1:${SHARED}`, status: "new", kind: "hard", reason: "blocks door approach", depth_m: 0,
+    distance_m: null, x: 0, y: 0, z: 0, inflated_by_m: 0, insulation: "none",
+    a_revision_id: 12, a_model: "Services", a_ifc_class: "IfcDoor", a_global_id: SHARED, a_storey: null,
+    b_revision_id: 13, b_model: "Structure", b_ifc_class: "IfcBeam", b_global_id: SHARED, b_storey: null,
+  };
+  const window: ClashResult = {
+    ...door, id: 2, clash_key: `2:${FAR}|1:${SHARED}`, reason: "blocks window", a_ifc_class: "IfcWindow", a_global_id: FAR,
+  };
+  let posted = false;
+  await page.route(`**${endpoint}`, (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: posted ? [run] : [] });
+    posted = true;
+    return route.fulfill({ json: { job_id: run.id } });
+  });
+  await page.route(`**${API}/jobs/${run.id}`, (route) => route.fulfill({ json: { status: "done", result: { clash_run_id: run.id } } }));
+  await page.route(`**${API}/clash-runs/${run.id}/results?*`, (route) => route.fulfill({
+    json: { items: [door, window], total: 2, limit: 100, offset: 0 },
+  }));
+  await page.route(`**${API}/clash-runs/${run.id}/compare`, (route) => route.fulfill({
+    json: { against_run_id: null, new: 2, active: 0, resolved: 0 },
+  }));
+
+  await page.goto(projectUrl);
+  await expect(page.getByLabel("Tolerance, mm")).toBeVisible();
+  await page.getByLabel("Check").selectOption({ label: "Doors and windows" });
+  for (const label of ["Scope", "Tolerance, mm", "Clearance, mm", "Zones from", /^Zone name globs/]) {
+    await expect(page.getByLabel(label, { exact: true })).toBeHidden();
+  }
+  await expect(page.getByTestId("clash-ignore")).toBeHidden();
+  await page.getByLabel("Doors and windows from").selectOption({ label: "Services" });
+  await page.getByLabel("Elements from").selectOption({ label: "Structure" });
+
+  const sent = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === endpoint);
+  await page.getByRole("button", { name: "Run clash check" }).click();
+  expect((await sent).postDataJSON()).toEqual({ mode: "openings", model_pairs: [[2, 1]] });
+  await expect(page.getByLabel("Run", { exact: true }).locator("option:checked")).toContainText("Door and window approach");
+  await expect(page.getByTestId("clash-run")).toContainText("Door and window approach");
+  const results = page.getByTestId("clash-results");
+  await expect(results.getByRole("cell", { name: "blocks door approach", exact: true })).toBeVisible();
+  await expect(results.getByRole("cell", { name: "blocks window", exact: true })).toBeVisible();
+  await results.getByRole("button", { name: `View clash in 3D: ${SHARED} / ${SHARED}` }).click();
+  const viewer = page.getByRole("dialog", { name: "Clash in 3D" });
+  await expect(viewer.getByText("A · Services", { exact: true })).toBeVisible();
+  await expect(viewer.getByText("B · Structure", { exact: true })).toBeVisible();
+});

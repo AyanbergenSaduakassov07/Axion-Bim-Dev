@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { download, type ClashIgnoreRule, type ClashResult, type ClashRun } from "../api/client";
 import { useClashRuns, useCoordination, useJob, useRunClash } from "../api/queries";
-import { useT } from "../i18n";
+import { useT, type T } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, Status } from "../ui";
 import { clashReasonText } from "./gate-reasons";
 import { Triage } from "./clash/Triage";
@@ -21,7 +21,14 @@ type Mode = ClashRun["mode"];
 type Pair = [number, number];
 type Model = { id: number; name: string };
 const pairKey = ([a, b]: Pair) => `${a}-${b}`;
-const zoneRunLabel = (label: string, names: ClashRun["zone_names"]) => names?.length ? `${label} · ${names.join(", ")}` : label;
+
+function modelRoleRunLabel(t: T, run: ClashRun) {
+  if (run.mode === "openings") return t("Door and window approach");
+  if (run.mode === "zones") {
+    const label = t("Zones");
+    return run.zone_names?.length ? `${label} · ${run.zone_names.join(", ")}` : label;
+  }
+}
 
 /** Every cross-model pair, checked by default; sends null (all pairs) while all stay checked. */
 function PairPicker({ models, off, setOff }: { models: Model[]; off: Set<string>; setOff: (s: Set<string>) => void }) {
@@ -113,7 +120,6 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const [scene, setScene] = useState<SceneRequest>();
   const closeScene = () => setScene(undefined);
   const georef = georeferencing === "fail" || georeferencing === "warning" ? georeferencing : undefined;
-  const openClash = (result: ClashResult) => setScene(clashScene(result, georef));
   const openProject = () => setScene({
     revisions: deliveries,
     georef, // "fail" never reaches here: the button is disabled
@@ -127,16 +133,21 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const [scope, setScope] = useState<number | "models">("models"); // a model id: clashes inside that model
   const [aClasses, setAClasses] = useState("");
   const [bClasses, setBClasses] = useState("");
-  const [zoneModelId, setZoneModelId] = useState<number>();
+  const [sourceModelId, setSourceModelId] = useState<number>();
   const [elementModelId, setElementModelId] = useState<number>();
   const [zoneNames, setZoneNames] = useState("");
-  const zoneModel = models.find((m) => m.id === zoneModelId)?.id ?? models[0]?.id;
+  const sourceModel = models.find((m) => m.id === sourceModelId)?.id ?? models[0]?.id;
   const elementModel = models.find((m) => m.id === elementModelId)?.id ?? models[0]?.id;
   const [jobId, setJobId] = useState<number>();
   const [selected, setSelected] = useState<number>();
   const job = useJob(jobId).data;
   const runId = selected ?? runs.data?.[0]?.id;
   const run = runs.data?.find((r) => r.id === runId);
+  const usesModelRoles = mode === "zones" || mode === "openings";
+  const openClash = (result: ClashResult) => {
+    // The viewer treats a row reason as a signal to use the zone legend and styling.
+    setScene(clashScene(run?.mode === "openings" ? { ...result, reason: null } : result, georef));
+  };
 
   useEffect(() => {
     if (job?.status !== "done" && job?.status !== "error") return;
@@ -150,10 +161,14 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
     e.preventDefault();
     const split = (v: string) => v.split(/[\s,]+/).filter(Boolean);
     const onSuccess = (r: { job_id: number }) => setJobId(r.job_id);
-    if (mode === "zones") {
-      if (zoneModel == null || elementModel == null) return;
-      const globs = split(zoneNames);
-      start.mutate({ mode, model_pairs: [[zoneModel, elementModel]], zone_names: globs.length ? globs : null }, { onSuccess });
+    if (usesModelRoles) {
+      if (sourceModel == null || elementModel == null) return;
+      const globs = mode === "zones" ? split(zoneNames) : [];
+      start.mutate({
+        mode,
+        model_pairs: [[sourceModel, elementModel]],
+        ...(mode === "zones" && { zone_names: globs.length ? globs : null }),
+      }, { onSuccess });
       return;
     }
     // clearance runs omit the hidden hard-mode tolerance so the API default applies
@@ -163,7 +178,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
     start.mutate(body, { onSuccess });
   };
   const busy = start.isPending || jobId != null;
-  const noPairs = mode === "zones" ? zoneModel == null || elementModel == null
+  const noPairs = usesModelRoles ? sourceModel == null || elementModel == null
     : pairsOff.size > 0 && selectedPairs(models, pairsOff).length === 0;
 
   return (
@@ -184,6 +199,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
               <option value="hard">{t("Hard clashes")}</option>
               <option value="clearance">{t("Clearance")}</option>
               <option value="zones">{t("Spaces as zones")}</option>
+              <option value="openings">{t("Doors and windows")}</option>
             </select>
           </label>
           {mode === "hard" && (
@@ -216,14 +232,19 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
               />
             </label>
           )}
-          {mode === "zones" && (
+          {usesModelRoles && (
             <>
-              <ZoneModelSelect label={t("Zones from")} models={models} value={zoneModel} onChange={setZoneModelId} />
+              <ZoneModelSelect
+                label={mode === "zones" ? t("Zones from") : t("Doors and windows from")}
+                models={models} value={sourceModel} onChange={setSourceModelId}
+              />
               <ZoneModelSelect label={t("Elements from")} models={models} value={elementModel} onChange={setElementModelId} />
-              <label className="flex flex-col gap-1 text-xs text-muted">
-                {t("Zone name globs (comma or space separated, empty = all spaces)")}
-                <input className={`${input} text-fg`} value={zoneNames} onChange={(e) => setZoneNames(e.target.value)} />
-              </label>
+              {mode === "zones" && (
+                <label className="flex flex-col gap-1 text-xs text-muted">
+                  {t("Zone name globs (comma or space separated, empty = all spaces)")}
+                  <input className={`${input} text-fg`} value={zoneNames} onChange={(e) => setZoneNames(e.target.value)} />
+                </label>
+              )}
             </>
           )}
           <button className={btnPrimary} type="submit" disabled={busy || noPairs}>
@@ -233,12 +254,15 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             <label className="ml-auto flex flex-col gap-1 text-xs text-muted">
               {t("Run")}
               <select className={`${input} text-fg`} value={runId} onChange={(e) => setSelected(Number(e.target.value))}>
-                {runs.data.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    #{r.id} · {date(r.created_at)} · {t("{n} clashes", { n: r.result_count })}
-                    {r.mode === "zones" && ` · ${zoneRunLabel(t("Zones"), r.zone_names)}`}
-                  </option>
-                ))}
+                {runs.data.map((r) => {
+                  const label = modelRoleRunLabel(t, r);
+                  return (
+                    <option key={r.id} value={r.id}>
+                      #{r.id} · {date(r.created_at)} · {t("{n} clashes", { n: r.result_count })}
+                      {label && ` · ${label}`}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           )}
@@ -248,7 +272,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             </button>
           )}
         </form>
-        {mode !== "zones" && (
+        {!usesModelRoles && (
           <>
             <label className="flex flex-col gap-1 text-xs text-muted">
               {t("Scope")}
@@ -284,11 +308,9 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             <p className="flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="clash-run">
               <Status value={run.status} />
               <span>
-                {run.mode === "clearance"
+                {modelRoleRunLabel(t, run) ?? (run.mode === "clearance"
                   ? t("Clearance {mm} mm", { mm: fmt((run.clearance_m ?? 0) * 1000, 0) })
-                  : run.mode === "zones"
-                    ? zoneRunLabel(t("Zones"), run.zone_names)
-                    : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) })}
+                  : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) }))}
               </span>
               <span>{fmt(run.duration_s, 2)} s</span>
               <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
@@ -297,7 +319,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             {run.status === "done" && <Triage key={run.id} run={run} runs={runs.data ?? []} canWrite={canWrite} onOpenClash={openClash} />}
           </div>
         )}
-        {mode !== "zones" && (
+        {!usesModelRoles && (
           <p className="text-xs text-muted">
             {t("Checks the latest revision of each selected model pair, or one model against itself by class. Parts of one aggregate are not compared.")}
           </p>

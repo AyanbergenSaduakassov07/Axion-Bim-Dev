@@ -101,7 +101,9 @@ function ResultRow({ r, mode, projectId, runId, canWrite, onOpenClash }: {
       <td className="py-1 pr-3">
         {r.a_ifc_class} × {r.b_ifc_class}
       </td>
-      {mode === "zones" ? (
+      {mode === "openings" ? (
+        <td className="py-1 pr-3 text-sev-high">{t(r.reason ?? "")}</td>
+      ) : mode === "zones" ? (
         <td className={`py-1 pr-3 ${r.kind === "soft" ? "text-muted" : "text-sev-high"}`}>
           {r.kind === "soft" ? t("Inside zone") : t("Crosses boundary")}
         </td>
@@ -149,7 +151,7 @@ function Results({ run, filter, canWrite, onOpenClash }: {
   if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return null;
   if (q.data.total === 0) {
-    if (run.mode === "zones" || filter.status || filter.group) return <p className="text-muted">{t("No clashes match.")}</p>;
+    if (run.mode === "zones" || run.mode === "openings" || filter.status || filter.group) return <p className="text-muted">{t("No clashes match.")}</p>;
     return (
       <p className="text-muted">
         {run.mode === "clearance" ? t("No elements closer than the clearance.") : t("No hard clashes deeper than the tolerance.")}
@@ -163,7 +165,9 @@ function Results({ run, filter, canWrite, onOpenClash }: {
         <thead className="text-xs text-muted">
           <tr>
             <th className="py-1 pr-3 font-normal">{t("Classes")}</th>
-            {run.mode === "zones" ? (
+            {run.mode === "openings" ? (
+              <th className="py-1 pr-3 font-normal">{t("Reason")}</th>
+            ) : run.mode === "zones" ? (
               <th className="py-1 pr-3 font-normal">{t("Kind")}</th>
             ) : (
               <th className="py-1 pr-3 text-right font-normal">{run.mode === "clearance" ? t("Gap, mm") : t("Depth, mm")}</th>
