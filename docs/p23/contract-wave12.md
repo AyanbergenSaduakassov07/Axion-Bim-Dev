@@ -49,3 +49,28 @@ T53 openings mode in ClashPanel + 3D (after T50). Rooms in the app (after T51 pr
 
 ## Rules
 No IFCs, secrets or provider calls in git or tests. Blocking checks unchanged.
+
+## Wave 12b (after T50/T51 merged, base f4ec891)
+
+### T53 (Codex) — openings mode in the Clash page
+Owned: apps/web/src/pages/Clash.tsx, i18n-ru.ts / i18n-kk.ts (new keys only), apps/web/e2e/clash.spec.ts (one case).
+- Mode select gains `openings` ("Doors and windows"). Two selects reuse `ZoneModelSelect`: "Doors and windows from"
+  (filling model) and "Elements from"; send `{mode: "openings", model_pairs: [[filling, element]]}`.
+- Hide the pair picker / scope / tolerance controls for openings exactly as for zones.
+- Run list and run header label openings runs ("Door and window approach").
+- Results already carry `reason` ("blocks door approach" / "blocks window"); show it where zone reasons show.
+- Every new string in ru and kk (i18n.test.ts enforces parity).
+- Gate: `cd apps/web && npx tsc -b && npm test && npm run lint` (no e2e run: ports belong to the lead).
+
+### T54 (Codex) — room programme in the app
+Owned: new src/axiom/api/rooms.py (router, registered in app.py with one line), new tests/test_api_rooms.py,
+new apps/web/src/pages/Rooms.tsx, one Route in main.tsx, one Link in Overview.tsx next to "Quantities",
+i18n-ru.ts / i18n-kk.ts (new keys only), regenerated openapi.json + schema.d.ts.
+- `POST /api/v1/revisions/{revision_id}/rooms` body `{"programme_csv": str}` (max 256 KB) → list of RoomResult
+  (asdict of axiom.rooms.RoomResult). Reuse `read_programme` by parsing from text (add a `parse_programme(text)` in
+  rooms.py and make `read_programme` call it). Bad CSV → 422 with the ValueError message. Permission
+  `require("read", ("revision", "revision_id"))`, file via `browse.revision_file` like api/cobie.py.
+- Rooms page: textarea (prefilled with the header line), Check button, results table (match, count vs bounds,
+  area vs bounds, status chip, GlobalId count), error text on 422. No persistence.
+- Gate: `uv run pytest tests/test_api_rooms.py tests/test_rooms.py -q`, ruff, `uv run python scripts/export_openapi.py
+  && git diff --exit-code apps/web/src/api/openapi.json` after regenerating, and the web gate above.
