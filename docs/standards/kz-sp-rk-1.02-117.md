@@ -10,7 +10,7 @@ Text quirk: two clauses are numbered 7.2 (the first, on completeness per the К�
 
 ## 2. Requirements and Axiom status
 
-Status legend. `checks today`: Axiom does this now; code path named and verified by `git grep` on 2026-12-02. `can check`: no code yet; what it needs and size (S < 1 day, M a few days, L a week or more or needs texts we don't have). `process`: organisational or manual; not checkable in a model.
+Status legend. `checks today`: Axiom does this now; code path named and verified by `git grep` on 2026-12-02 (rows 7.2.2, 8.1 (2), Б.1 13 and 15 re-verified 2026-12-04). `can check`: no code yet; what it needs and size (S < 1 day, M a few days, L a week or more or needs texts we don't have). `process`: organisational or manual; not checkable in a model.
 
 ### 2.1 Normative clauses (sections 1–8, Annex А)
 
@@ -26,14 +26,14 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 7.2 (second) | At acceptance, models are checked for correctness against ТИМСО requirements (проверка корректности ЭМ СО) | `checks today` (umbrella): the audit + gate pipeline; detailed rows below |
 | 7.2.1 | Models submitted in IFC per СТ РК ISO 16739 / ISO 16739:2013 (формат IFC) | `checks today`: schema gate in `src/axiom/services/uploads.py` (accepts IFC2X3, IFC4, IFC4X3; rejects drafts IFC4X1/X2); EXPRESS/schema conformance in `src/axiom/conformance.py` (ifcopenshell.validate); 54 ported buildingSMART rules in `src/axiom/rules/bsi*.py` |
 | 7.2.1 | Native format allowed only as extra reference material (дополнительный справочный материал) | `process` |
-| 7.2.2 | A base model with the coordination grid axes and levels exists (базовая ЭМ … по координационным осям и высотным отметкам) | `can check` (S): designate the base model, require IfcGrid with axes and ≥1 IfcBuildingStorey, compare discipline models' storeys to it. Building blocks exist: storey levels agree across models (`src/axiom/coordination.py` `_storeys`), shared georeferencing (`_georef`), unique storey names/elevations (SPA-002, `src/axiom/rules/builtin.py`). No check of grid presence today (the bSI grid rule in `bsi.py` checks only IfcGrid containment) |
+| 7.2.2 | A base model with the coordination grid axes and levels exists (базовая ЭМ … по координационным осям и высотным отметкам) | `checks today` (advisory): `_base_grid` in `src/axiom/coordination.py` warns when no model has an IfcGrid with tagged U and V axes, when storeys lack elevations, or when storey elevations differ between models. A designated base model is not modelled yet (open question 3) |
 | 7.2.2 | Models for each project section, in the composition required by state norms (ЭМ по разделам проекта) | `checks today` (advisory): `model_sections` in `src/axiom/coordination.py` and `src/axiom/services/coordination.py` reports missing sections from the customer's ИТЗ list and models without a section tag, including model records awaiting their first delivery. The options come from СП РК 1.02-111-2017 Прил. З, СП РК 1.02-113-2018 «Обозначения и сокращения», СП РК 1.02-114-2018 табл. Е.5, and СП РК 1.02-119-2019 табл. В, строка 5. |
 | 7.2.3 | Geometric and attribute content checked against the design assignment (наполнение … в соответствии с заданием на проектирование) | `checks today` for whatever the assignment states as IDS: IDS 1.0 engine `src/axiom/ids/adapter.py`; draft KZ pack `standards/kz/itz-template-buildings.ids` (СП РК 1.02-114 Прил. Е). Gap: no ИТЗ → IDS builder per project (S1 work item) |
 | 7.2.4 | All structural, architectural and MEP elements carry characteristics and attributes per the naming rules of the information-model norms (характеристики и атрибуты согласно Правилам наименования) | `checks today` (partial): KZ ИТЗ pack v0.2 checks Прил. Е attributes for walls, doors, windows, slabs, ceilings, curtain walls, beams/columns, footings, rebar; MAT-001 material and CLS-001 classification in `builtin.py`. Pack is `draft`, IFC mapping unreviewed by a KZ specialist; "Правила наименования" (element naming) is not identified or checked — open question 2 |
 | 7.2.4 | Extra attributes allowed per the design assignment (дополнительные характеристики) | `checks today`: customer IDS files run through the same IDS engine |
 | 7.3 | On nonconformity at acceptance: refusal notice, return without review, listing what is missing (отказ в приеме … с указанием недостающих материалов) | `checks today` (the decision input): gate decision accepted / accepted_with_comments / undecided / rejected per model and project (`src/axiom/coordination.py` `DECISION_RANK`, `worst_decision`) with the findings list in JSON/CSV/HTML/BCF reports. Sending the notice is `process` |
 | 8.1 (1) | Control of correctness of the supplied model file (контроль корректности предоставленного файла) | `checks today`: `conformance.py`, bSI rules, GEO-001 body representation, GEO-002 GlobalId unique, GEO-003 stray placement, SPA-001 spatial containment (`builtin.py`) |
-| 8.1 (2) | Check against norms: rooms, openings, clashes, intersections (проверка помещений, проемов, коллизий) | Clashes: `checks today` — hard and clearance clashes, within and across models (`src/axiom/clash/__init__.py`, `src/axiom/services/clash.py`). Rooms and openings against norms: `can check` (L) — needs the room/opening rules from building codes (СП РК texts not in the repo) encoded per object type |
+| 8.1 (2) | Check against norms: rooms, openings, clashes, intersections (проверка помещений, проемов, коллизий) | Clashes: `checks today` — hard and clearance clashes, within and across models (`src/axiom/clash/__init__.py`, `src/axiom/services/clash.py`); objects in front of doors and windows (`openings` mode, `src/axiom/clash/openings.py`); room counts and areas against a customer programme (`axiom rooms`, `src/axiom/rooms.py`). Rooms and openings against norm values: `can check` (L) — needs the room/opening rules from building codes (СП РК texts not in the repo) encoded per object type |
 | 8.1 (3) | Visual assessment: property data, distance measurement, ergonomics, emergency safety (визуальная оценка) | `process` (expert judgement). Supported by the web viewer: property inspection, measure, section (`apps/web/src/viewer/`) |
 | 8.1 (4) | Drawings match the models (соответствие графической части проекта представленным ЭМ СО) | `can check` (L): Axiom does not ingest drawings (PDF/DWG) |
 | 8.1 (5) | Other necessary checks (иные необходимые проверки) | `process` |
@@ -60,9 +60,9 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 10 | Intersection (clash) check | mandatory | `checks today`: `src/axiom/clash/` |
 | 11 | Intersection under modification/animation | recommended | `can check` (L): 4D, out of scope |
 | 12 | Permissible distance (offset) check | mandatory | `checks today`: clearance clashes up to `MAX_CLEARANCE_M = 2.0` m (`clash/__init__.py`) |
-| 13 | Objects in front of door/window openings | recommended | `can check` (M): generated approach/swing volume per IfcDoor/IfcWindow, fed to the clash engine |
+| 13 | Objects in front of door/window openings | recommended | `checks today`: clash mode `openings` (`src/axiom/clash/openings.py`) boxes both faces of each IfcDoor (1.0 m deep) and IfcWindow (0.3 m) and reports elements inside; host wall and co-fillings excluded. Fixed depths, not swing arcs |
 | 14 | Consistency of properties between objects | mandatory | `checks today` with project-configured advisory comparisons on IFC pairs in `src/axiom/rules/property_consistency.py`. See the [customer example](#24-project-property-consistency-example). |
-| 15 | Room programme: counts per type/name/category, total area in range | recommended | `can check` (M): IfcSpace counts and Qto areas vs a room table from the ИТЗ |
+| 15 | Room programme: counts per type/name/category, total area in range | recommended | `checks today`: `axiom rooms MODEL.ifc --programme rooms.csv` (`src/axiom/rooms.py`) matches IfcSpace Name/LongName globs and checks count and NetFloorArea (else GrossFloorArea) ranges; not in the web app yet |
 | 16 | Required number of objects in rooms | recommended | `can check` (M): element-in-space relation plus a per-room-type table |
 | 17 | Architectural vs structural model match (walls, slabs, stairs, openings) | recommended | `can check` (L) |
 | 18 | Accessibility for low-mobility groups (МГН) | mandatory | `checks today` (partial, advisory with the KZ building pack). `src/axiom/rules/kz_mgn.py` applies СП РК 3.06-101-2012 §§4.3.2.4 and 4.3.2.14 (0.90 m clear width for doors marked accessible in IFC, with overall width as an upper bound), §4.3.2.22 (1.20 m ramp flight clear width), and §4.3.2.30 (5% longitudinal slope from a plane-angle property or a straight 3D axis). Constrained-site eligibility for the 8% allowance requires review. Manual checks include accessible route continuity and evacuation widths (§4.2.3), sports wheelchair allowances (§4.3.2.4), entrance and ramp landings (§§4.3.2.2, 4.3.2.21), thresholds (§4.3.2.5), tactile cues (§§4.3.2.3, 4.3.2.19, 4.3.2.21, 4.3.2.32), spiral ramp exceptions (§4.3.2.20), and handrails (§§4.3.2.25, 4.3.2.33–4.3.2.37). |
@@ -78,9 +78,9 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 
 | | checks today | can check | process |
 |---|---|---|---|
-| 2.1 normative (25 rows) | 11 | 3 | 11 |
-| 2.2 Annex Б (25 items) | 19 | 6 | 0 |
-| **Total (50)** | **30** | **9** | **11** |
+| 2.1 normative (25 rows) | 12 | 2 | 11 |
+| 2.2 Annex Б (25 items) | 21 | 4 | 0 |
+| **Total (50)** | **33** | **6** | **11** |
 
 Rows with two parts are counted by their main status: 8.1 (2) as `checks today` (clash) with rooms/openings listed in gaps; Б.1 items 1 and 21 as `checks today`; Б.1 items 7, 18 and 23 as `checks today` (partial). 7.2.4 (first row) and 7.3 count as `checks today` with the gaps stated in the row.
 
@@ -123,7 +123,7 @@ Goal: the designer runs the same checks the expert runs at acceptance (п. 7.2�
 | B. Model structure | SPA-001, SPA-002, GEO-001, GEO-003 | 7.2 (second), 8.1 (1) | Blocking for SPA-002/GEO-002 class failures; others advisory |
 | C. Federation | `coordination.check` (units, georeferencing, storey levels across discipline models) | 7.2.2 | Blocking on unit/georef mismatch; storey drift advisory |
 | C. Section coverage | `coordination.model_sections` (model tags against the customer's required sections) | 7.2.2 | Advisory |
-| C+. Base model *(new, S)* | IfcGrid + storeys present in the designated base model | 7.2.2 | Blocking |
+| C+. Base model | IfcGrid axes + storey elevations across models (`_base_grid`) | 7.2.2 | Advisory |
 | D. Content | KZ ИТЗ pack (`standards/kz/itz-template-buildings.ids`) + the project's own IDS from the design assignment | 7.2.3, 7.2.4 | Blocking only once the pack is `verified`; while `draft`, findings are advisory (S0 rule: no blocking on unverified sources) |
 | E. Coordination | Hard clashes within and across models; clearance clashes | 8.1 (2), А2 task 2, Б.1 10/12 | Advisory: experts issue clashes as remarks (8.2), not as acceptance refusal |
 | F. Output | Gate decision + JSON/CSV/HTML report + BCF 2.1/3.0; quantities CSV grouped by classification | 7.3, 8.2, Б.1 21/22/24 | — |
