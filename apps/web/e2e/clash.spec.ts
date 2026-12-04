@@ -246,7 +246,7 @@ test("T53: check door and window approaches with the filling model first", async
   const sent = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === endpoint);
   await page.getByRole("button", { name: "Run clash check" }).click();
   expect((await sent).postDataJSON()).toEqual({ mode: "openings", model_pairs: [[2, 1]] });
-  await expect(page.getByLabel("Run", { exact: true }).locator("option:checked")).toContainText("Door and window approach");
+  await expect(page.getByLabel("Run").locator("option:checked")).toContainText("Door and window approach");
   await expect(page.getByTestId("clash-run")).toContainText("Door and window approach");
   const results = page.getByTestId("clash-results");
   await expect(results.getByRole("cell", { name: "blocks door approach", exact: true })).toBeVisible();
