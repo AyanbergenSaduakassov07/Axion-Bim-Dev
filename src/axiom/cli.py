@@ -9,7 +9,10 @@ from datetime import date
 from enum import StrEnum
 from pathlib import Path
 
+import ifcopenshell
 import typer
+from rich.console import Console
+from rich.table import Table
 from sqlalchemy import Engine
 
 from axiom import __version__
@@ -21,6 +24,7 @@ from axiom.extract import extract, profile
 from axiom.findings import CheckStatus
 from axiom.ids import ids_version_mismatch
 from axiom.repo.db import get_engine, migrate
+from axiom.rooms import check_programme, read_programme
 from axiom.score import MhiResult
 from axiom.services import audits, browse, comparisons, digest, projects, quantities, reports, revisions
 from axiom.services import auth as auth_service
@@ -357,6 +361,46 @@ def cobie(
     for sheet, counts in summary.items():
         empty = "  empty, COBie requires a row" if counts["required_sheet_empty"] else ""
         typer.echo(f"{sheet:<12} {counts['rows']:>8}  {counts['missing_required_cells']:>22}{empty}")
+
+
+@app.command()
+def rooms(
+    path: Path = ExistingFile,
+    *,
+    programme: Path = typer.Option(..., "--programme", exists=True, dir_okay=False, readable=True),
+    as_json: bool = typer.Option(False, "--json", help="Print the programme results as JSON."),
+) -> None:
+    """Check IFC space counts and floor areas against a CSV room programme."""
+    try:
+        rows = read_programme(programme)
+        model = ifcopenshell.open(path, format=".ifc")
+        results = check_programme(model, rows)
+    except (OSError, RuntimeError, ValueError, OverflowError, ifcopenshell.Error) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(2) from error
+
+    if as_json:
+        typer.echo(json.dumps([asdict(result) for result in results], indent=2))
+    else:
+        table = Table("Match", "Count", "Area (m²)")
+        table.add_column("Status", no_wrap=True)
+        table.add_column("GlobalIds", no_wrap=True)
+        for result in results:
+            count_min, count_max, area_min, area_max = (
+                "—" if bound is None else format(bound, "g")
+                for bound in (result.count_min, result.count_max, result.area_min_m2, result.area_max_m2)
+            )
+            area = "—" if result.area_m2 is None else f"{result.area_m2:.2f}"
+            table.add_row(
+                result.match,
+                f"{result.count} [{count_min}…{count_max}]",
+                f"{area} [{area_min}…{area_max}]",
+                result.status,
+                "\n".join(result.global_ids),
+            )
+        Console(markup=False).print(table)
+    if any(result.status != "pass" for result in results):
+        raise typer.Exit(1)
 
 
 @app.command(name="quantities")
