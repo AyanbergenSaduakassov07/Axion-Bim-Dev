@@ -1070,7 +1070,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/PJS/PJS001_Correct-conversion-based-units.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PJS/PJS001_Correct-conversion-based-units.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1091,7 +1091,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/PJS/PJS002_Correct-elements-related-to-project.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PJS/PJS002_Correct-elements-related-to-project.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1112,7 +1112,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/PJS/PJS003_Globally-Unique-Identifiers.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PJS/PJS003_Globally-Unique-Identifiers.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1133,7 +1133,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/PJS/PJS101_Project-presence.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PJS/PJS101_Project-presence.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1154,7 +1154,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS001_Basic-spatial-structure-for-buildings.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS001_Basic-spatial-structure-for-buildings.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1175,7 +1175,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS002_Correct-spatial-breakdown.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS002_Correct-spatial-breakdown.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1196,7 +1196,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS005_Simultaneous-spatial-relationships.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS005_Simultaneous-spatial-relationships.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1217,7 +1217,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS007_Spatial-containment.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS007_Spatial-containment.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1238,7 +1238,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF001_Identical-coordinate-operations.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF001_Identical-coordinate-operations.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1259,7 +1259,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF003_CRS-presence-with-spatial-entities.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF003_CRS-presence-with-spatial-entities.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1280,7 +1280,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF006_WKT-specification-for-missing-EPSG.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF006_WKT-specification-for-missing-EPSG.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1301,7 +1301,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF008_Rigid-operation-units.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF008_Rigid-operation-units.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1322,7 +1322,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC102_Absence-of-deprecated-entities.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC102_Absence-of-deprecated-entities.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1343,7 +1343,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC106_Resource-entities-should-be-referenced-by-rooted-entity.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC106_Resource-entities-should-be-referenced-by-rooted-entity.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1364,7 +1364,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/OJT/OJT001_Object-predefined-type.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/OJT/OJT001_Object-predefined-type.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1385,7 +1385,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/OJP/OJP001_Relative-placement-for-elements-aggregated-to-another-element.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/OJP/OJP001_Relative-placement-for-elements-aggregated-to-another-element.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1406,7 +1406,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/BLT/BLT001_Correct-use-of-operation-type-attributes-for-doors.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BLT/BLT001_Correct-use-of-operation-type-attributes-for-doors.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1427,7 +1427,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/BLT/BLT002_Correct-use-of-partitioning-type-attributes-for-windows.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BLT/BLT002_Correct-use-of-partitioning-type-attributes-for-windows.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1448,7 +1448,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/BLT/BLT003_Stair-decomposition.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BLT/BLT003_Stair-decomposition.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1469,7 +1469,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRP/GRP001_Acyclic-groups.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRP/GRP001_Acyclic-groups.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1490,7 +1490,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/SWE/SWE002_Mirroring-within-IfcDerivedProfileDef-shall-not-be-used.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SWE/SWE002_Mirroring-within-IfcDerivedProfileDef-shall-not-be-used.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1511,7 +1511,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/MPD/MPD001_Correct-use-of-RepresentationType-and-RepresentationIdentifier-in-the-context-of-IfcMappedItem.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/MPD/MPD001_Correct-use-of-RepresentationType-and-RepresentationIdentifier-in-the-context-of-IfcMappedItem.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1532,7 +1532,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/PSE/PSE001_Standard-properties-and-property-sets-validation.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PSE/PSE001_Standard-properties-and-property-sets-validation.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1553,7 +1553,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/PSE/PSE002_Custom-properties-and-property-sets-validation.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/PSE/PSE002_Custom-properties-and-property-sets-validation.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1574,7 +1574,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/QTY/QTY001_Standard-quantities-and-quantity-sets-validation.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/QTY/QTY001_Standard-quantities-and-quantity-sets-validation.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1595,7 +1595,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM002_Space-representation.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM002_Space-representation.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1616,7 +1616,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM004_Constraints-on-representation-identifiers.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM004_Constraints-on-representation-identifiers.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1637,7 +1637,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM052_Correct-geometric-subcontexts.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM052_Correct-geometric-subcontexts.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1658,7 +1658,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM003_Unique-representation-identifier.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM003_Unique-representation-identifier.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1679,7 +1679,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM011_Curve-segments-consistency.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM011_Curve-segments-consistency.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1700,7 +1700,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM051_Presence-of-geometric-context.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM051_Presence-of-geometric-context.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1721,7 +1721,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM111_No-duplicated-points-within-a-polyloop-or-polyline.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM111_No-duplicated-points-within-a-polyloop-or-polyline.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1742,7 +1742,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM112_No-duplicated-points-within-an-indexed-poly-curve.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM112_No-duplicated-points-within-an-indexed-poly-curve.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1763,7 +1763,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM113_Indexed-poly-curve-arcs-must-not-be-defined-using-colinear-points.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM113_Indexed-poly-curve-arcs-must-not-be-defined-using-colinear-points.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1784,7 +1784,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/BBX/BBX001_Bounding-box-shape-representation.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BBX/BBX001_Bounding-box-shape-representation.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1805,7 +1805,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC430_Entities-in-scope-for-IFC-4X3-ReferenceView-MVD.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC430_Entities-in-scope-for-IFC-4X3-ReferenceView-MVD.feature"
       },
-      "version": "1"
+      "version": "2"
     },
     {
       "applies_to": [],
@@ -1826,7 +1826,7 @@
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC431_Entities-in-scope-for-IFC-4X3-Alignment-basedView-MVD.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC431_Entities-in-scope-for-IFC-4X3-Alignment-basedView-MVD.feature"
       },
-      "version": "1"
+      "version": "2"
     }
   ]
 }

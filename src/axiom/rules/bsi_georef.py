@@ -95,7 +95,7 @@ def _grf006(model: file) -> Iterable[_Result]:
                 PASS
                 if name == "WKT" and linked
                 else _fail(
-                    f"crs:wkt:{crs.id()}",
+                    "crs:wkt",
                     "Name WKT and a linked IfcWellKnownText",
                     f"Name {name!r}, WKT reference {'present' if linked else 'absent'}",
                     "The CRS name and its well-known text reference do not agree",
@@ -121,7 +121,7 @@ def _grf008(model: file) -> Iterable[_Result]:
                     PASS
                     if actual in ("IfcLengthMeasure", "IfcPlaneAngleUnit")
                     else _fail(
-                        f"rigid_operation:{attribute}:{operation.id()}",
+                        f"rigid_operation:{attribute}",
                         "IfcLengthMeasure or IfcPlaneAngleUnit",
                         actual,
                         f"{attribute} has an unsupported measure type",
