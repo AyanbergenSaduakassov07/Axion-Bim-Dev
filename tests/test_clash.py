@@ -157,3 +157,18 @@ def test_an_unprocessable_body_is_skipped_not_fatal() -> None:
     )
 
     assert clash_tree(structure, mep, 0.01) == baseline
+
+
+def test_one_run_tessellates_each_model_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    structure, mep, _ = build_corpus()
+    calls: list[ifcopenshell.file] = []
+    real = clash._tessellate
+    monkeypatch.setattr(clash, "_tessellate", lambda m, s: calls.append(m) or real(m, s))
+    baseline = clash_tree(structure, mep, TOLERANCE_M)
+    calls.clear()
+    with clash.mesh_cache():
+        first = clash_tree(structure, mep, TOLERANCE_M)
+        again = clash.clash_clearance(structure, mep, 0.05)
+        assert clash_tree(mep, structure, TOLERANCE_M)
+    assert first == baseline and again
+    assert sorted(map(id, calls)) == sorted([id(structure), id(mep)])

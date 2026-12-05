@@ -124,7 +124,7 @@ const rows: Row[] = [
   [`agree with all 492 bSI test files`, `совпадают со всеми 492 тестами bSI`, `барлық 492 bSI тестімен сәйкес`],
   [`buildingSMART rules`, `правил buildingSMART`, `buildingSMART ережелері`],
   [`Health index`, `Индекс качества`, `Сапа индексі`],
-  [`up from 81.1`, `было 81,1`, `бұрын 81,1`],
+  [`up from 75.2`, `было 75,2`, `бұрын 75,2`],
   // 03 twin
   [`Digital twin`, `Цифровой двойник`, `Цифрлық егіз`],
   [`Roadmap`, `В планах`, `Жоспарда`],

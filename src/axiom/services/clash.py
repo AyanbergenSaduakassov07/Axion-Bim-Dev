@@ -24,7 +24,7 @@ from ifcopenshell.util.element import get_aggregate, get_container
 from ifcopenshell.util.representation import get_representations_iter
 from sqlalchemy import Engine
 
-from axiom.clash import Clash, Clearance, check_clearance, clash_clearance
+from axiom.clash import Clash, Clearance, check_clearance, clash_clearance, mesh_cache
 from axiom.clash.insulation import clash_insulated
 from axiom.clash.openings import clash_openings
 from axiom.clash.zones import clash_zones
@@ -184,18 +184,19 @@ def run(
         elif _georef_mismatch(coordination, pairs, model_pairs is None):
             status, reason = "not_evaluated", "the models' georeferencing differs"
         else:
-            results, ignored, skipped = _clash(
-                engine,
-                files_dir,
-                revision_ids,
-                pairs,
-                tolerance_m=tolerance_m,
-                clearance_m=clearance_m,
-                rules=rules,
-                classes=(tuple(a_classes or ()), tuple(b_classes or ())),
-                mode=mode,
-                zone_names=zone_names,
-            )
+            with mesh_cache():
+                results, ignored, skipped = _clash(
+                    engine,
+                    files_dir,
+                    revision_ids,
+                    pairs,
+                    tolerance_m=tolerance_m,
+                    clearance_m=clearance_m,
+                    rules=rules,
+                    classes=(tuple(a_classes or ()), tuple(b_classes or ())),
+                    mode=mode,
+                    zone_names=zone_names,
+                )
     except NotEvaluated as exc:
         status, reason, results, ignored, skipped = "not_evaluated", str(exc), [], 0, []
     except Exception:

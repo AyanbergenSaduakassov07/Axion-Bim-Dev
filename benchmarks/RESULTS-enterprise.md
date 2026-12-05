@@ -23,11 +23,14 @@ IFC files are not committed; licences vary (docs/release-check.md row 14).
 | Demo project | Models | Source |
 |---|---|---|
 | 2 Schependomlaan, Nijmegen | Synchro 4D weeks 26/30/37, BERNTS steel, V&L structure, HB utilities, WILLEMSEN precast, GEELEN slabs V1/V3 | buildingSMART Schependomlaan dataset (github.com/openBIMstandards/DataSetSchependomlaan) |
-| 3 Medical-Dental Clinic (US Army ERDC) | Architecture r1 and revB, Structure, HVAC | buildingSMART sample files |
+| 3 Medical-Dental Clinic (US Army ERDC) | Architecture r1 and revB, Structure, HVAC (the 126 MB MEP file on ifc-bench has a 640 KiB block of NUL bytes and does not parse) | buildingSMART sample files (CC BY 4.0) |
 | 4 Autodesk Revit samples | Advanced Sample Project, Basic Sample House | github.com/andrewisen/bim-whale-ifc-samples |
 | 5 buildingSMART Revit office | ARC, ARC_FireRatingAdded, STR | github.com/buildingSMART/Certification-datasets |
-| 6 European real buildings | TU Wien Vienna permit model, KIT Institute (AC20-Institute-Var-2), Esplanades AR v18, Schependomlaan design model | researchdata.tuwien.ac.at/records/wzp90-dmf60; downloads.steptools.com/docs/stpfiles/ifc/ |
+| 6 European real buildings | TU Wien Vienna permit model, KIT Institute (AC20-Institute-Var-2), Esplanades AR v18 (the former "Schependomlaan design model" was the castle file; removed 2026-12-05) | researchdata.tuwien.ac.at/records/wzp90-dmf60; downloads.steptools.com/docs/stpfiles/ifc/ |
 | 7 Chesapeake Bay Bridge-Tunnel | IFC4X3 corridor, 28 km, 17,553 elements | buildingSMART IFC4.3 examples |
+| West Riverside Hospital | ARC, STR, mechanical, plumbing, electrical, fire alarm, sprinklers (IFC4, 214 MB) | OpenIFC repository (Univ. of Auckland), W. Solihin, CC BY 3.0 |
+| LTU A-House, Luleå | ARC redesign, STR, plumbing, sanitation, heating, cooling, air, ducting, voids (IFC2X3, 419 MB) | DURAARK (tib.eu); licence not confirmed, local testing only |
+| Autodesk 210 King Street | Architecture (IFC2X3, 148 MB) | Autodesk Research, published for unrestricted use; DURAARK mirror |
 
 ## Timings
 

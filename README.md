@@ -41,7 +41,7 @@ checker:** it audits every IFC delivery against the client's requirements, track
 revision, and signs the result with evidence a reviewer can open.
 
 On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 of 47 walls gained the required
-`FireRating`**. The health index climbs from 81.1 to 96.9, and Axiom names the five walls still missing it.
+`FireRating`**. The health index climbs from 75.2 to 91.1, and Axiom names the five walls still missing it.
 
 <p align="center">
   <img src="docs/images/real-quality.png" alt="Quality Center on the Revit sample office: delivery rejected by 66 critical findings, health index by dimension" width="100%">
@@ -319,9 +319,12 @@ generates a small deterministic set. The [demo script](docs/demo-script.md) walk
 
 The enterprise demo in `demo/real/` holds the projects of [RESULTS-enterprise](benchmarks/RESULTS-enterprise.md) plus the
 complex models from the [pilot test](docs/assessment/2026-12-01-pilot-e2e.md): a 73 MB Revit hospital and a school
-checked against the KZ ИТЗ pack, a Revit office with ARC, STR and MEP (about 2,400 clashes), the IFC4X3 Viadotto
-Acerno, the buildingSMART IFC4.3 road/rail/bridge scene, a Tekla steel structure with two revisions, a heritage castle
-and an Archicad office with its FM model. Start it with:
+checked against the KZ ИТЗ pack, MEP added to the buildingSMART Revit office (ARC, STR, MEP in one project), the IFC4X3
+Viadotto Acerno, the buildingSMART IFC4.3 road/rail/bridge scene, a Tekla steel structure with two revisions, a heritage
+castle and an Archicad office with its FM model. Heavy MEP projects: West Riverside Hospital (7 IFC4 disciplines,
+214 MB: electrical circuits and lighting, plumbing, ducts, fire alarm, sprinklers), LTU A-House (9 MagiCAD models,
+419 MB, local testing only: licence not confirmed), and Autodesk 210 King (148 MB). Each
+building appears once: the seed refuses a file whose bytes were already uploaded under another name. Start it with:
 
 ```bash
 D=demo/real AXIOM_AUTH=off AXIOM_DATA_DIR=$D/data AXIOM_DB_URL=sqlite:///$D/data/axiom.db uv run axiom serve --port 8000

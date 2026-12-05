@@ -5,6 +5,7 @@ Models and sources: benchmarks/RESULTS-enterprise.md. IFC files are never commit
 Never aborts on a failure: every step is recorded as ok / fail with the response body.
 """
 
+import hashlib
 import json
 import sys
 import time
@@ -39,16 +40,18 @@ PROJECTS = {
         "Architecture": ["../Clinic_Architectural.ifc", "../Clinic_Architectural_revB.ifc"],
         "Structure": ["../Clinic_Structural.ifc"],
         "HVAC": ["../Clinic_HVAC.ifc"],
+        # 126 MB Clinic MEP left out: ifc-bench mep.ifc (sha 72bdbfeb…) has 640 KiB of NUL bytes.
     },
     "buildingSMART Revit office (fire-rating revision)": {
         "Architecture": ["../Ifc4_Revit_ARC.ifc", "../Ifc4_Revit_ARC_FireRatingAdded.ifc"],
         "Structure": ["../Ifc4_Revit_STR.ifc"],
+        "MEP": [str(PILOT / "Ifc4_Revit_MEP.ifc")],
     },
+    # "IFC_Schependomlaan.ifc" was byte-identical to Ifc2x3_SampleCastle.ifc (own projects exist for both).
     "European real buildings": {
         "Vienna permit building (TU Wien)": ["TUWien_Vienna_RealWorld.ifc"],
         "KIT Institute (Karlsruhe)": ["KIT_Institute_Var2.ifc"],
         "Esplanades (architecture v18)": ["Esplanades_AR_v18.ifc"],
-        "Schependomlaan design model": ["../IFC_Schependomlaan.ifc"],
     },
     "Chesapeake Bay Bridge-Tunnel (IFC4x3, 28 km)": {
         "Bridge-tunnel": ["../chesapeake_bay_bridge_tunnel_4x3.ifc"],
@@ -61,11 +64,6 @@ PROJECTS = {
     "School building NUS, Norway (Revit, 57 MB, KZ ITZ pack)": {
         "_std": KZ,
         "Architecture": [str(PILOT / "ISSUE_068_ARK_NUS_skolebygg.ifc")],
-    },
-    "Revit office ARC + STR + MEP (clash coordination)": {
-        "Architecture": [str(PILOT / "Ifc4_Revit_ARC.ifc")],
-        "Structure": [str(PILOT / "Ifc4_Revit_STR.ifc")],
-        "MEP": [str(PILOT / "Ifc4_Revit_MEP.ifc")],
     },
     "Viadotto Acerno, Italy (IFC4X3 viaduct)": {
         "Viaduct": [str(PILOT / "Viadotto Acerno.ifc")],
@@ -93,6 +91,40 @@ PROJECTS = {
     "Archicad integrated office + FM Digital Hub (IFC4)": {
         "Office ARC": [str(PILOT / "S_Office_Integrated Design Archi.ifc")],
         "Digital Hub FM": [str(PILOT / "FM_ARC_DigitalHub.ifc")],
+    },
+    # OpenIFC repository (Univ. of Auckland), donated by W. Solihin, CC BY 3.0; IFC4 copies from
+    # huggingface.co/datasets/sylvainHellin/ifc-bench projects/west_riverside_hospital.
+    "West Riverside Hospital (Revit, IFC4, 7 disciplines, 214 MB)": {
+        name: [str(PILOT / "riverside" / f"{file}_ifc4.ifc")]
+        for name, file in {
+            "Architecture": "arc",
+            "Structure": "str",
+            "Mechanical (ducts + HVAC piping)": "mech",
+            "Plumbing": "plumb",
+            "Electrical (circuits, lighting)": "elec",
+            "Fire alarm": "fire",
+            "Sprinklers": "sprinkle",
+        }.items()
+    },
+    # DURAARK (tib.eu/data/duraark/BuildingData/03_IFC_E57/LTU_A-House_2014-09-25_ifc.zip).
+    # shortcut: licence not confirmed (DURAARK terms vary per dataset); local testing only, no screenshots.
+    "LTU A-House, Luleå (MagiCAD MEP, 9 models, 419 MB)": {
+        name: [str(PILOT / "ltu" / f"LTU_A-House_{file}.ifc")]
+        for name, file in {
+            "Architecture (redesign)": "redesign",
+            "Structure (K-modell)": "K-modell",
+            "Plumbing": "Plumbing",
+            "Sanitation": "Sanitation",
+            "Heating": "Heating",
+            "Cooling": "Cooling",
+            "Air": "Air",
+            "Ducting": "Ducting",
+            "Voids (provisions for services)": "VOIDS",
+        }.items()
+    },
+    # Autodesk Research, "published for unrestricted use" (210king.org); DURAARK mirror.
+    "Autodesk 210 King Street, Toronto (Revit, 148 MB)": {
+        "Architecture": [str(PILOT / "210king" / "Autodesk-Research_210-King.ifc")],
     },
 }
 
@@ -270,100 +302,122 @@ def _configure(title: str, pid: int, std: dict | None, models: dict) -> None:
         )
 
 
-def main():
-    ids_hash = None
-    for title, spec in PROJECTS.items():
-        std = spec.get("_std")
-        models = {k: v for k, v in spec.items() if k != "_std"}
-        pid = step(
-            title, "create project", lambda title=title: call("POST", "/projects", {"name": title})["id"]
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _check_unique(scope: str, path: Path, seen: dict[str, str]) -> bool:
+    """One building, one upload: the same bytes under two names showed the castle as 'Schependomlaan'."""
+    if not path.is_file():  # a missing model fails its own step instead of ending the whole seed
+        LOG.append({"scope": scope, "step": "missing file", "ok": False, "error": str(path)})
+        print(f"FAIL {scope} :: missing {path}", flush=True)
+        return False
+    digest = _sha256(path)
+    if digest in seen and seen[digest] != scope:
+        LOG.append(
+            {"scope": scope, "step": "duplicate file", "ok": False, "error": f"same bytes as {seen[digest]}"}
         )
+        print(f"FAIL {scope} :: duplicate of {seen[digest]}", flush=True)
+        return False
+    seen[digest] = scope
+    return True
+
+
+def _upload(scope: str, pid: int, mid: int, path: Path, fields: dict) -> None:
+    """One revision: upload, wait for ingest + audit + compare, then probe what the UI reads."""
+    job = step(
+        f"{scope} / {path.name}",
+        "upload + ingest + audit + compare",
+        lambda: wait(
+            call("POST", f"/models/{mid}/revisions", files=(path.name, path.read_bytes()), fields=fields)[
+                "job_id"
+            ]
+        ),
+    )
+    if not job:
+        return
+    r = job["result"]
+    LOG[-1]["detail"] = {"size_mb": round(path.stat().st_size / 1e6, 1), **r}
+    probe_revision(f"{scope} / {path.name}", pid, r["revision_id"], r.get("audit_run_id"))
+    if cid := r.get("comparison_id"):
+        step(scope, "comparison changes", lambda: call("GET", f"/comparisons/{cid}/changes"))
+        step(scope, "comparison events", lambda: call("GET", f"/comparisons/{cid}/events"))
+
+
+def _clash(title: str, pid: int) -> None:
+    def run_clash():
+        job = wait(call("POST", f"/projects/{pid}/clash-runs", {"tolerance_m": 0.01})["job_id"], 3600)
+        return call("GET", f"/clash-runs/{job['result'].get('clash_run_id') or job['result'].get('run_id')}")
+
+    run = step(title, "clash run (hard)", run_clash)
+    if not run:
+        return
+    LOG[-1]["detail"] = {k: run.get(k) for k in ("status", "result_count", "summary", "engine", "pairs")}
+    step(title, "clash results", lambda: call("GET", f"/clash-runs/{run['id']}/results?limit=50"))
+    step(title, "clash BCF", lambda: len(call("GET", f"/clash-runs/{run['id']}/bcf", raw=True)))
+
+
+def _project(title: str, spec: dict, existing: dict[str, int], seen: dict[str, str], ids_hash) -> None:
+    std = spec.get("_std")
+    models = {k: v for k, v in spec.items() if k != "_std"}
+    pid = existing.get(title)
+    have: dict[str, int] = {}
+    if pid is None:
+        pid = step(title, "create project", lambda: call("POST", "/projects", {"name": title})["id"])
         if pid is None:
-            continue
+            return
         _configure(title, pid, std, models)
-        if ids_hash is None:
-            up = step(title, "upload IDS", lambda: call("POST", "/ids", files=(IDS.name, IDS.read_bytes())))
-            ids_hash = (up or {}).get("ids_hash") or (up or {}).get("sha256") or (up or {}).get("hash")
-        for mname, files in models.items():
-            scope = f"{title} / {mname}"
-            mid = step(
-                scope,
-                "create model",
-                lambda mname=mname, pid=pid: call("POST", f"/projects/{pid}/models", {"name": mname})["id"],
-            )
-            if mid is None:
-                continue
-            for f in files:
-                path = (M / f).resolve()
-                fields = {"geometry": "true", "stage": "unknown"}
-                if ids_hash and not std and _structural(mname):  # structural IDS; ARC/MEP get none
-                    fields["ids_hash"] = ids_hash
-                job = step(
-                    f"{scope} / {path.name}",
-                    "upload + ingest + audit + compare",
-                    lambda path=path, mid=mid, fields=fields: wait(
-                        call(
-                            "POST",
-                            f"/models/{mid}/revisions",
-                            files=(path.name, path.read_bytes()),
-                            fields=fields,
-                        )["job_id"]
-                    ),
-                )
-                if job:
-                    r = job["result"]
-                    LOG[-1]["detail"] = {"size_mb": round(path.stat().st_size / 1e6, 1), **r}
-                    probe_revision(f"{scope} / {path.name}", pid, r["revision_id"], r.get("audit_run_id"))
-                    if r.get("comparison_id"):
-                        cid = r["comparison_id"]
-                        step(
-                            scope,
-                            "comparison changes",
-                            lambda cid=cid: call("GET", f"/comparisons/{cid}/changes"),
-                        )
-                        step(
-                            scope,
-                            "comparison events",
-                            lambda cid=cid: call("GET", f"/comparisons/{cid}/events"),
-                        )
-            step(scope, "issues", lambda mid=mid: call("GET", f"/models/{mid}/issues"))
-        step(title, "dashboard", lambda pid=pid: call("GET", f"/projects/{pid}/dashboard"))
-        step(title, "coordination", lambda pid=pid: call("GET", f"/projects/{pid}/coordination"))
-        if len(models) > 1:
-
-            def clash(pid=pid):
-                job = wait(call("POST", f"/projects/{pid}/clash-runs", {"tolerance_m": 0.01})["job_id"], 3600)
-                run = call(
-                    "GET", f"/clash-runs/{job['result'].get('clash_run_id') or job['result'].get('run_id')}"
-                )
-                return run
-
-            run = step(title, "clash run (hard)", clash)
-            if run:
-                LOG[-1]["detail"] = {
-                    k: run.get(k) for k in ("status", "result_count", "summary", "engine", "pairs")
-                }
-                step(
-                    title,
-                    "clash results",
-                    lambda run=run: call("GET", f"/clash-runs/{run['id']}/results?limit=50"),
-                )
-                step(
-                    title,
-                    "clash BCF",
-                    lambda run=run: len(call("GET", f"/clash-runs/{run['id']}/bcf", raw=True)),
-                )
-        step(
-            title,
-            "copilot (egress off)",
-            lambda pid=pid: call(
-                "POST",
-                "/copilot/query",
-                {"project_id": pid, "question": "How many walls fail checks?", "consent": False},
-            ),
+    else:  # rerun: add only the models this project is missing
+        have = {m["name"]: m["id"] for m in call("GET", f"/projects/{pid}/models")}
+    added = 0
+    for mname, files in models.items():
+        scope = f"{title} / {mname}"
+        paths = [(M / f).resolve() for f in files]
+        if mname in have or not all(_check_unique(scope, p, seen) for p in paths):
+            continue
+        mid = step(
+            scope,
+            "create model",
+            lambda mname=mname: call("POST", f"/projects/{pid}/models", {"name": mname})["id"],
         )
+        if mid is None:
+            continue
+        added += 1
+        fields = {"geometry": "true", "stage": "unknown"}
+        if ids_hash and not std and _structural(mname):  # structural IDS; ARC/MEP get none
+            fields["ids_hash"] = ids_hash
+        for path in paths:
+            _upload(scope, pid, mid, path, fields)
+        step(scope, "issues", lambda mid=mid: call("GET", f"/models/{mid}/issues"))
+    if not added:
+        return
+    step(title, "dashboard", lambda: call("GET", f"/projects/{pid}/dashboard"))
+    step(title, "coordination", lambda: call("GET", f"/projects/{pid}/coordination"))
+    if len(models) > 1:
+        _clash(title, pid)
+    step(
+        title,
+        "copilot (egress off)",
+        lambda: call(
+            "POST",
+            "/copilot/query",
+            {"project_id": pid, "question": "How many walls fail checks?", "consent": False},
+        ),
+    )
+
+
+def main():
+    existing = {p["name"]: p["id"] for p in call("GET", "/projects")}
+    up = step("IDS", "upload IDS", lambda: call("POST", "/ids", files=(IDS.name, IDS.read_bytes())))
+    ids_hash = (up or {}).get("ids_hash") or (up or {}).get("sha256") or (up or {}).get("hash")
+    seen: dict[str, str] = {}
+    for title, spec in PROJECTS.items():
+        _project(title, spec, existing, seen, ids_hash)
         OUT.write_text(json.dumps(LOG, indent=1))
-    OUT.write_text(json.dumps(LOG, indent=1))
     fails = [x for x in LOG if not x["ok"]]
     print(f"DONE steps={len(LOG)} fails={len(fails)}", flush=True)
 

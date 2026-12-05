@@ -1,4 +1,4 @@
-# Axiom BIM roadmap — updated 2026-11-30
+# Axiom BIM roadmap — updated 2026-12-05
 
 This roadmap applies to Axiom BIM only. Structra and the Axion shell are outside this delivery sequence. Axiom is currently a local IFC quality and revision tool. The target is a private, evidence-based BIM engineering workbench with controlled edits, bounded analyses, and an optional agent interface. See [target architecture](architecture.md).
 
@@ -13,11 +13,12 @@ architecture, standards inventory and phases S0–S5: [docs/standards/plan.md](s
 
 | Phase | Outcome | Status |
 |---|---|---|
+| **M score v2 + V validation** | Decision only from cited requirements; MHI v2 scored per requirement with obligation class, interval for unevaluated checks, AHP-calibrated weights, validation study against independent experts. Full gap register G-01…G-53 and execution path: [credibility-plan](standards/credibility-plan.md) | planned 2026-12-05; M1 is next |
 | **Q correctness** | Expert-panel fixes: unflagged ×1000 quantities, score that rewards unclassified/unchecked models, deletion counted as resolved, gate rejecting every real export ([panel](assessment/2026-11-30-expert-panel.md)) | wave 1 **merged 2026-11-30** ([contract](p23/contract.md)): Q1, Q2, Q3, Q4, Q6; wave 2 **merged**: Q5, Q9; wave 3: Q8 merged, engineer review pending ([contract](p23/contract-wave3.md)); Q7 merged (spaces as zones: wave 10 T44, 2026-12-03) |
 | S0 truth | No claim beyond code; gate blocks only on validated sources; source + clause on every finding | started: landing/README ITZ claims fixed, `standards/` packs with provenance test; wave 1 merged: S0-a gate stops blocking on Axiom rules; wave 2 merged: S0-b provenance, S0-c pack resolver, S0-d landing roadmap labels (dce777f, deploy pending) |
 | S1 Kazakhstan | Gosexpertiza-ready pre-check for wave-1 objects (СП РК 1.02-114 Д/Е by stage, Gosexpertiza profile, ИТЗ builder, ЭЦП signing, Qportal package) | started 2026-12-02: texts obtained (ЕГФНТД); KZ MEP pack 0.1 draft (Е.3–Е.6); 1.02-117 mapped ([doc](standards/kz-sp-rk-1.02-117.md)); base-grid check, XLSX quantities; wave 9: model sections (7.2.2), property consistency (Б.1-14), МГН from СП РК 3.06-101 (Б.1-18), findings XLSX and property grouping (Б.1-7/21/25). Open: KZ specialist review, Gosexpertiza meeting, pilot institute |
-| S2 validated core | buildingSMART validation rules, MVD profiles, certification | planned |
-| S3 dictionaries + process | bSDD, ISO 19650 naming/status, COBie, BCF import/API | planned |
+| S2 validated core | buildingSMART validation rules, MVD profiles, certification | 54 bSI rules ported with full parity on 492 upstream files (P23 T17/T21/wave 5); open: GRF004/005/007, LIP002, MVD profiles (G-17/G-18) |
+| S3 dictionaries + process | bSDD, ISO 19650 naming/status, COBie, BCF import/API | partial: ISO 19650 UK NA naming, BCF import, COBie export; open: status codes, CDE states, bSDD, COBie check (G-15/G-16/G-22) |
 | S4 international packs | SG, UK, NL, NO, DE, US | planned |
 | S5 government deployment | on-prem, PostgreSQL, SSO, KZ hosting | with S1 pilot |
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from math import isclose
 
@@ -42,9 +44,38 @@ Classes = tuple[str, ...] | None  # IFC classes (subtypes included); None or emp
 log = logging.getLogger(__name__)
 
 
-def _meshes(
-    model: ifcopenshell.file, on_skip: OnSkip | None = None
-) -> Iterator[tuple[ifcopenshell.entity_instance, triangulation_element]]:
+Mesh = tuple[ifcopenshell.entity_instance, triangulation_element]
+_CacheEntry = tuple[ifcopenshell.file, list[Mesh], list[tuple[ifcopenshell.entity_instance, str]]]
+_mesh_cache: ContextVar[dict[int, _CacheEntry] | None] = ContextVar("clash_mesh_cache", default=None)
+
+
+@contextmanager
+def mesh_cache() -> Iterator[None]:
+    """Tessellate each model once for every check inside the block (a 7-model run re-meshed it per pair)."""
+    token = _mesh_cache.set({})
+    try:
+        yield
+    finally:
+        _mesh_cache.reset(token)
+
+
+def _meshes(model: ifcopenshell.file, on_skip: OnSkip | None = None) -> Iterator[Mesh]:
+    cache = _mesh_cache.get()
+    if cache is None:
+        yield from _tessellate(model, on_skip)
+        return
+    entry = cache.get(id(model))
+    if entry is None or entry[0] is not model:
+        skips: list[tuple[ifcopenshell.entity_instance, str]] = []
+        shapes = list(_tessellate(model, lambda element, reason: skips.append((element, reason))))
+        entry = cache[id(model)] = (model, shapes, skips)
+    if on_skip is not None:
+        for element, reason in entry[2]:
+            on_skip(element, reason)
+    yield from entry[1]
+
+
+def _tessellate(model: ifcopenshell.file, on_skip: OnSkip | None) -> Iterator[Mesh]:
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", True)
     kernel = ifcopenshell.geom.kernel(settings, model)

@@ -1,0 +1,173 @@
+# Credibility plan: every gap a BIM expert would find, and the path to close it
+
+Written 2026-12-05 after the owner asked for an app "100 % reliable and based on real standards, so BIM experts have no
+doubt how it operates". It extends [plan.md](plan.md) (S0–S5) and the
+[expert panel](../assessment/2026-11-30-expert-panel.md). Gap IDs `G-xx` are referenced from the
+[roadmap](../roadmap.md).
+
+"100 % reliable" is written here as testable claims, never as a slogan:
+
+1. Every decision cites a published source and clause, or the customer's own ИТЗ/EIR line.
+2. Every check has a known-answer test, and where the source publishes test files, parity with them.
+3. No result is a pass when inputs were missing (`insufficient_data` / `not_evaluated`), and the coverage gap is shown.
+4. The score method, weights and their calibration evidence are published, versioned and reproducible.
+5. Independent experts have scored the same models and their agreement with Axiom is measured and published.
+
+Items marked "(verify)" were not checked against primary sources on 2026-12-05.
+
+## 1. Gap register
+
+Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed before an engineer relies on it.
+**P2** = quality and reach.
+
+### 1.1 Decision and score
+
+| ID | Sev | Gap | Today | Close by |
+|---|---|---|---|---|
+| G-01 | P0 | The MHI floor can still reject a delivery | `GatePolicy.min_score = 80` in `score/gate.py`; weights are Axiom's own | The decision uses only cited requirements; MHI becomes advisory (§2) |
+| G-02 | P0 | Weights are not calibrated | 20/20/15/15/15/5/10 by owner judgement (D-15) | Expert elicitation plus validation study (§2.4) |
+| G-03 | P0 | Counting is per check result, so large classes dominate | 5,000 fittings without material outweigh one missing storey | Score per requirement, element share inside it (§2.2) |
+| G-04 | P1 | Unevaluated checks are invisible in the number | Coverage is reported beside the score, not inside it | Show the score as an interval [lower bound, upper bound] (§2.3) |
+| G-05 | P1 | Doc drift: D-15 says warnings are left out of the score, the code counts them as misses since 2026.11-4 | `docs/DECISIONS.md` D-15 | Supersede D-15 with the v2 decision record |
+| G-06 | P1 | Scores from different rule sets look comparable | Config version stored, but the UI shows one number | Show the requirement-set id and version next to every score; no cross-set comparison |
+
+### 1.2 Standards content
+
+| ID | Sev | Gap | Today | Close by |
+|---|---|---|---|---|
+| G-10 | P0 | The KZ packs have not been reviewed by a specialist | ИТЗ buildings 0.2 and MEP 0.1 are `draft` | Review by a KZ BIM specialist, then `verified` status |
+| G-11 | P0 | No Gosexpertiza checklist | 1.02-117 mapped: 33 of 50 checked, 6 possible, 11 process | Meeting with Gosexpertiza; profile matches their internal list |
+| G-12 | P0 | The model is not checked against the project documentation (СП РК 1.02-117 п. 7.2.3) | None | Sheet and schedule cross-check: IFC against PDF/DWG schedules (quantities, room lists, marks) |
+| G-13 | P1 | Stage LOD/LOI by object type is incomplete | Table Е.1/Е.2 cited per specification; Annex Д (LOD) only partly covered | Full Annex Д/Е packs per stage (П / РП / РД) and object type |
+| G-14 | P1 | No LOIN structure | IDS files written by hand | Packs structured per ISO 7817-1:2024 (was EN 17412-1) LOIN: purpose, milestone, actor, object, geometry/alphanumeric/documentation (verify current edition) |
+| G-15 | P1 | Classification codes are not validated | CLS-001 checks presence only | bSDD lookup for Uniclass, OmniClass, the KZ classifier (verify one exists) and КСИ; offline cached dictionary |
+| G-16 | P1 | ISO 19650 coverage is partial | UK NA container naming | Status and revision codes, CDE states (WIP / shared / published / archived), information delivery plan check |
+| G-17 | P1 | No MVD profiles | None | IFC4 Reference View, Design Transfer View, IFC4X3 infrastructure views as conformance profiles |
+| G-18 | P1 | Remaining buildingSMART rules | 54 rules ported with full parity; GRF004/005/007, IFC101, LIP002 and curve rules skipped | pyproj for GRF; geometry kernel for LIP002; track upstream releases in CI |
+| G-19 | P1 | No design-norm checks expertise also reviews | МГН from СП РК 3.06-101 only | Fire safety and evacuation (СН РК / СП РК 2.02 series, verify numbers), room areas and heights from the brief, fire compartments. Rule-based on IFC data, never a structural verdict |
+| G-20 | P2 | No international packs | None verified | Singapore IFC+SG (public tables), UK (Uniclass, COBie UK), NL ILS, NO Statsbygg, DE BIM Deutschland, US NBIMS / COBie, China GB/T 51212 / 51301, RU СП 328/331/333 for RU-norm customers in KZ |
+| G-21 | P2 | Infrastructure | IFC4X3 opens; 17 alignment rules | Road, rail and bridge packs; KZ infrastructure norms (1.02-117 excludes infrastructure, п. 1.3) |
+| G-22 | P2 | COBie is export only | Export exists | COBie check against a public validator (verify which) |
+
+### 1.3 Engineering checks
+
+| ID | Sev | Gap | Today | Close by |
+|---|---|---|---|---|
+| G-30 | P0 | Clash uses one tolerance for every pair | Hard clash depth > 10 mm everywhere | Clash matrix per discipline pair: tolerance, clearance, insulation and maintenance zones, responsible party |
+| G-31 | P1 | Clash noise | Thousands of hits on real sets; grouping exists | Default grouping by element pair, system and storey; known-answer corpus with measured false positives and negatives |
+| G-32 | P1 | Clash speed on large federations | The 214 MB hospital timed out at 900 s because every model was meshed again for each pair; fixed 2026-12-05 (mesh once per run) | Benchmark at 500 MB and 1 GB inside the 8 GB cap; progress reporting; parallel pairs |
+| G-33 | P1 | Rooms and openings (1.02-117 п. 8.1) partly covered | Spaces as zones (wave 10) | Space boundary closure, room area against brief, openings without a host or void |
+| G-34 | P2 | The beam and frame checks are demos | Labelled "Not for design" | Keep the label; R6 with a qualified engineer only |
+
+### 1.4 Evidence and validation
+
+| ID | Sev | Gap | Today | Close by |
+|---|---|---|---|---|
+| G-40 | P0 | No independent users | AI review and the owner only | One KZ design-institute pilot on wave-1 projects; signed feedback |
+| G-41 | P0 | No study of agreement with experts | None | Validation study (§2.4) |
+| G-42 | P1 | Test models are public samples, not KZ deliveries | buildingSMART, OpenIFC and Revit samples | KZ project corpus under NDA; failures documented |
+| G-43 | P1 | No tool cross-check | None | Run the same models through Solibri / BIMcollab Zoom / validate.buildingsmart.org and explain every difference |
+| G-44 | P2 | Demo data integrity | Duplicates removed, corrupt Clinic MEP dropped, files restored after an external deletion on 2026-12-05 | Seed verifies SHA-256 against a manifest; store integrity check at startup |
+
+### 1.5 Platform for a regulator
+
+| ID | Sev | Gap | Today | Close by |
+|---|---|---|---|---|
+| G-50 | P0 | No legal signature | Unkeyed SHA-256 certificate | ЭЦП through NCALayer; signed report |
+| G-51 | P0 | No submission path | None | Qportal / epsd.kz package (IFC + ИТЗ + report + BCF); API once Gosexpertiza shares one |
+| G-52 | P0 | Single node | SQLite, token login | PostgreSQL, SSO, hosting in KZ, air-gapped install, audit-log export |
+| G-53 | P1 | No security review or registry paperwork | None | External penetration test; software registry requirements (verify) |
+
+## 2. Score v2: how assessment and weighting should work
+
+The single change that removes most expert doubt: **decide by requirement, score by requirement, publish the
+weights and their evidence.**
+
+### 2.1 Two outputs, never merged
+
+1. **Decision**: `accepted`, `accepted_with_comments`, `rejected`, `returned_unreviewed` (1.02-117 п. 7.3) or
+   `undecided`. It comes only from requirements with a cited source: IFC schema, buildingSMART normative rules, the
+   project ИТЗ/EIR (IDS), and national-norm packs with `verified` status. A required requirement that fails rejects
+   the delivery. One that could not be evaluated leaves the decision `undecided`. Weights never affect the decision,
+   and a high score never offsets a failed mandatory requirement.
+2. **Score (MHI v2)**: an advisory progress number for one requirement set. It shows how far a revision is from full
+   compliance and lets two revisions of the same model be compared.
+
+### 2.2 Unit of scoring: the requirement
+
+For each requirement *r* (an IDS specification, a buildingSMART rule, a norm clause):
+
+- `A_r` = elements it applies to, `P_r` = elements that pass.
+- Compliance `c_r = P_r / A_r`. A model-level requirement (schema, project setup) is 0 or 1.
+- Each requirement counts once, whatever the number of elements. 5,000 fittings move one requirement, not the whole
+  score.
+
+### 2.3 Weights and aggregation
+
+`MHI = 100 · Σ w_r · c_r / Σ w_r`, computed per discipline (AR, КЖ/КМ, ОВ, ВК, ЭО/ЭМ, ...) and overall.
+
+The requirement weight `w_r = k_r · d_g`:
+
+- **k_r, obligation class from the source text.** 3 = mandatory by law, a normative norm clause or the ИТЗ
+  ("обязательно", "shall"). 2 = required by the project ИТЗ/EIR. 1 = recommended or informative annex. Derived from
+  the source, not chosen by Axiom.
+- **d_g, group weight** of the information group the requirement belongs to: identification, geometry,
+  spatial, classification, alphanumeric properties, materials, documentation. Fixed by expert elicitation
+  (§2.4), stored in the versioned config together with the panel record.
+
+Missing evidence is shown, never hidden:
+
+- **Lower bound**: a requirement that was not evaluated counts as `c_r = 0`.
+- **Upper bound**: it counts as `c_r = 1`.
+- The UI shows `MHI 84 [71–90]`. A narrow interval means the score is trustworthy, a wide one means "check more first".
+
+Additional rules:
+
+- **Non-compensation**: an open mandatory fail shows the score with a "blocked" label. The score is never presented
+  alone.
+- **Comparability**: every score carries its requirement-set id, version and config hash. The UI refuses to compare
+  scores across different sets.
+
+### 2.4 Calibration and validation (the evidence experts will ask for)
+
+1. **Elicitation.** A panel of at least 5 practitioners: Gosexpertiza reviewers, design-institute BIM managers, and one
+   international BIM coordinator.
+   - They set the group weights `d_g` with AHP pairwise comparison, consistency ratio below 0.10.
+   - The panel, dates and raw matrices are published.
+2. **Validation set.** 30 or more real deliveries, mixed by stage and discipline, including bad ones.
+   - At least 3 experts score each one independently on a 1–5 scale per discipline, without seeing Axiom's output.
+   - Inter-rater agreement is reported (Krippendorff's α).
+3. **Targets.**
+   - Rank correlation between MHI and the expert mean: Kendall τ ≥ 0.7.
+   - Decision agreement with expert accept/reject: ≥ 95 %. Every disagreement is reviewed, and the cause is a
+     documented rule fix or a documented limit.
+4. **Sensitivity.** Moving each `d_g` by ±20 % must not reorder the validation-set ranking by more than a published
+   amount.
+5. **Recalibration.** Yearly, or whenever a pack changes major version. Old audits keep their config version.
+
+## 3. Execution path
+
+Phases V and M are new. S1–S5 are from [plan.md](plan.md). The order is set by what blocks expert trust first.
+
+| Step | Phase | Closes | Exit gate |
+|---|---|---|---|
+| 1 | **M1 score v2 core** | G-01, G-03, G-04, G-05, G-06 | MHI out of the decision. Per-requirement scoring with obligation class from pack metadata, interval display, D-15 superseded. Known-answer tests for every formula branch |
+| 2 | **S1 KZ verified** | G-10, G-11, G-13 | KZ specialist signs off the Annex Д/Е mapping; Gosexpertiza checklist received and mapped; packs move to `verified` |
+| 3 | **V1 pilot** | G-40, G-42 | One design institute runs wave-1 projects; findings and failures documented |
+| 4 | **M2 calibration** | G-02 | AHP panel done; `d_g` published with consistency ratio < 0.10 |
+| 5 | **V2 validation study** | G-41, G-43 | 30+ models, τ ≥ 0.7, decision agreement ≥ 95 %, cross-check against Solibri and the bSI validation service published |
+| 6 | **R4+ clash matrix** | G-30, G-31, G-32, G-33 | Per-pair tolerances; known-answer clash corpus; 500 MB federation inside 15 min and 8 GB |
+| 7 | **S1b documentation match** | G-12, G-19 | IFC against schedules and room lists; fire and evacuation rule pack with clause citations |
+| 8 | **S2 / S3 core standards** | G-14, G-15, G-16, G-17, G-18, G-22 | LOIN-structured packs, bSDD codes, ISO 19650 status and CDE, MVD profiles, remaining bSI rules |
+| 9 | **S5 regulator platform** | G-50, G-51, G-52, G-53 | ЭЦП signing, Qportal package, PostgreSQL + SSO + KZ hosting, external security review |
+| 10 | **S4 international packs** | G-20, G-21 | Each pack checked against its published source and one outside user per region |
+
+Steps 1 and 2 run in parallel: 1 is code, 2 is owner and specialist work. Steps 3 to 5 make the score defensible.
+No public claim of "validated" or "Gosexpertiza-ready" before step 5 passes.
+
+## 4. Owner actions
+
+1. Recruit the KZ BIM specialist (step 2) and the 5-person panel (step 4).
+2. Ask Gosexpertiza for their internal checklist, sample returned submissions and any Qportal API.
+3. Sign one design institute for the pilot, with an NDA for its models.
+4. Get a Solibri licence (trial or academic) for the cross-check.

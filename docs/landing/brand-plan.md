@@ -23,7 +23,7 @@ Data per site: hero copy, type, palette, CTA, glass use, video/canvas. Raw data 
 
 - **Category:** one construction platform for the whole life of a building model: Create (prompt to BIM), Convert (CAD to BIM), Prove (check, compare, certify), Operate (digital twin). Proof stays the core and the differentiator.
 - **Promise:** every model, proven.
-- **Proof points (only real numbers from benchmarks/):** 23 real revisions with 758 API steps and 0 failures; a 65 MB model audited in 30 s; 12,242 clashes in 112 s; MHI 81.1 → 96.9 on a real revision pair.
+- **Proof points (only real numbers from benchmarks/):** 23 real revisions with 758 API steps and 0 failures; a 65 MB model audited in 30 s; 12,242 clashes in 112 s; MHI 75.2 → 91.1 on a real revision pair.
 - **Never claim:** structural safety or design. The page is written as the finished product (owner brief, 2026-11-21); roadmap items on it: multi-storey generation, per-project pricing, self-hosting, Qportal packaging, copilot citations, live twin feed, CAD to BIM (DWG/DXF/PDF), MCP server for coding agents, prompt edits, CI gate, generative layouts, portfolio health, point cloud to BIM.
 - **Soon tags (owner, 2026-11-21):** anything not built carries a "Soon" pill (RU «Скоро», KK «Жақында»): CAD to BIM card, digital twin card and §08, the agents section §05, FAQ answers on agents and CAD. The §11 roadmap lists Live / Next / Later explicitly.
 
