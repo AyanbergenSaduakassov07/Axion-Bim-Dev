@@ -564,6 +564,8 @@ def _print_mhi(mhi: MhiResult) -> None:
     reach = "" if mhi.entity_coverage is None else f"  elements reached {mhi.entity_coverage:.0f}%"
     label = f"  [{mhi.label}]" if mhi.label else ""
     score = _fmt(mhi.score, ".1f").strip()
+    if mhi.score_low is not None and mhi.score_high is not None and mhi.score_high - mhi.score_low >= 0.05:
+        score += f" [{mhi.score_low:.1f}-{mhi.score_high:.1f}]"
     typer.echo(f"MHI {score}{label}  coverage {_fmt(mhi.coverage, '.0f').strip()}%{reach}  {gate}")
     typer.echo(f"  {'dimension':<24}{'score':>7}{'weight':>8}{'contrib':>9}{'coverage':>10}")
     for name, d in mhi.dimensions.items():

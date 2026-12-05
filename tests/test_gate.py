@@ -20,9 +20,9 @@ def test_blocking_finding_rejects_and_a_waiver_lifts_it():
     assert {"code": "open_findings", "n": 2} in g["reasons"] and {"code": "waived", "n": 1} in g["reasons"]
 
 
-def test_score_below_minimum_rejects():
+def test_score_below_minimum_is_an_advisory_comment():  # D-60
     g = decide(79.9, [], waived=set(), ids_checked=True, coverage=100.0, policy=POLICY, completeness=COMPLETE)
-    assert g["decision"] == "rejected"
+    assert g["decision"] == "accepted_with_comments"
     assert g["reasons"] == [{"code": "score_below_minimum", "score": 79.9, "minimum": 80.0}]
 
 

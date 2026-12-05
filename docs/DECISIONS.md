@@ -51,7 +51,7 @@ Property values stored typed (`value_type` + `value_text`/`value_num`), not JSON
 
 ## D-15 MHI v1 scoring details — 2026-11-09
 - Config `src/axiom/score/config/default.yaml` (versioned; stored per audit in `audit_runs.scoring_config_json`, version in the reproducibility block). Rule→dimension by fnmatch pattern, first match wins; unmapped rules are noted, not scored.
-- `s_i = pass/(pass+fail)`. `warning` counts as evaluated for coverage but not in the score, so a model without classification gets a null `classification_quality` (noted, weight redistributed) rather than a fail. `not_applicable` is neither score nor coverage gap.
+- `s_i = pass/(pass+fail)`. **Superseded by D-60 (2026-12-05).** `warning` counts as evaluated for coverage but not in the score, so a model without classification gets a null `classification_quality` (noted, weight redistributed) rather than a fail. `not_applicable` is neither score nor coverage gap.
 - Coverage = (pass+fail+warning)/(that + not_evaluated + error). IDS subtype coverage gaps (D-14) add one `not_evaluated` per skipped entity, so coverage drops instead of hiding them.
 - Score rounded to 6 dp (float-sum noise); null when no dimension evaluated. Critical gate = any `critical` `fail` finding → `blocked`, identity keys listed.
 - MET-001 (naming) and QTO-001 feed `property_completeness`; GEO-002 feeds `model_consistency`.
@@ -488,3 +488,9 @@ Decision: a required check that returns `insufficient_data`, `error` or truncate
 Reason: pilot P1 (`docs/assessment/2026-12-01-pilot-e2e.md`). An unrun check is unverified, not passed; accepting on it would misstate what was checked to the person signing. Projects that do not need a rule take it out of their required set; they do not downgrade it.
 Cost: real exports (Archicad QTO-002, IFC4.3 SPA-002) stay undecided until the author adds the input or the project drops the rule.
 Revisit when: an owner policy needs a stage where some required rules are "best effort", then add that as an explicit per-rule policy flag, not a severity default.
+
+## D-60 · MHI v2: advisory, per requirement, with an interval (2026-12-05)
+Decision: the MHI no longer decides a delivery: a score under the project floor is a gate comment (`accepted_with_comments`), never `rejected`. Each requirement (rule) counts once, `c_r = pass / (pass + fail + warning)`, a model-level rule (IFC-SCHEMA) is 0 or 1. A dimension is the obligation-weighted mean of its requirements: normative 3 (IFC schema, `bSI-*`, `ifc_spec`), customer IDS 2, Axiom guidance 1 (`project_rule`, `heuristic`), unknown 2. Dimension weights stay those of the config until the expert calibration (credibility plan M2). `score_low` / `score_high` count unevaluated checks as failed / passed. Config 2026.12-5. Supersedes the scoring formula of D-15.
+Reason: credibility plan G-01, G-03, G-04, G-05 (`docs/standards/credibility-plan.md`). A regulator will not accept a delivery decision from weights Axiom chose; counting per check let 5,000 fittings outweigh one missing storey; coverage beside the number let missing evidence disappear.
+Cost: scores change for every audit; old audits keep their stored config version and are not comparable with 2026.12-5.
+Revisit when: packs carry per-specification obligation (IDS cardinality, ИТЗ "обязательно"), or the M2 panel publishes group weights.

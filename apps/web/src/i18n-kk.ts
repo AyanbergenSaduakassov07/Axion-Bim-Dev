@@ -143,6 +143,8 @@ export const kk: Record<string, string> = {
   "{n} classes": "{n} класс",
   "{n}% of checks ran": "Тексерулердің {n}% орындалды",
   "{n}% of elements reached": "Элементтердің {n}% қамтылды",
+  "range {low}–{high} if unchecked items fail or pass": "тексерілмегендер өтпесе не өтсе, ауқым {low}–{high}",
+  "Advisory: the delivery decision comes from cited requirements": "Анықтамалық: қабылдау шешімі нормативтік талаптар бойынша қабылданады",
   "Partial": "Ішінара бағалау",
   reported: "есепте",
   "Findings by severity": "Маңыздылығы бойынша ескертпелер",

@@ -151,7 +151,7 @@ Phases V and M are new. S1–S5 are from [plan.md](plan.md). The order is set by
 
 | Step | Phase | Closes | Exit gate |
 |---|---|---|---|
-| 1 | **M1 score v2 core** | G-01, G-03, G-04, G-05, G-06 | MHI out of the decision. Per-requirement scoring with obligation class from pack metadata, interval display, D-15 superseded. Known-answer tests for every formula branch |
+| 1 | **M1 score v2 core** | G-01, G-03, G-04, G-05, G-06 | MHI out of the decision. Per-requirement scoring with obligation class from pack metadata, interval display, D-15 superseded. Known-answer tests for every formula branch. **Done 2026-12-05 (D-60, config 2026.12-5)** except: obligation from IDS cardinality / ИТЗ metadata (prefix + source kind for now), G-06 requirement-set id beside the score in UI |
 | 2 | **S1 KZ verified** | G-10, G-11, G-13 | KZ specialist signs off the Annex Д/Е mapping; Gosexpertiza checklist received and mapped; packs move to `verified` |
 | 3 | **V1 pilot** | G-40, G-42 | One design institute runs wave-1 projects; findings and failures documented |
 | 4 | **M2 calibration** | G-02 | AHP panel done; `d_g` published with consistency ratio < 0.10 |

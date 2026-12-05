@@ -193,12 +193,12 @@
         }
       ],
       "mhi": {
-        "base": 95.181818,
-        "delta": 4.818182,
+        "base": 95.333333,
+        "delta": 4.666667,
         "dimensions": {
           "classification_quality": 0.0,
           "geometry_integrity": 0.0,
-          "ids_compliance": 1.818182,
+          "ids_compliance": 1.666667,
           "material_completeness": 3.0,
           "model_consistency": 0.0,
           "property_completeness": 0.0,
@@ -598,7 +598,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.12-4",
+    "config_version": "2026.12-5",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -703,7 +703,9 @@
     "entity_coverage": 100.0,
     "label": null,
     "notes": [],
-    "score": 100.0
+    "score": 100.0,
+    "score_high": 100.0,
+    "score_low": 100.0
   },
   "reproducibility": {
     "created_at": "<volatile>",
@@ -713,7 +715,7 @@
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.12-4"
+    "scoring_config": "2026.12-5"
   },
   "rules": [
     {

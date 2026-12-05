@@ -151,6 +151,8 @@ export const ru: Record<string, string> = {
   "{n} classes": "классов: {n}",
   "{n}% of checks ran": "выполнено {n}% проверок",
   "{n}% of elements reached": "охвачено {n}% элементов",
+  "range {low}–{high} if unchecked items fail or pass": "диапазон {low}–{high}, если непроверенное не пройдёт или пройдёт",
+  "Advisory: the delivery decision comes from cited requirements": "Справочно: решение о приёмке принимается по нормативным требованиям",
   "Partial": "Частичная оценка",
   reported: "выявлено",
   "Findings by severity": "Замечания по критичности",

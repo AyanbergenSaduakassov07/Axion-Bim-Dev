@@ -155,6 +155,12 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
         <div className="text-4xl font-semibold" data-testid="mhi-score">
           {fmt(mhi.score)}
         </div>
+        {mhi.score_low != null && mhi.score_high != null && mhi.score_high - mhi.score_low >= 0.05 && (
+          <div className="text-xs text-muted" data-testid="mhi-interval">
+            {t("range {low}–{high} if unchecked items fail or pass", { low: fmt(mhi.score_low), high: fmt(mhi.score_high) })}
+          </div>
+        )}
+        <div className="text-xs text-muted">{t("Advisory: the delivery decision comes from cited requirements")}</div>
         {mhi.label && (
           <div className="mt-1 inline-block rounded border border-line px-2 py-0.5 text-xs" data-testid="mhi-label">
             {mhi.label === "partial" ? t("Partial") : mhi.label}

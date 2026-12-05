@@ -1,6 +1,10 @@
-"""Model Health Index v1 (PLAN §3, D-15). Pure: audit counts + findings + config -> MhiResult.
+"""Model Health Index v2 (credibility plan §2, D-60). Pure: audit counts + findings + config -> MhiResult.
 
-s_i = passed / (passed + failed + warnings) (config 2026.11-4: a warning is a miss, not a free pass).
+Each requirement (rule) counts once: c_r = passed / (passed + failed + warnings), a warning is a miss; a
+model-level rule is 0 or 1. A dimension is the obligation-weighted mean of its requirements
+(normative 3, customer IDS 2, Axiom guidance 1). The MHI is advisory: the gate never rejects on it.
+`score_low` / `score_high` count unevaluated checks as failed / passed, so missing evidence widens the
+interval instead of disappearing.
 not_evaluated / error count toward coverage only; not_applicable is neither scored nor a coverage gap.
 Null dimensions give their weight to the rest. Any critical fail of a non-advisory rule sets `blocked`.
 Each dimension reports the elements its rules applied to; `entity_coverage` is the share of model elements
@@ -29,6 +33,18 @@ MODEL_LEVEL_RULES = ("IFC-SCHEMA",)  # counts are schema issues, not elements
 PARTIAL_BELOW = 50.0  # % entity coverage under which the MHI is labelled partial
 PARTIAL = "partial"
 CATCH_ALL_CLASS = "IfcElement"  # a rule on the root product class reaches nearly every element
+OBLIGATION = {"ifc_spec": 3, "ids": 2, "project_rule": 1, "heuristic": 1}
+NORMATIVE_PREFIXES = ("IFC-SCHEMA", "bSI-")  # ISO 16739 schema and buildingSMART normative rules
+
+
+def obligation(rule_id: str, kind: str | None) -> int:
+    """Weight of a requirement from its source. shortcut: IDS specs are all 2; read IDS cardinality and
+    ИТЗ "обязательно" for 3 when packs carry obligation metadata (credibility plan G-13/M1)."""
+    if rule_id.startswith(NORMATIVE_PREFIXES):
+        return 3
+    if rule_id.startswith("IDS:"):
+        return 2
+    return OBLIGATION.get(kind or "", 2)  # an unknown source is not trusted as guidance-only
 
 
 def class_scoped_rules(rules) -> frozenset[str]:  # noqa: ANN001 - RuleMeta-like: .id, .applies_to
@@ -93,6 +109,26 @@ class MhiResult:
     config_version: str
     entity_coverage: float | None = None  # share of model elements reached by class-specific checks
     label: str | None = None  # "partial" when entity_coverage < PARTIAL_BELOW
+    score_low: float | None = None  # unevaluated checks counted as failed
+    score_high: float | None = None  # unevaluated checks counted as passed
+
+
+def _compliance(rule_id: str, c: dict[str, int]) -> tuple[float | None, float, float] | None:
+    """(point, low, high) compliance of one requirement; None when it has no verdict and no gap."""
+    ok, bad = c.get("pass", 0), c.get("fail", 0) + c.get("warning", 0)
+    gap = sum(c.get(s, 0) for s in UNEVALUATED)
+    if rule_id in MODEL_LEVEL_RULES:  # counts are schema issues, so the model passes or it does not
+        ok, bad, gap = (0, 1, 0) if bad else (int(ok > 0), 0, int(gap > 0 and not ok))
+    total = ok + bad + gap
+    if not total:
+        return None
+    point = ok / (ok + bad) if ok + bad else None
+    return point, ok / total, (ok + gap) / total
+
+
+def _weighted(items: list[tuple[int, float]]) -> float | None:
+    total = sum(k for k, _ in items)
+    return math.fsum(k * v for k, v in items) / total if total else None
 
 
 def _applied(c: dict[str, int], cap: int | None) -> int:
@@ -114,6 +150,9 @@ def compute_mhi(
     reach = dict.fromkeys(cfg.weights, 0)
     notes = []
     class_reach: int | None = None  # None = no class-scoped rule ran
+    kinds = rule_kinds or {}
+    point = {d: [] for d in cfg.weights}
+    bounds = {d: [] for d in cfg.weights}
     for rule_id, c in sorted(counts.items()):
         dim = cfg.dimension_of(rule_id)
         if dim is None:
@@ -121,12 +160,17 @@ def compute_mhi(
             continue
         for s in STATUSES:
             tallies[dim][s] += c.get(s, 0)
+        if (comp := _compliance(rule_id, c)) is not None:
+            k = obligation(rule_id, kinds.get(rule_id))
+            if comp[0] is not None:
+                point[dim].append((k, comp[0]))
+            bounds[dim].append((k, comp[1], comp[2]))
         if rule_id not in MODEL_LEVEL_RULES:
             n = _applied(c, model_elements)
             reach[dim] = max(reach[dim], n)
             if rule_id in class_scoped:
                 class_reach = max(class_reach or 0, n)
-    raw = {d: _s(t) for d, t in tallies.items()}
+    raw = {d: _weighted(point[d]) for d in cfg.weights}
     live = sum(cfg.weights[d] for d, s in raw.items() if s is not None)
     dims = {
         d: _dimension(tallies[d], raw[d], cfg.weights[d], live, applicable=reach[d], model=model_elements)
@@ -134,7 +178,7 @@ def compute_mhi(
     }
     cover = 100 * class_reach / model_elements if model_elements and class_reach is not None else None
     notes += [f"{d}: nothing evaluated, weight redistributed" for d, s in raw.items() if s is None]
-    kinds = rule_kinds or {}  # advisory rules (Axiom guidance) never block; an unknown kind still does
+    # advisory rules (Axiom guidance) never block; an unknown kind still does
     blocking = tuple(
         f.identity_key
         for f in findings
@@ -152,12 +196,16 @@ def compute_mhi(
         config_version=cfg.version,
         entity_coverage=cover,
         label=PARTIAL if cover is not None and cover < PARTIAL_BELOW else None,
+        score_low=_bound(bounds, cfg.weights, 1),
+        score_high=_bound(bounds, cfg.weights, 2),
     )
 
 
-def _s(t: dict[str, int]) -> float | None:
-    scored = t["pass"] + t["fail"] + t["warning"]
-    return t["pass"] / scored if scored else None
+def _bound(bounds: dict[str, list], weights: dict[str, float], i: int) -> float | None:
+    """Dimension weights over every dimension that had a requirement, evaluated or not."""
+    dims = {d: _weighted([(b[0], b[i]) for b in items]) for d, items in bounds.items() if items}
+    live = sum(weights[d] for d in dims)
+    return round(100 * math.fsum(weights[d] * v for d, v in dims.items()) / live, 6) if live else None
 
 
 def _dimension(

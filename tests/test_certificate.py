@@ -33,9 +33,9 @@ def test_certificate_freezes_the_decision_even_after_the_policy_changes(client, 
 
     c.put(
         f"{V1}/projects/{pid}/gate-policy",
-        json={"min_score": 99, "block_severity": "critical", "require_ids": False},
+        json={"min_score": 99, "block_severity": "critical", "require_ids": True},
     )
-    assert c.get(f"{V1}/audits/{aid}/gate").json()["decision"] == "rejected"  # live gate follows the policy
+    assert c.get(f"{V1}/audits/{aid}/gate").json()["decision"] == "undecided"  # live gate follows the policy
     (frozen,) = c.get(f"{V1}/audits/{aid}/certificates").json()
     assert frozen["payload"]["decision"] == "accepted_with_comments" and frozen["sha256"] == cert["sha256"]
 

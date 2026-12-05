@@ -33,9 +33,9 @@ def test_blocking_fail_still_rejects_next_to_an_advisory_one():
     assert {"code": "blocking_findings", "n": 1} in g["reasons"]
 
 
-def test_score_floor_still_rejects_with_only_advisory_findings():
+def test_score_floor_never_rejects_with_only_advisory_findings():  # D-60
     g = _decide([("critical", "fail", "k1")], advisory={"k1"}, score=79.9)
-    assert g["decision"] == "rejected"
+    assert g["decision"] == "accepted_with_comments"
     assert any(r["code"] == "score_below_minimum" for r in g["reasons"])
 
 

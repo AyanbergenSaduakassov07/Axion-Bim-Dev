@@ -103,6 +103,8 @@ export type Mhi = {
   config_version: string;
   entity_coverage?: number | null; // share of model elements reached by class-specific checks; absent in legacy audits
   label?: string | null; // "partial" when entity_coverage is below 50 %
+  score_low?: number | null; // unevaluated checks counted as failed (MHI v2, D-60); absent in older audits
+  score_high?: number | null; // unevaluated checks counted as passed
 };
 export type RuleMeta = {
   id: string; version: string; name: string; description: string; dimension: string;

@@ -16,7 +16,7 @@ CFG = ScoringConfig(
 
 
 def test_config_version_bumped():
-    assert load_config().version == "2026.12-4"
+    assert load_config().version == "2026.12-5"
 
 
 def test_warnings_count_in_the_denominator():

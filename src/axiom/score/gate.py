@@ -7,8 +7,8 @@ too few checks reached a verdict to support one.
 
 Owner decision 2026-11-30: a fail from a `project_rule` or `heuristic` rule is Axiom guidance, not a
 standard. It stays visible and counts as a comment (`accepted_with_comments`), never `rejected`. Blocking
-sources are unchanged: ISO 16739 schema, `ifc_spec` rules, IDS, and the score floor (until the owner
-retires MHI from the gate).
+sources: ISO 16739 schema, `ifc_spec` rules and IDS. Owner decision 2026-12-05 (D-60): the MHI is advisory,
+so a score under the floor is a comment, never a rejection.
 """
 
 from __future__ import annotations
@@ -88,12 +88,12 @@ def decide(
     if len(raised) > len(open_):
         reasons.append({"code": "waived", "n": len(raised) - len(open_)})
 
-    if blocking or below:
+    if blocking:
         decision = "rejected"
     elif unchecked or score is None or thin or unresolved is None or unresolved:
         decision = "undecided"
-    else:
-        decision = "accepted_with_comments" if raised else "accepted"  # a waiver is still a comment
+    else:  # a waiver or a score under the advisory floor is still a comment
+        decision = "accepted_with_comments" if raised or below else "accepted"
     return {"decision": decision, "reasons": reasons, "report_only_keys": report_only_keys}
 
 
