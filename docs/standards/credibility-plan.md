@@ -53,7 +53,7 @@ Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed befo
 
 | ID | Sev | Gap | Today | Close by |
 |---|---|---|---|---|
-| G-30 | P0 | Clash uses one tolerance for every pair | Hard clash depth > 10 mm everywhere | Clash matrix per discipline pair: tolerance, clearance, insulation and maintenance zones, responsible party **Partly done 2026-12-06 (T55):** `pair_settings` per model pair (tolerance, clearance, responsible); insulation/maintenance zones open. |
+| G-30 | P0 | Clash uses one tolerance for every pair | Hard clash depth > 10 mm everywhere | Clash matrix per discipline pair: tolerance, clearance, insulation and maintenance zones, responsible party **Partly done 2026-12-06 (T55):** `pair_settings` per model pair (tolerance, clearance, responsible), editable per pair in the clash panel (T58); insulation/maintenance zones open. |
 | G-31 | P1 | Clash noise | Thousands of hits on real sets; grouping exists | Default grouping by element pair, system and storey; known-answer corpus with measured false positives and negatives |
 | G-32 | P1 | Clash speed on large federations | The 214 MB hospital timed out at 900 s because every model was meshed again for each pair; fixed 2026-12-05 (mesh once per run) | Benchmark at 500 MB and 1 GB inside the 8 GB cap; progress reporting; parallel pairs |
 | G-33 | P1 | Rooms and openings (1.02-117 п. 8.1) partly covered | Spaces as zones (wave 10) | Space boundary closure, room area against brief, openings without a host or void |
@@ -151,7 +151,7 @@ Phases V and M are new. S1–S5 are from [plan.md](plan.md). The order is set by
 
 | Step | Phase | Closes | Exit gate |
 |---|---|---|---|
-| 1 | **M1 score v2 core** | G-01, G-03, G-04, G-05, G-06 | MHI out of the decision. Per-requirement scoring with obligation class from pack metadata, interval display, D-15 superseded. Known-answer tests for every formula branch. **Done 2026-12-05 (D-60, config 2026.12-5)**; G-06 done 2026-12-06. Open: obligation from IDS cardinality / ИТЗ metadata |
+| 1 | **M1 score v2 core** | G-01, G-03, G-04, G-05, G-06 | MHI out of the decision. Per-requirement scoring with obligation class from pack metadata, interval display, D-15 superseded. Known-answer tests for every formula branch. **Done 2026-12-05 (D-60, config 2026.12-5)**; G-06 done 2026-12-06. Obligation from pack metadata done 2026-12-06 (D-61): normative 3 only for verified requirements in verified packs; inactive until G-10 review. |
 | 2 | **S1 KZ verified** | G-10, G-11, G-13 | KZ specialist signs off the Annex Д/Е mapping; Gosexpertiza checklist received and mapped; packs move to `verified` |
 | 3 | **V1 pilot** | G-40, G-42 | One design institute runs wave-1 projects; findings and failures documented |
 | 4 | **M2 calibration** | G-02 | AHP panel done; `d_g` published with consistency ratio < 0.10 |

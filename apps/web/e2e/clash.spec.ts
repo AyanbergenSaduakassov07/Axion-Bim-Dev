@@ -73,12 +73,14 @@ test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", a
   await page.goto(`/projects/${project.id}`);
   await expect(page.getByTestId("clash-ignore")).toContainText("IfcCovering"); // L4 defaults are shown
   const pairs = page.getByTestId("clash-pairs");
-  await pairs.getByLabel("Structure × Copy").uncheck();
-  await pairs.getByLabel("MEP × Copy").uncheck();
+  await pairs.getByLabel("Structure × Copy", { exact: true }).uncheck();
+  await pairs.getByLabel("MEP × Copy", { exact: true }).uncheck();
+  await pairs.getByLabel("Structure × MEP · Responsible").fill("MEP team"); // T58 pair settings
   await page.getByRole("button", { name: "Run clash check" }).click();
   const results = page.getByTestId("clash-results");
   await expect(results.locator("tbody tr")).toHaveCount(2, { timeout: 60_000 });
   await expect(page.getByTestId("clash-run")).toContainText("Model pairs: 1");
+  await expect(page.getByTestId("clash-run")).toContainText("Structure × MEP: 10 mm · MEP team");
   await expect(page.getByTestId("clash-compare")).toHaveText("First run: 2 clashes, all first seen");
   await expect(page.getByTestId("clash-run-rules")).toContainText("IfcCovering × any class");
   await expect(results.getByText("First seen", { exact: true })).toHaveCount(2);
@@ -99,8 +101,8 @@ test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", a
   await expect(groups).toBeVisible();
 
   // same pair again (the picker resets on reload): both clashes persist, approval carries over
-  await pairs.getByLabel("Structure × Copy").uncheck();
-  await pairs.getByLabel("MEP × Copy").uncheck();
+  await pairs.getByLabel("Structure × Copy", { exact: true }).uncheck();
+  await pairs.getByLabel("MEP × Copy", { exact: true }).uncheck();
   await page.getByRole("button", { name: "Run clash check" }).click();
   await expect(page.getByTestId("clash-compare")).toContainText("0 new, 2 still active, 0 resolved", { timeout: 60_000 });
   await page.getByLabel("Group by").selectOption("none");
@@ -118,8 +120,8 @@ test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", a
   await expect(page.getByTestId("clash-compare")).toHaveText(/^Comparison unavailable: run #\d+ used different settings\.$/);
 
   // Swap the selected pair while keeping the same pair count, tolerance and ignore rules.
-  await pairs.getByLabel("MEP × Copy").check();
-  await pairs.getByLabel("Structure × MEP").uncheck();
+  await pairs.getByLabel("MEP × Copy", { exact: true }).check();
+  await pairs.getByLabel("Structure × MEP", { exact: true }).uncheck();
   await page.getByRole("button", { name: "Run clash check" }).click();
   await expect(page.getByLabel("Run").locator("option")).toHaveCount(4, { timeout: 60_000 });
   await expect(page.getByTestId("clash-compare")).toHaveText(/^Comparison unavailable: run #\d+ used different settings\.$/);
