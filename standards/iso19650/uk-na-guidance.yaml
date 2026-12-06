@@ -29,6 +29,8 @@ fields:
     codes: [A, B, C, D, E, F, G, H, I, K, L, M, P, Q, S, T, W, X, Y, Z]
   - {name: number, min: 4, max: 6, chars: digit, table: "§1.2.7"}
 
+state_order: [wip, shared, published, archived]
+
 # Keys are full-match patterns. Archived containers retain their existing metadata.
 suitability:
   S0: {state: wip, description: Initial status, source: uk-bim-part-c, table: "Table 2"}

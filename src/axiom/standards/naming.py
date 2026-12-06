@@ -71,6 +71,13 @@ def check_container_id(name: str, profile: dict) -> list[FieldResult]:
     return results + [_check_field(spec, value) for spec, value in zip(fields, parts, strict=True)]
 
 
+def suitability_spec(code: str, profile: dict) -> dict | None:
+    return next(
+        (entry for pattern, entry in profile.get("suitability", {}).items() if re.fullmatch(pattern, code)),
+        None,
+    )
+
+
 def check_status_codes(suitability: str | None, revision_code: str | None, profile: dict) -> FieldResult:
     """Evaluate the code pair using the CDE state assigned by the profile."""
     suitability = (suitability or "").strip()
@@ -82,10 +89,7 @@ def check_status_codes(suitability: str | None, revision_code: str | None, profi
         return FieldResult(
             field, None, "insufficient_data", "Missing " + " and ".join(labels[f] for f in missing)
         )
-    spec = next(
-        (entry for pattern, entry in profile["suitability"].items() if re.fullmatch(pattern, suitability)),
-        None,
-    )
+    spec = suitability_spec(suitability, profile)
     if spec is None:
         return FieldResult("suitability", suitability, "warning", f"Unknown suitability code {suitability}")
     if spec.get("withdrawn"):

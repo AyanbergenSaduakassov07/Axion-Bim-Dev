@@ -50,6 +50,24 @@ def list_models(conn: Connection, project_id: int) -> list[Row]:
     return conn.execute(select(models).where(models.c.project_id == project_id).order_by(models.c.id)).all()
 
 
+def latest_delivery_metadata(conn: Connection, project_id: int) -> list[Row]:
+    latest = (
+        select(revisions.c.id)
+        .where(revisions.c.model_id == models.c.id)
+        .order_by(revisions.c.seq.desc())
+        .limit(1)
+        .correlate(models)
+        .scalar_subquery()
+    )
+    q = (
+        select(models.c.name, revisions.c.suitability, revisions.c.revision_code, revisions.c.stage)
+        .join(revisions, revisions.c.id == latest)  # a model with no upload is not delivered
+        .where(models.c.project_id == project_id)
+        .order_by(models.c.id)
+    )
+    return conn.execute(q).all()
+
+
 def get_model(conn: Connection, model_id: int) -> Row | None:
     return conn.execute(select(models).where(models.c.id == model_id)).first()
 

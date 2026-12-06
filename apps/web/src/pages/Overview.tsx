@@ -12,6 +12,7 @@ import { ModelSectionForm, RequiredSectionsPanel } from "./SectionSettings";
 import { Dashboard } from "./Dashboard";
 import { ClashPanel } from "./Clash";
 import { CoordinationPanel } from "./Coordination";
+import { DeliveryPlanCheck } from "./DeliveryPlanCheck";
 import { decisionLabel, GatePolicyPanel, TONE } from "./Gate";
 import { IdsLibrary } from "./IdsLibrary";
 import { useT } from "../i18n";
@@ -77,6 +78,7 @@ export function Overview() {
         {(settings) => <RequiredSectionsPanel key={projectId} projectId={projectId} settings={settings} canWrite={canWrite} />}
       </Q>
       <CoordinationPanel projectId={projectId} />
+      <DeliveryPlanCheck key={projectId} projectId={projectId} />
       <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
       <IdsLibrary projectId={projectId} />
       <GatePolicyPanel projectId={projectId} />
