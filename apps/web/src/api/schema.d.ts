@@ -530,6 +530,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health */
+        get: operations["health_api_v1_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ids": {
         parameters: {
             query?: never;
@@ -2333,6 +2350,19 @@ export interface components {
             /** Issues */
             issues: number;
         };
+        /** ClashPairSetting */
+        ClashPairSetting: {
+            /** A Model Id */
+            a_model_id: number;
+            /** B Model Id */
+            b_model_id: number;
+            /** Clearance M */
+            clearance_m?: number | null;
+            /** Responsible */
+            responsible?: string | null;
+            /** Tolerance M */
+            tolerance_m: number;
+        };
         /** ClashResultOut */
         ClashResultOut: {
             /** A Global Id */
@@ -2447,6 +2477,11 @@ export interface components {
                 number
             ][] | null;
             /**
+             * Pair Settings
+             * @description Threshold overrides for unordered model pairs in hard and clearance modes.
+             */
+            pair_settings?: components["schemas"]["ClashPairSetting"][] | null;
+            /**
              * Tolerance M
              * @default 0.01
              */
@@ -2496,6 +2531,8 @@ export interface components {
                 number,
                 number
             ][];
+            /** Pair Settings */
+            pair_settings?: components["schemas"]["ClashPairSetting"][] | null;
             /** Project Id */
             project_id: number;
             /** Reason */
@@ -6128,6 +6165,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    health_api_v1_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string | number;
+                    };
                 };
             };
         };

@@ -2074,6 +2074,52 @@
         "title": "ClashIssuesOut",
         "type": "object"
       },
+      "ClashPairSetting": {
+        "properties": {
+          "a_model_id": {
+            "title": "A Model Id",
+            "type": "integer"
+          },
+          "b_model_id": {
+            "title": "B Model Id",
+            "type": "integer"
+          },
+          "clearance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clearance M"
+          },
+          "responsible": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsible"
+          },
+          "tolerance_m": {
+            "title": "Tolerance M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a_model_id",
+          "b_model_id",
+          "tolerance_m"
+        ],
+        "title": "ClashPairSetting",
+        "type": "object"
+      },
       "ClashResultOut": {
         "properties": {
           "a_global_id": {
@@ -2416,6 +2462,21 @@
             "description": "In zones mode, each pair lists the zone model first and the element model second.",
             "title": "Model Pairs"
           },
+          "pair_settings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClashPairSetting"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Threshold overrides for unordered model pairs in hard and clearance modes.",
+            "title": "Pair Settings"
+          },
           "tolerance_m": {
             "default": 0.01,
             "maximum": 0.5,
@@ -2525,6 +2586,20 @@
             },
             "title": "Model Pairs",
             "type": "array"
+          },
+          "pair_settings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClashPairSetting"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair Settings"
           },
           "project_id": {
             "title": "Project Id",
@@ -11847,6 +11922,40 @@
           }
         ],
         "summary": "Undo Edit"
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "title": "Response Health Api V1 Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health"
       }
     },
     "/api/v1/ids": {

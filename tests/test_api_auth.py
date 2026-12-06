@@ -28,6 +28,7 @@ PUBLIC = {
 ROUTE_TEST_PASSWORD = "a-password-for-tests"
 GLOBAL = {
     "list_projects",
+    "health",
     "create_project",
     "upload_ids",
     "list_vocab_packs",

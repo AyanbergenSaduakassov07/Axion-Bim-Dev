@@ -29,7 +29,7 @@ Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed befo
 | G-03 | P0 | Counting is per check result, so large classes dominate | 5,000 fittings without material outweigh one missing storey | Score per requirement, element share inside it (§2.2) |
 | G-04 | P1 | Unevaluated checks are invisible in the number | Coverage is reported beside the score, not inside it | Show the score as an interval [lower bound, upper bound] (§2.3) |
 | G-05 | P1 | Doc drift: D-15 says warnings are left out of the score, the code counts them as misses since 2026.11-4 | `docs/DECISIONS.md` D-15 | Supersede D-15 with the v2 decision record |
-| G-06 | P1 | Scores from different rule sets look comparable | Config version stored, but the UI shows one number | Show the requirement-set id and version next to every score; no cross-set comparison |
+| G-06 | P1 | Scores from different rule sets look comparable | Config version stored, but the UI shows one number | Show the requirement-set id and version next to every score; no cross-set comparison **Done 2026-12-06 (T57):** requirement-set id beside MHI; comparisons across sets give no delta. |
 
 ### 1.2 Standards content
 
@@ -53,7 +53,7 @@ Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed befo
 
 | ID | Sev | Gap | Today | Close by |
 |---|---|---|---|---|
-| G-30 | P0 | Clash uses one tolerance for every pair | Hard clash depth > 10 mm everywhere | Clash matrix per discipline pair: tolerance, clearance, insulation and maintenance zones, responsible party |
+| G-30 | P0 | Clash uses one tolerance for every pair | Hard clash depth > 10 mm everywhere | Clash matrix per discipline pair: tolerance, clearance, insulation and maintenance zones, responsible party **Partly done 2026-12-06 (T55):** `pair_settings` per model pair (tolerance, clearance, responsible); insulation/maintenance zones open. |
 | G-31 | P1 | Clash noise | Thousands of hits on real sets; grouping exists | Default grouping by element pair, system and storey; known-answer corpus with measured false positives and negatives |
 | G-32 | P1 | Clash speed on large federations | The 214 MB hospital timed out at 900 s because every model was meshed again for each pair; fixed 2026-12-05 (mesh once per run) | Benchmark at 500 MB and 1 GB inside the 8 GB cap; progress reporting; parallel pairs |
 | G-33 | P1 | Rooms and openings (1.02-117 п. 8.1) partly covered | Spaces as zones (wave 10) | Space boundary closure, room area against brief, openings without a host or void |
@@ -67,7 +67,7 @@ Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed befo
 | G-41 | P0 | No study of agreement with experts | None | Validation study (§2.4) |
 | G-42 | P1 | Test models are public samples, not KZ deliveries | buildingSMART, OpenIFC and Revit samples | KZ project corpus under NDA; failures documented |
 | G-43 | P1 | No tool cross-check | None | Run the same models through Solibri / BIMcollab Zoom / validate.buildingsmart.org and explain every difference |
-| G-44 | P2 | Demo data integrity | Duplicates removed, corrupt Clinic MEP dropped, files restored after an external deletion on 2026-12-05 | Seed verifies SHA-256 against a manifest; store integrity check at startup |
+| G-44 | P2 | Demo data integrity | Duplicates removed, corrupt Clinic MEP dropped, files restored after an external deletion on 2026-12-05 | Seed verifies SHA-256 against a manifest; store integrity check at startup **Done 2026-12-06 (T56):** `axiom store-check [--full]`, startup scan → `/api/v1/health.store_missing`, seed manifest `demo/real/manifest.sha256.json`. |
 
 ### 1.5 Platform for a regulator
 
@@ -151,7 +151,7 @@ Phases V and M are new. S1–S5 are from [plan.md](plan.md). The order is set by
 
 | Step | Phase | Closes | Exit gate |
 |---|---|---|---|
-| 1 | **M1 score v2 core** | G-01, G-03, G-04, G-05, G-06 | MHI out of the decision. Per-requirement scoring with obligation class from pack metadata, interval display, D-15 superseded. Known-answer tests for every formula branch. **Done 2026-12-05 (D-60, config 2026.12-5)** except: obligation from IDS cardinality / ИТЗ metadata (prefix + source kind for now), G-06 requirement-set id beside the score in UI |
+| 1 | **M1 score v2 core** | G-01, G-03, G-04, G-05, G-06 | MHI out of the decision. Per-requirement scoring with obligation class from pack metadata, interval display, D-15 superseded. Known-answer tests for every formula branch. **Done 2026-12-05 (D-60, config 2026.12-5)**; G-06 done 2026-12-06. Open: obligation from IDS cardinality / ИТЗ metadata |
 | 2 | **S1 KZ verified** | G-10, G-11, G-13 | KZ specialist signs off the Annex Д/Е mapping; Gosexpertiza checklist received and mapped; packs move to `verified` |
 | 3 | **V1 pilot** | G-40, G-42 | One design institute runs wave-1 projects; findings and failures documented |
 | 4 | **M2 calibration** | G-02 | AHP panel done; `d_g` published with consistency ratio < 0.10 |
