@@ -1,4 +1,4 @@
-"""COBie 2.4 handover tables and required-cell completeness from IFC."""
+"""COBie 2.4 handover tables and quality checks from IFC."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import csv
 import io
 import json
 from collections import Counter
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -114,6 +115,13 @@ REQUIRED = {
 }
 # COBie 2.4 needs at least one row on these sheets; an empty one is flagged, not passed silently.
 REQUIRED_SHEETS = frozenset({"Contact", "Facility", "Floor"})
+REFERENCES = {
+    "Space": {"FloorName": "Floor"},
+    "Component": {"TypeName": "Type", "Space": "Space"},
+    "Zone": {"SpaceNames": "Space"},
+    "System": {"ComponentNames": "Component"},
+}
+QC_COUNTERS = ("missing_required_cells", "required_sheet_empty", "duplicate_names", "broken_references")
 Row = dict[str, str | int | float | None]
 Summary = dict[str, dict[str, int]]
 SheetRows = list[list[str | int | float]]
@@ -229,6 +237,8 @@ def _row(entity: entity_instance, name: str | None, emails: dict[str, str]) -> R
     owner = entity.OwnerHistory
     return {
         "Name": name,
+        # Keep the original name for QC after export names are made unique.
+        "_source_name": entity.Name,
         "CreatedBy": emails.get((_author(owner) or "").casefold()),
         "CreatedOn": _created_on(owner),
         "Description": entity.Description or getattr(entity, "LongName", None),
@@ -433,20 +443,61 @@ def build_rows(model: ifcopenshell.file) -> dict[str, list[Row]]:
     }
 
 
+def _filled_names(value: object, *, multiple: bool = False) -> Iterator[str]:
+    if value is None:
+        return
+    text = str(value)
+    for part in text.split(",") if multiple else (text,):
+        name = part.strip()
+        if name and name.lower() != MISSING:
+            yield name
+
+
 def _prepare_sheets(tables: dict[str, list[Row]]) -> tuple[dict[str, SheetRows], Summary]:
+    keys = {"Contact": "Email", "Floor": "Name", "Space": "Name", "Type": "Name", "Component": "Name"}
+    targets = {
+        sheet: {name for row in tables.get(sheet, []) for name in _filled_names(row.get(key))}
+        for sheet, key in keys.items()
+    }
     sheets: dict[str, SheetRows] = {}
     summary: Summary = {}
     for sheet, columns in COLUMNS.items():
         headers = columns.split()
-        rows = [[_cell(row.get(column)) for column in headers] for row in tables.get(sheet, [])]
+        source_rows = tables.get(sheet, [])
+        rows = [[_cell(row.get(column)) for column in headers] for row in source_rows]
         required = [headers.index(column) for column in REQUIRED.get(sheet, "").split()]
+        names = []
+        if "Name" in headers and sheet not in {"Zone", "System"}:
+            names = [
+                name.casefold()
+                for row in source_rows
+                for name in _filled_names(row.get("_source_name", row.get("Name")))
+            ]
+        references = REFERENCES.get(sheet, {})
+        if "CreatedBy" in headers:
+            references = {**references, "CreatedBy": "Contact"}
+        broken_references = 0
+        for column, target in references.items():
+            known_names = targets[target]
+            multiple = column == "Space"
+            broken_references += sum(
+                any(name not in known_names for name in _filled_names(row.get(column), multiple=multiple))
+                for row in source_rows
+            )
         summary[sheet] = {
             "rows": len(rows),
             "missing_required_cells": sum(row[index] == MISSING for row in rows for index in required),
             "required_sheet_empty": int(sheet in REQUIRED_SHEETS and not rows),
+            "duplicate_names": len(names) - len(set(names)),
+            "broken_references": broken_references,
         }
         sheets[sheet] = [headers, *rows]
     return sheets, summary
+
+
+def qc_failures(summary: Summary) -> int:
+    """Return the total number of missing-data and integrity failures."""
+    return sum(counts.get(counter, 0) for counts in summary.values() for counter in QC_COUNTERS)
 
 
 def _write_csv(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summary) -> None:
@@ -473,7 +524,7 @@ def _write_xlsx(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summa
                     cell.data_type = "s"
 
     worksheet = workbook.create_sheet("Summary")
-    columns = ("rows", "missing_required_cells", "required_sheet_empty")
+    columns = ("rows", *QC_COUNTERS)
     worksheet.append(("sheet", *columns))
     for sheet, counts in summary.items():
         worksheet.append((sheet, *(counts[column] for column in columns)))
@@ -481,7 +532,7 @@ def _write_xlsx(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summa
 
 
 def export_cobie(path: Path, *, format: Literal["csv", "xlsx"] = "csv") -> tuple[bytes, Summary]:
-    """Return the COBie file and its per-sheet required-cell counts."""
+    """Return the COBie file and its per-sheet quality check counts."""
     try:
         model = ifcopenshell.open(path, format=".ifc")
     except ifcopenshell.Error as error:

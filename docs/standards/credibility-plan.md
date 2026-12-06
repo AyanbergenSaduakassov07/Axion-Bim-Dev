@@ -47,7 +47,7 @@ Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed befo
 | G-19 | P1 | No design-norm checks expertise also reviews | МГН from СП РК 3.06-101 only | Fire safety and evacuation (СН РК / СП РК 2.02 series, verify numbers), room areas and heights from the brief, fire compartments. Rule-based on IFC data, never a structural verdict |
 | G-20 | P2 | No international packs | None verified | Singapore IFC+SG (public tables), UK (Uniclass, COBie UK), NL ILS, NO Statsbygg, DE BIM Deutschland, US NBIMS / COBie, China GB/T 51212 / 51301, RU СП 328/331/333 for RU-norm customers in KZ |
 | G-21 | P2 | Infrastructure | IFC4X3 opens; 17 alignment rules | Road, rail and bridge packs; KZ infrastructure norms (1.02-117 excludes infrastructure, п. 1.3) |
-| G-22 | P2 | COBie is export only | Export exists | COBie check against a public validator (verify which) |
+| G-22 | P2 | COBie is export only | Partly done 2026-12-06 (T67): internal QC integrity checks; a public validator cross-check is still open | COBie check against a public validator (verify which) |
 
 ### 1.3 Engineering checks
 

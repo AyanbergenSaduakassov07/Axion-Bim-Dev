@@ -8,13 +8,15 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import ifcopenshell
+import ifcopenshell.api.aggregate
+import ifcopenshell.api.project
 import ifcopenshell.guid
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 from typer.testing import CliRunner
 
 from axiom.cli import app
-from axiom.report.cobie import export_cobie
+from axiom.report.cobie import _prepare_sheets, export_cobie, qc_failures
 from tests.test_api import V1, _model, _upload
 from tests.test_api import client as shared_client
 
@@ -75,7 +77,7 @@ def _owner(model: ifcopenshell.file) -> ifcopenshell.entity_instance:
 
 
 def _known_model() -> ifcopenshell.file:
-    model = ifcopenshell.file(schema="IFC4")
+    model = ifcopenshell.api.project.create_file(version="IFC4")
     owner = _owner(model)
 
     def named(ifc_class: str, name: str, **attributes) -> ifcopenshell.entity_instance:
@@ -96,7 +98,7 @@ def _known_model() -> ifcopenshell.file:
         (floors[1], spaces[2:]),
     ]
     for parent, children in hierarchy:
-        named("IfcRelAggregates", "Decomposition", RelatingObject=parent, RelatedObjects=children)
+        ifcopenshell.api.aggregate.assign_object(model, relating_object=parent, products=children)
 
     types = [named("IfcWallType", name, PredefinedType="STANDARD") for name in ("Wall A", "Wall B")]
     types[0].Description = "Wall type description"
@@ -128,9 +130,16 @@ def test_known_answer_cobie(tmp_path: Path) -> None:
     with ZipFile(out) as archive:
         summary = json.loads(archive.read("summary.json"))
         assert summary == {
-            sheet: {"rows": rows, "missing_required_cells": missing, "required_sheet_empty": 0}
+            sheet: {
+                "rows": rows,
+                "missing_required_cells": missing,
+                "required_sheet_empty": 0,
+                "duplicate_names": 0,
+                "broken_references": 0,
+            }
             for sheet, (rows, missing) in EXPECTED.items()
         }
+        assert qc_failures(summary) == 48
         assert set(archive.namelist()) == {"summary.json", *(f"{sheet}.csv" for sheet in EXPECTED)}
         assert all(len(_read(archive, sheet)) == rows for sheet, (rows, _) in EXPECTED.items())
         assert archive.read("Assembly.csv").splitlines()[0].startswith(b"Name,CreatedBy,CreatedOn,SheetName,")
@@ -180,7 +189,13 @@ def test_cobie_xlsx_matches_csv_and_stores_ifc_text_as_values(tmp_path: Path) ->
                 )
 
         summary = json.loads(archive.read("summary.json"))
-        columns = ("rows", "missing_required_cells", "required_sheet_empty")
+        columns = (
+            "rows",
+            "missing_required_cells",
+            "required_sheet_empty",
+            "duplicate_names",
+            "broken_references",
+        )
         assert list(workbook["Summary"].values) == [
             ("sheet", *columns),
             *((sheet, *(summary[sheet][column] for column in columns)) for sheet in sheets),
@@ -218,15 +233,49 @@ def test_group_rows_reference_each_distinct_exported_member(tmp_path: Path) -> N
         if relation.RelatingGroup.is_a("IfcZone")
     )
     zone_assignment.RelatedObjects = rooms[:2]
+    system_assignment = next(
+        relation
+        for relation in model.by_type("IfcRelAssignsToGroup")
+        if relation.RelatingGroup.is_a() == "IfcSystem"
+    )
+    system_assignment.RelatedObjects = model.by_type("IfcWall")[:2]
     path = tmp_path / "group.ifc"
     model.write(path)
 
-    body, _ = export_cobie(path)
+    body, summary = export_cobie(path)
+    assert summary["Space"]["duplicate_names"] == 1
+    assert summary["Zone"]["duplicate_names"] == summary["System"]["duplicate_names"] == 0
+    assert summary["Zone"]["rows"] == summary["System"]["rows"] == 2
+    assert all(counts["broken_references"] == 0 for counts in summary.values())
     with ZipFile(io.BytesIO(body)) as archive:
         space_names = [row["Name"] for row in _read(archive, "Space")]
         assert len(set(space_names)) == 3
         assert [row["Space"] for row in _read(archive, "Component")] == space_names
         assert [row["SpaceNames"] for row in _read(archive, "Zone")] == space_names[:2]
+
+
+def test_cobie_counts_broken_foreign_key_cells() -> None:
+    _, summary = _prepare_sheets(
+        {
+            "Contact": [{"Email": "author@example.test", "CreatedBy": "missing@example.test"}],
+            "Facility": [{"Name": "Building", "CreatedBy": "author@example.test"}],
+            "Floor": [{"Name": "L0"}],
+            "Space": [{"Name": "A", "FloorName": "L0"}, {"Name": "B", "FloorName": "L1"}],
+            "Type": [{"Name": "Wall"}],
+            "Component": [
+                {"Name": "W1", "TypeName": "Wall", "Space": "A, B"},
+                {"Name": "W2", "TypeName": "Wall", "Space": "A, Missing1, Missing2"},
+                {"Name": "W3", "TypeName": "Missing type", "Space": "n/a"},
+                {"Name": "W4", "TypeName": " ", "Space": ""},
+            ],
+            "Zone": [{"Name": "Zone", "SpaceNames": "Missing"}],
+            "System": [{"Name": "System", "ComponentNames": "Missing"}],
+            "Spare": [{"Name": "Spare", "CreatedBy": "missing@example.test"}],
+        }
+    )
+    assert {
+        sheet: counts["broken_references"] for sheet, counts in summary.items() if counts["broken_references"]
+    } == {"Contact": 1, "Space": 1, "Component": 2, "Zone": 1, "System": 1, "Spare": 1}
 
 
 def test_rev1_cobie(ifc_path: Callable[[str], Path], tmp_path: Path) -> None:
@@ -259,7 +308,13 @@ def test_model_without_building_flags_empty_facility_and_floor(tmp_path: Path) -
     path = tmp_path / "no-building.ifc"
     model.write(path)
     _, summary = export_cobie(path)
-    assert summary["Facility"] == {"rows": 0, "missing_required_cells": 0, "required_sheet_empty": 1}
+    assert summary["Facility"] == {
+        "rows": 0,
+        "missing_required_cells": 0,
+        "required_sheet_empty": 1,
+        "duplicate_names": 0,
+        "broken_references": 0,
+    }
     assert summary["Floor"]["required_sheet_empty"] == 1 and summary["Contact"]["required_sheet_empty"] == 0
 
 
