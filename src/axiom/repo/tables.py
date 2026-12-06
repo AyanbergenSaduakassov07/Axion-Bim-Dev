@@ -452,6 +452,7 @@ clash_runs = Table(  # P18 R4: one hard-clash check over the latest revision of 
     Column("reason", Text),
     Column("revision_ids", JSON, nullable=False),
     Column("model_pairs", JSON, nullable=False, server_default="[]"),
+    Column("pair_settings", JSON(none_as_null=True)),
     Column("ignore_rules", JSON, nullable=False, server_default="[]"),
     Column("a_classes", JSON, nullable=False, server_default="[]"),  # P23 T10: [] = every class
     Column("b_classes", JSON, nullable=False, server_default="[]"),

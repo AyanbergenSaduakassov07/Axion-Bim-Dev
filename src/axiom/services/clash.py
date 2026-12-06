@@ -17,7 +17,7 @@ from datetime import date
 from functools import partial
 from itertools import combinations
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NotRequired, TypedDict
 
 import ifcopenshell
 from ifcopenshell.util.element import get_aggregate, get_container
@@ -59,6 +59,14 @@ ClashMode = Literal["hard", "clearance", "zones", "openings"]
 _DIRECTED_MODES = ("zones", "openings")
 
 
+class PairSetting(TypedDict):
+    a_model_id: int
+    b_model_id: int
+    tolerance_m: float
+    clearance_m: NotRequired[float | None]
+    responsible: NotRequired[str | None]
+
+
 def project_of_model(engine: Engine, model_id: int) -> int:
     with engine.connect() as conn:
         model = browse_repo.get_model(conn, model_id)
@@ -95,6 +103,31 @@ def validate_model_pairs(
         _resolve_pairs(
             repo.model_ids_with_revisions(conn, project_id), pairs, preserve_sides=mode in _DIRECTED_MODES
         )
+
+
+def validate_pair_settings(
+    engine: Engine, project_id: int, settings: list[PairSetting] | None, *, mode: ClashMode
+) -> dict[tuple[int, int], PairSetting]:
+    if settings is not None and mode in _DIRECTED_MODES:
+        raise ValueError("pair_settings is only supported in hard and clearance modes")
+    if not settings:
+        return {}
+    with engine.connect() as conn:
+        model_ids = {model.id for model in browse_repo.list_models(conn, project_id)}
+    indexed = {}
+    for setting in settings:
+        a, b = setting["a_model_id"], setting["b_model_id"]
+        if a not in model_ids or b not in model_ids:
+            raise ValueError("pair_settings must name models in the project")
+        pair = (min(a, b), max(a, b))
+        if pair in indexed:
+            raise ValueError("pair_settings must not repeat a model pair")
+        check_tolerance(setting["tolerance_m"])
+        clearance = setting.get("clearance_m")
+        if clearance is not None:
+            check_clearance(clearance)
+        indexed[pair] = setting
+    return indexed
 
 
 class NotEvaluated(Exception):
@@ -154,6 +187,7 @@ def run(
     mode: ClashMode = "hard",
     clearance_m: float | None = None,
     model_pairs: list[tuple[int, int]] | None = None,
+    pair_settings: list[PairSetting] | None = None,
     ignore_rules: list[dict[str, str]] | None = None,
     a_classes: list[str] | None = None,
     b_classes: list[str] | None = None,
@@ -164,6 +198,7 @@ def run(
     if mode == "openings" and not model_pairs:
         raise ValueError("openings mode needs model_pairs: [filling model, element model]")
     clearance_m = check_clearance(clearance_m) if mode == "clearance" else None
+    settings_by_pair = validate_pair_settings(engine, project_id, pair_settings, mode=mode)
     started = time.perf_counter()
     coordination = project_coordination(engine, project_id)
     latest = {m["model_id"]: m["revision_id"] for m in coordination["models"] if m["revision_id"]}
@@ -192,6 +227,7 @@ def run(
                     pairs,
                     tolerance_m=tolerance_m,
                     clearance_m=clearance_m,
+                    pair_settings=settings_by_pair,
                     rules=rules,
                     classes=(tuple(a_classes or ()), tuple(b_classes or ())),
                     mode=mode,
@@ -212,6 +248,7 @@ def run(
         "reason": reason,
         "revision_ids": list(revision_ids.values()),
         "model_pairs": pairs if status == "done" else [],
+        "pair_settings": pair_settings,
         "ignore_rules": rules,
         "a_classes": list(a_classes or []),
         "b_classes": list(b_classes or []),
@@ -285,14 +322,19 @@ def _clash(
     *,
     tolerance_m: float,
     clearance_m: float | None,
+    pair_settings: dict[tuple[int, int], PairSetting],
     rules: list[dict[str, str]],
     classes: tuple[tuple[str, ...], tuple[str, ...]],
     mode: ClashMode,
     zone_names: list[str] | None,
 ) -> tuple[list[dict], int, list[dict]]:
-    detect, threshold_m = (
+    detect, default_threshold_m = (
         (clash_insulated, tolerance_m) if clearance_m is None else (clash_clearance, clearance_m)
     )
+    thresholds = {
+        pair: setting["tolerance_m"] if clearance_m is None else setting.get("clearance_m")
+        for pair, setting in pair_settings.items()
+    }
     with engine.connect() as conn:
         shas = {model: browse_repo.get_revision(conn, rev).file_sha256 for model, rev in revision_ids.items()}
     files = {model: ifcopenshell.open(str(files_dir / f"{sha}.ifc")) for model, sha in shas.items()}
@@ -329,10 +371,11 @@ def _clash(
                 )
                 results.append({**row, "kind": kind, "reason": reason})
             continue
+        threshold_m = thresholds.get((min(a_model, b_model), max(a_model, b_model)))  # settings are unordered
         hits = detect(
             a_file,
             b_file,
-            threshold_m,
+            default_threshold_m if threshold_m is None else threshold_m,
             preserve_sides=a_model != b_model,
             on_skip_a=on_skip_a,
             on_skip_b=on_skip_b,
