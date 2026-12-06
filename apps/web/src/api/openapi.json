@@ -8675,6 +8675,100 @@
         "title": "RuleLoad",
         "type": "object"
       },
+      "ScheduleIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "rooms",
+              "openings"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "schedule_csv": {
+            "description": "Schedule CSV (max 256 KiB in UTF-8).",
+            "maxLength": 262144,
+            "title": "Schedule Csv",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "schedule_csv"
+        ],
+        "title": "ScheduleIn",
+        "type": "object"
+      },
+      "ScheduleResult": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "global_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Global Ids",
+            "type": "array"
+          },
+          "issue": {
+            "enum": [
+              "match",
+              "missing_in_model",
+              "missing_in_schedule",
+              "duplicate",
+              "name_differs",
+              "area_differs",
+              "area_unknown",
+              "count_differs"
+            ],
+            "title": "Issue",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_evaluated"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "issue",
+          "status",
+          "expected",
+          "actual",
+          "global_ids"
+        ],
+        "title": "ScheduleResult",
+        "type": "object"
+      },
       "SectionCode": {
         "enum": [
           "\u041f\u0417\u0423",
@@ -17347,6 +17441,79 @@
           }
         ],
         "summary": "Check Rooms"
+      }
+    },
+    "/api/v1/revisions/{revision_id}/schedule-check": {
+      "post": {
+        "description": "Cross-check a documentation schedule (room list or door/window schedule) with the model (G-12).",
+        "operationId": "check_schedule_rows_api_v1_revisions__revision_id__schedule_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleResult"
+                  },
+                  "title": "Response Check Schedule Rows Api V1 Revisions  Revision Id  Schedule Check Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Schedule Rows"
       }
     },
     "/api/v1/revisions/{revision_id}/stage": {
