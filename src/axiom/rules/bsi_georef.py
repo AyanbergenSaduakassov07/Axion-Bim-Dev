@@ -1,14 +1,20 @@
 """Georeferencing checks from the pinned buildingSMART features (MIT).
 
 GRF000 only activates the functional part and GRF002 is disabled upstream.
-GRF004, GRF005 and GRF007 require the upstream pyproj EPSG database.
+GRF004, GRF005 and GRF007 use the pyproj EPSG database, as upstream does (G-18).
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from functools import cache
+from math import isclose
 
 from ifcopenshell import entity_instance, file
+from ifcopenshell.util.unit import calculate_unit_scale
+from pyproj import CRS
+from pyproj.database import query_crs_info
+from pyproj.exceptions import CRSError
 
 from axiom.findings import Category
 from axiom.rules.bsi import PASS, _Check, _fail, _get, _has_entity, _meta, _schema
@@ -130,6 +136,99 @@ def _grf008(model: file) -> Iterable[_Result]:
             )
 
 
+@cache
+def _epsg_codes() -> frozenset[str]:
+    return frozenset(f"EPSG:{crs.code}" for crs in query_crs_info(auth_name="EPSG"))
+
+
+def _epsg_values(model: file) -> Iterable[tuple[entity_instance, str, str]]:
+    for crs in model.by_type("IfcCoordinateReferenceSystem"):
+        attributes = ("Name", "GeodeticDatum", *(("VerticalDatum",) if crs.is_a("IfcProjectedCRS") else ()))
+        for attribute in attributes:
+            value = _get(crs, attribute)
+            if isinstance(value, str) and value.startswith("EPSG:"):
+                yield crs, attribute, value
+
+
+def _grf004(model: file) -> Iterable[_Result]:
+    if _schema(model) not in ("IFC4", "IFC4X3"):
+        return
+    for crs, attribute, value in _epsg_values(model):
+        yield (
+            crs,
+            PASS
+            if value in _epsg_codes()
+            else _fail(
+                f"crs:{attribute}", "a code from the EPSG dataset", value, f"{attribute} is not an EPSG code"
+            ),
+        )
+
+
+def _crs(value: str) -> CRS | None:
+    try:
+        return CRS.from_string(value)
+    except CRSError:
+        return None
+
+
+def _horizontal_unit_factors(crs: CRS | None) -> set[float]:
+    projected = (
+        next((sub for sub in crs.sub_crs_list if sub.is_projected), None) if crs and crs.is_compound else crs
+    )
+    if projected is None or not projected.is_projected:
+        return set()
+    return {
+        float(axis.unit_conversion_factor)
+        for axis in projected.coordinate_system.axis_list
+        if axis.direction in {"east", "west", "north", "south"} and (axis.unit_conversion_factor or 0) > 0
+    }
+
+
+def _grf005(model: file) -> Iterable[_Result]:
+    """Upstream divides the CRS unit by the project unit (1000 for a mm project on a metre CRS) and the
+    feature is industry practice, so it reports a warning; kept as upstream for parity."""
+    if _schema(model) not in ("IFC4", "IFC4X3") or not _has_entity(model, "IfcMapConversion"):
+        return
+    project_factor = calculate_unit_scale(model, "LENGTHUNIT")
+    for conversion in model.by_type("IfcMapConversion"):
+        target = _get(conversion, "TargetCRS")
+        if target is None:
+            yield conversion, PASS
+            continue
+        factors = _horizontal_unit_factors(_crs(target.Name or ""))
+        if len(factors) != 1:
+            message = "Could not determine a unique horizontal unit for the target CRS"
+            yield conversion, _fail("map_conversion:scale", "one horizontal unit", target.Name, message, True)
+            continue
+        (crs_factor,) = factors
+        scale = _get(conversion, "Scale") or 1.0
+        expected = crs_factor / project_factor if scale != 1.0 else project_factor
+        actual = scale if scale != 1.0 else crs_factor
+        if isclose(expected, actual, abs_tol=0.0, rel_tol=1e-9):
+            yield conversion, PASS
+        else:
+            yield conversion, _fail("map_conversion:scale", f"{expected:g}", f"{actual:g}",
+                                    "Map conversion scale does not reflect the CRS and project length units",
+                                    warning=True)  # fmt: skip
+
+
+def _grf007(model: file) -> Iterable[_Result]:
+    if _schema(model) not in ("IFC4", "IFC4X3"):
+        return
+    for crs in model.by_type("IfcProjectedCRS"):
+        value = _get(crs, "VerticalDatum")
+        if value not in _epsg_codes():
+            continue
+        vertical = CRS.from_string(value)
+        yield (
+            crs,
+            PASS
+            if vertical.is_compound or vertical.is_vertical
+            else _fail("crs:vertical_datum", "a vertical or compound CRS", vertical.type_name,
+                       "VerticalDatum does not refer to a CRS with a vertical component"),
+        )  # fmt: skip
+
+
 _PORTED = (
     (
         "GRF001",
@@ -144,10 +243,28 @@ _PORTED = (
         _grf003,
     ),
     (
+        "GRF004",
+        "Valid-EPSG-prefix-in-coordinate-reference-system",
+        "A CRS name or datum starting with EPSG: refers to a code in the EPSG dataset.",
+        _grf004,
+    ),
+    (
+        "GRF005",
+        "CRS-unit-type-differences",
+        "The map conversion scale reflects the project and target CRS length units.",
+        _grf005,
+    ),
+    (
         "GRF006",
         "WKT-specification-for-missing-EPSG",
         "A CRS without an EPSG prefix, or with linked well-known text, requires both the WKT name and link.",
         _grf006,
+    ),
+    (
+        "GRF007",
+        "valid-vertical-datum-crs-type",
+        "An EPSG vertical datum of a projected CRS is a vertical or compound CRS.",
+        _grf007,
     ),
     (
         "GRF008",
@@ -165,7 +282,7 @@ BSI_GEOREF_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
             stem.replace("-", " "),
             description,
             category=Category.SPATIAL,
-            warning=rule_id == "GRF003",
+            warning=rule_id in ("GRF003", "GRF005"),
         ),
         check,
     )
