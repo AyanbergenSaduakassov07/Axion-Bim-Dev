@@ -194,6 +194,7 @@
       ],
       "mhi": {
         "base": 95.333333,
+        "comparable": true,
         "delta": 4.666667,
         "dimensions": {
           "classification_quality": 0.0,
@@ -204,7 +205,11 @@
           "property_completeness": 0.0,
           "spatial_integrity": 0.0
         },
-        "head": 100.0
+        "head": 100.0,
+        "requirement_sets": [
+          "e4aa7fb9d72e",
+          "e4aa7fb9d72e"
+        ]
       },
       "ruleset_mismatch": false,
       "uncertain_global_ids": [],
@@ -716,6 +721,13 @@
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
     "scoring_config": "2026.12-5"
+  },
+  "requirement_set": {
+    "config": "2026.12-5",
+    "id": "e4aa7fb9d72e",
+    "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
+    "packs": [],
+    "ruleset": "4ac54f9372cc721a"
   },
   "rules": [
     {

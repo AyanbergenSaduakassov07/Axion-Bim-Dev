@@ -13,6 +13,7 @@ from axiom.repo import comparisons as cmp_repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
 from axiom.report import DETAIL_CAP, FORMAT_VERSION, OPEN, render  # noqa: F401  (report entry points re-exported)
+from axiom.score.requirement_set import requirement_set
 from axiom.services import gate, provenance
 from axiom.services.issues import EDITABLE
 
@@ -49,6 +50,7 @@ def build(
             },
             "reproducibility": summary["reproducibility"],
             "mhi": summary["mhi"],
+            "requirement_set": requirement_set(summary["reproducibility"]),
             "completeness": summary["completeness"],
             "evidence_manifest_sha256": (summary["evidence_manifest"] or {}).get("sha256"),
             "gate": gate.for_audit(conn, audit),

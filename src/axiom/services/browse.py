@@ -14,6 +14,7 @@ from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import revisions as rev_repo
 from axiom.revision import FindingEvent
+from axiom.score.requirement_set import requirement_set
 from axiom.services import gate, provenance
 
 FINDING_FILTERS = {
@@ -135,6 +136,7 @@ def _audit_row(r: Row) -> dict:
         "score": mhi["score"],
         "coverage": mhi["coverage"],
         "blocked": mhi["blocked"],
+        "requirement_set": requirement_set(r.summary_json.get("reproducibility")),
         "completeness": r.summary_json.get("completeness"),
         "evidence_manifest_sha256": (r.summary_json.get("evidence_manifest") or {}).get("sha256"),
     }
@@ -215,7 +217,8 @@ def finding_groups(
 
 
 def health_index(engine: Engine, audit_run_id: int) -> dict:
-    return audit_summary(engine, audit_run_id)["mhi"]
+    summary = audit_summary(engine, audit_run_id)
+    return summary["mhi"] | {"requirement_set": requirement_set(summary.get("reproducibility"))}
 
 
 def list_comparisons(engine: Engine, revision_id: int) -> list[dict]:
