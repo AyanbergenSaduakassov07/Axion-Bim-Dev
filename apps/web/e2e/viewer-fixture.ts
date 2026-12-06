@@ -70,6 +70,7 @@ function result(id: number, bGlobalId: string): ClashResult {
     id, clash_key: `1:${SHARED}|2:${bGlobalId}`, status: "new", kind: "hard", reason: null, depth_m: 0.1, distance_m: null, x: 0, y: 0, z: 0,
     a_revision_id: 11, a_model: "Structure", a_ifc_class: "IfcBuildingElementProxy", a_global_id: SHARED, a_storey: null, inflated_by_m: 0, insulation: "none", issue_key: null, issue_state: null, issue_assignee: null, issue_due_date: null,
     b_revision_id: 12, b_model: "Services", b_ifc_class: "IfcBuildingElementProxy", b_global_id: bGlobalId, b_storey: null,
+    a_system: null, b_system: null,
   };
 }
 

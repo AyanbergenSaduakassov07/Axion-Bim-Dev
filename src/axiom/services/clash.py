@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 import ifcopenshell
+import ifcopenshell.util.system
 from ifcopenshell.util.element import get_aggregate, get_container
 from ifcopenshell.util.representation import get_representations_iter
 from sqlalchemy import Engine
@@ -53,7 +54,7 @@ DEFAULT_IGNORE_RULES = (
     {"a_class": "IfcCovering", "b_class": "*"},
     {"a_class": "IfcFurnishingElement", "b_class": "*"},
 )
-GroupBy = Literal["element", "storey", "class_pair"]
+GroupBy = Literal["element", "storey", "class_pair", "system"]
 ClashStatus = Literal["new", "active", "approved"]
 ClashMode = Literal["hard", "clearance", "zones", "openings"]
 _DIRECTED_MODES = ("zones", "openings")
@@ -285,6 +286,12 @@ def _storey_name(element: ifcopenshell.entity_instance) -> str | None:
     return storey.Name if storey is not None else None
 
 
+def _system_name(element: ifcopenshell.entity_instance) -> str | None:
+    """IfcSystem names the element is assigned to (zones excluded); several are joined."""
+    systems = ifcopenshell.util.system.get_element_systems(element)
+    return ", ".join(sorted(system.Name for system in systems if system.Name)) or None
+
+
 def _result_values(
     hit: Clash | Clearance,
     models: tuple[int, int],
@@ -299,10 +306,12 @@ def _result_values(
         "a_global_id": hit.a,
         "a_ifc_class": a.is_a(),
         "a_storey": _storey_name(a),
+        "a_system": _system_name(a),
         "b_revision_id": revision_ids[b_model],
         "b_global_id": hit.b,
         "b_ifc_class": b.is_a(),
         "b_storey": _storey_name(b),
+        "b_system": _system_name(b),
         "clash_key": f"{a_model}:{hit.a}|{b_model}:{hit.b}",
         "depth_m": 0.0 if isinstance(hit, Clearance) else hit.depth_m,
         "inflated_by_m": 0.0 if isinstance(hit, Clearance) else hit.inflated_by_m,
@@ -418,6 +427,8 @@ def _grouped(items: list[dict], by: GroupBy) -> dict[str, list[dict]]:
             key = min((row["a_global_id"], row["b_global_id"]), key=lambda gid: (-appearances[gid], gid))
         elif by == "storey":
             key = row["a_storey"] or row["b_storey"] or "(no storey)"
+        elif by == "system":
+            key = row["a_system"] or row["b_system"] or "(no system)"
         else:
             key = "|".join(sorted((row["a_ifc_class"], row["b_ifc_class"])))
         buckets[key].append(row)

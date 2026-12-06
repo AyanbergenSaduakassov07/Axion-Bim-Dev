@@ -479,6 +479,8 @@ clash_results = Table(
     Column("clash_key", Text, nullable=False, server_default=""),
     Column("a_storey", Text),
     Column("b_storey", Text),
+    Column("a_system", Text),
+    Column("b_system", Text),
     Column("depth_m", Float, nullable=False),
     Column("kind", Text, nullable=False, server_default="hard"),
     Column("reason", Text),

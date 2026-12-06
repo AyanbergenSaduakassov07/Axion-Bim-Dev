@@ -657,6 +657,8 @@ export const kk: Record<string, string> = {
   "Still active": "Белсенді",
   "Approved clash": "Мақұлданған",
   "No storey": "Қабатсыз",
+  "System": "Жүйе",
+  "(no system)": "(жүйесіз)",
   "Previous": "Алдыңғы",
   "Next": "Келесі",
   "{from}–{to} of {total}": "{from}–{to} / {total}",

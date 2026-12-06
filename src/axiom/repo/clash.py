@@ -119,6 +119,8 @@ def list_groups(conn: Connection, run: dict, by: str, offset: int, limit: int) -
         )
     elif by == "storey":
         key = func.coalesce(func.nullif(c.a_storey, ""), func.nullif(c.b_storey, ""), "(no storey)")
+    elif by == "system":
+        key = func.coalesce(func.nullif(c.a_system, ""), func.nullif(c.b_system, ""), "(no system)")
     else:
         first = func.min(c.a_ifc_class, c.b_ifc_class)
         key = first.concat("|").concat(func.max(c.a_ifc_class, c.b_ifc_class))

@@ -29,13 +29,18 @@ function ElementLink({ revisionId, model, globalId }: { revisionId: number; mode
 // "New" alone already means the revision-diff column in ru, so clash statuses get their own keys
 const STATUS_LABEL: Record<ClashStatus, string> = { new: "First seen", active: "Still active", approved: "Approved clash" };
 const NO_STOREY = "(no storey)"; // API group key, shown translated
+const NO_SYSTEM = "(no system)";
 
 function StatusBadge({ value }: { value: ClashStatus }) {
   const { t } = useT();
   return <span className={`rounded border px-1.5 py-0.5 text-xs ${STATUS_CLS[value]}`}>{t(STATUS_LABEL[value])}</span>;
 }
 
-const groupLabel = (t: (s: string) => string, label: string) => (label === NO_STOREY ? t("No storey") : label);
+function groupLabel(t: (s: string) => string, label: string): string {
+  if (label === NO_STOREY) return t("No storey");
+  if (label === NO_SYSTEM) return t("(no system)");
+  return label;
+}
 
 function Pager({ offset, total, setOffset }: { offset: number; total: number; setOffset: (n: number) => void }) {
   const { t } = useT();
@@ -339,6 +344,7 @@ export function Triage({ run, runs, canWrite, onOpenClash }: {
             <option value="element">{t("Element")}</option>
             <option value="storey">{t("Storey")}</option>
             <option value="class_pair">{t("Class pair")}</option>
+            <option value="system">{t("System")}</option>
           </select>
         </label>
         {listing && (
