@@ -18,6 +18,7 @@ from sqlalchemy import Engine
 from axiom import __version__
 from axiom.auth import Role
 from axiom.backup import backup, restore
+from axiom.bsdd import cache_filename, fetch_dictionary
 from axiom.config import load_settings
 from axiom.digest import to_markdown
 from axiom.extract import extract, profile
@@ -167,6 +168,21 @@ def backup_command(out: Path) -> None:
         backup(load_settings(), out)
     except (ValueError, OSError) as error:
         raise typer.BadParameter(str(error), param_hint="OUT") from error
+
+
+@app.command("bsdd-cache")
+def bsdd_cache(
+    dictionary_uri: str,
+    out: Path | None = typer.Option(None, "--out", dir_okay=False, help="Override the cache path."),
+) -> None:
+    """Download bSDD classification codes for offline audits."""
+    path = out or load_settings().data_dir / "bsdd" / cache_filename(dictionary_uri)
+    try:
+        fetch_dictionary(dictionary_uri, path)
+    except (ValueError, OSError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    typer.echo(f"bSDD cache written to {path}")
 
 
 @app.command("restore")

@@ -448,6 +448,9 @@
     "CLS-002": {
       "pass": 16
     },
+    "CLS-003": {
+      "not_applicable": 16
+    },
     "GEO-001": {
       "pass": 16
     },
@@ -2063,6 +2066,30 @@
         "kind": "heuristic",
         "obligation": null,
         "reference": "Uniclass 2015 (NBS); OmniClass (CSI)",
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [
+        "IfcElement"
+      ],
+      "category": "classification",
+      "description": "Advisory check: a Uniclass 2015 or OmniClass code appears in a locally cached bSDD dictionary.",
+      "dimension": "classification",
+      "id": "CLS-003",
+      "name": "Classification code exists in the dictionary",
+      "required_inputs": [
+        "IfcRelAssociatesClassification"
+      ],
+      "scope": "element",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "buildingSMART Data Dictionary",
         "uri": null
       },
       "version": "1"

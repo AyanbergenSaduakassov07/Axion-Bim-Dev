@@ -110,9 +110,10 @@ def run_audit(
         out = _merge(out, pair_out)
     if ifc and ifc.exists() and any(p.id == MGN_PACK_ID for p in packs):
         out = _merge(out, run_mgn(ifc, model_id))
-    if ifc and ifc.exists():  # G-33: advisory like МГН, so after the score
+    if files_dir and ifc and ifc.exists():  # G-33: advisory like МГН, so after the score
         out = _merge(out, run_openings(ifc, model_id))
-        out = _merge(out, run_classification_codes(ifc, model_id))  # G-15, advisory
+        # Settings.files_dir is under the configured data directory alongside the offline bSDD cache.
+        out = _merge(out, run_classification_codes(ifc, model_id, cache_dir=files_dir.parent / "bsdd"))
         out = _merge(out, run_space_boundaries(ifc, model_id))  # G-33, advisory
     repro = {
         "file_sha256": snap.meta.file_sha256,
