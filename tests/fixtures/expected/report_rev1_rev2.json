@@ -81,6 +81,15 @@
     ],
     "events": [
       {
+        "element_name": null,
+        "event": "persistent",
+        "global_id": null,
+        "identity_key": "5082ac8aa13661ed05f0400db9f88b4e6993a7a9",
+        "note": null,
+        "rule_id": "MVD-001",
+        "severity": "low"
+      },
+      {
         "element_name": "C2",
         "event": "resolved",
         "global_id": "2JvLAyfPPIwOgM7zzGhTGm",
@@ -146,6 +155,7 @@
         }
       },
       "events": {
+        "persistent": 1,
         "resolved": 4
       },
       "identity": {
@@ -478,6 +488,9 @@
     "MET-001": {
       "pass": 16
     },
+    "MVD-001": {
+      "warning": 1
+    },
     "OPN-001": {
       "not_applicable": 1
     },
@@ -621,16 +634,51 @@
     }
   },
   "evidence_manifest_sha256": "<volatile>",
-  "findings": [],
+  "findings": [
+    {
+      "actual": "DesignTransferView",
+      "authoring_tool_id": null,
+      "category": "metadata",
+      "dimension": "metadata",
+      "element_name": null,
+      "evidence": {},
+      "expected": "a registered IFC4 view: ifc4precast, referenceview_v1.2",
+      "global_id": null,
+      "history": [],
+      "identity_key": "5082ac8aa13661ed05f0400db9f88b4e6993a7a9",
+      "ifc_class": null,
+      "issue": null,
+      "issue_key": "mvd:not_final",
+      "message": "DesignTransferView is not a final buildingSMART view for IFC4; receivers may not support it.",
+      "origin_m": null,
+      "rule_id": "MVD-001",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 buildingSMART MVD Database; Implementation Guide for IFC Header Data 1.0.2",
+        "reference": "buildingSMART MVD Database; Implementation Guide for IFC Header Data 1.0.2"
+      },
+      "status": "warning",
+      "step_id": null
+    }
+  ],
   "format": "axiom-report/1",
   "gate": {
-    "decision": "accepted",
+    "decision": "accepted_with_comments",
     "policy": {
       "block_severity": "critical",
       "min_score": 80.0,
       "require_ids": true
     },
-    "reasons": [],
+    "reasons": [
+      {
+        "code": "open_findings",
+        "n": 1
+      }
+    ],
     "report_only_keys": [],
     "schema_blocks": true,
     "stage": null
@@ -2115,6 +2163,28 @@
         "obligation": null,
         "reference": "IFC4 IfcRelSpaceBoundary; \u0421\u041f \u0420\u041a 1.02-117 \u043f. 8.1",
         "uri": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Advisory check: FILE_DESCRIPTION declares a final buildingSMART MVD for the file's schema.",
+      "dimension": "metadata",
+      "id": "MVD-001",
+      "name": "Declared model view is registered for the schema",
+      "required_inputs": [
+        "FILE_DESCRIPTION"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "buildingSMART MVD Database; Implementation Guide for IFC Header Data 1.0.2",
+        "uri": "https://technical.buildingsmart.org/standards/ifc/mvd/mvd-database/"
       },
       "version": "1"
     }

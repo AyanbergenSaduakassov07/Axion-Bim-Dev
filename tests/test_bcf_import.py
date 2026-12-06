@@ -64,11 +64,12 @@ def test_round_trip_status_and_comment_survive(client, ifc_path, fmt):  # noqa: 
 
     issues = c.get(f"{V1}/models/{mid}/issues").json()
     assert len(issues) == rep["topics"] and {i["state"] for i in issues} == {"closed"}
-    hist = c.get(f"{V1}/models/{mid}/issues/{issues[0]['identity_key']}/history").json()
+    hists = [c.get(f"{V1}/models/{mid}/issues/{i['identity_key']}/history").json() for i in issues]
+    # file-level topics (MVD-001) carry no element; every placed one records it
+    hist = next(h for h in hists if any(e["field"] == "element" for e in h))
     assert [(h["field"], h["new"], h["author"]) for h in hist if h["field"] == "comment"] == [
         ("comment", "Fixed on site", "bob@site.example")
     ]
-    assert any(h["field"] == "element" for h in hist)
 
     again = _post(c, mid, changed).json()  # same file twice: no duplicate comments
     assert again["comments_added"] == 0 and again["created"] == 0
