@@ -193,6 +193,7 @@ def _request_args(name: str, team: AuthCase) -> dict[str, Any]:
         "set_gate_policy": {"min_score": 80, "block_severity": "critical", "require_ids": True},
         "set_revision_stage": {"stage": "design"},
         "project_query": {"pack": "synthetic@1.0.0", "revision_id": rev, "term": "wall"},
+        "check_delivery_plan": {"plan_csv": "container,suitability,due_stage\nStructural,,\n"},
         "copilot_query": {"project_id": pid, "question": "walls?"},
         "request_clash_run": {"tolerance_m": 0.01},
         "request_analysis_run": {"beam_global_id": "0" * 22},

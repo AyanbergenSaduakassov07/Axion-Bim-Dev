@@ -1086,6 +1086,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/delivery-plan-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Delivery Plan
+         * @description Compare a TIDP/MIDP CSV with the project's latest model revisions.
+         */
+        post: operations["check_delivery_plan_api_v1_projects__project_id__delivery_plan_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/frame-analysis": {
         parameters: {
             query?: never;
@@ -2830,6 +2850,14 @@ export interface components {
             /** Is Default */
             is_default: boolean;
         };
+        /** DeliveryPlanIn */
+        DeliveryPlanIn: {
+            /**
+             * Plan Csv
+             * @description TIDP/MIDP CSV (max 256 KiB in UTF-8).
+             */
+            plan_csv: string;
+        };
         /** EditActionOut */
         EditActionOut: {
             /** Applied At */
@@ -3983,6 +4011,25 @@ export interface components {
             label: string | null;
             /** Last Used At */
             last_used_at: string | null;
+        };
+        /** PlanResult */
+        PlanResult: {
+            /** Actual */
+            actual: string | null;
+            /** Container */
+            container: string;
+            /** Expected */
+            expected: string | null;
+            /**
+             * Issue
+             * @enum {string}
+             */
+            issue: "delivered" | "missing" | "suitability_unmet" | "no_suitability" | "unplanned" | "duplicate";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "not_evaluated";
         };
         /** PointConnection */
         PointConnection: {
@@ -8197,6 +8244,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_delivery_plan_api_v1_projects__project_id__delivery_plan_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResult"][];
                 };
             };
             /** @description A valid bearer token is required. */

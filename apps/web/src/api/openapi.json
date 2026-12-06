@@ -3501,6 +3501,21 @@
         "title": "DefaultIn",
         "type": "object"
       },
+      "DeliveryPlanIn": {
+        "properties": {
+          "plan_csv": {
+            "description": "TIDP/MIDP CSV (max 256 KiB in UTF-8).",
+            "maxLength": 262144,
+            "title": "Plan Csv",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_csv"
+        ],
+        "title": "DeliveryPlanIn",
+        "type": "object"
+      },
       "EditActionOut": {
         "properties": {
           "applied_at": {
@@ -7346,6 +7361,66 @@
           "expires_at"
         ],
         "title": "PersonalTokenOut",
+        "type": "object"
+      },
+      "PlanResult": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "container": {
+            "title": "Container",
+            "type": "string"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "issue": {
+            "enum": [
+              "delivered",
+              "missing",
+              "suitability_unmet",
+              "no_suitability",
+              "unplanned",
+              "duplicate"
+            ],
+            "title": "Issue",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_evaluated"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "container",
+          "issue",
+          "status",
+          "expected",
+          "actual"
+        ],
+        "title": "PlanResult",
         "type": "object"
       },
       "PointConnection": {
@@ -14781,6 +14856,79 @@
           }
         ],
         "summary": "Project Dashboard"
+      }
+    },
+    "/api/v1/projects/{project_id}/delivery-plan-check": {
+      "post": {
+        "description": "Compare a TIDP/MIDP CSV with the project's latest model revisions.",
+        "operationId": "check_delivery_plan_api_v1_projects__project_id__delivery_plan_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryPlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanResult"
+                  },
+                  "title": "Response Check Delivery Plan Api V1 Projects  Project Id  Delivery Plan Check Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Delivery Plan"
       }
     },
     "/api/v1/projects/{project_id}/frame-analysis": {

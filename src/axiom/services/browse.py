@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy import Engine, Row
 
+from axiom.delivery_plan import PlanResult, check_plan, parse_plan
 from axiom.extract.snapshot import Element
 from axiom.findings import Finding, Severity
 from axiom.i18n import localize_finding
@@ -41,6 +42,17 @@ def list_models(engine: Engine, project_id: int) -> list[dict]:
     with engine.connect() as conn:
         _found(repo.get_project(conn, project_id), "project", project_id)
         return [model_out(r) for r in repo.list_models(conn, project_id)]
+
+
+def delivery_plan_check(engine: Engine, project_id: int, plan_csv: str) -> list[PlanResult]:
+    rows = parse_plan(plan_csv)
+    with engine.connect() as conn:
+        _found(repo.get_project(conn, project_id), "project", project_id)
+        delivered = [
+            (r.name, r.suitability, r.revision_code, r.stage)
+            for r in repo.latest_delivery_metadata(conn, project_id)
+        ]
+    return check_plan(rows, delivered)
 
 
 def get_model(engine: Engine, model_id: int) -> dict:
