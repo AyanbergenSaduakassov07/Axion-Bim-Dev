@@ -8,6 +8,8 @@ from sqlalchemy import Connection, Row, insert, select, update
 
 from axiom.repo.tables import jobs
 
+MAX_RUNNING_PROGRESS = 0.99
+
 
 def insert_job(conn: Connection, kind: str, payload: dict) -> int:
     row = {"kind": kind, "payload_json": payload, "status": "queued", "progress": 0.0}
@@ -31,6 +33,12 @@ def claim_next(conn: Connection) -> Row | None:
         .values(status="running", started_at=datetime.now(UTC))
     )
     return get_job(conn, job_id) if claimed.rowcount == 1 else None
+
+
+def set_progress(conn: Connection, job_id: int, fraction: float) -> None:
+    """Below 1.0 until `finish`: done is the only state that reads as complete."""
+    value = min(max(fraction, 0.0), MAX_RUNNING_PROGRESS)
+    conn.execute(update(jobs).where(jobs.c.id == job_id, jobs.c.status == "running").values(progress=value))
 
 
 def finish(conn: Connection, job_id: int, *, result: dict | None, error: str | None) -> None:

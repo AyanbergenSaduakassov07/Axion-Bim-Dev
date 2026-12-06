@@ -531,6 +531,7 @@ export const kk: Record<string, string> = {
   "Responsible": "Жауапты",
   "{mm} mm": "{mm} мм",
   "Checking clashes…": "Коллизиялар ізделуде…",
+  "Checking clashes… {n}%": "Коллизиялар ізделуде… {n}%",
   "Run clash check": "Коллизияларды табу",
   "Run": "Іске қосу",
   "{n} clashes": "коллизия: {n}",

@@ -5,6 +5,7 @@ import resource
 import time
 
 from axiom.config import Settings
+from axiom.jobs import progress
 
 
 def echo(payload: dict, settings) -> dict:
@@ -37,4 +38,12 @@ def over_memory(payload: dict, settings: Settings) -> dict:
     return {}
 
 
-TEST_KINDS = {k: f"tests.jobkinds:{k}" for k in ("echo", "sleep", "abort", "boom", "exit_one", "over_memory")}
+def half_then_fail(payload: dict, settings: Settings) -> dict:
+    progress.report(1, 2)
+    raise ValueError("stopped after half")
+
+
+TEST_KINDS = {
+    k: f"tests.jobkinds:{k}"
+    for k in ("echo", "sleep", "abort", "boom", "exit_one", "over_memory", "half_then_fail")
+}

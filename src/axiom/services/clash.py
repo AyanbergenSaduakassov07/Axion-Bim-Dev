@@ -12,7 +12,7 @@ import hashlib
 import logging
 import time
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date
 from functools import partial
 from itertools import combinations
@@ -192,8 +192,9 @@ def run(
     a_classes: list[str] | None = None,
     b_classes: list[str] | None = None,
     zone_names: list[str] | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
 ) -> int:
-    """Run the check and store it. Returns the clash run id."""
+    """Run the check and store it. Returns the clash run id. `on_progress(done, total)` per model pair."""
     check_tolerance(tolerance_m)
     if mode == "openings" and not model_pairs:
         raise ValueError("openings mode needs model_pairs: [filling model, element model]")
@@ -232,6 +233,7 @@ def run(
                     classes=(tuple(a_classes or ()), tuple(b_classes or ())),
                     mode=mode,
                     zone_names=zone_names,
+                    on_progress=on_progress,
                 )
     except NotEvaluated as exc:
         status, reason, results, ignored, skipped = "not_evaluated", str(exc), [], 0, []
@@ -327,6 +329,7 @@ def _clash(
     classes: tuple[tuple[str, ...], tuple[str, ...]],
     mode: ClashMode,
     zone_names: list[str] | None,
+    on_progress: Callable[[int, int], None] | None = None,
 ) -> tuple[list[dict], int, list[dict]]:
     detect, default_threshold_m = (
         (clash_insulated, tolerance_m) if clearance_m is None else (clash_clearance, clearance_m)
@@ -350,7 +353,9 @@ def _clash(
             "reason": reason,
         }
 
-    for a_model, b_model in pairs:
+    for done, (a_model, b_model) in enumerate(pairs):
+        if on_progress is not None:
+            on_progress(done, len(pairs))
         a_file, b_file = files[a_model], files[b_model]
         a_rev, b_rev = revision_ids[a_model], revision_ids[b_model]
         on_skip_a = partial(record_skip, a_rev)

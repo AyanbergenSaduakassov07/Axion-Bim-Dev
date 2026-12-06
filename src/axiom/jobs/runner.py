@@ -11,11 +11,14 @@ import logging
 import multiprocessing as mp
 import resource
 import threading
+from functools import partial
 from multiprocessing.connection import Connection
 
 from sqlalchemy import Engine
 
 from axiom.config import Settings
+from axiom.jobs import progress
+from axiom.repo.db import get_engine
 from axiom.services import jobs
 
 log = logging.getLogger(__name__)
@@ -47,7 +50,7 @@ class Runner:
         job = jobs.claim_next(self.engine)
         if job is None:
             return False
-        result, error = _execute(self.kinds[job.kind], job.payload_json, self.settings)
+        result, error = _execute(self.kinds[job.kind], job.payload_json, self.settings, job.id)
         if error:
             log.error("job %s (%s) failed: %s", job.id, job.kind, error)
         jobs.finish(self.engine, job.id, result=result, error=error)
@@ -78,10 +81,12 @@ class Runner:
             self._wake.clear()
 
 
-def _execute(target: str, payload: dict, settings: Settings) -> tuple[dict | None, str | None]:
+def _execute(
+    target: str, payload: dict, settings: Settings, job_id: int | None = None
+) -> tuple[dict | None, str | None]:
     ctx = mp.get_context("spawn")  # fork is unsafe with threads and native libraries
     recv, send = ctx.Pipe(duplex=False)
-    proc = ctx.Process(target=_child, args=(target, payload, settings, send), daemon=True)
+    proc = ctx.Process(target=_child, args=(target, payload, settings, send, job_id), daemon=True)
     proc.start()
     send.close()
     try:
@@ -103,9 +108,13 @@ def _execute(target: str, payload: dict, settings: Settings) -> tuple[dict | Non
         recv.close()
 
 
-def _child(target: str, payload: dict, settings: Settings, conn: Connection) -> None:
+def _child(
+    target: str, payload: dict, settings: Settings, conn: Connection, job_id: int | None = None
+) -> None:
     logging.basicConfig(level=logging.INFO)
     _limit_memory(settings.job_mem_mb)
+    if job_id is not None:
+        progress.install(partial(_store_progress, get_engine(settings.db_url), job_id))
     try:
         module, func = target.split(":")
         result = getattr(importlib.import_module(module), func)(payload, settings)
@@ -122,6 +131,13 @@ def _child(target: str, payload: dict, settings: Settings, conn: Connection) -> 
         conn.send(("error", GENERIC_ERROR, None))
     finally:
         conn.close()
+
+
+def _store_progress(engine: Engine, job_id: int, fraction: float) -> None:
+    try:
+        jobs.set_progress(engine, job_id, fraction)
+    except Exception:  # progress is advisory: a locked DB must not fail the job
+        log.warning("job %s: progress update failed", job_id, exc_info=True)
 
 
 def _limit_memory(mb: int) -> None:

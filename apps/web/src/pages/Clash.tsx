@@ -181,6 +181,8 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
     start.mutate(body, { onSuccess });
   };
   const busy = start.isPending || jobId != null;
+  const pct = job?.status === "running" ? Math.round(job.progress * 100) : 0; // G-32: per model pair
+  const checkingLabel = pct > 0 ? t("Checking clashes… {n}%", { n: pct }) : t("Checking clashes…");
   const noPairs = usesModelRoles ? sourceModel == null || elementModel == null
       : scope === "models" && pairsOff.size > 0 && checkedPairs.length === 0;
 
@@ -251,7 +253,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             </>
           )}
           <button className={btnPrimary} type="submit" disabled={busy || noPairs}>
-            {busy ? t("Checking clashes…") : t("Run clash check")}
+            {busy ? checkingLabel : t("Run clash check")}
           </button>
           {runs.data && runs.data.length > 0 && (
             <label className="ml-auto flex flex-col gap-1 text-xs text-muted">
