@@ -21,6 +21,7 @@ from axiom.rules import run_rules
 from axiom.rules.bsi import run_bsi
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
+from axiom.rules.openings import run_openings
 from axiom.schema_check import not_evaluated, run_schema_check
 from axiom.score import MhiResult, ScoringConfig, compute_mhi, load_config
 from axiom.score.completeness import rule_completeness
@@ -94,6 +95,8 @@ def run_audit(
         out = _merge(out, pair_out)
     if ifc and ifc.exists() and any(p.id == MGN_PACK_ID for p in packs):
         out = _merge(out, run_mgn(ifc, model_id))
+    if ifc and ifc.exists():  # G-33: advisory like МГН, so after the score
+        out = _merge(out, run_openings(ifc, model_id))
     repro = {
         "file_sha256": snap.meta.file_sha256,
         "ruleset_version": out.ruleset_version,
