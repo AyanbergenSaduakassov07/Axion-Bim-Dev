@@ -3,17 +3,17 @@
 Goal: every check that can block a delivery comes from a published standard (cited to the clause), the customer's
 ИТЗ/EIR in IDS, or an owner-signed policy. Plan, architecture and inventory: [docs/standards/plan.md](../docs/standards/plan.md).
 Expert findings to fold in: [docs/assessment/2026-11-30-expert-panel.md](../docs/assessment/2026-11-30-expert-panel.md).
-Wave 1 is frozen in [docs/p23/contract.md](../docs/p23/contract.md) (Q1, Q2, Q3, Q4, Q6, S0-a). Waves 2–3 are frozen after it merges; one worktree per task.
+Wave 1 is frozen in [docs/archive/p23/contract.md](../docs/archive/p23/contract.md) (Q1, Q2, Q3, Q4, Q6, S0-a). Waves 2–3 are frozen after it merges; one worktree per task.
 
 | Wave | Tasks | Worker | Status |
 |---|---|---|---|
 | 1 | T1 Q1 quantities · T2 Q4 withdrawn | Codex | running |
 | 1 | T3 S0-a + Q2 gate/score · T4 Q3 + Q6 IDS version, CLI | Claude | running |
 | 2 | S0-b provenance · S0-c pack resolver · S0-d landing labels · Q5 stage · Q9 georef | split at contract | after wave 1 |
-| 3 | Q7 clash · Q8 beam · S3 BCF import ([draft contract](../docs/p23/contract-wave3.md)) | T10 Codex, T11 Claude, T12 after T10 | after wave 2 |
-| 4 | T17 bSI rules · T18 beam reasons + BCF e2e · T19 large-model benchmark · T20 schema timeout · T21 bSI alignment ([contract](../docs/p23/contract-wave4.md)) | T17 Claude, T18–T21 Codex | merged |
-| 5 | T22 bSI georef · T23 header/semantics · T24 psets/qtos · T25 representation/MVD ([contract](../docs/p23/contract-wave5.md)) | Codex (T25 finished by Claude) | merged |
-| 6 | T26 S3 ISO 19650 container naming ([contract](../docs/p23/contract-wave6.md)) | Claude (Codex out of quota) | merged |
+| 3 | Q7 clash · Q8 beam · S3 BCF import ([draft contract](../docs/archive/p23/contract-wave3.md)) | T10 Codex, T11 Claude, T12 after T10 | after wave 2 |
+| 4 | T17 bSI rules · T18 beam reasons + BCF e2e · T19 large-model benchmark · T20 schema timeout · T21 bSI alignment ([contract](../docs/archive/p23/contract-wave4.md)) | T17 Claude, T18–T21 Codex | merged |
+| 5 | T22 bSI georef · T23 header/semantics · T24 psets/qtos · T25 representation/MVD ([contract](../docs/archive/p23/contract-wave5.md)) | Codex (T25 finished by Claude) | merged |
+| 6 | T26 S3 ISO 19650 container naming ([contract](../docs/archive/p23/contract-wave6.md)) | Claude (Codex out of quota) | merged |
 | — | S1 Kazakhstan | Claude | unblocked 2026-12-01 (ЕГФНТД free texts); KZ pack 0.2 from Прил. Е; S1-b from 1.02-117 next |
 
 | Task | Deliverable | Gate |

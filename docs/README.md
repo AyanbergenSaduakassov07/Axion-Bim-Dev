@@ -14,10 +14,8 @@
 | [demo-script.md](demo-script.md) | 2–3 minute demo video script |
 | [agent-workflow.md](agent-workflow.md) | Codex + Claude worktree/integration rules |
 | [release-process.md](release-process.md) | Private dev repo → public portfolio release |
-| [p23/](p23/) | Current phase: KZ standards engine, waves 1–9 contracts |
-| [p24/](p24/) | Current phase: product shell, copilot dock, UX waves |
 | [assessment/](assessment/) | Real-model runs, expert panel, pilot e2e, ru/kk review |
-| [standards/](standards/) | Validated KZ standards notes (texts themselves stay out of git) |
-| [archive/](archive/) | Finished phase records: P00 spikes, P15 evidence audit … P22 identity matching |
+| [standards/](standards/) | Standards plan and the gap register G-01…G-53 ([credibility-plan.md](standards/credibility-plan.md)) |
+| [archive/](archive/) | Finished phase records: P00 spikes, P15 evidence audit … P22 identity matching, P23/P24 wave contracts |
 
 Execution queue for upcoming stages: [../prompts/INDEX.md](../prompts/INDEX.md).
