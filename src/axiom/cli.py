@@ -30,6 +30,7 @@ from axiom.services import audits, browse, comparisons, digest, projects, quanti
 from axiom.services import auth as auth_service
 from axiom.services import gate as gate_service
 from axiom.services.comparisons import ComparisonResult
+from axiom.services.store_check import check_store
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 user_app = typer.Typer(no_args_is_help=True, help="Manage users, API tokens and project access.")
@@ -175,6 +176,29 @@ def restore_command(archive: Path = ExistingFile, data_dir: Path = typer.Option(
         restore(archive, data_dir)
     except (ValueError, OSError) as error:
         raise typer.BadParameter(str(error)) from error
+
+
+@app.command("store-check")
+def store_check_command(
+    full: bool = typer.Option(False, "--full", help="Rehash the stored IFC files."),
+    as_json: bool = typer.Option(False, "--json", help="Output the check result as JSON."),
+) -> None:
+    """Check that the IFC files referenced by revisions are intact."""
+    settings = load_settings()
+    engine = get_engine(settings.db_url)
+    try:
+        result = check_store(engine, settings.files_dir, full=full)
+    finally:
+        engine.dispose()
+    if as_json:
+        typer.echo(json.dumps(result))
+    else:
+        typer.echo(f"Checked {result['checked']} IFC file(s)")
+        for status in ("missing", "corrupt"):
+            for digest in result[status]:
+                typer.echo(f"{status}: {digest}.ifc")
+    if result["missing"] or result["corrupt"]:
+        raise typer.Exit(1)
 
 
 @app.command()
