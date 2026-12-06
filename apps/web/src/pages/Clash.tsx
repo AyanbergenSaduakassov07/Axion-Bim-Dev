@@ -1,16 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { download, type ClashIgnoreRule, type ClashResult, type ClashRun } from "../api/client";
 import { useClashRuns, useCoordination, useJob, useRunClash } from "../api/queries";
-import { useT, type T } from "../i18n";
+import { locale, useT, type T } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, Status } from "../ui";
 import { clashReasonText } from "./gate-reasons";
 import { Triage } from "./clash/Triage";
 import { clashScene, ClashViewer, type SceneRequest } from "./clash/ClashViewer";
+import { PairPicker, type PairRow } from "./clash/PairPicker";
+import { buildPairSettings, DEFAULT_TOLERANCE_MM, MAX_CLEARANCE_MM, MAX_TOLERANCE_MM, MIN_CLEARANCE_MM, pairKey, type Pair, type PairOverrides } from "./clash/pairSettings";
 
-const MAX_TOLERANCE_MM = 500; // backend limit 0.5 m
-const MAX_CLEARANCE_MM = 2000; // backend MAX_CLEARANCE_M
 // shortcut: mirrors the backend L4 defaults (services/clash.DEFAULT_IGNORE_RULES); expose them via the API if they start to change
 const DEFAULT_IGNORE_RULES: ClashIgnoreRule[] = [
   { a_class: "IfcCovering", b_class: "*" },
@@ -18,9 +18,7 @@ const DEFAULT_IGNORE_RULES: ClashIgnoreRule[] = [
 ];
 
 type Mode = ClashRun["mode"];
-type Pair = [number, number];
 type Model = { id: number; name: string };
-const pairKey = ([a, b]: Pair) => `${a}-${b}`;
 
 function modelRoleRunLabel(t: T, run: ClashRun) {
   if (run.mode === "openings") return t("Door and window approach");
@@ -30,28 +28,23 @@ function modelRoleRunLabel(t: T, run: ClashRun) {
   }
 }
 
-/** Every cross-model pair, checked by default; sends null (all pairs) while all stay checked. */
-function PairPicker({ models, off, setOff }: { models: Model[]; off: Set<string>; setOff: (s: Set<string>) => void }) {
+function PairSettingsSummary({ run, models }: { run: ClashRun; models: Model[] }) {
   const { t } = useT();
-  const pairs = allPairs(models);
-  if (pairs.length < 2) return null;
-  const toggle = (k: string) => {
-    const next = new Set(off);
-    if (!next.delete(k)) next.add(k);
-    setOff(next);
-  };
+  if (!run.pair_settings?.length) return null;
+  const names = new Map(models.map(({ id, name }) => [id, name]));
   return (
-    <fieldset className="space-y-1 text-xs text-muted" data-testid="clash-pairs">
-      <legend>{t("Model pairs")}</legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {pairs.map(({ pair, label }) => (
-          <label key={pairKey(pair)} className="flex items-center gap-1 text-fg">
-            <input type="checkbox" checked={!off.has(pairKey(pair))} onChange={() => toggle(pairKey(pair))} />
-            {label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <ul className="space-y-1 text-xs text-muted">
+      {run.pair_settings.map(({ a_model_id: a, b_model_id: b, tolerance_m, clearance_m, responsible }) => {
+        const threshold = run.mode === "clearance" ? clearance_m ?? run.clearance_m : tolerance_m;
+        const mm = threshold == null ? "—" : (threshold * 1000).toLocaleString(locale(), { maximumSignificantDigits: 15 });
+        return (
+          <li key={pairKey([a, b])}>
+            {names.get(a) ?? `#${a}`} × {names.get(b) ?? `#${b}`}: {t("{mm} mm", { mm })}
+            {responsible && ` · ${responsible}`}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -108,6 +101,7 @@ function ZoneModelSelect({ label, models, value, onChange }: {
 /** Clash checks across the latest revisions of the project's models. */
 export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrite: boolean }) {
   const { t } = useT();
+  const formId = useId();
   const qc = useQueryClient();
   const runs = useClashRuns(projectId);
   const coordination = useCoordination(projectId).data;
@@ -125,10 +119,11 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
     georef, // "fail" never reaches here: the button is disabled
   });
   const [pairsOff, setPairsOff] = useState<Set<string>>(new Set());
+  const [pairOverrides, setPairOverrides] = useState<PairOverrides>({});
   const [rules, setRules] = useState<ClashIgnoreRule[]>(DEFAULT_IGNORE_RULES);
   const start = useRunClash(projectId);
   const [mode, setMode] = useState<Mode>("hard");
-  const [toleranceMm, setToleranceMm] = useState(10);
+  const [toleranceMm, setToleranceMm] = useState(DEFAULT_TOLERANCE_MM);
   const [clearanceMm, setClearanceMm] = useState(50);
   const [scope, setScope] = useState<number | "models">("models"); // a model id: clashes inside that model
   const [aClasses, setAClasses] = useState("");
@@ -144,6 +139,8 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const runId = selected ?? runs.data?.[0]?.id;
   const run = runs.data?.find((r) => r.id === runId);
   const usesModelRoles = mode === "zones" || mode === "openings";
+  const pairRows = allPairs(models);
+  const checkedPairs = pairRows.flatMap(({ pair }) => pairsOff.has(pairKey(pair)) ? [] : [pair]);
   const openClash = (result: ClashResult) => {
     // The viewer treats a row reason as a signal to use the zone legend and styling.
     setScene(clashScene(run?.mode === "openings" ? { ...result, reason: null } : result, georef));
@@ -173,13 +170,19 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
     }
     // clearance runs omit the hidden hard-mode tolerance so the API default applies
     const base = mode === "clearance" ? { mode, clearance_m: clearanceMm / 1000 } : { tolerance_m: toleranceMm / 1000 };
-    const pairs: Pair[] | null = scope !== "models" ? [[scope, scope]] : pairsOff.size ? selectedPairs(models, pairsOff) : null;
-    const body = { ...base, model_pairs: pairs, ignore_rules: rules, a_classes: split(aClasses), b_classes: split(bClasses) };
+      const pairs: Pair[] | null = scope !== "models" ? [[scope, scope]] : pairsOff.size ? checkedPairs : null;
+      const pairSettings = scope === "models" ? buildPairSettings(
+        checkedPairs, pairOverrides, mode, (mode === "hard" ? toleranceMm : DEFAULT_TOLERANCE_MM) / 1000,
+      ) : undefined;
+      const body = {
+        ...base, model_pairs: pairs, ignore_rules: rules, a_classes: split(aClasses), b_classes: split(bClasses),
+        ...(pairSettings && { pair_settings: pairSettings }),
+      };
     start.mutate(body, { onSuccess });
   };
   const busy = start.isPending || jobId != null;
   const noPairs = usesModelRoles ? sourceModel == null || elementModel == null
-    : pairsOff.size > 0 && selectedPairs(models, pairsOff).length === 0;
+      : scope === "models" && pairsOff.size > 0 && checkedPairs.length === 0;
 
   return (
     <Panel title={t("Clash detection")} actions={
@@ -192,7 +195,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
           <p className="text-sev-high" role="status">{t("Project 3D is unavailable because the models have incompatible map conversions.")}</p>
         )}
         {scene && <ClashViewer scene={scene} close={closeScene} />}
-        <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
+        <form id={formId} className="flex flex-wrap items-end gap-2" onSubmit={submit}>
           <label className="flex flex-col gap-1 text-xs text-muted">
             {t("Check")}
             <select className={`${input} text-fg`} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
@@ -223,7 +226,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
               <input
                 className={`${input} w-24 text-fg`}
                 type="number"
-                min={0.1}
+                min={MIN_CLEARANCE_MM}
                 max={MAX_CLEARANCE_MM}
                 step="any"
                 required
@@ -295,7 +298,10 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
                 </label>
               </div>
             ) : (
-              <PairPicker models={models} off={pairsOff} setOff={setPairsOff} />
+              <PairPicker
+                formId={formId} pairs={pairRows} off={pairsOff} setOff={setPairsOff}
+                mode={mode} overrides={pairOverrides} setOverrides={setPairOverrides}
+              />
             )}
             <IgnoreRules rules={rules} setRules={setRules} />
           </>
@@ -305,17 +311,20 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
         {runs.isError && <ErrorState error={runs.error} retry={() => runs.refetch()} />}
         {run && (
           <div className="space-y-2">
-            <p className="flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="clash-run">
-              <Status value={run.status} />
-              <span>
-                {modelRoleRunLabel(t, run) ?? (run.mode === "clearance"
-                  ? t("Clearance {mm} mm", { mm: fmt((run.clearance_m ?? 0) * 1000, 0) })
-                  : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) }))}
-              </span>
-              <span>{fmt(run.duration_s, 2)} s</span>
-              <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
-              {run.reason && <span>{clashReasonText(t, run.reason)}</span>}
-            </p>
+            <div className="space-y-1" data-testid="clash-run">
+              <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                <Status value={run.status} />
+                <span>
+                  {modelRoleRunLabel(t, run) ?? (run.mode === "clearance"
+                    ? t("Clearance {mm} mm", { mm: fmt((run.clearance_m ?? 0) * 1000, 0) })
+                    : t("Tolerance {mm} mm", { mm: fmt(run.tolerance_m * 1000, 0) }))}
+                </span>
+                <span>{fmt(run.duration_s, 2)} s</span>
+                <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
+                {run.reason && <span>{clashReasonText(t, run.reason)}</span>}
+              </p>
+              <PairSettingsSummary run={run} models={models} />
+            </div>
             {run.status === "done" && <Triage key={run.id} run={run} runs={runs.data ?? []} canWrite={canWrite} onOpenClash={openClash} />}
           </div>
         )}
@@ -329,8 +338,6 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   );
 }
 
-function allPairs(models: Model[]): { pair: Pair; label: string }[] {
+function allPairs(models: Model[]): PairRow[] {
   return models.flatMap((m, i) => models.slice(i + 1).map((n) => ({ pair: [m.id, n.id] as Pair, label: `${m.name} × ${n.name}` })));
 }
-
-const selectedPairs = (models: Model[], off: Set<string>): Pair[] => allPairs(models).map((p) => p.pair).filter((p) => !off.has(pairKey(p)));

@@ -384,6 +384,7 @@ export const useRunClash = (projectId: number) =>
       mode?: ClashRun["mode"];
       clearance_m?: number;
       model_pairs?: [number, number][] | null;
+      pair_settings?: ClashRun["pair_settings"];
       ignore_rules?: ClashIgnoreRule[];
       a_classes?: string[] | null;
       b_classes?: string[] | null;
