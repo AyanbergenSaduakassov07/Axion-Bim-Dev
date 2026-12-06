@@ -15,6 +15,7 @@ from axiom.repo import comparisons as repo
 from axiom.revision import DiffResult, FindingEvent, classify, diff, impact
 from axiom.revision.match import suggest_with_ambiguity
 from axiom.revision.regression import UNRESOLVED, HistoryFinding
+from axiom.score.requirement_set import requirement_set
 from axiom.services.revisions import load_snapshot
 
 log = logging.getLogger(__name__)
@@ -206,7 +207,7 @@ def _summary(d: DiffResult, events: tuple[FindingEvent, ...], base_run, head_run
         "changes": dict(Counter(c.kind for c in d.changes)),
         "changes_by_class": {k: dict(v) for k, v in sorted(by_class.items())},
         "events": dict(Counter(e.event for e in events)),
-        "mhi": _mhi_delta(base_run.summary_json["mhi"], head_run.summary_json["mhi"]),
+        "mhi": _mhi_delta(base_run.summary_json, head_run.summary_json),
         "impact": [asdict(i) | {"paths": list(i.paths)} for i in impact(d, events)],
         # events across different rule sets or IDS files mix "fixed" with "no longer checked"
         "ids_mismatch": base_run.ids_hash != head_run.ids_hash,
@@ -216,9 +217,22 @@ def _summary(d: DiffResult, events: tuple[FindingEvent, ...], base_run, head_run
     }
 
 
-def _mhi_delta(base: dict, head: dict) -> dict:
-    """Score delta plus per-dimension contribution delta (points of MHI each dimension moved)."""
+def _mhi_delta(base_summary: dict, head_summary: dict) -> dict:
+    """Score delta plus per-dimension contribution delta (points of MHI each dimension moved).
+    Scores from different requirement sets are not comparable (G-06): no delta, sets reported."""
+    base, head = base_summary["mhi"], head_summary["mhi"]
+    sets = [requirement_set(s.get("reproducibility")) for s in (base_summary, head_summary)]
+    ids = [s and s["id"] for s in sets]
     b, h = base["score"], head["score"]
+    if ids[0] != ids[1]:
+        return {
+            "base": b,
+            "head": h,
+            "delta": None,
+            "dimensions": {},
+            "requirement_sets": ids,
+            "comparable": False,
+        }
     dims = {
         k: round(head["dimensions"][k]["contribution"] - base["dimensions"][k]["contribution"], 6)
         for k in head["dimensions"]
@@ -229,4 +243,6 @@ def _mhi_delta(base: dict, head: dict) -> dict:
         "head": h,
         "delta": None if b is None or h is None else round(h - b, 6),
         "dimensions": dims,
+        "requirement_sets": ids,
+        "comparable": True,
     }

@@ -168,6 +168,15 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
         )}
         <div className="mt-1 text-xs text-muted">
           {t("{n}% of checks ran", { n: fmt(mhi.coverage, 0) })} · {t("config {v}", { v: mhi.config_version })}
+          {mhi.requirement_set && (
+            <span
+              data-testid="mhi-requirement-set"
+              title={[mhi.requirement_set.ruleset, ...mhi.requirement_set.packs].join(" · ")}
+            >
+              {" · "}
+              {t("requirement set {id}", { id: mhi.requirement_set.id })}
+            </span>
+          )}
         </div>
         {mhi.entity_coverage != null && (
           <div className="text-xs text-muted" data-testid="mhi-entity-coverage">

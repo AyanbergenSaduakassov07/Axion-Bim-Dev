@@ -172,6 +172,8 @@ export const kk: Record<string, string> = {
   "Clear highlight": "Белгілеуді алу",
   "Color filtered findings in 3D": "Сүзілген ескертпелерді 3D-де бояу",
   "config {v}": "конфигурация {v}",
+  "requirement set {id}": "талаптар жиыны {id}",
+  "not comparable: scored against different requirement sets": "салыстыруға келмейді: әртүрлі талаптар жиынымен бағаланған",
   "Critical findings: {n}": "Сыни ескертпелер: {n}",
   Dimensions: "Өлшемдер",
   Dimension: "Өлшем",

@@ -184,6 +184,8 @@ export const ru: Record<string, string> = {
   "Clear highlight": "Снять подсветку",
   "Color filtered findings in 3D": "Подсветить отфильтрованные замечания в 3D",
   "config {v}": "конфигурация {v}",
+  "requirement set {id}": "набор требований {id}",
+  "not comparable: scored against different requirement sets": "не сравнимо: оценено по разным наборам требований",
   "Critical findings: {n}": "Критичные замечания: {n}",
   Dimensions: "Критерии",
   Dimension: "Критерий",

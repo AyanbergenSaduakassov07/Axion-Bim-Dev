@@ -117,7 +117,9 @@ function Kpis({ c, seqs, resolvedByRemoval }: { c: Comparison; seqs: [number, nu
   );
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {kpi(t("Health index"), mhi.delta == null ? "—" : `${mhi.delta > 0 ? "+" : ""}${fmt(mhi.delta)}`, `r${seqs[0]} ${fmt(mhi.base)} → r${seqs[1]} ${fmt(mhi.head)}`, tone)}
+      {kpi(t("Health index"), mhi.delta == null ? "—" : `${mhi.delta > 0 ? "+" : ""}${fmt(mhi.delta)}`, mhi.comparable === false
+        ? t("not comparable: scored against different requirement sets")
+        : `r${seqs[0]} ${fmt(mhi.base)} → r${seqs[1]} ${fmt(mhi.head)}`, tone)}
       {kpi(t("Elements changed"), String((changes.added ?? 0) + (changes.removed ?? 0) + (changes.modified ?? 0)), t("+{a} added · −{r} removed · {m} modified", { a: changes.added ?? 0, r: changes.removed ?? 0, m: changes.modified ?? 0 }))}
       {kpi(t("Recurring findings"), String(events.recurring ?? 0), t("fixed before, back again"), events.recurring ? "text-sev-critical" : "")}
       {kpi(

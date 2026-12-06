@@ -67,7 +67,11 @@ export type ComparisonSummary = {
   changes: Record<string, number>;
   changes_by_class: Record<string, Record<string, number>>;
   events: Record<string, number>;
-  mhi: { base: number | null; head: number | null; delta: number | null; dimensions: Record<string, number> };
+  mhi: {
+    base: number | null; head: number | null; delta: number | null; dimensions: Record<string, number>;
+    comparable?: boolean; // false when the revisions were scored against different requirement sets (G-06)
+    requirement_sets?: (string | null)[];
+  };
   impact: { global_id: string; element_name: string | null; rule_id: string; event: string; paths: string[] }[];
   ids_mismatch: boolean;
   ruleset_mismatch: boolean;
@@ -105,7 +109,9 @@ export type Mhi = {
   label?: string | null; // "partial" when entity_coverage is below 50 %
   score_low?: number | null; // unevaluated checks counted as failed (MHI v2, D-60); absent in older audits
   score_high?: number | null; // unevaluated checks counted as passed
+  requirement_set?: RequirementSet | null; // what the score was computed against (G-06)
 };
+export type RequirementSet = { id: string; config: string; ruleset: string; ids_hash: string | null; packs: string[] };
 export type RuleMeta = {
   id: string; version: string; name: string; description: string; dimension: string;
   category: string; severity: string; scope: "model" | "element"; applies_to: string[];
