@@ -7,6 +7,7 @@ from pathlib import Path
 
 from axiom.config import Settings
 from axiom.conformance import validate_file
+from axiom.jobs import progress
 from axiom.jobs.runner import GENERIC_ERROR, JobFailed
 from axiom.repo.db import get_engine
 from axiom.schema_check import TIMEOUT_S, conformance_record
@@ -74,6 +75,7 @@ def clash_check(payload: dict, settings: Settings) -> dict:
         a_classes=payload.get("a_classes"),
         b_classes=payload.get("b_classes"),
         zone_names=payload.get("zone_names"),
+        on_progress=progress.report,
     )
     return {"clash_run_id": run_id}
 

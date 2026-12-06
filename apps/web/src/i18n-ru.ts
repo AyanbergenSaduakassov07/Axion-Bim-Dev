@@ -558,6 +558,7 @@ export const ru: Record<string, string> = {
   "Responsible": "Ответственный",
   "{mm} mm": "{mm} мм",
   "Checking clashes…": "Поиск коллизий…",
+  "Checking clashes… {n}%": "Поиск коллизий… {n}%",
   "Run clash check": "Найти коллизии",
   "Run": "Запуск",
   "{n} clashes": "коллизий: {n}",

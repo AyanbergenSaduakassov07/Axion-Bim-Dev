@@ -45,6 +45,11 @@ def claim_next(engine: Engine) -> Row | None:
         return repo.claim_next(conn)
 
 
+def set_progress(engine: Engine, job_id: int, fraction: float) -> None:
+    with engine.begin() as conn:
+        repo.set_progress(conn, job_id, fraction)
+
+
 def finish(engine: Engine, job_id: int, *, result: dict | None = None, error: str | None = None) -> None:
     with engine.begin() as conn:
         repo.finish(conn, job_id, result=result, error=error)
