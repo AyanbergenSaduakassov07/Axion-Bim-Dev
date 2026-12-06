@@ -460,6 +460,12 @@
     "MET-001": {
       "pass": 16
     },
+    "OPN-001": {
+      "not_applicable": 1
+    },
+    "OPN-002": {
+      "not_applicable": 1
+    },
     "QTO-001": {
       "pass": 16
     },
@@ -1892,6 +1898,57 @@
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC431_Entities-in-scope-for-IFC-4X3-Alignment-basedView-MVD.feature"
       },
       "version": "2"
+    },
+    {
+      "applies_to": [
+        "IfcOpeningElement"
+      ],
+      "category": "spatial",
+      "description": "Advisory check: opening voids a host element (IFC4 IfcFeatureElementSubtraction.VoidsElements).",
+      "dimension": "spatial",
+      "id": "OPN-001",
+      "name": "Opening voids a host element",
+      "required_inputs": [
+        "IfcRelVoidsElement",
+        "IfcRelFillsElement"
+      ],
+      "scope": "element",
+      "severity": "high",
+      "source": {
+        "clause": null,
+        "edition": "IFC4 ADD2 TC1",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "IFC4 IfcFeatureElementSubtraction.VoidsElements",
+        "uri": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [
+        "IfcDoor",
+        "IfcWindow"
+      ],
+      "category": "spatial",
+      "description": "Advisory check: door or window fills an opening (IFC4 IfcRelFillsElement; \u0421\u041f \u0420\u041a 1.02-117 \u043f. 8.1).",
+      "dimension": "spatial",
+      "id": "OPN-002",
+      "name": "Door or window fills an opening",
+      "required_inputs": [
+        "IfcRelVoidsElement",
+        "IfcRelFillsElement"
+      ],
+      "scope": "element",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": "IFC4 ADD2 TC1",
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "IFC4 IfcRelFillsElement; \u0421\u041f \u0420\u041a 1.02-117 \u043f. 8.1",
+        "uri": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/"
+      },
+      "version": "1"
     }
   ]
 }
