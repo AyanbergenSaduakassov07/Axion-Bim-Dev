@@ -24,11 +24,11 @@ Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed befo
 
 | ID | Sev | Gap | Today | Close by |
 |---|---|---|---|---|
-| G-01 | P0 | The MHI floor can still reject a delivery | `GatePolicy.min_score = 80` in `score/gate.py`; weights are Axiom's own | The decision uses only cited requirements; MHI becomes advisory (§2) |
+| G-01 | P0 | The MHI floor can still reject a delivery | `GatePolicy.min_score = 80` in `score/gate.py`; weights are Axiom's own | The decision uses only cited requirements; MHI becomes advisory (§2) **Done 2026-12-05 (D-60).** |
 | G-02 | P0 | Weights are not calibrated | 20/20/15/15/15/5/10 by owner judgement (D-15) | Expert elicitation plus validation study (§2.4) |
-| G-03 | P0 | Counting is per check result, so large classes dominate | 5,000 fittings without material outweigh one missing storey | Score per requirement, element share inside it (§2.2) |
-| G-04 | P1 | Unevaluated checks are invisible in the number | Coverage is reported beside the score, not inside it | Show the score as an interval [lower bound, upper bound] (§2.3) |
-| G-05 | P1 | Doc drift: D-15 says warnings are left out of the score, the code counts them as misses since 2026.11-4 | `docs/DECISIONS.md` D-15 | Supersede D-15 with the v2 decision record |
+| G-03 | P0 | Counting is per check result, so large classes dominate | 5,000 fittings without material outweigh one missing storey | Score per requirement, element share inside it (§2.2) **Done 2026-12-05 (D-60).** |
+| G-04 | P1 | Unevaluated checks are invisible in the number | Coverage is reported beside the score, not inside it | Show the score as an interval [lower bound, upper bound] (§2.3) **Done 2026-12-05 (D-60).** |
+| G-05 | P1 | Doc drift: D-15 says warnings are left out of the score, the code counts them as misses since 2026.11-4 | `docs/DECISIONS.md` D-15 | Supersede D-15 with the v2 decision record **Done 2026-12-05 (D-60).** |
 | G-06 | P1 | Scores from different rule sets look comparable | Config version stored, but the UI shows one number | Show the requirement-set id and version next to every score; no cross-set comparison **Done 2026-12-06 (T57):** requirement-set id beside MHI; comparisons across sets give no delta. |
 
 ### 1.2 Standards content
@@ -54,9 +54,9 @@ Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed befo
 | ID | Sev | Gap | Today | Close by |
 |---|---|---|---|---|
 | G-30 | P0 | Clash uses one tolerance for every pair | Hard clash depth > 10 mm everywhere | Clash matrix per discipline pair: tolerance, clearance, insulation and maintenance zones, responsible party **Partly done 2026-12-06 (T55):** `pair_settings` per model pair (tolerance, clearance, responsible), editable per pair in the clash panel (T58); insulation/maintenance zones open. |
-| G-31 | P1 | Clash noise | Thousands of hits on real sets; grouping exists | Default grouping by element pair, system and storey; known-answer corpus with measured false positives and negatives |
-| G-32 | P1 | Clash speed on large federations | The 214 MB hospital timed out at 900 s because every model was meshed again for each pair; fixed 2026-12-05 (mesh once per run) | Benchmark at 500 MB and 1 GB inside the 8 GB cap; progress reporting; parallel pairs |
-| G-33 | P1 | Rooms and openings (1.02-117 п. 8.1) partly covered | Spaces as zones (wave 10) | Space boundary closure, room area against brief, openings without a host or void |
+| G-31 | P1 | Clash noise | Thousands of hits on real sets; grouping exists | Default grouping by element pair, system and storey; known-answer corpus with measured false positives and negatives **Partly done 2026-12-06 (T60):** grouping by IFC system (IfcSystem assignment) beside element, storey and class pair; known-answer false-positive corpus open. |
+| G-32 | P1 | Clash speed on large federations | The 214 MB hospital timed out at 900 s because every model was meshed again for each pair; fixed 2026-12-05 (mesh once per run) | Benchmark at 500 MB and 1 GB inside the 8 GB cap; progress reporting; parallel pairs **Partly done 2026-12-06 (T61):** clash job reports progress per model pair (jobs.progress, shown on the run button); 500 MB / 1 GB benchmark and parallel pairs open. |
+| G-33 | P1 | Rooms and openings (1.02-117 п. 8.1) partly covered | Spaces as zones (wave 10) | Space boundary closure, room area against brief, openings without a host or void **Partly done 2026-12-06 (T62):** advisory OPN-001 (opening without host, IFC4 mandatory inverse) and OPN-002 (door/window fills no opening), outside the score; space boundary closure and area against brief open. |
 | G-34 | P2 | The beam and frame checks are demos | Labelled "Not for design" | Keep the label; R6 with a qualified engineer only |
 
 ### 1.4 Evidence and validation
