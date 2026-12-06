@@ -11,6 +11,7 @@ class RuleSource:
     edition: str | None = None
     clause: str | None = None
     uri: str | None = None
+    obligation: int | None = None  # k_r stated by the source (credibility plan §2.2); None = by kind
 
 
 # These are Axiom's information requirements unless explicitly identified otherwise.

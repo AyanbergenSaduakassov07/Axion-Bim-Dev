@@ -37,9 +37,11 @@ OBLIGATION = {"ifc_spec": 3, "ids": 2, "project_rule": 1, "heuristic": 1}
 NORMATIVE_PREFIXES = ("IFC-SCHEMA", "bSI-")  # ISO 16739 schema and buildingSMART normative rules
 
 
-def obligation(rule_id: str, kind: str | None) -> int:
-    """Weight of a requirement from its source. shortcut: IDS specs are all 2; read IDS cardinality and
-    ИТЗ "обязательно" for 3 when packs carry obligation metadata (credibility plan G-13/M1)."""
+def obligation(rule_id: str, kind: str | None, stated: int | None = None) -> int:
+    """Weight of a requirement from its source: a value the source states (pack metadata, D-61) wins,
+    then normative prefixes, then IDS 2, then the source kind."""
+    if stated in (1, 2, 3):
+        return stated
     if rule_id.startswith(NORMATIVE_PREFIXES):
         return 3
     if rule_id.startswith("IDS:"):
@@ -145,6 +147,7 @@ def compute_mhi(
     class_scoped: frozenset[str] = frozenset(),
     *,
     rule_kinds: dict[str, str] | None = None,
+    rule_obligations: dict[str, int] | None = None,
 ) -> MhiResult:
     tallies = {d: dict.fromkeys(STATUSES, 0) for d in cfg.weights}
     reach = dict.fromkeys(cfg.weights, 0)
@@ -161,7 +164,7 @@ def compute_mhi(
         for s in STATUSES:
             tallies[dim][s] += c.get(s, 0)
         if (comp := _compliance(rule_id, c)) is not None:
-            k = obligation(rule_id, kinds.get(rule_id))
+            k = obligation(rule_id, kinds.get(rule_id), (rule_obligations or {}).get(rule_id))
             if comp[0] is not None:
                 point[dim].append((k, comp[0]))
             bounds[dim].append((k, comp[1], comp[2]))
