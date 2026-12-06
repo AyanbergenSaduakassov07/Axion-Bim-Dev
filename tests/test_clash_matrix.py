@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, MetaData, Table, inspect, select
+from sqlalchemy import Connection, Engine, MetaData, Table, inspect, select
 
 from axiom.api import create_app
 from axiom.config import Settings
@@ -18,6 +18,16 @@ from axiom.repo.tables import clash_results, clash_runs
 from axiom.services import jobs, projects, revisions
 from tests.fixtures.clash_factory import _extrude, _model, _rectangle
 from tests.fixtures.factory import stable_guid
+
+
+def add_revision_codes(conn: Connection, *, drop: bool = False) -> None:
+    """Legacy-schema tests ingest through head code, which selects the 0034 revision columns.
+
+    Call with drop=True before upgrading past 0034, so that migration adds them itself.
+    """
+    for column in ("suitability", "revision_code"):
+        sql = f"DROP COLUMN {column}" if drop else f"ADD COLUMN {column} TEXT"
+        conn.exec_driver_sql(f"ALTER TABLE revisions {sql}")
 
 
 def _ingest_box(
@@ -133,6 +143,7 @@ def test_clash_matrix_migration_round_trip_preserves_existing_results(tmp_path: 
     with engine.begin() as conn:
         config.attributes["connection"] = conn
         command.upgrade(config, "0031")
+        add_revision_codes(conn)
     project = projects.create_project(engine, "Tower")
     model_id = projects.create_model(engine, project, "Model")
     revision = _ingest_box(engine, settings, model_id, "Slab", x=0, top=None)

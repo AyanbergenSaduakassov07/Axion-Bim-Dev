@@ -16,6 +16,7 @@ from axiom.repo.db import alembic_config, get_engine, migrate
 from axiom.services import clash, jobs, projects, revisions
 from tests.fixtures.clash_factory import _extrude, _model, _rectangle
 from tests.fixtures.factory import stable_guid
+from tests.test_clash_matrix import add_revision_codes
 
 
 def _add_zone(model: ifcopenshell.file, body: ifcopenshell.entity_instance) -> None:
@@ -114,6 +115,7 @@ def test_clash_zones_migration_preserves_legacy_results(tmp_path: Path) -> None:
     with engine.begin() as conn:
         config.attributes["connection"] = conn
         command.upgrade(config, "0029")
+        add_revision_codes(conn)
     model_id = projects.ensure_model(engine, "Tower", "Elements")
     model, body = _model()
     _add_elements(model, body)
@@ -135,6 +137,7 @@ def test_clash_zones_migration_preserves_legacy_results(tmp_path: Path) -> None:
             {"revision": revision},
         )
 
+        add_revision_codes(conn, drop=True)
     migrate(engine)
     run = clash.get_run(engine, 1)
     assert (run["mode"], run["zone_names"], run["result_count"]) == ("hard", None, 1)

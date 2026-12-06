@@ -16,7 +16,7 @@ from axiom.repo.tables import clash_results
 from axiom.services import clash, projects, revisions
 from tests.fixtures.clash_factory import _extrude, _model
 from tests.fixtures.factory import stable_guid
-from tests.test_clash_matrix import _ingest_box, _run
+from tests.test_clash_matrix import _ingest_box, _run, add_revision_codes
 
 
 def test_system_groups_include_unassigned_clashes_and_support_drill_down(tmp_path: Path) -> None:
@@ -90,6 +90,7 @@ def test_system_columns_migrate_without_losing_existing_clashes(tmp_path: Path) 
     with engine.begin() as conn:
         config.attributes["connection"] = conn
         command.upgrade(config, "0032")
+        add_revision_codes(conn)
     project = projects.create_project(engine, "Tower")
     model_id = projects.create_model(engine, project, "Structure")
     revision = _ingest_box(engine, settings, model_id, "Slab", x=0, top=None)

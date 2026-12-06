@@ -20,6 +20,7 @@ from axiom.repo.tables import clash_results, clash_runs
 from axiom.services import jobs, projects, revisions
 from tests.fixtures.clash_factory import _extrude, _model, _rectangle
 from tests.fixtures.factory import stable_guid
+from tests.test_clash_matrix import add_revision_codes
 
 
 def _add_filling(
@@ -144,6 +145,7 @@ def test_clash_openings_migration_round_trip(tmp_path: Path) -> None:
     with engine.begin() as conn:
         config.attributes["connection"] = conn
         command.upgrade(config, "0030")
+        add_revision_codes(conn)
     project = projects.create_project(engine, "Tower")
     model_id = projects.create_model(engine, project, "Model")
     model, body = _model()
