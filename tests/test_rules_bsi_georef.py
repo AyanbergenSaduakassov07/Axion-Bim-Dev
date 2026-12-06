@@ -144,7 +144,7 @@ def test_georef_registry_provenance_scoring_and_empty_population(tmp_path: Path,
     ("name", "datum", "vertical", "status"),
     [
         ("EPSG:32642", "EPSG:4326", "EPSG:5705", {"pass": 3}),  # UTM 42N, WGS 84, Baltic 1977 height
-        ("EPSG:32642", "EPSG:6326", None, {"pass": 1, "fail": 1}),  # datum code, not a CRS: fails upstream too
+        ("EPSG:32642", "EPSG:6326", None, {"pass": 1, "fail": 1}),  # datum code, not a CRS: upstream fails it
         ("EPSG:999999", None, None, {"fail": 1}),
         ("Local grid", "WGS84", None, {"not_applicable": 1}),  # only values starting with EPSG: are checked
     ],
