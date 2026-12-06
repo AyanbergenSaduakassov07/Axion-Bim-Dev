@@ -1569,6 +1569,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/schedule-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Schedule Rows
+         * @description Cross-check a documentation schedule (room list or door/window schedule) with the model (G-12).
+         */
+        post: operations["check_schedule_rows_api_v1_revisions__revision_id__schedule_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/stage": {
         parameters: {
             query?: never;
@@ -4400,6 +4420,40 @@ export interface components {
             active: number;
             /** Rule Id */
             rule_id: string;
+        };
+        /** ScheduleIn */
+        ScheduleIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rooms" | "openings";
+            /**
+             * Schedule Csv
+             * @description Schedule CSV (max 256 KiB in UTF-8).
+             */
+            schedule_csv: string;
+        };
+        /** ScheduleResult */
+        ScheduleResult: {
+            /** Actual */
+            actual: string | null;
+            /** Expected */
+            expected: string | null;
+            /** Global Ids */
+            global_ids: string[];
+            /**
+             * Issue
+             * @enum {string}
+             */
+            issue: "match" | "missing_in_model" | "missing_in_schedule" | "duplicate" | "name_differs" | "area_differs" | "area_unknown" | "count_differs";
+            /** Key */
+            key: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "not_evaluated";
         };
         /** @enum {string} */
         SectionCode: "ПЗУ" | "АР" | "КР" | "КР1" | "КР2" | "КР3" | "КРР" | "ИОС1.1" | "ИОС1.2" | "ИОС1.3" | "ИОС2.1" | "ИОС2.2" | "ИОС3.1" | "ИОС3.2" | "ИОС4.1" | "ИОС4.2" | "ИОС4.3" | "ИОС5.1" | "ИОС5.2" | "ИОС5.3" | "ИОС5.4" | "ИОС5.5" | "ИОС5.6" | "ИОС5.7" | "ИОС6.1" | "ИОС6.2" | "ИОС7.1" | "ИОС7.2" | "ИОС7.3" | "ИОС7.4" | "ИОС7.5" | "ИОС7.6" | "ИОС7.7" | "Г" | "ТР" | "АС" | "АИ" | "КЖ" | "КЖ0" | "КМ" | "КМД" | "КД" | "ГР" | "ЭС" | "ЭЛ" | "ЭМ" | "ЭО" | "ЭН" | "ЭИС" | "НВ" | "ВК" | "ОВ" | "ОВиК" | "ТС" | "ТМ" | "РТ" | "СС" | "СКС" | "АИС" | "АТП" | "АК" | "ВН" | "ОС" | "СКУД" | "ГСН" | "ГСВ" | "ТХ" | "ТК" | "ВС" | "ХС" | "ПС" | "ПУ" | "АУПС" | "СОУЭ" | "АППЗ" | "ПТ" | "АЗ" | "ТИ";
@@ -9965,6 +10019,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoomResult"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_schedule_rows_api_v1_revisions__revision_id__schedule_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResult"][];
                 };
             };
             /** @description A valid bearer token is required. */
