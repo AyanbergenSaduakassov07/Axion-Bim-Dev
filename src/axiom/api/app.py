@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException
 
 from axiom import __version__
 from axiom.api.analysis import router as analysis_router
+from axiom.api.auth import current_user
 from axiom.api.bcf import router as bcf_router
 from axiom.api.clash import router as clash_router
 from axiom.api.cobie import router as cobie_router
@@ -38,6 +39,7 @@ from axiom.services.certificates import ConceptNotCertifiable
 from axiom.services.concepts import ConceptConflict
 from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
 from axiom.services.edits import EditConflict
+from axiom.services.store_check import check_store
 from axiom.services.uploads import QuotaExceededError, TooLargeError
 
 log = logging.getLogger(__name__)
@@ -57,8 +59,12 @@ def create_app(
     runner = Runner(engine, settings, kinds)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         migrate(engine)
+        result = check_store(engine, settings.files_dir)
+        app.state.store_missing = len(result["missing"])
+        if app.state.store_missing:
+            log.warning("Store is missing %d IFC file(s)", app.state.store_missing)
         if run_jobs:
             runner.start(poll_s)
         yield
@@ -68,6 +74,10 @@ def create_app(
     app = FastAPI(title="Axiom BIM", version=__version__, lifespan=lifespan, **docs_settings)
     app.state.engine, app.state.settings, app.state.kinds = engine, settings, kinds
     app.state.sign_in_throttle = auth.SignInThrottle()
+
+    @app.get("/api/v1/health", dependencies=[Depends(current_user)])
+    def health() -> dict[str, str | int]:
+        return {"status": "ok", "store_missing": app.state.store_missing}
 
     def enqueue(kind: str, payload: dict) -> int:
         job_id = jobs.enqueue(engine, kind, payload, kinds=kinds)

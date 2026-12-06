@@ -1,27 +1,30 @@
 """Seed the running demo API with real public IFC projects and probe every capability.
 
-uv run python scripts/real_models_demo.py MODELS_DIR OUT_JSON   (API at 127.0.0.1:8000, auth off)
+uv run python scripts/real_models_demo.py MODELS_DIR OUT_JSON [--write-manifest]
+Use an API at 127.0.0.1:8000 with auth off. --write-manifest records accepted uploads in demo/real/.
 Models and sources: benchmarks/RESULTS-enterprise.md. IFC files are never committed.
 Never aborts on a failure: every step is recorded as ok / fail with the response body.
 """
 
+import argparse
 import hashlib
 import json
-import sys
+import logging
 import time
 import traceback
 import urllib.error
 import urllib.request
+from os.path import relpath
 from pathlib import Path
 
 API = "http://127.0.0.1:8000/api/v1"
-M = Path(sys.argv[1]).expanduser()
-OUT = Path(sys.argv[2])
 IDS = Path("examples/ids/structural-basic.ids")
+MANIFEST = Path(__file__).resolve().parents[1] / "demo" / "real" / "manifest.sha256.json"
 # Pilot e2e models (docs/assessment/2026-12-01-pilot-e2e.md), kept in the gitignored demo folder.
-PILOT = Path(__file__).resolve().parents[1] / "demo" / "real" / "pilot-models"
+PILOT = MANIFEST.parent / "pilot-models"
 KZ = {"jurisdiction": "KZ", "object_type": "building"}
 LOG: list[dict] = []
+log = logging.getLogger(__name__)
 
 PROJECTS = {
     "Schependomlaan, Nijmegen (real housing project, 4D + subcontractors)": {
@@ -310,13 +313,13 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def _check_unique(scope: str, path: Path, seen: dict[str, str]) -> bool:
+def _check_unique(scope: str, path: Path, seen: dict[str, str], *, digest: str | None = None) -> bool:
     """One building, one upload: the same bytes under two names showed the castle as 'Schependomlaan'."""
     if not path.is_file():  # a missing model fails its own step instead of ending the whole seed
         LOG.append({"scope": scope, "step": "missing file", "ok": False, "error": str(path)})
         print(f"FAIL {scope} :: missing {path}", flush=True)
         return False
-    digest = _sha256(path)
+    digest = digest if digest is not None else _sha256(path)
     if digest in seen and seen[digest] != scope:
         LOG.append(
             {"scope": scope, "step": "duplicate file", "ok": False, "error": f"same bytes as {seen[digest]}"}
@@ -327,16 +330,53 @@ def _check_unique(scope: str, path: Path, seen: dict[str, str]) -> bool:
     return True
 
 
-def _upload(scope: str, pid: int, mid: int, path: Path, fields: dict) -> None:
+def _approved_paths(
+    scope: str, paths: list[Path], seen: dict[str, str], manifest: dict[str, str]
+) -> list[Path]:
+    approved = []
+    for path in paths:
+        expected = manifest.get(relpath(path, MANIFEST.parent)) if manifest else None
+        digest = _sha256(path) if expected is not None and path.is_file() else None
+        if digest is not None and digest != expected:
+            file_scope = f"{scope} / {path.name}"
+            error = f"manifest SHA-256 mismatch (expected {expected}, got {digest})"
+            LOG.append({"scope": file_scope, "step": "manifest check", "ok": False, "error": error})
+            log.warning("FAIL %s :: %s", file_scope, error)
+            continue
+        if not _check_unique(scope, path, seen, digest=digest):
+            return []
+        approved.append(path)
+    return approved
+
+
+def _upload(
+    scope: str,
+    pid: int,
+    mid: int,
+    path: Path,
+    fields: dict,
+    *,
+    manifest: dict[str, str],
+    recorded: dict[str, str] | None,
+) -> None:
     """One revision: upload, wait for ingest + audit + compare, then probe what the UI reads."""
+
+    def upload_and_wait() -> dict:
+        blob = path.read_bytes()
+        key = relpath(path, MANIFEST.parent)
+        expected = manifest.get(key)
+        digest = hashlib.sha256(blob).hexdigest() if expected is not None or recorded is not None else None
+        if expected is not None and digest != expected:
+            raise ValueError(f"manifest SHA-256 mismatch (expected {expected}, got {digest})")
+        job_id = call("POST", f"/models/{mid}/revisions", files=(path.name, blob), fields=fields)["job_id"]
+        if recorded is not None and digest is not None:
+            recorded[key] = digest
+        return wait(job_id)
+
     job = step(
         f"{scope} / {path.name}",
         "upload + ingest + audit + compare",
-        lambda: wait(
-            call("POST", f"/models/{mid}/revisions", files=(path.name, path.read_bytes()), fields=fields)[
-                "job_id"
-            ]
-        ),
+        upload_and_wait,
     )
     if not job:
         return
@@ -361,7 +401,17 @@ def _clash(title: str, pid: int) -> None:
     step(title, "clash BCF", lambda: len(call("GET", f"/clash-runs/{run['id']}/bcf", raw=True)))
 
 
-def _project(title: str, spec: dict, existing: dict[str, int], seen: dict[str, str], ids_hash) -> None:
+def _project(
+    title: str,
+    spec: dict,
+    existing: dict[str, int],
+    seen: dict[str, str],
+    ids_hash: str | None,
+    *,
+    models_dir: Path,
+    manifest: dict[str, str],
+    recorded: dict[str, str] | None,
+) -> None:
     std = spec.get("_std")
     models = {k: v for k, v in spec.items() if k != "_std"}
     pid = existing.get(title)
@@ -376,8 +426,10 @@ def _project(title: str, spec: dict, existing: dict[str, int], seen: dict[str, s
     added = 0
     for mname, files in models.items():
         scope = f"{title} / {mname}"
-        paths = [(M / f).resolve() for f in files]
-        if mname in have or not all(_check_unique(scope, p, seen) for p in paths):
+        if mname in have:
+            continue
+        paths = _approved_paths(scope, [(models_dir / f).resolve() for f in files], seen, manifest)
+        if not paths:
             continue
         mid = step(
             scope,
@@ -391,7 +443,7 @@ def _project(title: str, spec: dict, existing: dict[str, int], seen: dict[str, s
         if ids_hash and not std and _structural(mname):  # structural IDS; ARC/MEP get none
             fields["ids_hash"] = ids_hash
         for path in paths:
-            _upload(scope, pid, mid, path, fields)
+            _upload(scope, pid, mid, path, fields, manifest=manifest, recorded=recorded)
         step(scope, "issues", lambda mid=mid: call("GET", f"/models/{mid}/issues"))
     if not added:
         return
@@ -410,14 +462,38 @@ def _project(title: str, spec: dict, existing: dict[str, int], seen: dict[str, s
     )
 
 
-def main():
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("models_dir", type=Path)
+    parser.add_argument("out_json", type=Path)
+    parser.add_argument("--write-manifest", action="store_true", help="Record accepted IFC uploads.")
+    args = parser.parse_args()
+    try:
+        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        manifest = {}
+    recorded: dict[str, str] | None = {} if args.write_manifest else None
+    expected = {} if args.write_manifest else manifest
     existing = {p["name"]: p["id"] for p in call("GET", "/projects")}
     up = step("IDS", "upload IDS", lambda: call("POST", "/ids", files=(IDS.name, IDS.read_bytes())))
     ids_hash = (up or {}).get("ids_hash") or (up or {}).get("sha256") or (up or {}).get("hash")
     seen: dict[str, str] = {}
     for title, spec in PROJECTS.items():
-        _project(title, spec, existing, seen, ids_hash)
-        OUT.write_text(json.dumps(LOG, indent=1))
+        _project(
+            title,
+            spec,
+            existing,
+            seen,
+            ids_hash,
+            models_dir=args.models_dir.expanduser(),
+            manifest=expected,
+            recorded=recorded,
+        )
+        args.out_json.write_text(json.dumps(LOG, indent=1))
+    if recorded:
+        MANIFEST.write_text(
+            json.dumps(manifest | recorded, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
     fails = [x for x in LOG if not x["ok"]]
     print(f"DONE steps={len(LOG)} fails={len(fails)}", flush=True)
 
