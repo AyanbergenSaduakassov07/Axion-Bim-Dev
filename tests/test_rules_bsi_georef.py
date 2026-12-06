@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import ifcopenshell.api
 import ifcopenshell.guid
 import pytest
 from ifcopenshell import entity_instance, file
@@ -10,7 +11,7 @@ from axiom.rules.bsi import PINNED_SHA, run_bsi
 from axiom.rules.engine import AuditOutput
 from axiom.score import load_config
 
-RULES = ("GRF001", "GRF003", "GRF006", "GRF008")
+RULES = ("GRF001", "GRF003", "GRF004", "GRF005", "GRF006", "GRF007", "GRF008")
 
 
 def _run(tmp_path: Path, model: file) -> AuditOutput:
@@ -137,3 +138,54 @@ def test_georef_registry_provenance_scoring_and_empty_population(tmp_path: Path,
         assert f"/{PINNED_SHA}/features/rules/GRF/{rule}_" in meta.source.uri
         assert meta.source.uri.endswith(".feature")
         assert config.dimension_of(rule_id) == "spatial_integrity"
+
+
+@pytest.mark.parametrize(
+    ("name", "datum", "vertical", "status"),
+    [
+        ("EPSG:32642", "EPSG:4326", "EPSG:5705", {"pass": 3}),  # UTM 42N, WGS 84, Baltic 1977 height
+        ("EPSG:32642", "EPSG:6326", None, {"pass": 1, "fail": 1}),  # datum code, not a CRS: fails upstream too
+        ("EPSG:999999", None, None, {"fail": 1}),
+        ("Local grid", "WGS84", None, {"not_applicable": 1}),  # only values starting with EPSG: are checked
+    ],
+)
+def test_epsg_codes_exist_in_the_dataset(
+    tmp_path: Path, name: str, datum: str | None, vertical: str | None, status: dict
+) -> None:
+    model = file(schema="IFC4")
+    model.createIfcProjectedCRS(name, None, datum, vertical)
+    assert _run(tmp_path, model).counts["bSI-GRF004"] == status
+
+
+@pytest.mark.parametrize(
+    ("vertical", "status"),
+    [("EPSG:5705", "pass"), ("EPSG:9705", "pass"), ("EPSG:32642", "fail"), ("EPSG:999999", "not_applicable")],
+    ids=["vertical", "compound", "projected", "unknown-code"],
+)
+def test_vertical_datum_has_a_vertical_component(tmp_path: Path, vertical: str, status: str) -> None:
+    model = file(schema="IFC4")
+    model.createIfcProjectedCRS("EPSG:32642", None, None, vertical)
+    assert _run(tmp_path, model).counts["bSI-GRF007"] == {status: 1}
+
+
+@pytest.mark.parametrize(
+    ("prefix", "crs_name", "scale", "status"),
+    [
+        (None, "EPSG:32642", None, "pass"),  # metre project on a metre CRS
+        ("MILLI", "EPSG:32642", None, "warning"),
+        ("MILLI", "EPSG:32642", 1000.0, "pass"),  # upstream quotient: CRS unit / project unit
+        ("MILLI", "EPSG:32642", 0.001, "warning"),
+        (None, "EPSG:2227", None, "warning"),  # California zone 3 in US survey feet
+        (None, "WKT", None, "warning"),  # no unique horizontal unit can be read
+    ],
+)
+def test_map_conversion_scale_reflects_units(
+    tmp_path: Path, prefix: str | None, crs_name: str, scale: float | None, status: str
+) -> None:
+    model = ifcopenshell.api.project.create_file(version="IFC4")
+    ifcopenshell.api.root.create_entity(model, ifc_class="IfcProject")
+    length = ifcopenshell.api.unit.add_si_unit(model, unit_type="LENGTHUNIT", prefix=prefix)
+    ifcopenshell.api.unit.assign_unit(model, units=[length])
+    crs = model.createIfcProjectedCRS(crs_name)
+    model.createIfcMapConversion(_context(model), crs, 0.0, 0.0, 0.0, None, None, scale)
+    assert _run(tmp_path, model).counts["bSI-GRF005"] == {status: 1}

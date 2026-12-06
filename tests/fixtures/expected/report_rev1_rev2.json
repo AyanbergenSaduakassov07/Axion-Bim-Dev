@@ -306,7 +306,16 @@
       "bSI-GRF003": {
         "pass": 1
       },
+      "bSI-GRF004": {
+        "pass": 1
+      },
+      "bSI-GRF005": {
+        "pass": 1
+      },
       "bSI-GRF006": {
+        "not_applicable": 1
+      },
+      "bSI-GRF007": {
         "not_applicable": 1
       },
       "bSI-GRF008": {
@@ -404,7 +413,10 @@
       "bSI-GEM113",
       "bSI-GRF001",
       "bSI-GRF003",
+      "bSI-GRF004",
+      "bSI-GRF005",
       "bSI-GRF006",
+      "bSI-GRF007",
       "bSI-GRF008",
       "bSI-GRP001",
       "bSI-IFC102",
@@ -523,7 +535,16 @@
     "bSI-GRF003": {
       "pass": 1
     },
+    "bSI-GRF004": {
+      "pass": 1
+    },
+    "bSI-GRF005": {
+      "pass": 1
+    },
     "bSI-GRF006": {
+      "not_applicable": 1
+    },
+    "bSI-GRF007": {
       "not_applicable": 1
     },
     "bSI-GRF008": {
@@ -705,7 +726,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 60,
+        "passed": 62,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.15
@@ -1308,6 +1329,50 @@
     {
       "applies_to": [],
       "category": "spatial",
+      "description": "A CRS name or datum starting with EPSG: refers to a code in the EPSG dataset.",
+      "dimension": "spatial",
+      "id": "bSI-GRF004",
+      "name": "Valid EPSG prefix in coordinate reference system",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GRF004",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF004_Valid-EPSG-prefix-in-coordinate-reference-system.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF004_Valid-EPSG-prefix-in-coordinate-reference-system.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "The map conversion scale reflects the project and target CRS length units.",
+      "dimension": "spatial",
+      "id": "bSI-GRF005",
+      "name": "CRS unit type differences",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "GRF005",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF005_CRS-unit-type-differences.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF005_CRS-unit-type-differences.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
       "description": "A CRS without an EPSG prefix, or with linked well-known text, requires both the WKT name and link.",
       "dimension": "spatial",
       "id": "bSI-GRF006",
@@ -1324,6 +1389,28 @@
         "obligation": null,
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF006_WKT-specification-for-missing-EPSG.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF006_WKT-specification-for-missing-EPSG.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "An EPSG vertical datum of a projected CRS is a vertical or compound CRS.",
+      "dimension": "spatial",
+      "id": "bSI-GRF007",
+      "name": "valid vertical datum crs type",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GRF007",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF007_valid-vertical-datum-crs-type.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF007_valid-vertical-datum-crs-type.feature"
       },
       "version": "2"
     },
