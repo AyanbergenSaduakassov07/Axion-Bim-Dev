@@ -35,6 +35,14 @@ class ClashIgnoreRule(BaseModel):
     b_class: str
 
 
+class ClashPairSetting(BaseModel):
+    a_model_id: int
+    b_model_id: int
+    tolerance_m: float
+    clearance_m: float | None = None
+    responsible: str | None = Field(None, max_length=80)
+
+
 class ClashRunIn(BaseModel):
     tolerance_m: float = Field(clash.DEFAULT_TOLERANCE_M, ge=0, le=clash.MAX_TOLERANCE_M)
     mode: clash.ClashMode = "hard"
@@ -45,6 +53,9 @@ class ClashRunIn(BaseModel):
     )
     model_pairs: list[tuple[int, int]] | None = Field(
         None, description="In zones mode, each pair lists the zone model first and the element model second."
+    )
+    pair_settings: list[ClashPairSetting] | None = Field(
+        None, description="Threshold overrides for unordered model pairs in hard and clearance modes."
     )
     ignore_rules: list[ClashIgnoreRule] | None = None
     a_classes: list[IfcClass] | None = Field(
@@ -93,6 +104,7 @@ class ClashRunOut(BaseModel):
     reason: str | None
     revision_ids: list[int]
     model_pairs: list[tuple[int, int]]
+    pair_settings: list[ClashPairSetting] | None = None
     ignore_rules: list[ClashIgnoreRule]
     a_classes: list[str] = []
     b_classes: list[str] = []
@@ -185,12 +197,13 @@ class ClashStatusIn(BaseModel):
 )
 def request_clash_run(request: Request, db: Db, project_id: int, body: ClashRunIn) -> dict:
     project_of(db, "project", project_id)  # 404 also when auth is off
-    if body.model_pairs is not None:
-        try:
-            clash.validate_model_pairs(db, project_id, body.model_pairs, mode=body.mode)
-        except ValueError as e:
-            raise HTTPException(422, str(e)) from e
     payload = {"project_id": project_id, **body.model_dump(mode="json")}
+    try:
+        if body.model_pairs is not None:
+            clash.validate_model_pairs(db, project_id, body.model_pairs, mode=body.mode)
+        clash.validate_pair_settings(db, project_id, payload["pair_settings"], mode=body.mode)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
     return {"job_id": request.app.state.enqueue("clash", payload)}
 
 
