@@ -1899,7 +1899,8 @@
             "enum": [
               "element",
               "storey",
-              "class_pair"
+              "class_pair",
+              "system"
             ],
             "title": "By",
             "type": "string"
@@ -2047,7 +2048,8 @@
                 "enum": [
                   "element",
                   "storey",
-                  "class_pair"
+                  "class_pair",
+                  "system"
                 ],
                 "type": "string"
               },
@@ -2149,6 +2151,17 @@
             ],
             "title": "A Storey"
           },
+          "a_system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A System"
+          },
           "b_global_id": {
             "title": "B Global Id",
             "type": "string"
@@ -2175,6 +2188,17 @@
               }
             ],
             "title": "B Storey"
+          },
+          "b_system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B System"
           },
           "clash_key": {
             "title": "Clash Key",
@@ -2318,9 +2342,11 @@
           "a_revision_id",
           "a_model",
           "a_storey",
+          "a_system",
           "b_revision_id",
           "b_model",
           "b_storey",
+          "b_system",
           "status",
           "depth_m",
           "distance_m",
@@ -10867,7 +10893,8 @@
               "enum": [
                 "element",
                 "storey",
-                "class_pair"
+                "class_pair",
+                "system"
               ],
               "title": "By",
               "type": "string"
@@ -11077,7 +11104,8 @@
                   "enum": [
                     "element",
                     "storey",
-                    "class_pair"
+                    "class_pair",
+                    "system"
                   ],
                   "type": "string"
                 },

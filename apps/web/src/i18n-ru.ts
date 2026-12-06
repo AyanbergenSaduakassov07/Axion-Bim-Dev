@@ -684,6 +684,8 @@ export const ru: Record<string, string> = {
   "Still active": "Активная",
   "Approved clash": "Одобрена",
   "No storey": "Без этажа",
+  "System": "Система",
+  "(no system)": "(без системы)",
   "Previous": "Назад",
   "Next": "Далее",
   "{from}–{to} of {total}": "{from}–{to} из {total}",

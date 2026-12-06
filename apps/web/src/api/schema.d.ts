@@ -2301,7 +2301,7 @@ export interface components {
              * By
              * @enum {string}
              */
-            by: "element" | "storey" | "class_pair";
+            by: "element" | "storey" | "class_pair" | "system";
             /** Items */
             items: components["schemas"]["ClashGroup"][];
             /** Total Groups */
@@ -2343,7 +2343,7 @@ export interface components {
             /** Group */
             group?: string | null;
             /** Group By */
-            group_by?: ("element" | "storey" | "class_pair") | null;
+            group_by?: ("element" | "storey" | "class_pair" | "system") | null;
         };
         /** ClashIssuesOut */
         ClashIssuesOut: {
@@ -2375,6 +2375,8 @@ export interface components {
             a_revision_id: number;
             /** A Storey */
             a_storey: string | null;
+            /** A System */
+            a_system: string | null;
             /** B Global Id */
             b_global_id: string;
             /** B Ifc Class */
@@ -2385,6 +2387,8 @@ export interface components {
             b_revision_id: number;
             /** B Storey */
             b_storey: string | null;
+            /** B System */
+            b_system: string | null;
             /** Clash Key */
             clash_key: string;
             /** Depth M */
@@ -5413,7 +5417,7 @@ export interface operations {
     list_clash_groups_api_v1_clash_runs__run_id__groups_get: {
         parameters: {
             query: {
-                by: "element" | "storey" | "class_pair";
+                by: "element" | "storey" | "class_pair" | "system";
                 offset?: number;
                 limit?: number;
             };
@@ -5516,7 +5520,7 @@ export interface operations {
                 offset?: number;
                 limit?: number;
                 status?: ("new" | "active" | "approved") | null;
-                group_by?: ("element" | "storey" | "class_pair") | null;
+                group_by?: ("element" | "storey" | "class_pair" | "system") | null;
                 group?: string | null;
             };
             header?: never;

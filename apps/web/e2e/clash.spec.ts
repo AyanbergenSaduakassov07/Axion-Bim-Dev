@@ -142,6 +142,7 @@ test("T45: submit ordered zone models and optional globs, then show both result 
     id: 1, clash_key: `2:${SHARED}|1:${SHARED}`, status: "new", kind: "soft", reason: "inside zone", depth_m: 0, distance_m: null, x: 0, y: 0, z: 0,
     a_revision_id: 12, a_model: "Services", a_ifc_class: "IfcSpace", a_global_id: SHARED, a_storey: null,
     b_revision_id: 13, b_model: "Structure", b_ifc_class: "IfcBeam", b_global_id: SHARED, b_storey: null,
+    a_system: null, b_system: null,
     inflated_by_m: 0, insulation: "none",
   };
   const crossing: ClashResult = {
@@ -217,6 +218,7 @@ test("T53: check door and window approaches with the filling model first", async
     distance_m: null, x: 0, y: 0, z: 0, inflated_by_m: 0, insulation: "none",
     a_revision_id: 12, a_model: "Services", a_ifc_class: "IfcDoor", a_global_id: SHARED, a_storey: null,
     b_revision_id: 13, b_model: "Structure", b_ifc_class: "IfcBeam", b_global_id: SHARED, b_storey: null,
+    a_system: null, b_system: null,
   };
   const window: ClashResult = {
     ...door, id: 2, clash_key: `2:${FAR}|1:${SHARED}`, reason: "blocks window", a_ifc_class: "IfcWindow", a_global_id: FAR,
