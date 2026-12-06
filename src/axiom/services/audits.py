@@ -85,6 +85,7 @@ def run_audit(
         len(snap.elements),
         class_scoped_rules(out.rules),
         rule_kinds={m.id: m.source.kind for m in out.rules},
+        rule_obligations={m.id: m.source.obligation for m in out.rules if m.source.obligation},
     )
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
     # Pair comparisons and МГН dimensions are advisory, so their verdicts are outside scoring and

@@ -494,3 +494,9 @@ Decision: the MHI no longer decides a delivery: a score under the project floor 
 Reason: credibility plan G-01, G-03, G-04, G-05 (`docs/standards/credibility-plan.md`). A regulator will not accept a delivery decision from weights Axiom chose; counting per check let 5,000 fittings outweigh one missing storey; coverage beside the number let missing evidence disappear.
 Cost: scores change for every audit; old audits keep their stored config version and are not comparable with 2026.12-5.
 Revisit when: packs carry per-specification obligation (IDS cardinality, ИТЗ "обязательно"), or the M2 panel publishes group weights.
+
+## D-61 · Obligation k_r stated by pack metadata (2026-12-06)
+Decision: a rule source may state its obligation (`RuleSource.obligation`), which wins over the D-60 defaults. Standards packs set 3 for a specification whose sources.yaml `requirement` is `verified` against a normative clause, only while the pack itself is `verified`. Draft packs, `customer_choice` and `pending_source` keep the IDS default 2. IDS 1.0 cardinality is not used: an optional spec or facet still means "comply when present", so it gives no recommended (1) or normative (3) signal.
+Reason: credibility plan §2.2, k_r is derived from the source text and not chosen by Axiom. The KZ Annex Е → IFC mapping has not yet been reviewed by a KZ specialist (G-10), so it does not get normative weight.
+Cost: none today, because every pack is draft and scores do not change. Promoting a pack changes its sources.yaml hash, and with it the requirement-set id (G-06), so scores from before and after promotion are never subtracted.
+Revisit when: S1 verifies the KZ packs, or an ИТЗ pack marks requirements "рекомендуется" (→ 1).

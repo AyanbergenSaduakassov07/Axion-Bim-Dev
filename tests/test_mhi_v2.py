@@ -1,10 +1,14 @@
 """MHI v2 (credibility plan §2, M1): per-requirement scoring, obligation weights, interval, advisory floor."""
 
+from dataclasses import replace
+
 import pytest
 
 from axiom.score import load_config
 from axiom.score.gate import GatePolicy, decide
 from axiom.score.mhi import compute_mhi
+from axiom.services.standards import spec_obligation
+from axiom.standards import resolve
 
 CFG = load_config()
 
@@ -65,3 +69,20 @@ def test_a_failed_normative_rule_outweighs_a_passed_guidance_rule() -> None:
         {"GEO-002": "ifc_spec", "ISO19650-NAME": "project_rule"},
     )
     assert r.dimensions["model_consistency"].score == pytest.approx(25.0)
+
+
+def test_stated_obligation_from_pack_metadata_overrides_the_ids_default() -> None:
+    # D-61: two IDS specs, one failed; equal weight -> 50, a stated normative 3 on the failed one -> 25
+    counts = {"IDS:A": {"pass": 1}, "IDS:B": {"fail": 1}}
+    assert _mhi(counts).dimensions["ids_compliance"].score == pytest.approx(50.0)
+    stated = compute_mhi(counts, (), CFG, rule_obligations={"IDS:B": 3})
+    assert stated.dimensions["ids_compliance"].score == pytest.approx(100 * 2 / 5)
+
+
+def test_pack_obligation_is_normative_only_for_verified_requirement_in_verified_pack() -> None:
+    pack = resolve("KZ", "building", "design")[0]
+    spec = {"requirement": "verified", "clause": "7.7"}
+    assert pack.status == "draft" and spec_obligation(pack, spec) is None  # draft mapping keeps IDS 2
+    verified = replace(pack, status="verified")
+    assert spec_obligation(verified, spec) == 3
+    assert spec_obligation(verified, {"requirement": "customer_choice"}) is None
