@@ -349,13 +349,16 @@ def upload_revision(
     *,
     file: Annotated[UploadFile, File()],
     stage: Annotated[UploadStage, Form()],
+    suitability: Annotated[str | None, Form(max_length=64)] = None,
+    revision_code: Annotated[str | None, Form(max_length=64)] = None,
     ids_hash: Annotated[str | None, Form()] = None,
     geometry: Annotated[bool, Form()] = False,
 ) -> dict:
     s = request.app.state
     job_id = uploads.accept_revision(
         s.engine, s.settings, model_id, file.file, file.filename or "",
-        stage=stage, ids_hash=ids_hash, geometry=geometry, kinds=s.kinds,
+        stage=stage, suitability=suitability, revision_code=revision_code,
+        ids_hash=ids_hash, geometry=geometry, kinds=s.kinds,
     )  # fmt: skip
     s.wake()
     return {"job_id": job_id}

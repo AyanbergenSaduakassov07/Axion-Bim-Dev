@@ -247,6 +247,19 @@ export function PageHeader({ title, items, badge, actions }: { title: string; it
   );
 }
 
+export function RevisionCodes(
+  { suitability, revision_code }: { suitability?: string | null; revision_code?: string | null },
+) {
+  const { t } = useT();
+  if (!suitability && !revision_code) return null;
+  return (
+    <span className="flex flex-wrap gap-x-3 text-xs text-muted break-all">
+      {suitability && <span>{t("Suitability code")} <b className="text-fg">{suitability}</b></span>}
+      {revision_code && <span>{t("Revision code")} <b className="text-fg">{revision_code}</b></span>}
+    </span>
+  );
+}
+
 export function RevisionNav({ revisionId, title, actions }: { revisionId: number; title: string; actions?: ReactNode }) {
   const { t } = useT();
   const r = useRevision(revisionId).data;
@@ -256,5 +269,10 @@ export function RevisionNav({ revisionId, title, actions }: { revisionId: number
     { label: r.model_name, to: `/projects/${r.project_id}?model=${r.model_id}` },
     { label: `r${r.seq}` },
   ] : [{ label: t("Projects"), to: "/" }];
-  return <PageHeader title={title} items={items} badge={concept && <ConceptBadge />} actions={actions} />;
+  return (
+    <div className="space-y-1">
+      <PageHeader title={title} items={items} badge={concept && <ConceptBadge />} actions={actions} />
+      {r && <RevisionCodes suitability={r.suitability} revision_code={r.revision_code} />}
+    </div>
+  );
 }

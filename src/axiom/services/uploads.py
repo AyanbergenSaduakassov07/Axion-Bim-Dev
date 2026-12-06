@@ -41,6 +41,8 @@ def accept_revision(
     filename: str,
     *,
     stage: gate.DeliveryStage,
+    suitability: str | None = None,
+    revision_code: str | None = None,
     ids_hash: str | None = None,
     geometry: bool = False,
     kinds: dict[str, str] = jobs.KINDS,
@@ -52,7 +54,11 @@ def accept_revision(
     ):
         raise ValueError("unknown ids_hash; upload the IDS file first")
     sha = store_ifc(engine, settings, project_id, src, filename)
-    payload = pipeline_payload(model_id, sha, ids_hash, geometry) | {"stage": stage}
+    payload = pipeline_payload(model_id, sha, ids_hash, geometry) | {
+        "stage": stage,
+        "suitability": (suitability or "").strip() or None,
+        "revision_code": (revision_code or "").strip() or None,
+    }
     return jobs.enqueue(engine, "pipeline", payload, kinds=kinds)
 
 

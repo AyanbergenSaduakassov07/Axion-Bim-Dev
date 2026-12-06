@@ -232,6 +232,8 @@ class RevisionOut(BaseModel):
     score: float | None = None  # MHI of the latest audit; None until audited
     blocked: bool | None = None
     stage: Stage | None = None
+    suitability: str | None = None
+    revision_code: str | None = None
     decision: GateDecision | None = None  # acceptance gate of the latest audit (D-36)
 
 
@@ -243,6 +245,8 @@ class RevisionSummary(BaseModel):
     file_size: int
     status: str
     schema_name: str
+    suitability: str | None = None
+    revision_code: str | None = None
     metadata: dict[str, Any]
     class_counts: dict[str, int]
     latest_audit_id: int | None

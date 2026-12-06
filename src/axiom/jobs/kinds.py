@@ -23,7 +23,13 @@ def pipeline(payload: dict, settings: Settings) -> dict:
     ids_hash = payload.get("ids_hash")
     ingested = _ingest(engine, payload["model_id"], files / f"{payload['file_sha256']}.ifc", files)
     if stage := payload.get("stage"):  # generated concepts and older queued jobs have no stage choice
-        gate.set_delivery_stage(engine, ingested.revision_id, stage)
+        gate.set_delivery_stage(
+            engine,
+            ingested.revision_id,
+            stage,
+            suitability=payload.get("suitability"),
+            revision_code=payload.get("revision_code"),
+        )
     audit = audits.run_audit(
         engine,
         ingested.revision_id,

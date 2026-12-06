@@ -97,8 +97,18 @@ def set_stage_policy(conn: Connection, project_id: int, stage: str, values: dict
     conn.execute(stmt.on_conflict_do_update(index_elements=["project_id", "stage"], set_=values))
 
 
-def set_revision_stage(conn: Connection, revision_id: int, stage: str | None) -> None:
-    conn.execute(update(revisions).where(revisions.c.id == revision_id).values(stage=stage))
+def set_revision_stage(
+    conn: Connection,
+    revision_id: int,
+    stage: str | None,
+    *,
+    suitability: str | None = None,
+    revision_code: str | None = None,
+) -> None:
+    # Omitted upload metadata leaves previously stored codes alone on a same-file upload.
+    codes = {"suitability": suitability, "revision_code": revision_code}
+    supplied = {key: value for key, value in codes.items() if value is not None}
+    conn.execute(update(revisions).where(revisions.c.id == revision_id).values(stage=stage, **supplied))
 
 
 def set_standards(

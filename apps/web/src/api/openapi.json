@@ -1132,6 +1132,18 @@
             ],
             "title": "Ids Hash"
           },
+          "revision_code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Code"
+          },
           "stage": {
             "description": "Delivery stage. Choose unknown for strict validation.",
             "enum": [
@@ -1145,6 +1157,18 @@
             ],
             "title": "Stage",
             "type": "string"
+          },
+          "suitability": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suitability"
           }
         },
         "required": [
@@ -8412,6 +8436,17 @@
             "title": "Model Id",
             "type": "integer"
           },
+          "revision_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Code"
+          },
           "schema_name": {
             "title": "Schema Name",
             "type": "string"
@@ -8451,6 +8486,17 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "suitability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suitability"
           }
         },
         "required": [
@@ -8519,6 +8565,17 @@
             "title": "Project Name",
             "type": "string"
           },
+          "revision_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Code"
+          },
           "schema_name": {
             "title": "Schema Name",
             "type": "string"
@@ -8530,6 +8587,17 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "suitability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suitability"
           }
         },
         "required": [
