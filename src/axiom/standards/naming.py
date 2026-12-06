@@ -7,6 +7,7 @@ fields; the codes come from a national annex or the project's information standa
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 
@@ -19,7 +20,7 @@ _CHARS = {"alnum": str.isalnum, "alpha": str.isalpha, "digit": str.isdigit}
 class FieldResult:
     field: str
     value: str | None
-    status: str  # pass | fail | warning
+    status: str  # pass | fail | warning | insufficient_data
     message: str
     table: str | None = None
 
@@ -68,3 +69,39 @@ def check_container_id(name: str, profile: dict) -> list[FieldResult]:
     if not count_ok:
         return results
     return results + [_check_field(spec, value) for spec, value in zip(fields, parts, strict=True)]
+
+
+def check_status_codes(suitability: str | None, revision_code: str | None, profile: dict) -> FieldResult:
+    """Evaluate the code pair using the CDE state assigned by the profile."""
+    suitability = (suitability or "").strip()
+    revision_code = (revision_code or "").strip()
+    labels = {"suitability": "suitability code", "revision_code": "revision code"}
+    missing = [field for field, value in zip(labels, (suitability, revision_code), strict=True) if not value]
+    if missing:
+        field = missing[0] if len(missing) == 1 else "codes"
+        return FieldResult(
+            field, None, "insufficient_data", "Missing " + " and ".join(labels[f] for f in missing)
+        )
+    spec = next(
+        (entry for pattern, entry in profile["suitability"].items() if re.fullmatch(pattern, suitability)),
+        None,
+    )
+    if spec is None:
+        return FieldResult("suitability", suitability, "warning", f"Unknown suitability code {suitability}")
+    if spec.get("withdrawn"):
+        message = f"Suitability code {suitability} was withdrawn; use {spec['replacement']}."
+        return FieldResult("suitability", suitability, "warning", message, spec["table"])
+    if spec.get("deprecated"):
+        return FieldResult(
+            "suitability",
+            suitability,
+            "warning",
+            f"Suitability code {suitability} is deprecated.",
+            spec["table"],
+        )
+    state = spec["state"]
+    revision = profile["revision"][state]
+    if not re.fullmatch(revision["pattern"], revision_code):
+        message = f"Expected {revision['example']} for the {state} state ({suitability})."
+        return FieldResult("revision_code", revision_code, "warning", message, revision["table"])
+    return FieldResult("codes", None, "pass", "ok")

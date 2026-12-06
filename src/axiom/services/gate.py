@@ -141,13 +141,32 @@ def set_policy(engine: Engine, project_id: int, policy: GatePolicy, stage: str |
     return asdict(policy)
 
 
-def set_delivery_stage(engine: Engine, revision_id: int, stage: DeliveryStage) -> None:
-    set_stage(engine, revision_id, _STORED_STAGES.get(stage, stage))
+def set_delivery_stage(
+    engine: Engine,
+    revision_id: int,
+    stage: DeliveryStage,
+    *,
+    suitability: str | None = None,
+    revision_code: str | None = None,
+) -> None:
+    set_stage(
+        engine, revision_id, _STORED_STAGES.get(stage, stage),
+        suitability=suitability, revision_code=revision_code,
+    )  # fmt: skip
 
 
-def set_stage(engine: Engine, revision_id: int, stage: str | None) -> dict:
+def set_stage(
+    engine: Engine,
+    revision_id: int,
+    stage: str | None,
+    *,
+    suitability: str | None = None,
+    revision_code: str | None = None,
+) -> dict:
     with engine.begin() as conn:
         if repo.get_revision(conn, revision_id) is None:
             raise LookupError(f"revision {revision_id} not found")
-        project_repo.set_revision_stage(conn, revision_id, stage)
+        project_repo.set_revision_stage(
+            conn, revision_id, stage, suitability=suitability, revision_code=revision_code
+        )
         return repo.get_revision(conn, revision_id)._asdict()

@@ -22,7 +22,7 @@ packs:
     ids: [itz-template-mep.ids]
   - id: iso19650-uk-na-guidance
     title: ISO 19650 UK NA
-    version: "0.1"
+    version: "0.2"
     jurisdiction: GB
     object_types: [building, infrastructure]
     stages: [concept, design, working, as_built]

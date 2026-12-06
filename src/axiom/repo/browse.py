@@ -32,6 +32,8 @@ REVISION_COLS = (
     revisions.c.schema_name,
     revisions.c.status,
     revisions.c.stage,
+    revisions.c.suitability,
+    revisions.c.revision_code,
     revisions.c.created_at,
 )
 

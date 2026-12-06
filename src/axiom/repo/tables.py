@@ -87,6 +87,8 @@ revisions = Table(
     Column("status", String, nullable=False),
     Column("metadata_json", JSON, nullable=False),  # full RevisionMeta
     Column("stage", String, nullable=True),  # delivery stage picked by the reviewer (D-45); None = not set
+    Column("suitability", Text, nullable=True),
+    Column("revision_code", Text, nullable=True),
     _created(),
     UniqueConstraint("model_id", "file_sha256", name="uq_revisions_model_id_file_sha256"),
     UniqueConstraint("model_id", "seq", name="uq_revisions_model_id_seq"),

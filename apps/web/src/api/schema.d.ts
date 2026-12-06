@@ -2075,12 +2075,16 @@ export interface components {
             geometry: boolean;
             /** Ids Hash */
             ids_hash?: string | null;
+            /** Revision Code */
+            revision_code?: string | null;
             /**
              * Stage
              * @description Delivery stage. Choose unknown for strict validation.
              * @enum {string}
              */
             stage: "concept" | "design" | "construction" | "handover" | "working" | "as_built" | "unknown";
+            /** Suitability */
+            suitability?: string | null;
         };
         /** Borehole */
         Borehole: {
@@ -4338,6 +4342,8 @@ export interface components {
             id: number;
             /** Model Id */
             model_id: number;
+            /** Revision Code */
+            revision_code?: string | null;
             /** Schema Name */
             schema_name: string;
             /** Score */
@@ -4348,6 +4354,8 @@ export interface components {
             stage?: ("concept" | "design" | "working" | "as_built") | null;
             /** Status */
             status: string;
+            /** Suitability */
+            suitability?: string | null;
         };
         /** RevisionSummary */
         RevisionSummary: {
@@ -4375,12 +4383,16 @@ export interface components {
             project_id: number;
             /** Project Name */
             project_name: string;
+            /** Revision Code */
+            revision_code?: string | null;
             /** Schema Name */
             schema_name: string;
             /** Seq */
             seq: number;
             /** Status */
             status: string;
+            /** Suitability */
+            suitability?: string | null;
         };
         /** RoomResult */
         RoomResult: {

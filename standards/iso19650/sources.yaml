@@ -1,6 +1,6 @@
 # Provenance for the ISO 19650 naming profiles in this folder.
 pack: iso19650-uk-na-guidance
-version: "0.1"
+version: "0.2"
 status: draft
 sources:
   iso19650-2:
@@ -9,3 +9,11 @@ sources:
   cdbb-na-guidance:
     title: CDBB, National Annex guidance for ISO 19650-2 (UK examples), §1.1, Tables 1.2-1.5, Table 2.2
     url: https://www.cdbb.cam.ac.uk/files/national_annex_guidance.pdf
+  uk-bim-part-2:
+    title: UK BIM Framework Guidance Part 2, edition 6 (February 2021), §3.1.10, changes to status codes
+    url: "https://www.ukbimframework.org/wp-content/uploads/2021/02/\
+      Guidance-Part-2_Parties-teams-and-processes-for-the-delivery-phase-of-assets_Edition-6.pdf#page=86"
+  uk-bim-part-c:
+    title: UK BIM Framework Guidance Part C, §5 revision control and §6.2 Table 2 (2018 Annex status codes)
+    url: "https://www.ukbimframework.org/wp-content/uploads/2021/02/\
+      Guidance-Part-C_Facilitating-the-common-data-environment-workflow-and-technical-solutions_Edition-2.pdf"

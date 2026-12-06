@@ -84,6 +84,8 @@ def revision_summary(engine: Engine, revision_id: int) -> dict:
         return {
             **{c: getattr(rev, c) for c in ("id", "model_id", "seq", "file_sha256", "file_size", "status")},
             "schema_name": rev.schema_name,
+            "suitability": rev.suitability,
+            "revision_code": rev.revision_code,
             "metadata": rev.metadata_json,
             "class_counts": repo.class_counts(conn, revision_id),
             "latest_audit_id": latest.id if latest else None,

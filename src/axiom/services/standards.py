@@ -19,10 +19,16 @@ from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, RuleMeta, Sco
 from axiom.rules.property_consistency import load_rules, run_property_consistency
 from axiom.rules.provenance import RuleSource
 from axiom.standards import Pack, list_packs, resolve
-from axiom.standards.naming import check_container_id, load_profile
+from axiom.standards.naming import check_container_id, check_status_codes, load_profile
 
 NAMING_RULE_ID = "ISO19650-NAME-001"
-_STATUS = {"pass": CheckStatus.PASS, "fail": CheckStatus.WARNING, "warning": CheckStatus.WARNING}
+STATUS_RULE_ID = "ISO19650-STATUS-001"
+_STATUS = {
+    "pass": CheckStatus.PASS,
+    "fail": CheckStatus.WARNING,
+    "warning": CheckStatus.WARNING,
+    "insufficient_data": CheckStatus.INSUFFICIENT_DATA,
+}
 
 
 def _pack_out(p: Pack) -> dict:
@@ -162,3 +168,39 @@ def run_naming(packs: list[Pack], model_name: str, model_id: int) -> AuditOutput
     return AuditOutput(
         tuple(findings), {NAMING_RULE_ID: dict(tally)}, f"naming@{profile['version']}", (meta,)
     )
+
+
+def run_status(
+    packs: list[Pack], suitability: str | None, revision_code: str | None, model_id: int
+) -> AuditOutput | None:
+    """Check a revision's suitability and revision codes against the resolved naming profile."""
+    pack = next((p for p in packs if p.naming), None)
+    if pack is None:
+        return None
+    profile = load_profile(pack.naming)
+    if not (profile.get("suitability") and profile.get("revision")):
+        return None
+    meta = replace(
+        _naming_meta(pack, profile),
+        id=STATUS_RULE_ID,
+        name="ISO 19650 suitability and revision codes",
+        description="The model revision codes follow the project's ISO 19650-2 naming profile.",
+        source=RuleSource(
+            kind="ids",
+            reference=f"{pack.ref} [{pack.status}] ISO 19650-2 §5.1.7; UK NA status and revision",
+            edition=str(profile["version"]),
+            clause="5.1.7 / NA status and revision",
+        ),
+        required_inputs=("suitability code", "revision code"),
+    )
+    checked = check_status_codes(suitability, revision_code, profile)
+    result = CheckResult(
+        _STATUS[checked.status],
+        f"status:{checked.field}",
+        expected=checked.table,
+        actual=checked.value,
+        message=checked.message,
+        evidence={"suitability": suitability, "revision_code": revision_code},
+    )
+    findings = (_finding(model_id, meta, None, result),) if result.status in REPORTED else ()
+    return AuditOutput(findings, {meta.id: {result.status.value: 1}}, f"status@{meta.version}", (meta,))

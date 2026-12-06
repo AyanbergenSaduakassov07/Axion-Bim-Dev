@@ -8,7 +8,10 @@ and who makes the requirement binding. `tests/test_standard_packs.py` refuses a 
 |---|---|---|
 | `kz/itz-template-buildings.ids` | draft 0.2 | Base LOI for buildings from СП РК 1.02-114-2018 п. 7.7, Прил. Е табл. Е.1 (architecture) and Е.2 (structure): 14 specs, each cited to its table item in `kz/sources.yaml`; only attributes with a single IFC equivalent. The customer adopts or edits it (Gosexpertiza: the customer sets the information content). Not yet mapped to СП РК 1.02-114 Прил. Е, whose text is paywalled. |
 | `kz-mep/itz-template-mep.ids` | draft 0.1 | Base LOI for engineering systems from СП РК 1.02-114-2018 п. 7.7, Прил. Е табл. Е.3 (systems), Е.4 (ВК), Е.5 (ОВ), Е.6 (ЭЛ): 19 specs, each cited to its table section in `kz-mep/sources.yaml`. Name, material, system membership (ВК/ОВ only), DN, working pressure and IP code where ISO 16739 has a single equivalent; unmapped attributes are listed there. IFC2X3 gets only name checks (no MEP occurrence classes). Mapping is Axiom's reading, pending review by a Kazakh BIM specialist. |
-| `iso19650/uk-na-guidance.yaml` | draft 0.1 | ISO 19650-2 §5.1.7 container ID profile with the CDBB National Annex guidance codes (UK examples). Checks the model name (`ISO19650-NAME-001`, warning) when a project selects GB; `uv run axiom naming NAME` checks any file name. |
+| [ISO 19650 UK NA](iso19650/uk-na-guidance.yaml) | draft 0.2 | Container ID, suitability and revision. |
+
+The GB pack runs advisory rules `ISO19650-NAME-001` and `ISO19650-STATUS-001`. Use
+`uv run axiom naming NAME` to check a container ID separately.
 
 Rule: nothing becomes `verified` without the official text in hand and a clause number in `sources.yaml`.
 Use: `uv run axiom audit model.ifc --stage design --ids standards/kz/itz-template-buildings.ids`, or add the file to a project's

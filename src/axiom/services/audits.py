@@ -16,6 +16,7 @@ from axiom.findings import Finding
 from axiom.ids import ids_version_mismatch, run_ids
 from axiom.quantities import run_qto_002
 from axiom.repo import audits as repo
+from axiom.repo import browse as browse_repo
 from axiom.repo import projects as projects_repo
 from axiom.rules import run_rules
 from axiom.rules.bsi import run_bsi
@@ -28,7 +29,13 @@ from axiom.score.completeness import rule_completeness
 from axiom.score.mhi import class_scoped_rules
 from axiom.services.quantities import volumes_for
 from axiom.services.revisions import load_snapshot, store_file
-from axiom.services.standards import packs_for_revision, run_naming, run_packs, run_property_consistency_packs
+from axiom.services.standards import (
+    packs_for_revision,
+    run_naming,
+    run_packs,
+    run_property_consistency_packs,
+    run_status,
+)
 from axiom.standards import Pack, pack_refs
 
 log = logging.getLogger(__name__)
@@ -69,8 +76,12 @@ def run_audit(
     consistency = run_property_consistency_packs(packs, ifc, model_id) if ifc else []
     for pack_out in run_packs(packs, ifc, model_id) if packs else []:
         out = _merge(out, pack_out)
+    status_out = None
     with engine.connect() as conn:
         naming_out = run_naming(packs, projects_repo.model_name(conn, model_id), model_id)
+        if naming_out:
+            revision = browse_repo.get_revision(conn, revision_id)
+            status_out = run_status(packs, revision.suitability, revision.revision_code, model_id)
     out = _merge(out, naming_out) if naming_out else out
     schema_out, conformance = run_schema_check(snap, ifc, model_id) if ifc else (not_evaluated(), None)
     out = _merge(out, schema_out)
@@ -89,6 +100,8 @@ def run_audit(
         rule_obligations={m.id: m.source.obligation for m in out.rules if m.source.obligation},
     )
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
+    if status_out:
+        out = _merge(out, status_out)  # optional revision metadata is advisory
     # Pair comparisons and МГН dimensions are advisory, so their verdicts are outside scoring and
     # required-rule completeness.
     for pair_out in consistency:

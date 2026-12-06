@@ -2,7 +2,9 @@ import { ShieldAlert, Upload } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { FindingGroup, Model, Revision, RevisionSummary } from "../api/client";
 import { useAuditSummary, useFindingGroups, useModels, useProjects, useRequiredSections, useRevision, useRevisions } from "../api/queries";
-import { btn, btnPrimary, bytes, ConceptBadge, date, fmt, PageHeader, Panel, Q, Severity, SEVERITIES } from "../ui";
+import {
+  btn, btnPrimary, bytes, ConceptBadge, date, fmt, PageHeader, Panel, Q, RevisionCodes, Severity, SEVERITIES,
+} from "../ui";
 import { ConceptForm } from "./ConceptForm";
 import { CopilotPanel } from "../copilot/CopilotPanel";
 import { NameForm } from "./Projects";
@@ -125,7 +127,10 @@ function TimelineRow({ r }: { r: Revision }) {
   return (
     <li className="flex items-center gap-3 border-t border-line py-1.5 text-sm first:border-0">
       <span className="w-8 font-semibold">r{r.seq}</span>
-      <span className="flex-1 text-muted">{date(r.created_at)}</span>
+      <span className="min-w-0 flex-1 text-muted">
+        {date(r.created_at)}
+        <RevisionCodes suitability={r.suitability} revision_code={r.revision_code} />
+      </span>
       <span className="w-14 text-right" title={t("Model Health Index")}>
         {fmt(r.score)}
       </span>

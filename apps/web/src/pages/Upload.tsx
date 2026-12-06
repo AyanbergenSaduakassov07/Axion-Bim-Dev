@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, FileUp, LoaderCircle } from "lucide-react";
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { postForm } from "../api/client";
 import { addIds, useIdsLibrary, useJob, useModel, useProjects } from "../api/queries";
@@ -15,11 +15,9 @@ type UploadStage =
   paths["/api/v1/models/{model_id}/revisions"]["post"]["requestBody"]["content"]["multipart/form-data"]["stage"];
 
 /** idsChoice: a library ids_hash, NONE, or NEW (then the file is added to the project library first). */
-async function upload(projectId: number, modelId: number, ifc: File, stage: UploadStage, idsChoice: string, idsFile: File | null, geometry: boolean) {
-  const form = new FormData();
-  form.append("file", ifc);
-  form.append("stage", stage);
-  form.append("geometry", String(geometry));
+async function upload(
+  projectId: number, modelId: number, form: FormData, idsChoice: string, idsFile: File | null,
+) {
   const idsHash = idsChoice === NEW ? idsFile && (await addIds(projectId, idsFile)).ids_hash : idsChoice;
   if (idsHash) form.append("ids_hash", idsHash);
   return (await postForm<{ job_id: number }>(`/models/${modelId}/revisions`, form)).job_id;
@@ -40,7 +38,7 @@ export function Upload() {
   const idsName = idsChoice === NEW ? ids?.name : library.find((e) => e.ids_hash === idsChoice)?.name;
   const mismatch = model && idsName ? disciplineMismatch(model.name, idsName) : null;
   const m = useMutation({
-    mutationFn: (stage: UploadStage) => upload(model!.project_id, modelId, ifc!, stage, idsChoice, ids, geometry),
+    mutationFn: (form: FormData) => upload(model!.project_id, modelId, form, idsChoice, ids),
   });
   const { t } = useT();
 
@@ -50,9 +48,14 @@ export function Upload() {
     const f = e.dataTransfer.files[0];
     if (f) setIfc(f);
   };
-  const submit = (e: { preventDefault(): void }) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (ifc && model && stage) m.mutate(stage);
+    if (!ifc || !model || !stage) return;
+    const form = new FormData(e.currentTarget);
+    form.set("file", ifc);
+    form.set("stage", stage);
+    form.set("geometry", String(geometry));
+    m.mutate(form);
   };
 
   return (
@@ -76,17 +79,28 @@ export function Upload() {
           <span>{ifc ? `${ifc.name} (${(ifc.size / 1e6).toFixed(2)} MB)` : t("Drop an .ifc file here, or click to choose")}</span>
           <input type="file" accept=".ifc" className="sr-only" aria-label={t("IFC file")} onChange={(e) => setIfc(e.target.files?.[0] ?? null)} />
         </label>
-        <label className="block text-xs text-muted">
-          <span className="block">{t("Stage")}</span>
-          <select required className={`${input} w-full text-fg`} value={stage} onChange={(e) => setStage(e.target.value as UploadStage)}>
-            <option value="" disabled>{t("Select a stage")}</option>
-            <option value="concept">{t("Concept")}</option>
-            <option value="design">{t("Design")}</option>
-            <option value="construction">{t("Construction")}</option>
-            <option value="handover">{t("Handover")}</option>
-            <option value="unknown">{t("Unknown (strict)")}</option>
-          </select>
-        </label>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block text-xs text-muted">
+            <span className="block">{t("Stage")}</span>
+            <select required className={`${input} w-full text-fg`} value={stage}
+              onChange={(e) => setStage(e.target.value as UploadStage)}>
+              <option value="" disabled>{t("Select a stage")}</option>
+              <option value="concept">{t("Concept")}</option>
+              <option value="design">{t("Design")}</option>
+              <option value="construction">{t("Construction")}</option>
+              <option value="handover">{t("Handover")}</option>
+              <option value="unknown">{t("Unknown (strict)")}</option>
+            </select>
+          </label>
+          <label className="block text-xs text-muted">
+            <span className="block">{t("Suitability code")} ({t("optional")})</span>
+            <input className={`${input} w-full text-fg`} name="suitability" maxLength={64} />
+          </label>
+          <label className="block text-xs text-muted">
+            <span className="block">{t("Revision code")} ({t("optional")})</span>
+            <input className={`${input} w-full text-fg`} name="revision_code" maxLength={64} />
+          </label>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1 text-sm">
             <label className="block text-xs text-muted">
@@ -135,8 +149,9 @@ export function JobStatus({ jobId, modelId }: { jobId: number; modelId: number }
   useEffect(() => {
     if (job?.status !== "done") return;
     qc.invalidateQueries({ queryKey: ["revisions"] });
+    qc.invalidateQueries({ queryKey: ["revision", result?.revision_id] });
     qc.invalidateQueries({ queryKey: ["ids"] }); // an IDS uploaded with this revision joined the library
-  }, [job?.status, qc]);
+  }, [job?.status, qc, result?.revision_id]);
 
   return (
     <Panel title={t("Job {id}", { id: jobId })}>
