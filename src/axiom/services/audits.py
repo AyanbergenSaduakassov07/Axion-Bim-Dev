@@ -24,6 +24,7 @@ from axiom.rules.classification_codes import run_classification_codes
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
 from axiom.rules.openings import run_openings
+from axiom.rules.space_boundaries import run_space_boundaries
 from axiom.schema_check import not_evaluated, run_schema_check
 from axiom.score import MhiResult, ScoringConfig, compute_mhi, load_config
 from axiom.score.completeness import rule_completeness
@@ -112,6 +113,7 @@ def run_audit(
     if ifc and ifc.exists():  # G-33: advisory like МГН, so after the score
         out = _merge(out, run_openings(ifc, model_id))
         out = _merge(out, run_classification_codes(ifc, model_id))  # G-15, advisory
+        out = _merge(out, run_space_boundaries(ifc, model_id))  # G-33, advisory
     repro = {
         "file_sha256": snap.meta.file_sha256,
         "ruleset_version": out.ruleset_version,
