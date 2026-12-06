@@ -149,6 +149,8 @@ def stable_guid(key: str) -> str:
 def build(spec: Spec) -> ifcopenshell.file:
     scale = 1000.0 if spec.length_unit == "mm" else 1.0  # SI metres -> file units
     f = ifcopenshell.api.project.create_file(version="IFC4")
+    # clean deliveries declare a final view; ifcopenshell's draft DTV default trips MVD-001 (see test_mvd)
+    f.header.file_description.description = ("ViewDefinition [ReferenceView_V1.2]",)
     project = _root(f, "IfcProject", "Axiom Fixture Project", "project")
     length = ifcopenshell.api.unit.add_si_unit(
         f, unit_type="LENGTHUNIT", prefix="MILLI" if scale == 1000 else None
