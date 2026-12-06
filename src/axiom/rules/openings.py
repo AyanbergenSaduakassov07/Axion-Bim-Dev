@@ -88,11 +88,12 @@ OPENING_RULES = (
 )  # fmt: skip
 
 
-def run_openings(ifc_path: Path, model_id: int) -> AuditOutput:
+def run_element_rules(rules: tuple[Rule, ...], ifc_path: Path, model_id: int) -> AuditOutput:
+    """Run per-element advisory rules over `meta.applies_to`; a malformed element yields an error."""
     model = ifcopenshell.open(str(ifc_path))
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
-    for meta, check in OPENING_RULES:
+    for meta, check in rules:
         tally: Counter = Counter()
         for ifc_class in meta.applies_to:
             for element in model.by_type(ifc_class):
@@ -107,6 +108,8 @@ def run_openings(ifc_path: Path, model_id: int) -> AuditOutput:
                 if result.status in REPORTED:
                     findings.append(_finding(model_id, meta, element, result))
         counts[meta.id] = dict(tally) or {CheckStatus.NOT_APPLICABLE.value: 1}
-    return AuditOutput(
-        tuple(findings), counts, ruleset_version(OPENING_RULES), tuple(r.meta for r in OPENING_RULES)
-    )
+    return AuditOutput(tuple(findings), counts, ruleset_version(rules), tuple(r.meta for r in rules))
+
+
+def run_openings(ifc_path: Path, model_id: int) -> AuditOutput:
+    return run_element_rules(OPENING_RULES, ifc_path, model_id)

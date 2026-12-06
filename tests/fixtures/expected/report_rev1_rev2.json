@@ -445,6 +445,9 @@
     "CLS-001": {
       "pass": 16
     },
+    "CLS-002": {
+      "pass": 16
+    },
     "GEO-001": {
       "pass": 16
     },
@@ -2034,6 +2037,30 @@
         "obligation": null,
         "reference": "IFC4 IfcRelFillsElement; \u0421\u041f \u0420\u041a 1.02-117 \u043f. 8.1",
         "uri": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [
+        "IfcElement"
+      ],
+      "category": "classification",
+      "description": "Advisory check: a Uniclass 2015 or OmniClass code matches the format of its system.",
+      "dimension": "classification",
+      "id": "CLS-002",
+      "name": "Classification code is well formed",
+      "required_inputs": [
+        "IfcRelAssociatesClassification"
+      ],
+      "scope": "element",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Uniclass 2015 (NBS); OmniClass (CSI)",
+        "uri": null
       },
       "version": "1"
     }

@@ -19,6 +19,7 @@ from axiom.repo import audits as repo
 from axiom.repo import projects as projects_repo
 from axiom.rules import run_rules
 from axiom.rules.bsi import run_bsi
+from axiom.rules.classification_codes import run_classification_codes
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
 from axiom.rules.openings import run_openings
@@ -97,6 +98,7 @@ def run_audit(
         out = _merge(out, run_mgn(ifc, model_id))
     if ifc and ifc.exists():  # G-33: advisory like МГН, so after the score
         out = _merge(out, run_openings(ifc, model_id))
+        out = _merge(out, run_classification_codes(ifc, model_id))  # G-15, advisory
     repro = {
         "file_sha256": snap.meta.file_sha256,
         "ruleset_version": out.ruleset_version,
