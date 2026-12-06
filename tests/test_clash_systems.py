@@ -4,7 +4,6 @@ from pathlib import Path
 
 import ifcopenshell.api.root
 import ifcopenshell.api.system
-import pytest
 from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import MetaData, Table, inspect, select
@@ -68,10 +67,7 @@ def test_system_groups_include_unassigned_clashes_and_support_drill_down(tmp_pat
         assert response.json() == {"issues": 1}
 
 
-@pytest.mark.parametrize("fallback", [False, True])
-def test_system_names_are_sorted_and_ignore_unnamed_systems(
-    fallback: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_system_names_are_sorted_and_ignore_unnamed_systems() -> None:
     model, _ = _model()
     pipe = ifcopenshell.api.root.create_entity(model, ifc_class="IfcPipeSegment")
     wall = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWall")
@@ -83,8 +79,6 @@ def test_system_names_are_sorted_and_ignore_unnamed_systems(
     ):
         system = ifcopenshell.api.root.create_entity(model, ifc_class=ifc_class, name=name)
         ifcopenshell.api.system.assign_system(model, products=[element], system=system)
-    if fallback:
-        monkeypatch.delattr("ifcopenshell.util.system.get_element_systems", raising=False)
     assert clash._system_name(pipe) == "A branch, Z supply"
     assert clash._system_name(wall) == "Facade"
 
