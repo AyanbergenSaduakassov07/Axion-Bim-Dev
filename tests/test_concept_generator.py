@@ -10,6 +10,7 @@ import ifcopenshell.validate
 import pytest
 
 from axiom.concept import ASSUMPTIONS, GENERATOR_VERSION, ConceptBriefV1, generate_ifc
+from axiom.rules.mvd import run_mvd
 
 BRIEF = ConceptBriefV1("Pilot envelope", 8.0, 6.0, 3.0, 0.2, 0.15)
 
@@ -159,6 +160,7 @@ def test_step_round_trip_passes_express_validation(tmp_path: Path) -> None:
     logger = ifcopenshell.validate.json_logger()
     ifcopenshell.validate.validate(str(path), logger, express_rules=True)
     assert logger.statements == []
+    assert run_mvd(path, model_id=1).counts == {"MVD-001": {"pass": 1}, "MVD-002": {"pass": 1}}
 
 
 def test_replay_and_dimension_revision_preserve_root_identity() -> None:

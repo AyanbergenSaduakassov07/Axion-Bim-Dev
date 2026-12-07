@@ -52,6 +52,24 @@ FURNITURE: dict[str, tuple[str, float, float, float]] = {
 }
 
 
+RV12_HEADER = "ViewDefinition [ReferenceView_V1.2]"
+
+
+def new_ifc4() -> ifcopenshell.file:
+    """An empty IFC4 file declaring Reference View 1.2; writers keep to its Annex B types (MVD-002)."""
+    model = ifcopenshell.api.project.create_file(version="IFC4")
+    model.header.file_description.description = (RV12_HEADER,)
+    return model
+
+
+def closed_profile(model: ifcopenshell.file, pts: list[tuple[float, float]]) -> ifcopenshell.entity_instance:
+    """An area profile bounded by pts; RV 1.2 has no IfcPolyline or IfcRectangleProfileDef."""
+    corners = [(float(x), float(y)) for x, y in pts]
+    points = model.create_entity("IfcCartesianPointList2D", CoordList=[*corners, corners[0]])
+    curve = model.create_entity("IfcIndexedPolyCurve", Points=points, SelfIntersect=False)
+    return model.create_entity("IfcArbitraryClosedProfileDef", ProfileType="AREA", OuterCurve=curve)
+
+
 class AuthoringError(ValueError):
     """A spec the builder refuses; the message says which field and why."""
 
@@ -115,7 +133,7 @@ class Building:
         if not 1 <= len(storey_heights) <= MAX_STOREYS:
             raise AuthoringError(f"between 1 and {MAX_STOREYS} storeys")
         self.name = name
-        self.model = ifcopenshell.api.project.create_file(version="IFC4")
+        self.model = new_ifc4()
         project = self._create("IfcProject", name)
         project.Description = (
             description or "Concept model built with Axiom authoring — not for construction."
@@ -235,27 +253,11 @@ class Building:
 
     def box(self, dx: float, dy: float, dz: float) -> ifcopenshell.entity_instance:
         """A box from (0, 0, 0) to (dx, dy, dz) in the product's local axes."""
-        profile = self.model.create_entity(
-            "IfcRectangleProfileDef",
-            ProfileType="AREA",
-            XDim=dx,
-            YDim=dy,
-            Position=self.model.createIfcAxis2Placement2D(
-                self.model.createIfcCartesianPoint((dx / 2, dy / 2))
-            ),
-        )
-        return ifcopenshell.api.geometry.add_profile_representation(
-            self.model, context=self.body, profile=profile, depth=dz
-        )
+        return self.extrusion([(0, 0), (dx, 0), (dx, dy), (0, dy)], dz)
 
     def extrusion(self, pts: list[tuple[float, float]], depth: float) -> ifcopenshell.entity_instance:
-        points = [self.model.createIfcCartesianPoint(p) for p in pts]
-        poly = self.model.createIfcPolyline(
-            [*points, points[0]]
-        )  # closed: reuse the first point (bSI GEM111)
-        profile = self.model.createIfcArbitraryClosedProfileDef("AREA", None, poly)
         return ifcopenshell.api.geometry.add_profile_representation(
-            self.model, context=self.body, profile=profile, depth=depth
+            self.model, context=self.body, profile=closed_profile(self.model, pts), depth=depth
         )
 
     def material(self, product: ifcopenshell.entity_instance, name: str) -> None:

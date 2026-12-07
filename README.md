@@ -54,7 +54,7 @@ On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 o
 | Area | State |
 |---|---|
 | **Ingestion** | Pilot-ready. 21 of 22 real exports from a pilot run ingested (up to 73 MB and 11k elements, 4–154 s); IFC4X2/X1 drafts get a clear 400 ([pilot e2e](docs/assessment/2026-12-01-pilot-e2e.md)) |
-| **Rules** | 11 Axiom rules, 54 buildingSMART validation rules at upstream fixture parity (492/492), IDS 1.0, property-consistency checks, plus advisory checks outside the score: openings (OPN), space boundaries and geometric closure (SPB), classification format and bSDD lookup (CLS-002/003), declared MVD (MVD-001) |
+| **Rules** | 11 Axiom rules, 54 buildingSMART validation rules at upstream fixture parity (492/492), IDS 1.0, property-consistency checks, plus advisory checks outside the score: openings (OPN), space boundaries and geometric closure (SPB), classification format and bSDD lookup (CLS-002/003), declared MVD and RV 1.2 entity scope (MVD-001/002) |
 | **Kazakhstan (S1)** | СП РК 1.02-114 Annex Е pack, 1.02-117 mapped (30 checks: 9 automated, 11 process), МГН accessibility from СП РК 3.06-101, model sections, findings and quantities as XLSX. Norm texts are licensed and stay out of git |
 | **Verdicts** | The gate stays *undecided* while a required input is missing and lists "Decidable after: …" per rule (D-59), so it never passes silently |
 | **Large models** | Above 4,000 elements the viewer reveals storey by storey (11k-element hospital: 3D ready in 8.2 s, no main-thread task over 1 s) |
@@ -73,8 +73,6 @@ Gap register: [credibility-plan.md](docs/standards/credibility-plan.md) (G-01…
 
 | Next | Gap | Who |
 |---|---|---|
-| LOIN view in the UI (API done: `GET /standards/packs/{id}/loin`) | G-14 | code |
-| Axiom's own exports declare RV 1.2 (scope check MVD-002 done) | G-17 | code |
 | Per-code suitability order from a project BEP (today CDE state only) | G-16 | code |
 | bSDD cache for a Kazakh classifier, once one is published | G-15 | external |
 | KZ specialist review of packs, Gosexpertiza meeting, pilot agreement, ЭЦП signing | P0 | people |

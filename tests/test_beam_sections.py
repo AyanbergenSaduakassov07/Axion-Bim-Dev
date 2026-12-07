@@ -46,6 +46,16 @@ def test_rectangle_polyline_equals_rectangular_formulas() -> None:
     assert d["a_m2"].value == pytest.approx(0.18)
     assert d["i_m4"].value == pytest.approx(5.4e-3)
     assert d["w_m3"].value == pytest.approx(0.018)
+    assert d["shear_area_m2"].value == pytest.approx(0.18 / 1.5)  # G-17: tau_max = 1.5 V / A
+    assert "shear_reason" not in d
+
+
+def test_non_rectangular_outline_has_no_shear_and_says_why() -> None:
+    model, beam = _beam_model()
+    _set_profile(model, beam, [(-150, -300), (150, -300), (150, 300), (0, 300), (-150, 0)])
+
+    d = derive_beam_inputs(model, beam)
+
     assert "shear_area_m2" not in d
     assert d["shear_reason"].evidence == SHEAR_REASON
 
@@ -182,8 +192,8 @@ def test_indexed_polycurve_without_segments_is_straight() -> None:
     assert derive_beam_inputs(model, beam)["i_m4"].value == pytest.approx(5.4e-3)
 
 
-def test_arbitrary_beam_reaches_done_with_bending_but_no_shear() -> None:
-    """300 x 600, L=6 m, w=10 kN/m: sigma = 45e3/0.018 = 2.5 MPa; tau is not computed and says why."""
+def test_arbitrary_rectangle_beam_reaches_done_with_bending_and_shear() -> None:
+    """300 x 600, L=6 m, w=10 kN/m: sigma = 45e3/0.018 = 2.5 MPa; tau = 1.5 * 30e3 / 0.18 = 0.25 MPa."""
     model, beam = _beam_model()
     _set_profile(model, beam, _rect(-150, -300, 150, 300))
 
@@ -192,5 +202,4 @@ def test_arbitrary_beam_reaches_done_with_bending_but_no_shear() -> None:
     assert run["outcome"] == "done"
     r = run["result_json"]
     assert r["bending_stress_pa"] == pytest.approx(2.5e6)
-    assert r["shear_stress_pa"] is None
-    assert f"shear stress not computed: {SHEAR_REASON}" in r["assumptions"]
+    assert r["shear_stress_pa"] == pytest.approx(2.5e5)

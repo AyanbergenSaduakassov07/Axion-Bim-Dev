@@ -384,3 +384,17 @@ def test_ifc2x3_extended_material_pset_supplies_modulus() -> None:
     )
 
     assert derive_beam_inputs(model, beam)["e_pa"].value == pytest.approx(200e9)
+
+
+def test_rectangular_polygon_outline_matches_rectangle_profile_shear() -> None:
+    # G-17: RV 1.2 writers send rectangles as IfcIndexedPolyCurve outlines; the shear check must survive
+    rect, _ = _beam_model()
+    poly = build(replace(CLEAN, length_unit="mm"))
+    by_rect, by_poly = (
+        derive_beam_inputs(m, next(b for b in m.by_type("IfcBeam") if b.Name == "B1")) for m in (rect, poly)
+    )
+    assert _swept_solid(next(b for b in poly.by_type("IfcBeam") if b.Name == "B1")).SweptArea.is_a(
+        "IfcArbitraryClosedProfileDef"
+    )
+    for key in ("a_m2", "i_m4", "shear_area_m2"):
+        assert by_poly[key].value == pytest.approx(by_rect[key].value), key

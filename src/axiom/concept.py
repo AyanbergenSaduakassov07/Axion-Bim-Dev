@@ -15,6 +15,8 @@ import ifcopenshell.api.unit
 import ifcopenshell.guid
 import numpy as np
 
+from axiom.authoring import closed_profile, new_ifc4
+
 GENERATOR_VERSION = "concept-v2"
 ASSUMPTIONS: tuple[str, ...] = (
     "One storey with a rectangular footprint.",
@@ -82,7 +84,7 @@ def generate_ifc(brief: ConceptBriefV1) -> bytes:
 def _create_spatial_model(
     name: str,
 ) -> tuple[ifcopenshell.file, ifcopenshell.entity_instance, ifcopenshell.entity_instance]:
-    model = ifcopenshell.api.project.create_file(version="IFC4")
+    model = new_ifc4()
     project = ifcopenshell.api.root.create_entity(model, ifc_class="IfcProject", name=name)
     project.Description = " ".join(("Concept only — not for construction.", *ASSUMPTIONS))
     units = [
@@ -164,9 +166,8 @@ def _add_slab(
     slab: ifcopenshell.entity_instance,
 ) -> None:
     length, width, thickness = brief.length_m, brief.width_m, brief.slab_thickness_m
-    profile = model.create_entity(
-        "IfcRectangleProfileDef", ProfileType="AREA", XDim=float(length), YDim=float(width)
-    )
+    x, y = length / 2, width / 2
+    profile = closed_profile(model, [(-x, -y), (x, -y), (x, y), (-x, y)])
     representation = ifcopenshell.api.geometry.add_profile_representation(
         model, context=body, profile=profile, depth=thickness
     )

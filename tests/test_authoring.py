@@ -4,6 +4,7 @@ import ifcopenshell.util.element
 import pytest
 
 from axiom.authoring import AuthoringError, Building
+from axiom.rules.mvd import run_mvd
 
 ROOM = [
     {"type": "slab", "x": 0, "y": 0, "width": 10, "depth": 8},
@@ -23,7 +24,7 @@ def _model(b: Building) -> ifcopenshell.file:
     return ifcopenshell.file.from_string(b.to_bytes().decode())
 
 
-def test_builds_storeys_with_every_element_type_and_valid_geometry() -> None:
+def test_builds_storeys_with_every_element_type_and_valid_geometry(tmp_path) -> None:
     b = Building("Office", [4.2, 3.6], crs="EPSG:32642")
     b.add(0, ROOM)
     assert b.copy_storey(0, [1]) == len(ROOM)
@@ -48,8 +49,10 @@ def test_builds_storeys_with_every_element_type_and_valid_geometry() -> None:
 
     # Axiom's audit flagged these on the first agent-built office (SPS005 GEM111 MAT-001 QTO-001 GRF003)
     assert all(not o.ContainedInStructure for o in m.by_type("IfcOpeningElement"))
-    closed = [p for p in m.by_type("IfcPolyline") if p.Points[0].Coordinates == p.Points[-1].Coordinates]
-    assert closed and all(p.Points[0].id() == p.Points[-1].id() for p in closed)
+    # G-17: Axiom output declares IFC4 Reference View 1.2 and keeps to its entity types
+    ifc = tmp_path / "office.ifc"
+    ifc.write_bytes(b.to_bytes())
+    assert run_mvd(ifc, model_id=1).counts == {"MVD-001": {"pass": 1}, "MVD-002": {"pass": 1}}
     for e in m.by_type("IfcColumn") + m.by_type("IfcSlab") + m.by_type("IfcWall"):
         assert ifcopenshell.util.element.get_material(e), e.is_a()
     assert ifcopenshell.util.element.get_pset(m.by_type("IfcColumn")[0], "Qto_ColumnBaseQuantities")[

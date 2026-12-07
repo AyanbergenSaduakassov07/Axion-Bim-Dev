@@ -322,7 +322,7 @@ def _shifted(points: list[tuple[float, float]], dx: float, dy: float) -> list[tu
 
 
 def _arbitrary_section(profile: entity_instance, scale: float) -> _Section | None:
-    """Polygon section: outline minus voids, I about the centroid, no shear (needs a width function).
+    """Polygon section: outline minus voids, I about the centroid; shear only for a plain rectangle.
 
     shortcut: voids are assumed inside the outline and disjoint; self-intersecting outlines are not checked.
     """
@@ -343,7 +343,15 @@ def _arbitrary_section(profile: entity_instance, scale: float) -> _Section | Non
     outline = tuple((x - ox - cx, y - oy - cy) for x, y in outer)
     c_y = max(abs(y - oy - cy) for _, y in outer)
     c_x = max(abs(x - ox - cx) for x, _ in outer)
-    return _Section(area, ix, iy, 2 * c_x, 2 * c_y, None, None, c_y, c_x, pxy, outline)
+    # axis-aligned rectangle (RV 1.2 writers send it for IfcRectangleProfileDef): tau_max = 1.5 V / A
+    edges = zip(outer, outer[1:] + outer[:1], strict=True)
+    rect = not voids and len(outer) == 4 and all(_axis_aligned(a, b) for a, b in edges)
+    shear = area / 1.5 if rect else None
+    return _Section(area, ix, iy, 2 * c_x, 2 * c_y, shear, shear, c_y, c_x, pxy, outline)
+
+
+def _axis_aligned(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    return a[0] == b[0] or a[1] == b[1]
 
 
 def _positive(value: object) -> bool:
