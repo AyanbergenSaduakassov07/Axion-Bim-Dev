@@ -23,6 +23,26 @@ def _run(tmp_path: Path, model: file) -> AuditOutput:
     return run_bsi(path, 1)
 
 
+def test_ifc101_accepts_official_schema_identifier(tmp_path: Path) -> None:
+    out = _run(tmp_path, file(schema="IFC4X3_ADD2"))
+    assert out.counts["bSI-IFC101"] == {"pass": 1}
+    assert load_config().dimension_of("bSI-IFC101") == "model_consistency"
+
+
+def test_ifc101_rejects_unofficial_schema_identifier(tmp_path: Path) -> None:
+    model = file(schema="IFC4X3_ADD2")
+    model.header.file_schema.schema_identifiers = ("IFC4X3_ADD1",)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts["bSI-IFC101"] == {"fail": 1}
+    (finding,) = out.findings
+    assert finding.rule_id == "bSI-IFC101"
+    assert finding.severity == Severity.HIGH
+    assert finding.actual == "IFC4X3_ADD1"
+    assert finding.step_id is None
+
+
 def _deprecated(model: file, valid: bool) -> None:
     _root(model, "BuildingStorey", Elevation=None if valid else 3.0)
 
