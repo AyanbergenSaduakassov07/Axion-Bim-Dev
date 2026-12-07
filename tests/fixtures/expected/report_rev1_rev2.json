@@ -207,8 +207,8 @@
         },
         "head": 100.0,
         "requirement_sets": [
-          "e4aa7fb9d72e",
-          "e4aa7fb9d72e"
+          "710b9be96064",
+          "710b9be96064"
         ]
       },
       "ruleset_mismatch": false,
@@ -324,6 +324,9 @@
       "bSI-GRP001": {
         "not_applicable": 1
       },
+      "bSI-IFC101": {
+        "pass": 1
+      },
       "bSI-IFC102": {
         "pass": 1
       },
@@ -419,6 +422,7 @@
       "bSI-GRF007",
       "bSI-GRF008",
       "bSI-GRP001",
+      "bSI-IFC101",
       "bSI-IFC102",
       "bSI-IFC106",
       "bSI-IFC430",
@@ -571,6 +575,9 @@
     "bSI-GRP001": {
       "not_applicable": 1
     },
+    "bSI-IFC101": {
+      "pass": 1
+    },
     "bSI-IFC102": {
       "pass": 1
     },
@@ -648,7 +655,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.12-5",
+    "config_version": "2026.12-6",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -716,7 +723,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 464,
+        "passed": 465,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.1
@@ -765,11 +772,11 @@
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.12-5"
+    "scoring_config": "2026.12-6"
   },
   "requirement_set": {
-    "config": "2026.12-5",
-    "id": "e4aa7fb9d72e",
+    "config": "2026.12-6",
+    "id": "710b9be96064",
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset": "4ac54f9372cc721a"
@@ -1451,6 +1458,28 @@
         "obligation": null,
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GRF/GRF008_Rigid-operation-units.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GRF/GRF008_Rigid-operation-units.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Only official ifc versions allowed",
+      "dimension": "metadata",
+      "id": "bSI-IFC101",
+      "name": "Only official ifc versions allowed",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "IFC101",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/IFC/IFC101_Only-official-ifc-versions-allowed.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/IFC/IFC101_Only-official-ifc-versions-allowed.feature"
       },
       "version": "2"
     },

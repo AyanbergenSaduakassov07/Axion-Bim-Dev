@@ -23,7 +23,7 @@ import ifcopenshell.util.unit
 
 from axiom.findings import Category, CheckStatus, Finding, Severity, identity_key
 from axiom.rules.anchor import Anchors
-from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, RuleMeta, Scope
+from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, Rule, RuleMeta, Scope, ruleset_version
 from axiom.rules.provenance import RuleSource
 
 log = logging.getLogger(__name__)
@@ -542,7 +542,12 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
     from axiom.rules.bsi_representation import BSI_REPRESENTATION_RULES  # noqa: PLC0415 - shares this module's helpers
     from axiom.rules.bsi_semantics import BSI_SEMANTICS_RULES  # noqa: PLC0415 - shares this module's helpers
 
-    model = ifcopenshell.open(str(ifc_path))
+    try:
+        model = ifcopenshell.open(str(ifc_path))
+    except ifcopenshell.SchemaError:
+        if (output := _run_unsupported_schema(ifc_path, model_id)) is not None:
+            return output
+        raise
     rules = (
         *BSI_RULES,
         *BSI_GEOREF_RULES,
@@ -576,8 +581,28 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
                     anchor = f"{anchor}#{n}"
                 findings.append(_finding(model_id, meta, inst, res, anchor))
         counts[meta.id] = dict(tally)
-    version = f"bsi@{PINNED_SHA[:12]}"
+    version = ruleset_version(Rule(meta, fn) for meta, fn in rules)
     return AuditOutput(tuple(findings), counts, version, tuple(m for m, _ in rules))
+
+
+def _run_unsupported_schema(ifc_path: Path, model_id: int) -> AuditOutput | None:
+    from axiom.conformance import _header_schema  # noqa: PLC0415 - only needed if the schema cannot load
+    from axiom.rules.bsi_semantics import BSI_SEMANTICS_RULES, _ifc101  # noqa: PLC0415 - shares helpers
+
+    schema_identifier = _header_schema(str(ifc_path))
+    if schema_identifier is None:
+        return None
+    _, result = next(iter(_ifc101(schema_identifier)))
+    if result.status != CheckStatus.FAIL:
+        return None
+    rule = next(Rule(meta, fn) for meta, fn in BSI_SEMANTICS_RULES if fn is _ifc101)
+    meta = rule.meta
+    return AuditOutput(
+        (_finding(model_id, meta, None, result),),
+        {meta.id: {result.status.value: 1}},
+        ruleset_version((rule,)),
+        (meta,),
+    )
 
 
 def as_rule_severity(meta: RuleMeta, res: CheckResult) -> CheckResult:

@@ -13,6 +13,7 @@ from axiom.rules.engine import CheckResult, RuleMeta
 
 _Result = tuple[entity_instance | None, CheckResult]
 _MODERN_SCHEMAS = ("IFC4", "IFC4X3")
+_OFFICIAL_SCHEMA_IDENTIFIERS = ("IFC2X3", "IFC4", "IFC4X3_ADD2")
 
 # IFC102 scenario tables. The entity checks use exact types; the attribute checks include subtypes.
 _DEPRECATED_ENTITIES = {
@@ -242,6 +243,24 @@ def _deprecated_items(model: file, schema: str) -> Iterable[_Result]:
     for pset in _instances(model, "IfcPropertySet"):
         if pset.Name == "Pset_Draughting":
             yield _deprecated_finding(pset, "pset", "a nondeprecated property set", pset.Name)
+
+
+def _ifc101(model: file | str) -> Iterable[_Result]:
+    """Scenario: Verifying Current Schema Identifier for IFC version
+
+    Given An IFC model
+    Then The Schema Identifier of the model must be 'IFC2X3' or 'IFC4' or 'IFC4X3_ADD2'
+    """
+    schema_identifier = (model if isinstance(model, str) else model.schema_identifier).upper()
+    yield (
+        None,
+        _verdict(
+            schema_identifier in _OFFICIAL_SCHEMA_IDENTIFIERS,
+            "schema:identifier",
+            " or ".join(_OFFICIAL_SCHEMA_IDENTIFIERS),
+            schema_identifier,
+        ),
+    )
 
 
 def _ifc102(model: file) -> Iterable[_Result]:
@@ -483,6 +502,7 @@ def _mpd001(model: file) -> Iterable[_Result]:
 
 
 _PORTS: tuple[tuple[str, str, Category, _Check], ...] = (
+    ("IFC101", "Only-official-ifc-versions-allowed", Category.METADATA, _ifc101),
     ("IFC102", "Absence-of-deprecated-entities", Category.METADATA, _ifc102),
     ("IFC106", "Resource-entities-should-be-referenced-by-rooted-entity", Category.METADATA, _ifc106),
     ("OJT001", "Object-predefined-type", Category.CLASSIFICATION, _ojt001),

@@ -48,11 +48,14 @@ def _cases() -> list[tuple[str, Path]]:
 
 @pytest.mark.parametrize(("rule_id", "path"), _cases(), ids=lambda v: getattr(v, "name", v))
 def test_outcome_matches_the_bsi_label(rule_id: str, path: Path) -> None:
-    model = ifcopenshell.open(str(path))
-    if rule_id in ALIGNMENT_IDS and model.schema != "IFC4X3":
-        pytest.skip("alignment rules run on IFC4X3 only (run_bsi)")
-    fn = dict((m.id, f) for m, f in ALL_RULES)[rule_id]
-    statuses = {r.status.value for _, r in fn(model)}
+    if rule_id == "bSI-IFC101":
+        statuses = set(run_bsi(path, 1).counts[rule_id])
+    else:
+        model = ifcopenshell.open(str(path))
+        if rule_id in ALIGNMENT_IDS and model.schema != "IFC4X3":
+            pytest.skip("alignment rules run on IFC4X3 only (run_bsi)")
+        fn = dict((m.id, f) for m, f in ALL_RULES)[rule_id]
+        statuses = {r.status.value for _, r in fn(model)}
     assert "error" not in statuses, f"rule errored where bSI gives a verdict: {path.name}"
     failed = bool(statuses & {"fail", "warning"})
     assert failed is path.name.startswith("fail-"), f"{statuses} at bSI {PINNED_SHA[:7]}"

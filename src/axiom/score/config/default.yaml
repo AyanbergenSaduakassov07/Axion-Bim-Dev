@@ -1,5 +1,5 @@
 # MHI scoring config (PLAN §3 "MHI (v1)", D-15). Bump `version` on any change: it is stored with every audit.
-version: "2026.12-5"
+version: "2026.12-6"
 weights:
   property_completeness: 0.20
   ids_compliance: 0.20
@@ -30,6 +30,7 @@ rules:
   GEO-002: model_consistency
   IFC-SCHEMA: model_consistency
   bSI-PJS*: model_consistency
+  bSI-IFC101: model_consistency
   bSI-IFC102: model_consistency
   bSI-IFC106: model_consistency
   bSI-OJT001: classification_quality
