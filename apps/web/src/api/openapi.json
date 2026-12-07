@@ -10819,6 +10819,87 @@
         "summary": "Audit Report"
       }
     },
+    "/api/v1/audits/{audit_id}/submission": {
+      "get": {
+        "description": "Download the draft Kazakhstan expertise package for an audit.",
+        "operationId": "audit_submission_api_v1_audits__audit_id__submission_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audit_id",
+            "required": true,
+            "schema": {
+              "title": "Audit Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": [
+                "en",
+                "ru",
+                "kk"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "404": {
+            "description": "Audit not found"
+          },
+          "409": {
+            "description": "A recorded submission asset is unavailable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit Submission"
+      }
+    },
     "/api/v1/audits/{audit_run_id}/certificates": {
       "get": {
         "operationId": "list_certificates_api_v1_audits__audit_run_id__certificates_get",

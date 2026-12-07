@@ -12,11 +12,13 @@ from a fixed offset, or gives an overview of the model origin when the element h
 from __future__ import annotations
 
 import datetime
+import io
 import tempfile
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import numpy as np
 from bcf import v2, v3
@@ -64,27 +66,37 @@ def topic_guid(identity_key: str) -> str:
     return str(uuid.uuid5(NAMESPACE, identity_key))
 
 
-def to_bcf(report: dict, version: str = "3.0") -> bytes:
+def to_bcf(report: dict, version: str = "3.0", *, created_at: datetime.datetime | str | None = None) -> bytes:
     api = APIS[version]
     revision = report["audit"]["revision"]
     name = revision.get("project_name") or "Axiom BIM"
     if report["audit"].get("concept"):  # recipients of the file must see it is not for construction
         name = f"Concept only — not for construction: {name}"
     bcf = api.bcfxml.BcfXml.create_new(project_name=name)
-    now = XmlDateTime.from_datetime(datetime.datetime.now(datetime.UTC))
+    audit_id = report["audit"]["id"]
+    if created_at is not None:
+        project_key = revision.get("file_sha256") or name
+        bcf.project.project_id = str(uuid.uuid5(NAMESPACE, f"project:{project_key}"))
+    now = XmlDateTime.from_datetime(_aware(created_at) if created_at else datetime.datetime.now(datetime.UTC))
     for f in report["findings"]:
         if f["status"] in OPEN:
-            handler = _topic(api, f, now, report["audit"]["id"])
+            handler = _topic(api, f, now, audit_id)
             bcf.topics[handler.guid] = handler
     for o in report.get("findings_omitted", []):  # one note topic per capped rule
-        handler = _topic(api, _omitted_note(o, report["audit"]["id"]), now, report["audit"]["id"])
+        handler = _topic(api, _omitted_note(o, audit_id), now, audit_id)
         bcf.topics[handler.guid] = handler
     if version == "3.0":  # 2.1 declares extensions as an XSD file; tools accept topics without one
         bcf.extensions = _extensions([h.topic for h in bcf.topics.values()])
     with tempfile.TemporaryDirectory() as tmp:  # bcf-client saves to a path only
         path = Path(tmp) / "audit.bcf"
         bcf.save(path)
-        return path.read_bytes()
+        if created_at is None:
+            return path.read_bytes()
+        output = io.BytesIO()
+        with ZipFile(path) as source, ZipFile(output, "w") as target:
+            for entry in sorted(source.namelist()):
+                target.writestr(ZipInfo(entry), source.read(entry), compress_type=ZIP_DEFLATED)
+        return output.getvalue()
 
 
 def _omitted_note(o: dict, audit_id: int) -> dict:
@@ -142,7 +154,7 @@ def _topic(api: _Api, f: dict, now: XmlDateTime, audit_id: int):
         handler.markup = m.Markup(topic=m.Topic(**common, labels=labels), comment=comments)
     if f["global_id"]:
         vi = m.VisualizationInfo(
-            guid=str(uuid.uuid4()),
+            guid=str(uuid.uuid5(NAMESPACE, f"{guid}:viewpoint")),
             components=_components(m, f["global_id"], f.get("authoring_tool_id")),
             perspective_camera=_camera(api, f.get("origin_m")),
         )

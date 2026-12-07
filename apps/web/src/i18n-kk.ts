@@ -291,6 +291,7 @@ export const kk: Record<string, string> = {
   "Findings XLSX (Excel)": "Ескертпелер XLSX (Excel)",
   "BCF 3.0 issues (Revit, Solibri, BIMcollab)": "BCF 3.0 мәселелері (Revit, Solibri, BIMcollab)",
   "BCF 2.1 for Revit add-ins and Autodesk Construction Cloud": "Revit қондырмалары мен Autodesk Construction Cloud үшін BCF 2.1",
+  "Submission package": "Сараптамаға арналған пакет",
   Copilot: "Көмекші",
   "Ask about this project": "Осы жоба туралы сұраңыз",
   "Ask about revisions, findings, health index or quantities": "Ревизиялар, ескертпелер, сапа индексі немесе көлемдер туралы сұраңыз",

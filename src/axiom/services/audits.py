@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from base64 import b64encode
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,7 +41,8 @@ from axiom.services.standards import (
     run_property_consistency_packs,
     run_status,
 )
-from axiom.standards import Pack, pack_refs
+from axiom.standards import Pack, PackRef
+from axiom.standards.resolver import pack_digest
 
 log = logging.getLogger(__name__)
 
@@ -121,11 +123,12 @@ def run_audit(
         out = _merge(out, run_classification_codes(ifc, model_id, cache_dir=files_dir.parent / "bsdd"))
         out = _merge(out, run_space_boundaries(ifc, model_id))  # G-33, advisory
         out = _merge(out, run_mvd(ifc, model_id))  # G-17, advisory
+    pack_refs, pack_files = _pack_evidence(packs)
     repro = {
         "file_sha256": snap.meta.file_sha256,
         "ruleset_version": out.ruleset_version,
         "ids_hash": ids_hash,
-        "packs": [r.as_dict() for r in pack_refs(packs)],
+        "packs": pack_refs,
         "geometry": geometry,
         "engine_version": __version__,
         "scoring_config": cfg.version,
@@ -142,6 +145,7 @@ def run_audit(
         "completeness": completeness,
         "conformance": conformance,
         "ids_version_mismatch": ids_version_mismatch(ifc, ids_path) if ifc and ids_path else None,
+        "pack_files": pack_files,
     }
     row = {
         "ruleset_version": out.ruleset_version,
@@ -155,6 +159,18 @@ def run_audit(
         run = repo.insert_audit_run(conn, revision_id, row, out.findings)
     log.info("audit %s: %d findings on revision %s", run.id, len(out.findings), revision_id)
     return AuditResult(run.id, revision_id, out.findings, out.counts, repro, mhi, completeness)
+
+
+def _pack_evidence(packs: list[Pack]) -> tuple[list[dict], dict[str, list[tuple[str, str]]]]:
+    refs, snapshots = [], {}
+    for pack in packs:
+        files = pack.read_files()
+        sha256 = pack_digest(files)
+        refs.append(PackRef(pack.id, pack.version, pack.status, sha256).as_dict())
+        # Preserve the governed files with the run even when the catalog changes.
+        # shortcut: ~100 KB base64 per audit row; move to content-addressed files_dir/packs/ at scale.
+        snapshots[sha256] = [(name, b64encode(data).decode("ascii")) for name, data in files]
+    return refs, snapshots
 
 
 def _with_ids(

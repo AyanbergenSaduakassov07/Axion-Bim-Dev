@@ -27,7 +27,17 @@ from axiom.ids import ids_version_mismatch
 from axiom.repo.db import get_engine, migrate
 from axiom.rooms import check_programme, read_programme
 from axiom.score import MhiResult
-from axiom.services import audits, browse, comparisons, digest, projects, quantities, reports, revisions
+from axiom.services import (
+    audits,
+    browse,
+    comparisons,
+    digest,
+    projects,
+    quantities,
+    reports,
+    revisions,
+    submissions,
+)
 from axiom.services import auth as auth_service
 from axiom.services import gate as gate_service
 from axiom.services.comparisons import ComparisonResult
@@ -373,6 +383,27 @@ def report(
     else:
         out.write_text(body, encoding="utf-8")
     typer.echo(f"report written to {out}")
+
+
+@app.command()
+def submission(
+    audit_id: int = typer.Argument(..., help="Audit number, as printed by `axiom audit`."),
+    out: Path = typer.Option(..., "--out", help="Write the draft submission ZIP here."),
+) -> None:
+    """Export the draft Kazakhstan expertise package for a stored audit."""
+    settings = load_settings()
+    engine = get_engine(settings.db_url)
+    migrate(engine)
+    try:
+        if out.resolve().is_relative_to(settings.files_dir.resolve()):
+            raise typer.BadParameter(
+                "output must be outside the stored IFC and IDS directory", param_hint="--out"
+            )
+        out.write_bytes(submissions.build(engine, settings.files_dir, audit_id))
+    except (LookupError, OSError, submissions.SubmissionUnavailable) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(f"submission written to {out}")
 
 
 class _CobieFormat(StrEnum):

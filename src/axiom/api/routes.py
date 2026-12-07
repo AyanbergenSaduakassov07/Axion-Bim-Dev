@@ -108,6 +108,7 @@ from axiom.services import (
     query,
     reports,
     standards,
+    submissions,
     uploads,
 )
 
@@ -767,6 +768,32 @@ def audit_report(
         body,
         media_type=FORMATS[fmt],
         headers={"Content-Disposition": f'{disposition}; filename="axiom-audit-{audit_id}{suffix}"'},
+    )
+
+
+@router.get(
+    "/audits/{audit_id}/submission",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}},
+        404: {"description": "Audit not found"},
+        409: {"description": "A recorded submission asset is unavailable"},
+    },
+    dependencies=[require("read", ("audit", "audit_id"))],
+)
+def audit_submission(request: Request, db: Db, audit_id: int, lang: Lang = "en") -> Response:
+    """Download the draft Kazakhstan expertise package for an audit."""
+    try:
+        body = submissions.build(db, request.app.state.settings.files_dir, audit_id, lang)
+    except submissions.SubmissionUnavailable as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return Response(
+        body,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="axiom-audit-{audit_id}-submission.zip"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
