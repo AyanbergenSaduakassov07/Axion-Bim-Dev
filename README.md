@@ -54,7 +54,7 @@ On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 o
 | Area | State |
 |---|---|
 | **Ingestion** | Pilot-ready. 21 of 22 real exports from a pilot run ingested (up to 73 MB and 11k elements, 4–154 s); IFC4X2/X1 drafts get a clear 400 ([pilot e2e](docs/assessment/2026-12-01-pilot-e2e.md)) |
-| **Rules** | 11 Axiom rules, 54 buildingSMART validation rules at upstream fixture parity (492/492), IDS 1.0, property-consistency checks, plus advisory checks outside the score: openings (OPN), space boundaries and geometric closure (SPB), classification format and bSDD lookup (CLS-002/003), declared MVD and RV 1.2 entity scope (MVD-001/002) |
+| **Rules** | 11 Axiom rules, 58 buildingSMART validation rules at upstream fixture parity, IDS 1.0, property-consistency checks, plus advisory checks outside the score: openings (OPN), space boundaries and geometric closure (SPB), classification format and bSDD lookup (CLS-002/003), declared MVD and RV 1.2 entity scope (MVD-001/002) |
 | **Kazakhstan (S1)** | СП РК 1.02-114 Annex Е pack, 1.02-117 mapped (30 checks: 9 automated, 11 process), МГН accessibility from СП РК 3.06-101, model sections, findings and quantities as XLSX. Norm texts are licensed and stay out of git |
 | **Verdicts** | The gate stays *undecided* while a required input is missing and lists "Decidable after: …" per rule (D-59), so it never passes silently |
 | **Large models** | Above 4,000 elements the viewer reveals storey by storey (11k-element hospital: 3D ready in 8.2 s, no main-thread task over 1 s) |
@@ -229,7 +229,7 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 | | Capability | |
 |:-:|---|---|
 | 🧾 | **Extraction** | Elements, property sets, materials, classifications, quantities, units and spatial structure into versioned snapshots |
-| ✅ | **Validation** | IFC schema and EXPRESS rules, IDS 1.0 via IfcTester, 54 buildingSMART validation rules (georeferencing, semantics, psets, representation, IFC4X3 alignment) at upstream parity, 11 deterministic Axiom rules (naming, materials, classification, containment, storeys, 3D body, placement outliers, quantities, declared vs geometric volume) and advisory property-consistency checks |
+| ✅ | **Validation** | IFC schema and EXPRESS rules, IDS 1.0 via IfcTester, 58 buildingSMART validation rules (georeferencing, semantics, psets, representation, IFC4X3 alignment) at upstream parity, 11 deterministic Axiom rules (naming, materials, classification, containment, storeys, 3D body, placement outliers, quantities, declared vs geometric volume) and advisory property-consistency checks |
 | 📚 | **Source on every finding** | Each finding names its source kind, reference, edition and clause; Axiom's own rules are labelled *Axiom guidance*. Certificates list every source and IDS hash. Standards packs resolve per project and jurisdiction: Kazakh СП РК 1.02-114 Annex Е, МГН accessibility (СП РК 3.06-101), ИТЗ template, bSI IFC common psets |
 | 🔬 | **Evidence-grade audits** | A missing input is `insufficient_data` with the exact missing item, never a pass. Every audit freezes a hashed evidence manifest |
 | 📈 | **Model Health Index** | Seven weighted dimensions, versioned config, separate coverage |
