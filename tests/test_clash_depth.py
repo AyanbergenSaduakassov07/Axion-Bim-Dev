@@ -208,7 +208,8 @@ def test_no_insulation_data_means_no_inflation_and_unknown() -> None:
     model = _insulated(-0.1, None)
     (hit,) = clash_insulated(model, model, 0.01)
     assert (hit.insulation, hit.inflated_by_m) == ("unknown", 0.0)
-    assert clash_insulated(_insulated(0.03, None), _insulated(0.03, None), 0.01) == []
+    separated = _insulated(0.03, None)
+    assert clash_insulated(separated, separated, 0.01) == []
     beams = _one_model()  # beams are not insulatable
     assert {
         h.insulation

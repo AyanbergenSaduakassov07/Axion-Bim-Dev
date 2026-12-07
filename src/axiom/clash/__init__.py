@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import cache
 from math import isclose
 
 import ifcopenshell
@@ -15,7 +17,7 @@ import numpy as np
 from ifcopenshell.ifcopenshell_wrapper import clash as TreeClash
 from ifcopenshell.ifcopenshell_wrapper import triangulation_element
 from ifcopenshell.util.representation import get_representations_iter
-from ifcopenshell.util.shape import get_vertices
+from ifcopenshell.util.shape import get_faces, get_vertices
 from numpy.typing import NDArray
 
 
@@ -27,6 +29,7 @@ class Clash:
     point: tuple[float, float, float]
     inflated_by_m: float = 0.0  # insulation thickness added to the bodies, when the model records it
     insulation: str = "none"  # applied | unknown (an insulatable element has no data) | none
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ log = logging.getLogger(__name__)
 
 
 Mesh = tuple[ifcopenshell.entity_instance, triangulation_element]
+Meshes = dict[ifcopenshell.entity_instance, triangulation_element]
 _CacheEntry = tuple[ifcopenshell.file, list[Mesh], list[tuple[ifcopenshell.entity_instance, str]]]
 _mesh_cache: ContextVar[dict[int, _CacheEntry] | None] = ContextVar("clash_mesh_cache", default=None)
 
@@ -52,6 +56,9 @@ _mesh_cache: ContextVar[dict[int, _CacheEntry] | None] = ContextVar("clash_mesh_
 @contextmanager
 def mesh_cache() -> Iterator[None]:
     """Tessellate each model once for every check inside the block (a 7-model run re-meshed it per pair)."""
+    if _mesh_cache.get() is not None:
+        yield
+        return
     token = _mesh_cache.set({})
     try:
         yield
@@ -125,20 +132,16 @@ def _unique_clashes(hits: Iterable[Clash]) -> list[Clash]:
     return [pairs[key] for key in sorted(pairs)]
 
 
-def _tree_elements(
-    tree: ifcopenshell.geom.tree, model: ifcopenshell.file, on_skip: OnSkip | None
-) -> list[ifcopenshell.entity_instance]:
-    elements = []
+def _tree_meshes(tree: ifcopenshell.geom.tree, model: ifcopenshell.file, on_skip: OnSkip | None) -> Meshes:
+    meshes = {}
     for element, mesh in _meshes(model, on_skip):
         tree.add_element(mesh)
-        elements.append(element)
-    return elements
+        meshes[element] = mesh
+    return meshes
 
 
-def _select(elements: list[ifcopenshell.entity_instance], classes: Classes) -> list:
-    if not classes:
-        return elements
-    return [e for e in elements if any(e.is_a(c) for c in classes)]
+def _select(meshes: Meshes, classes: Classes) -> Meshes:
+    return {e: mesh for e, mesh in meshes.items() if any(e.is_a(c) for c in classes)} if classes else meshes
 
 
 def _sides(
@@ -146,10 +149,10 @@ def _sides(
     models: tuple[ifcopenshell.file, ifcopenshell.file],
     classes: tuple[Classes, Classes],
     skips: tuple[OnSkip | None, OnSkip | None],
-) -> tuple[list[ifcopenshell.entity_instance], list[ifcopenshell.entity_instance]]:
+) -> tuple[Meshes, Meshes]:
     """Both sides of a run; inside one model they are two class selections of the same elements."""
-    first = _tree_elements(tree, models[0], skips[0])
-    second = first if models[0] is models[1] else _tree_elements(tree, models[1], skips[1])
+    first = _tree_meshes(tree, models[0], skips[0])
+    second = first if models[0] is models[1] else _tree_meshes(tree, models[1], skips[1])
     return _select(first, classes[0]), _select(second, classes[1])
 
 
@@ -159,6 +162,91 @@ def _hit_guids(hit: TreeClash, left: ifcopenshell.file, preserve_sides: bool) ->
         # The BVH may reverse the operands, and GlobalIds can repeat across models.
         return (a, b) if hit.a.file == left else (b, a)
     return (a, b) if a <= b else (b, a)
+
+
+_DUPLICATE_OFFSET_M = 0.002 + 1e-9  # allow rounding at the 2 mm cutoff
+_Bounds = tuple[ifcopenshell.entity_instance, NDArray[np.float64], NDArray[np.float64]]
+_Solid = tuple[NDArray[np.float64], NDArray[np.intp], float, NDArray[np.float64], bool]
+_VOLUME_REL_TOLERANCE = 1e-6
+
+
+def _bounds(meshes: Meshes) -> Iterator[_Bounds]:
+    for element, mesh in meshes.items():
+        vertices = get_vertices(mesh.geometry)
+        if vertices.size:
+            lower, upper = vertices.min(axis=0), vertices.max(axis=0)
+            if np.isfinite(lower).all() and np.isfinite(upper).all():
+                yield element, lower, upper
+
+
+def _solid(mesh: triangulation_element) -> _Solid | None:
+    geometry = mesh.geometry
+    faces = get_faces(geometry)
+    if not faces.size:
+        return None
+    vertices = get_vertices(geometry)
+    vertices = vertices - vertices.min(axis=0)
+    triangles = vertices[faces]
+    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    volume = abs(float(np.einsum("ij,ij->", triangles[:, 0], normals))) / 6
+
+    points, indices = np.unique(vertices.round(6), axis=0, return_inverse=True)
+    faces = np.sort(indices[faces], axis=1)
+    edges = np.concatenate((faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [0, 2]]))
+    if not np.all(np.unique(edges, axis=0, return_counts=True)[1] == 2):
+        return None
+    fills_bounds = isclose(volume, float(vertices.max(axis=0).prod()), rel_tol=_VOLUME_REL_TOLERANCE)
+    return points, faces[np.lexsort(faces.T)], volume, normals, fills_bounds
+
+
+def _same_occupied_solid(first: _Solid, second: _Solid, offset: NDArray[np.float64]) -> bool:
+    points, faces, volume, normals, fills_bounds = first
+    other_points, other_faces, other_volume, _, other_fills_bounds = second
+    # The surface swept by the shift bounds how much solid volume can cease to overlap.
+    swept_volume = float(np.abs(normals @ offset).sum()) / 4
+    if min(volume, other_volume) <= swept_volume or not isclose(
+        volume, other_volume, rel_tol=_VOLUME_REL_TOLERANCE
+    ):
+        return False
+    # shortcut: non-box shapes require matching tessellations until surface equivalence is available.
+    return (fills_bounds and other_fills_bounds) or (
+        np.array_equal(points, other_points) and np.array_equal(faces, other_faces)
+    )
+
+
+def _duplicate_hits(
+    left: Meshes, right: Meshes, tolerance_m: float, *, same_model: bool, preserve_sides: bool
+) -> Iterator[Clash]:
+    right_bounds = sorted(_bounds(right), key=lambda bounds: bounds[1][0])
+    starts = [lower[0] for _, lower, _ in right_bounds]
+    solid = cache(_solid)
+    for a, lower, upper in _bounds(left):
+        start = bisect_left(starts, lower[0] - _DUPLICATE_OFFSET_M)
+        end = bisect_right(starts, lower[0] + _DUPLICATE_OFFSET_M)
+        for b, other_lower, other_upper in right_bounds[start:end]:
+            if same_model and a.id() == b.id():
+                continue
+            if np.any(np.abs(other_lower - lower) > _DUPLICATE_OFFSET_M):
+                continue
+            if np.any(np.abs(other_upper - upper) > _DUPLICATE_OFFSET_M):
+                continue
+            overlap_lower = np.maximum(lower, other_lower)
+            overlap_upper = np.minimum(upper, other_upper)
+            depth = float((overlap_upper - overlap_lower).min())
+            if not _over_tolerance(depth, tolerance_m):
+                continue
+            first, second = solid(left[a]), solid(right[b])
+            if (
+                first is None
+                or second is None
+                or not _same_occupied_solid(first, second, other_lower - lower)
+            ):
+                continue
+            guid_a, guid_b = a.GlobalId, b.GlobalId
+            if not preserve_sides and guid_b < guid_a:
+                guid_a, guid_b = guid_b, guid_a
+            x, y, z = (overlap_lower + (overlap_upper - overlap_lower) / 2).tolist()
+            yield Clash(guid_a, guid_b, depth, (x, y, z), reason="coincident duplicate")
 
 
 def clash_tree(
@@ -172,19 +260,20 @@ def clash_tree(
     a_classes: Classes = None,
     b_classes: Classes = None,
 ) -> list[Clash]:
-    """Measure protrusion or pierce depth with IfcOpenShell's triangle BVH."""
+    """Measure BVH protrusions and use bounding-box overlap depth for coincident duplicates."""
     _check_tolerance(tolerance_m)
     tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
     left, right = _sides(tree, (a, b), (a_classes, b_classes), (on_skip_a, on_skip_b))
     if not left or not right:
         return []
     hits = []
-    for hit in tree.clash_intersection_many(left, right, tolerance=tolerance_m, check_all=True):
+    for hit in tree.clash_intersection_many(list(left), list(right), tolerance=tolerance_m, check_all=True):
         if (a is b and hit.a.id() == hit.b.id()) or not _over_tolerance(hit.distance, tolerance_m):
             continue
         first, second = _hit_guids(hit, a, preserve_sides)
         x, y, z = hit.p1
         hits.append(Clash(first, second, hit.distance, (x, y, z)))
+    hits.extend(_duplicate_hits(left, right, tolerance_m, same_model=a is b, preserve_sides=preserve_sides))
     return _unique_clashes(hits)
 
 
@@ -208,9 +297,10 @@ def clash_clearance(
     """Measure gaps between bodies, with zero for touching or overlapping bodies."""
     check_clearance(clearance_m)
     tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
-    left, right = _sides(tree, (a, b), (a_classes, b_classes), (on_skip_a, on_skip_b))
-    if not left or not right:
+    left_meshes, right_meshes = _sides(tree, (a, b), (a_classes, b_classes), (on_skip_a, on_skip_b))
+    if not left_meshes or not right_meshes:
         return []
+    left, right = list(left_meshes), list(right_meshes)
 
     # The clearance query measures surface gaps, so separately check touching and containment.
     batches = (

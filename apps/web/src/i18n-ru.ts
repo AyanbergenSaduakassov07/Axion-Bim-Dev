@@ -621,6 +621,7 @@ export const ru: Record<string, string> = {
   "Zone": "Зона",
   "Inside zone": "Внутри зоны",
   "Crosses boundary": "Пересекает границу зоны",
+  "coincident duplicate": "Совпадающий дубликат",
   "Scope": "Область",
   "Between models": "Между моделями",
   "Inside {name}": "Внутри {name}",

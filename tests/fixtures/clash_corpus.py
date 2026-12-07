@@ -135,6 +135,7 @@ def _hard_cases() -> Iterable[Case]:
     yield _case("hard-no-body", base, None, hit=False)
     # Separate federated models can repeat a GUID. Their identical occupied volumes still overlap.
     yield _case("hard-duplicate", base, base, hit=True, duplicate=True)
+    yield _case("hard-duplicate-shifted", base, Box(origin=(0.002, 0.0, 0.0)), hit=True)
     wall = Box(size=(0.20, 1.40, 1.0), ifc_class="IfcWall")
     yield _case("hard-pipe-through-wall", wall, Pipe((-0.45, 0.15, 0.55), 0.90), hit=True)
     # The wall ends at Y=0.70 and the nearest point on the cylinder is Y=0.705.

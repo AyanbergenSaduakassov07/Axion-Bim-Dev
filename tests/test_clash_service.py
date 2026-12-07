@@ -21,6 +21,7 @@ from axiom.repo.db import alembic_config, get_engine, migrate
 from axiom.report.bcf import NAMESPACE
 from axiom.services import auth, clash, projects, revisions
 from axiom.services.jobs import KINDS
+from tests.fixtures.clash_corpus import build_cases
 from tests.fixtures.clash_factory import add_curve_body, build_corpus, load_labels
 from tests.fixtures.factory import stable_guid
 
@@ -81,6 +82,19 @@ def test_run_stores_every_cross_model_hard_clash(setup):
         assert r["distance_m"] is None
         assert {r["a_revision_id"], r["b_revision_id"]} == set(revs)
         assert r["a_ifc_class"].startswith("Ifc") and r["b_ifc_class"].startswith("Ifc")
+
+
+def test_run_stores_duplicate_reason_for_repeated_global_id(setup) -> None:
+    engine, files, project_id, _, _, mep_id, tmp_path = setup
+    structure_id = projects.ensure_model(engine, "Tower", "Structure")
+    case = next(case for case in build_cases() if case.name == "hard-duplicate")
+    for model_id, model in ((structure_id, case.a), (mep_id, case.b)):
+        revisions.ingest(engine, model_id, _write(model, tmp_path / f"copy-{model_id}.ifc"), files_dir=files)
+
+    run_id = clash.run(engine, project_id, files)
+    (result,) = clash.results(engine, run_id, offset=0, limit=100)["items"]
+    assert result["a_global_id"] == result["b_global_id"]
+    assert (result["kind"], result["reason"], result["depth_m"]) == ("hard", "coincident duplicate", 1.0)
 
 
 def test_run_records_unexpected_pair_resolution_failure(setup, monkeypatch: pytest.MonkeyPatch) -> None:

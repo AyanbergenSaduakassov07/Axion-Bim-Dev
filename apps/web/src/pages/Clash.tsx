@@ -142,8 +142,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const pairRows = allPairs(models);
   const checkedPairs = pairRows.flatMap(({ pair }) => pairsOff.has(pairKey(pair)) ? [] : [pair]);
   const openClash = (result: ClashResult) => {
-    // The viewer treats a row reason as a signal to use the zone legend and styling.
-    setScene(clashScene(run?.mode === "openings" ? { ...result, reason: null } : result, georef));
+    setScene(clashScene(run?.mode === "zones" ? result : { ...result, reason: null }, georef));
   };
 
   useEffect(() => {
