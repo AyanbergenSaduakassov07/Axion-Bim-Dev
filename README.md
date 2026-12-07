@@ -73,9 +73,8 @@ Gap register: [credibility-plan.md](docs/standards/credibility-plan.md) (G-01…
 
 | Next | Gap | Who |
 |---|---|---|
-| Browser e2e for the delivery-plan panel | G-16 | code |
-| LOIN structure on standards packs (ISO 7817-1: purpose, milestone, actor, geometry / alphanumeric / documentation) | G-14 | code |
-| IFC4 Reference View entity-scope check; Axiom's own exports declare RV once it passes | G-17 | code |
+| LOIN view in the UI (API done: `GET /standards/packs/{id}/loin`) | G-14 | code |
+| Axiom's own exports declare RV 1.2 (scope check MVD-002 done) | G-17 | code |
 | Per-code suitability order from a project BEP (today CDE state only) | G-16 | code |
 | bSDD cache for a Kazakh classifier, once one is published | G-15 | external |
 | KZ specialist review of packs, Gosexpertiza meeting, pilot agreement, ЭЦП signing | P0 | people |
