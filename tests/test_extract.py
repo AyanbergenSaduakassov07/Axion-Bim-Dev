@@ -233,3 +233,27 @@ def test_representation_identifiers_persist(representation_model, tmp_path, iden
             e.representation_identifiers is None for e in revisions.load_snapshot(conn, revision.id).elements
         )
         assert revisions.load_element(conn, revision.id, wall.global_id).representation_identifiers is None
+
+
+def test_malformed_files_still_extract(tmp_path):
+    # Shapes from buildingSMART test files that crashed the whole audit: no IfcProject, `$` GlobalIds,
+    # a material layer without a Material.
+    f = ifcopenshell.file(schema="IFC4")
+    site = f.create_entity("IfcSite", Name="S")
+    wall = f.create_entity("IfcWall", Name="W")
+    f.create_entity("IfcRelAggregates", RelatingObject=site, RelatedObjects=[f.create_entity("IfcBuilding")])
+    layer = f.create_entity("IfcMaterialLayer", LayerThickness=0.2)
+    layer_set = f.create_entity("IfcMaterialLayerSet", MaterialLayers=[layer])
+    f.create_entity("IfcRelAssociatesMaterial", RelatedObjects=[wall], RelatingMaterial=layer_set)
+    path = tmp_path / "malformed.ifc"
+    f.write(str(path))
+
+    snap = extract(path)
+
+    assert snap.elements[0].global_id == f"#{wall.id()}"
+    assert snap.elements[0].materials == ()
+    assert {n.global_id for n in snap.spatial} == {
+        f"#{site.id()}",
+        f"#{site.IsDecomposedBy[0].RelatedObjects[0].id()}",
+    }
+    assert snap.meta.units == {}

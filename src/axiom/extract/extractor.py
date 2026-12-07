@@ -52,10 +52,15 @@ def extract(path: str | Path) -> Snapshot:
     return Snapshot(meta=_meta(f, path, length_scale), spatial=_spatial(f, length_scale), elements=elements)
 
 
+def _gid(el: ifcopenshell.entity_instance) -> str:
+    """GlobalId, or the STEP id when an invalid file writes `$` (the schema check reports it)."""
+    return el.GlobalId or f"#{el.id()}"
+
+
 def _meta(f: ifcopenshell.file, path: Path, length_scale: float) -> RevisionMeta:
     projects = f.by_type("IfcProject")
     apps = [a.ApplicationFullName for a in f.by_type("IfcApplication") if a.ApplicationFullName]
-    assignment = uu.get_unit_assignment(f)
+    assignment = uu.get_unit_assignment(f) if projects else None  # the helper indexes IfcProject[0]
     units = {
         u.UnitType: uu.get_full_unit_name(u)
         for u in (assignment.Units if assignment else ())
@@ -183,10 +188,10 @@ def _spatial(f: ifcopenshell.file, length_scale: float) -> tuple[SpatialNode, ..
         elevation = getattr(el, "Elevation", None) if el.is_a("IfcBuildingStorey") else None
         nodes.append(
             SpatialNode(
-                global_id=el.GlobalId,
+                global_id=_gid(el),
                 ifc_class=el.is_a(),
                 name=el.Name,
-                parent_global_id=parent.GlobalId if parent else None,
+                parent_global_id=_gid(parent) if parent else None,
                 elevation_m=elevation * length_scale if elevation is not None else None,
             )
         )
@@ -199,16 +204,16 @@ def _element(f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scal
     parent = ue.get_aggregate(el)
     reps = el.Representation.Representations if el.Representation else ()
     return Element(
-        global_id=el.GlobalId,
+        global_id=_gid(el),
         step_id=el.id(),
         ifc_class=el.is_a(),
         name=el.Name,
         description=el.Description,
         object_type=el.ObjectType,
         predefined_type=ue.get_predefined_type(el),
-        container_global_id=container.GlobalId if container else None,
-        storey_global_id=storey.GlobalId if storey else None,
-        parent_global_id=parent.GlobalId if parent else None,
+        container_global_id=_gid(container) if container else None,
+        storey_global_id=_gid(storey) if storey else None,
+        parent_global_id=_gid(parent) if parent else None,
         has_representation=bool(reps),
         representation_types=tuple(r.RepresentationType for r in reps if r.RepresentationType),
         representation_identifiers=tuple(
@@ -286,7 +291,9 @@ def _materials(el: ifcopenshell.entity_instance) -> tuple[MaterialRef, ...]:
     top = ue.get_material(el, should_skip_usage=True)
     if top is None:
         return ()
-    return tuple(MaterialRef(name=m.Name, kind=top.is_a()) for m in ue.get_materials(el) if m.Name)
+    return tuple(
+        MaterialRef(name=m.Name, kind=top.is_a()) for m in ue.get_materials(el) if m is not None and m.Name
+    )
 
 
 def _classifications(el: ifcopenshell.entity_instance) -> tuple[ClassificationRef, ...]:
