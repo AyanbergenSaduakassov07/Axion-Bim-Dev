@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useIdsDiff, useIdsLibrary, useIdsMutations, useSetStandards, useStandards, useStandardsPacks } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, date, ErrorState, input, Panel, Q } from "../ui";
+import { LoinPanel } from "./LoinPanel";
 
 /** Project IDS library (D-34): the client's requirement files, kept once and offered on every upload. */
 export function IdsLibrary({ projectId }: { projectId: number }) {
@@ -167,10 +168,13 @@ function StandardsPicker({ projectId }: { projectId: number }) {
       </div>
       {set.isError && <ErrorState error={set.error} />}
       {sel?.packs.map((p) => (
-        <p key={p.id} className="text-xs">
-          <span className="font-medium">{p.id}@{p.version}</span>{" "}
-          {p.draft && <span className="rounded bg-line px-1.5 py-0.5 text-muted" title={t("Not verified against the official text")}>{t("Draft")}</span>}
-        </p>
+        <div key={p.id} className="space-y-1 text-xs">
+          <p>
+            <span className="font-medium">{p.id}@{p.version}</span>{" "}
+            {p.draft && <span className="rounded bg-line px-1.5 py-0.5 text-muted" title={t("Not verified against the official text")}>{t("Draft")}</span>}
+          </p>
+          {p.loin && <LoinPanel packId={p.id} />}
+        </div>
       ))}
       {sel?.jurisdiction && sel.packs.length === 0 && <p className="text-xs text-muted">{t("No pack matches this selection")}</p>}
     </div>

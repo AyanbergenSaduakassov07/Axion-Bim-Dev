@@ -662,6 +662,7 @@ class PackOut(BaseModel):
     stages: list[str]
     status: Literal["draft", "verified"]
     draft: bool  # True: not verified against the official text; the UI labels it as a draft
+    loin: bool
     sha256: str  # over the pack's IDS files and sources.yaml
 
 

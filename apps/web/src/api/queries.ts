@@ -5,6 +5,7 @@ import { api, auth, del, postForm, postJson, putJson, type InviteCreated, type I
 import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calculation, CalculationIn, CalculationPatch, ClashComparison, ClashGroupBy, ClashGroupPage, ClashIgnoreRule, ClashResultPage, ClashRun, ClashStatus, CopilotQuery, FrameFormIn, FrameIfcIn, FrameResult, ProjectPage, ProjectPageIn, ProjectPagePatch, QueryResult, ReadQuery, StructuralAnalysis, VocabPack } from "./client";
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 import type { RequiredSections } from "./client";
+import type { components } from "./schema";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
 
@@ -271,6 +272,14 @@ export function useIdsMutations(projectId: number) {
 }
 
 export const useStandardsPacks = () => useQuery({ queryKey: ["standards-packs"], queryFn: () => api<StandardsPack[]>("/standards/packs"), staleTime: Infinity });
+
+export const useLoin = (packId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["standards-loin", packId],
+    queryFn: () => api<components["schemas"]["LoinOut"]>(`/standards/packs/${encodeURIComponent(packId)}/loin`),
+    enabled,
+    staleTime: Infinity,
+  });
 
 export const useStandards = (projectId: number) =>
   useQuery({ queryKey: ["standards", projectId], queryFn: () => api<Standards>(`/projects/${projectId}/standards`) });

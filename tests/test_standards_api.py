@@ -18,11 +18,16 @@ def test_catalog_and_selection_roundtrip(client):  # noqa: F811
     packs = {p["id"]: p for p in c.get(f"{V1}/standards/packs").json()}
     assert set(packs) == {"kz-itz-template-buildings", "kz-itz-template-mep", "iso19650-uk-na-guidance"}
     assert all(p["draft"] for p in packs.values())
+    assert {key for key, pack in packs.items() if pack["loin"]} == {
+        "kz-itz-template-buildings",
+        "kz-itz-template-mep",
+    }
     assert c.get(f"{V1}/projects/{pid}/standards").json() == {
         "jurisdiction": None, "object_type": None, "packs": [],
     }  # fmt: skip
     r = c.put(f"{V1}/projects/{pid}/standards", json=KZ)
     assert r.status_code == 200 and r.json()["packs"][0]["status"] == "draft"
+    assert r.json()["packs"] == [packs[p["id"]] for p in r.json()["packs"]]
     assert c.get(f"{V1}/projects/{pid}/standards").json()["jurisdiction"] == "KZ"
     assert c.put(f"{V1}/projects/{pid}/standards", json={}).json()["packs"] == []
 

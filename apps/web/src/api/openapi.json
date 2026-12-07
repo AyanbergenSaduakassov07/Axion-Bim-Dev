@@ -7117,6 +7117,10 @@
             "title": "Jurisdiction",
             "type": "string"
           },
+          "loin": {
+            "title": "Loin",
+            "type": "boolean"
+          },
           "object_types": {
             "items": {
               "type": "string"
@@ -7156,6 +7160,7 @@
           "stages",
           "status",
           "draft",
+          "loin",
           "sha256"
         ],
         "title": "PackOut",
