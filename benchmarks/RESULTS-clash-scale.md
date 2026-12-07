@@ -25,3 +25,16 @@ Run `uv run python -m benchmarks.clash_scale --target-mb 50 --profile-memory` to
 IfcOpenShell 0.9.0.post1's Python tree constructor clears ownership of the shared SWIG pointer. Each hard-clash or clearance call now restores ownership so its C++ BVH is freed when the Python tree goes out of scope.
 
 The previous unprofiled peaks were 267.234 MiB at 5 MiB and 1,182.109 MiB at 50 MiB, with job times of 6.809 s and 62.765 s respectively. Both reruns returned all six planted clashes. At 200 MiB the peak fell from 3,192.766 MiB to 1,838.594 MiB, a 42% drop. That rerun shared the CPU with a full test suite, so its 298 s job time is not comparable to the earlier 176 s. Projection (not measured): about 9 MiB of RSS per IFC MiB puts 500 MiB near 4.5 GiB, inside the cap, and 1 GiB near 9 GiB, still just over the 8 GiB cap. 500 MiB and 1 GiB remain unmeasured. The address-space limit was unavailable on the test host, so the RSS-cap column compares the observation to 8,192 MiB.
+
+### Where the remaining memory goes (W30, 2026-12-07)
+
+Measured on one 12 MiB model of the 50 MiB federation (19,683 box elements, 24 vertices and 36 faces each):
+
+| Holder | Size | Lifetime |
+|---|---|---|
+| Open `ifcopenshell.file` | 61–85 MiB (≈5.4 MiB per IFC MiB) | whole job; clash hits resolve to its entities |
+| Cached `triangulation_element` list | ≈64 MiB (≈3.3 KiB per element) | whole job (mesh cache) |
+| Geometry kernel during tessellation | ≈67 MiB | freed when the model's tessellation ends |
+| Triangle BVH, per side | 35–55 MiB | freed after each pair (W29) |
+
+`no-normals` saves 2 MiB of the 148 MiB tessellation cost, so it is not worth a setting. The tree only accepts native `triangulation_element` objects, so the cache cannot be swapped for compact NumPy arrays without a custom BVH. Evicting a model's meshes after its last pair does not lower the peak, because the pair that finishes the first model still needs every model meshed. No source change was made. The next real reduction is a custom array-based BVH, or running pairs in separate processes that each open only two models. Both are larger jobs than this wave.
