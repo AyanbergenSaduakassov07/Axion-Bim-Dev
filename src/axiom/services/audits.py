@@ -23,6 +23,7 @@ from axiom.rules.bsi import run_bsi
 from axiom.rules.classification_codes import run_classification_codes
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
+from axiom.rules.lod_stage import run_lod_stage
 from axiom.rules.mvd import run_mvd
 from axiom.rules.openings import run_openings
 from axiom.rules.space_boundaries import run_space_boundaries
@@ -68,8 +69,8 @@ def run_audit(
     """Built-in rules and IFC schema validation, plus IDS checks when `ids_path` is given and QTO-002
     when `geometry` is set. Schema, IDS and QTO-002 read the IFC in `files_dir`; without it the schema
     layer is not_evaluated. `packs` None = the packs the project's standards selection resolves for the
-    revision's stage, including any project property consistency rules and advisory accessibility checks
-    for the KZ building pack."""
+    revision's stage, including project property consistency rules. The KZ building pack enables
+    advisory accessibility checks and working-stage LOD checks."""
     snap = load_snapshot(engine, revision_id)
     with engine.connect() as conn:
         model_id = repo.model_id_for_revision(conn, revision_id)
@@ -79,11 +80,12 @@ def run_audit(
     consistency = run_property_consistency_packs(packs, ifc, model_id) if ifc else []
     for pack_out in run_packs(packs, ifc, model_id) if packs else []:
         out = _merge(out, pack_out)
+    kz_building = any(p.id == MGN_PACK_ID for p in packs)
     status_out = None
     with engine.connect() as conn:
         naming_out = run_naming(packs, projects_repo.model_name(conn, model_id), model_id)
-        if naming_out:
-            revision = browse_repo.get_revision(conn, revision_id)
+        revision = browse_repo.get_revision(conn, revision_id) if naming_out or kz_building else None
+        if naming_out and revision:
             status_out = run_status(packs, revision.suitability, revision.revision_code, model_id)
     out = _merge(out, naming_out) if naming_out else out
     schema_out, conformance = run_schema_check(snap, ifc, model_id) if ifc else (not_evaluated(), None)
@@ -105,12 +107,14 @@ def run_audit(
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
     if status_out:
         out = _merge(out, status_out)  # optional revision metadata is advisory
-    # Pair comparisons and МГН dimensions are advisory, so their verdicts are outside scoring and
+    # Pair comparisons, МГН dimensions and LOD checks are advisory, so their verdicts are outside scoring and
     # required-rule completeness.
     for pair_out in consistency:
         out = _merge(out, pair_out)
-    if ifc and ifc.exists() and any(p.id == MGN_PACK_ID for p in packs):
+    if ifc and ifc.exists() and kz_building:
         out = _merge(out, run_mgn(ifc, model_id))
+        if revision and revision.stage == "working":
+            out = _merge(out, run_lod_stage(ifc, model_id))
     if files_dir and ifc and ifc.exists():  # G-33: advisory like МГН, so after the score
         out = _merge(out, run_openings(ifc, model_id))
         # Settings.files_dir is under the configured data directory alongside the offline bSDD cache.
