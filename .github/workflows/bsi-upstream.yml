@@ -1,0 +1,28 @@
+name: buildingSMART upstream rules
+on:
+  schedule:
+    - cron: '17 7 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Compare upstream rules
+        id: compare
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run python scripts/bsi_upstream.py --json "$RUNNER_TEMP/bsi-upstream.json"
+      - name: Upload upstream report
+        if: ${{ !cancelled() && steps.compare.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: bsi-upstream
+          path: ${{ runner.temp }}/bsi-upstream.json
+          if-no-files-found: error
