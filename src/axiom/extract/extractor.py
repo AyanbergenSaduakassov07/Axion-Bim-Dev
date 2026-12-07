@@ -41,7 +41,10 @@ def file_sha256(path: Path) -> str:
 
 def extract(path: str | Path) -> Snapshot:
     path = Path(path)
-    f = ifcopenshell.open(str(path))
+    try:
+        f = ifcopenshell.open(str(path))
+    except ifcopenshell.SchemaError as error:
+        raise ValueError(str(error)) from error
     length_scale = uu.calculate_unit_scale(f)
     elements = tuple(
         _element(f, el, length_scale)
@@ -183,8 +186,11 @@ def _dms(parts) -> float:
 
 def _spatial(f: ifcopenshell.file, length_scale: float) -> tuple[SpatialNode, ...]:
     nodes = []
+    spatial_class = "IfcSpatialStructureElement" if f.schema == "IFC2X3" else "IfcSpatialElement"
     for el in [*f.by_type("IfcProject"), *f.by_type("IfcSpatialStructureElement")]:
         parent = ue.get_aggregate(el)
+        if parent is not None and not (parent.is_a("IfcProject") or parent.is_a(spatial_class)):
+            parent = None
         elevation = getattr(el, "Elevation", None) if el.is_a("IfcBuildingStorey") else None
         nodes.append(
             SpatialNode(
@@ -231,8 +237,18 @@ def _element(f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scal
 
 
 def _origin(el: ifcopenshell.entity_instance, length_scale: float) -> tuple[float, float, float] | None:
-    if el.ObjectPlacement is None:
+    placement = el.ObjectPlacement
+    if placement is None:
         return None
+    # shortcut: non-local placement chains have no origin until their transforms are supported.
+    seen: set[int] = set()
+    while placement is not None:
+        if not placement.is_a("IfcLocalPlacement") or placement.RelativePlacement is None:
+            return None
+        if placement.id() in seen:
+            return None
+        seen.add(placement.id())
+        placement = placement.PlacementRelTo
     x, y, z = up.get_local_placement(el.ObjectPlacement)[:3, 3] * length_scale
     return (round(float(x), 4), round(float(y), 4), round(float(z), 4))  # 0.1 mm: stable JSON
 
@@ -253,7 +269,7 @@ def _single_value_units(f: ifcopenshell.file, pset_id: int | None) -> dict[str, 
     if pset_id is None:
         return {}
     pset = f.by_id(pset_id)
-    props = pset.HasProperties if pset.is_a("IfcPropertySet") else ()
+    props = (pset.HasProperties or ()) if pset.is_a("IfcPropertySet") else ()
     return {
         p.Name: uu.get_full_unit_name(p.Unit)
         for p in props
@@ -269,9 +285,11 @@ def _scalar(value: object) -> Scalar:
 def _quantities(f: ifcopenshell.file, el: ifcopenshell.entity_instance) -> tuple[Quantity, ...]:
     out = []
     for qto_name, props in ue.get_psets(el, qtos_only=True).items():
+        if qto_name is None:
+            continue
         qto = f.by_id(props["id"])
         for q in qto.Quantities if qto.is_a("IfcElementQuantity") else ():
-            if not q.is_a("IfcPhysicalSimpleQuantity") or q[3] is None:
+            if not q.is_a("IfcPhysicalSimpleQuantity") or q.Name is None or q[3] is None:
                 continue
             value = float(q[3])  # attribute 3 is the measure on every simple quantity
             unit = uu.get_property_unit(q, f)

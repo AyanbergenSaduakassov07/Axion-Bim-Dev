@@ -110,8 +110,6 @@ def test_changed_content_is_a_different_identity(tmp_path: Path) -> None:
 
 
 def test_anchor_ignores_material_list_order_and_added_related_objects() -> None:
-    from axiom.rules.anchor import Anchors  # noqa: PLC0415
-
     model = file(schema="IFC4")
     glass, alu = (model.create_entity("IfcMaterial", Name=n) for n in ("Glass", "Aluminium"))
     forward, reverse = (
@@ -125,12 +123,12 @@ def test_anchor_ignores_material_list_order_and_added_related_objects() -> None:
         RelatedElements=walls[:1],
         RelatingStructure=storey,
     )
-    anchors = Anchors(model)
+    anchors = Anchors()
     before = anchors.key(rel)
     rel.RelatedElements = walls
 
     assert anchors.key(forward) == anchors.key(reverse)
-    assert Anchors(model).key(rel) == before
+    assert Anchors().key(rel) == before
 
 
 def test_unreferenced_finding_has_no_step_id_in_compared_fields(tmp_path: Path) -> None:
@@ -154,6 +152,6 @@ def test_objects_without_a_globalid_get_a_content_key_instead_of_crashing() -> N
     wall = model.create_entity("IfcWall", Name="W1")
     pset = model.create_entity("IfcPropertySet", Name="Pset_Draughting")
     model.create_entity("IfcRelDefinesByProperties", RelatedObjects=[wall], RelatingPropertyDefinition=pset)
-    anchors = Anchors(model)
+    anchors = Anchors()
     assert anchors.key(wall).startswith("fp:")
     assert anchors.key(pset).startswith("fp:")

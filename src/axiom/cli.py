@@ -564,8 +564,8 @@ def _open(project: str, model: str):
 
 def _ingest_and_audit(engine, model_id: int, path: Path, ids: Path | None, geometry: bool = False):
     files_dir = load_settings().files_dir
-    ingested = revisions.ingest(engine, model_id, path, files_dir=files_dir)
     try:
+        ingested = revisions.ingest(engine, model_id, path, files_dir=files_dir)
         return ingested, audits.run_audit(
             engine, ingested.revision_id, ids_path=ids, files_dir=files_dir, geometry=geometry
         )

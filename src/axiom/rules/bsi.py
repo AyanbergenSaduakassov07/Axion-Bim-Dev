@@ -558,7 +558,7 @@ def run_bsi(ifc_path: Path, model_id: int) -> AuditOutput:
     )
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
-    anchors = Anchors(model)
+    anchors = Anchors()
     for meta, fn in rules:
         seen: Counter = Counter()
         tally: Counter = Counter()

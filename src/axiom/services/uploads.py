@@ -152,15 +152,10 @@ def _check_schema(path: Path) -> None:
     if not found:
         return  # no readable FILE_SCHEMA: the pipeline reports the header problem
     name = found.group(1).decode("ascii", "replace").upper()
-    if name.startswith("IFC4X3"):
-        return  # IfcOpenShell opens IFC4X3 and IFC4X3_ADD2 files with the ADD2 schema
     try:
         ifcopenshell_wrapper.schema_by_name(name)
     except RuntimeError:
-        raise ValueError(
-            f"unsupported IFC schema {name}: export as IFC2X3, IFC4 or IFC4X3 "
-            "(IFC4X1 and IFC4X2 were drafts, superseded by IFC4X3)"
-        ) from None
+        raise ValueError(f"unsupported IFC schema {name}: export as IFC2X3, IFC4 or IFC4X3_ADD2") from None
 
 
 def _commit(tmp: Path, dest: Path) -> None:

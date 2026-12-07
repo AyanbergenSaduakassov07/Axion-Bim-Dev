@@ -6,8 +6,9 @@ it attaches to, or on its content.
 """
 
 import hashlib
+from collections.abc import Iterable
 
-from ifcopenshell import entity_instance, file
+from ifcopenshell import entity_instance
 from ifcopenshell.ifcopenshell_wrapper import schema_by_name
 
 FINGERPRINT_DEPTH = 3  # deep enough to tell points/profiles apart, shallow enough for 10^5 findings
@@ -19,8 +20,7 @@ _UNORDERED = frozenset({("IfcMaterialList", "Materials")})
 class Anchors:
     """Per-audit memo; `key(inst)` is the identity slot for a finding on `inst`."""
 
-    def __init__(self, model: file) -> None:
-        self.model = model
+    def __init__(self) -> None:
         self._memo: dict[tuple[int, int], str] = {}
 
     def key(self, inst: entity_instance | None) -> str | None:
@@ -28,8 +28,8 @@ class Anchors:
             return None
         if inst.is_a("IfcObjectDefinition"):
             return self._object(inst)
-        if inst.is_a("IfcRoot") and (owners := object_owners(inst)):
-            tokens = sorted(self._object(self.model.by_guid(g)) for g in owners)
+        if inst.is_a("IfcRoot") and (owners := _owner_objects(inst)):
+            tokens = sorted(self._object(owner) for owner in owners)
             return f"{inst.is_a()}:{getattr(inst, 'Name', None) or ''}:{_digest(','.join(tokens))}"
         return f"fp:{self.fingerprint(inst)}"
 
@@ -73,16 +73,20 @@ class Anchors:
 
 def object_owners(inst: entity_instance) -> list[str]:
     """Sorted GlobalIds of the objects a non-object root (set, relationship) belongs to."""
+    return sorted({owner.GlobalId for owner in _owner_objects(inst)})
+
+
+def _owner_objects(inst: entity_instance) -> set[entity_instance]:
     if inst.is_a("IfcRelationship"):
         # The relating side only: adding a wall to a storey must not re-key the containment.
-        relating = _object_ids(
+        relating = _object_refs(
             v for k, v in inst.get_info(recursive=False).items() if k.startswith("Relating")
         )
-        return relating or _object_ids(inst)
+        return relating or _object_refs(inst)
     schema, cls = inst.is_a(True).split(".")
     inverses = schema_by_name(schema).declaration_by_name(cls).as_entity().all_inverse_attributes()
     # shortcut: a set shared by several objects re-keys when one joins; Revit writes one set per object.
-    return _object_ids(
+    return _object_refs(
         value
         for attr in inverses
         for rel in getattr(inst, attr.name()) or ()
@@ -91,15 +95,13 @@ def object_owners(inst: entity_instance) -> list[str]:
     )
 
 
-def _object_ids(values: object) -> list[str]:
-    return sorted(
-        {
-            ref.GlobalId
-            for value in values  # pyright: ignore[reportGeneralTypeIssues]
-            for ref in (value if isinstance(value, tuple) else (value,))
-            if isinstance(ref, entity_instance) and ref.is_a("IfcObjectDefinition") and ref.GlobalId
-        }
-    )
+def _object_refs(values: Iterable[object]) -> set[entity_instance]:
+    return {
+        ref
+        for value in values
+        for ref in (value if isinstance(value, tuple) else (value,))
+        if isinstance(ref, entity_instance) and ref.is_a("IfcObjectDefinition") and ref.GlobalId
+    }
 
 
 def _digest(text: str) -> str:

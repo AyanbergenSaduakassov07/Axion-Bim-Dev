@@ -117,7 +117,7 @@ def _grf008(model: file) -> Iterable[_Result]:
     for operation in model.by_type(cls):
         for attribute in ("FirstCoordinate", "SecondCoordinate"):
             measure = _get(operation, attribute)
-            if measure is None:
+            if not isinstance(measure, entity_instance):
                 continue
             actual = measure.is_a()
             # The feature and exact-type step use IfcPlaneAngleUnit literally.
