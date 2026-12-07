@@ -38,7 +38,7 @@ class Anchors:
         hosts = sorted(r.RelatingBuildingElement.GlobalId for r in getattr(obj, "VoidsElements", None) or ())
         if obj.is_a("IfcOpeningElement") and hosts and obj.ObjectPlacement is not None:
             return f"{','.join(hosts)}/{self.fingerprint(obj.ObjectPlacement)}"
-        return obj.GlobalId
+        return obj.GlobalId or f"fp:{self.fingerprint(obj)}"  # some exporters write $ for GlobalId
 
     def fingerprint(self, inst: entity_instance, depth: int = FINGERPRINT_DEPTH) -> str:
         memo = (inst.id(), depth)
@@ -59,7 +59,7 @@ class Anchors:
 
     def _value(self, value: object, depth: int) -> str:
         if isinstance(value, entity_instance):
-            if value.is_a("IfcObjectDefinition"):
+            if value.is_a("IfcObjectDefinition") and value.GlobalId:
                 return value.GlobalId
             if value.id() == 0:  # inline typed value, e.g. IfcLabel('x')
                 return f"{value.is_a()}({self._value(value.wrappedValue, depth)})"
@@ -97,7 +97,7 @@ def _object_ids(values: object) -> list[str]:
             ref.GlobalId
             for value in values  # pyright: ignore[reportGeneralTypeIssues]
             for ref in (value if isinstance(value, tuple) else (value,))
-            if isinstance(ref, entity_instance) and ref.is_a("IfcObjectDefinition")
+            if isinstance(ref, entity_instance) and ref.is_a("IfcObjectDefinition") and ref.GlobalId
         }
     )
 

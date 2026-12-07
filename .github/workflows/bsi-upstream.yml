@@ -14,6 +14,20 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --locked
+      - name: Pinned upstream sha
+        id: pin
+        run: echo "sha=$(uv run python -c 'from axiom.rules.bsi import PINNED_SHA; print(PINNED_SHA)')" >> "$GITHUB_OUTPUT"
+      - name: Check out buildingSMART rules at the pinned sha
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: buildingSMART/ifc-gherkin-rules
+          ref: ${{ steps.pin.outputs.sha }}
+          path: bsi-rules
+          persist-credentials: false
+      - name: Parity on the buildingSMART labelled files
+        env:
+          AXIOM_BSI_RULES_DIR: ${{ github.workspace }}/bsi-rules
+        run: uv run pytest -q -p no:cacheprovider tests/test_bsi_parity.py
       - name: Compare upstream rules
         id: compare
         env:
