@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,15 +34,15 @@ class Pack:
     @property
     def hash(self) -> str:
         """SHA-256 over the pack's IDS files, optional profiles, then sources.yaml, length-prefixed."""
-        h = hashlib.sha256()
+        return pack_digest(self.read_files())
+
+    def read_files(self) -> tuple[tuple[str, bytes], ...]:
         profiles = (self.naming, self.property_consistency, self.loin)
-        for path in (*self.ids_files, *profiles, self.dir / "sources.yaml"):
-            if path is None:
-                continue
-            data = path.read_bytes()
-            h.update(f"{path.name}:{len(data)}:".encode())
-            h.update(data)
-        return h.hexdigest()
+        return tuple(
+            (path.name, path.read_bytes())
+            for path in (*self.ids_files, *profiles, self.dir / "sources.yaml")
+            if path is not None
+        )
 
     @property
     def ref(self) -> str:
@@ -59,6 +60,14 @@ class PackRef:
 
     def as_dict(self) -> dict:
         return {"id": self.id, "version": self.version, "status": self.status, "sha256": self.sha256}
+
+
+def pack_digest(files: Iterable[tuple[str, bytes]]) -> str:
+    digest = hashlib.sha256()
+    for name, data in files:
+        digest.update(f"{name}:{len(data)}:".encode())
+        digest.update(data)
+    return digest.hexdigest()
 
 
 def standards_root() -> Path:

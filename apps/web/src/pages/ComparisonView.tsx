@@ -310,6 +310,7 @@ export function ReportExport({ auditId, comparisonId }: { auditId: number | null
   const [error, setError] = useState<Error | null>(null);
   if (auditId == null) return null;
   const query = (fmt: string) => `format=${fmt}&lang=${backendLang(lang)}${comparisonId == null ? "" : `&comparison_id=${comparisonId}`}`;
+  const submission = `/audits/${auditId}/submission?lang=${backendLang(lang)}`;
   const form = (fmt: string, label: string) => (
     <button
       className="w-full cursor-pointer px-3 py-1.5 text-left hover:bg-raised"
@@ -331,6 +332,16 @@ export function ReportExport({ auditId, comparisonId }: { auditId: number | null
         {form("bcf", t("BCF 3.0 issues (Revit, Solibri, BIMcollab)"))}
         {form("bcf21", t("BCF 2.1 for Revit add-ins and Autodesk Construction Cloud"))}
         {form("json", "JSON")}
+        <a
+          className="block w-full cursor-pointer px-3 py-1.5 text-left hover:bg-raised"
+          href={`/api/v1${submission}`}
+          onClick={(event) => {
+            event.preventDefault();
+            download(submission).catch((e: Error) => setError(e));
+          }}
+        >
+          {t("Submission package")}
+        </a>
         {error && <div className="px-3 py-1.5"><ErrorState error={error} /></div>}
       </div>
     </details>

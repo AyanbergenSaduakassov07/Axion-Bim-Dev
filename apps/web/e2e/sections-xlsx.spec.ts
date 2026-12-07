@@ -72,5 +72,8 @@ test("T37/T40: required sections, model section tag, quantities and findings XLS
 
   await page.goto(`/revisions/${rev.id}/quality`);
   await page.getByText("Export report").click();
+  await expect(page.getByRole("link", { name: "Submission package" })).toHaveAttribute(
+    "href", /^\/api\/v1\/audits\/\d+\/submission\?lang=en$/,
+  );
   expectXlsx(await grab(page, () => page.getByRole("button", { name: "Findings XLSX (Excel)" }).click()));
 });

@@ -38,6 +38,19 @@ exports IFC again, and Axiom checks the new revision.
 Revit writes its ElementId to `IfcElement.Tag`. Axiom stores it with every element and puts it in the BCF
 as `AuthoringToolId`, so an add-in can find the element even when the IFC GUID parameter was not stored.
 
+## Kazakhstan expertise submission package
+
+On the audit page, choose **Export report → Submission package**, or run
+`uv run axiom submission <audit-id> --out submission.zip`. The ZIP contains the audited IFC revision,
+HTML and JSON reports, BCF 3.0 issues, the ИТЗ and IDS files recorded for the run, and the latest
+certificate if one was issued. The root `manifest.json` lists each payload file's SHA-256, size in
+bytes, media type, and role. Exports require the stored IFC and the recorded requirements. For older
+runs, Axiom can recover a requirements pack from the catalog when its hash matches the audit record.
+
+The Axiom package format is `axiom-submission/0-draft`, pending guidance from Gosexpertiza.
+Qportal / epsd.kz has no published official submission format, so the manifest sets
+`official_format` to `null`. Portal acceptance is unverified.
+
 ## Checked
 
 - Both exports were validated against the buildingSMART XSDs (BCF-XML `release_2_1` and `release_3_0`) on
