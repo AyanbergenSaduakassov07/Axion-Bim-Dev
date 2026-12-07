@@ -3964,6 +3964,8 @@ export interface components {
             id: string;
             /** Jurisdiction */
             jurisdiction: string;
+            /** Loin */
+            loin: boolean;
             /** Object Types */
             object_types: string[];
             /** Sha256 */

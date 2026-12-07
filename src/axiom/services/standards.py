@@ -42,6 +42,7 @@ def _pack_out(p: Pack) -> dict:
         "stages": list(p.stages),
         "status": p.status,
         "draft": p.draft,
+        "loin": p.loin is not None,
         "sha256": p.hash,
     }
 
