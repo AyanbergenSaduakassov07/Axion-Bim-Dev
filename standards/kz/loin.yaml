@@ -1,5 +1,5 @@
 # Level of information need (LOIN) for pack kz-itz-template-buildings, structured per ISO 7817-1:2024
-# (supersedes EN 17412-1:2020; edition to re-check against the ISO catalogue before the pack is verified).
+# (edition 1, published 2024-06, checked against iso.org/standard/82914 on 2026-12-07; EN ISO 7817-1:2024 supersedes EN 17412-1:2020).
 # Milestones come from the pack's stages in index.yaml; objects and alphanumeric information come from the IDS file,
 # so this file holds only what the IDS cannot carry. source keys point into sources.yaml.
 # status: verified | customer_choice | pending_source (same vocabulary as sources.yaml).
@@ -14,13 +14,19 @@ actors:
   source: [sp-rk-1.02-114-2018, gosexpertiza-2026-08-20]
   status: verified
 geometry:
-  detail: LOD 200 is enough for clash detection; finer detail is set by the customer
-  dimensionality: 3D
-  location: not stated by the sources; Axiom checks georeferencing with GRF rules
+  detail: >-
+    Base geometry per element and stage in СП РК 1.02-114-2018 Прил. Д, табл. Д.1 (архитектурные), Д.2 (конструктивные) (п. 7.6): nominal size, form
+    and position at П; detailed size, form, position, orientation and connections at РП/РД. Прил. Г maps
+    LOD 300/350 to П/РП and LOD 400 to РД. Deviation is allowed when justified (п. 7.6); the ИТЗ sets the level
+    (п. 7.4). Госэкспертиза Q&A: LOD 200 is enough for clash detection.
+  dimensionality: 3D, the model reproduces the object form and size (п. 7.1)
+  location: >-
+    Elements carry spatial position (Прил. Д); at LOD 300 a project base point is defined and elements sit
+    exactly relative to it (Прил. Г). Axiom checks georeferencing with GRF rules
   appearance: not stated by the sources
   parametric_behaviour: not stated by the sources
-  source: gosexpertiza-qa-lod
-  status: customer_choice
+  source: [sp-rk-1.02-114-2018, gosexpertiza-qa-lod]
+  status: verified
 documentation:
   items: [ИТЗ, электронная модель (ЭМ) в IFC]
   source: gosexpertiza-2026-08-20

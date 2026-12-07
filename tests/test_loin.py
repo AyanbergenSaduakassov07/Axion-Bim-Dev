@@ -18,7 +18,7 @@ def test_loin_rejects_an_unknown_source_key(tmp_path):
     pack = next(p for p in list_packs() if p.loin)
     bad = tmp_path / "loin.yaml"
     text = pack.loin.read_text(encoding="utf-8")
-    bad.write_text(text.replace("source: gosexpertiza-qa-lod", "source: nowhere"))
+    bad.write_text(text.replace("gosexpertiza-qa-lod]", "nowhere]"))
     with pytest.raises(ValueError, match="nowhere"):
         pack_loin(replace(pack, loin=bad))
 
