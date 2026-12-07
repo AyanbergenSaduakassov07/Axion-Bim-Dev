@@ -58,6 +58,18 @@ def list_tokens(conn: Connection, user_id: int) -> list[dict]:
     return [dict(row) for row in conn.execute(stmt).mappings()]
 
 
+def export_audit_log(
+    conn: Connection, project_id: int | None = None, since: datetime | None = None
+) -> list[dict]:
+    """Every entry, oldest first, for retention outside Axiom (G-52)."""
+    stmt = select(audit_log).order_by(audit_log.c.id)
+    if project_id is not None:
+        stmt = stmt.where(audit_log.c.project_id == project_id)
+    if since is not None:
+        stmt = stmt.where(audit_log.c.at >= since)
+    return [dict(row) for row in conn.execute(stmt).mappings()]
+
+
 def revoke_matching_tokens(conn: Connection, *conditions: ColumnElement[bool]) -> bool:
     return (
         conn.execute(

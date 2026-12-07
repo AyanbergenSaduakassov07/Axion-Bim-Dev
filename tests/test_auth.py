@@ -1,3 +1,4 @@
+import csv
 import json
 import re
 from collections.abc import Iterator
@@ -156,3 +157,36 @@ def test_user_cli_happy_path(engine: Engine, monkeypatch: pytest.MonkeyPatch) ->
         token_id = conn.execute(select(tables.api_tokens.c.id)).scalar_one()
     run("revoke", str(token_id))
     assert service.user_for_token(engine, token) is None
+
+
+def test_user_export_log_writes_all_entries_oldest_first(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("AXIOM_DB_URL", str(engine.url))
+    project_id = projects.create_project(engine, "Station")
+    for index in range(150):  # more than the 100-row `user log` window
+        service.record(
+            engine, user_id=None, method="GET", path=f"/{index}", project_id=project_id, status=200
+        )
+    service.record(engine, user_id=None, method="GET", path="/other", project_id=None, status=401)
+    runner = CliRunner()
+
+    jsonl = tmp_path / "log.jsonl"
+    result = runner.invoke(app, ["user", "export-log", "-o", str(jsonl), "--project", "Station"])
+    assert result.exit_code == 0, (result.output, result.exception)
+    rows = [json.loads(line) for line in jsonl.read_text().splitlines()]
+    assert [row["path"] for row in rows] == [f"/{index}" for index in range(150)]
+
+    csv_path = tmp_path / "log.csv"
+    result = runner.invoke(app, ["user", "export-log", "-o", str(csv_path), "--format", "csv"])
+    assert result.exit_code == 0, (result.output, result.exception)
+    with csv_path.open(newline="") as handle:
+        table = list(csv.DictReader(handle))
+    assert len(table) == 151 and table[-1]["path"] == "/other" and table[-1]["status"] == "401"
+
+    future = tmp_path / "future.jsonl"
+    result = runner.invoke(app, ["user", "export-log", "-o", str(future), "--since", "2999-01-01"])
+    assert result.exit_code == 0 and future.read_text() == ""
+    past = tmp_path / "past.jsonl"
+    result = runner.invoke(app, ["user", "export-log", "-o", str(past), "--since", "2000-01-01"])
+    assert result.exit_code == 0 and len(past.read_text().splitlines()) == 151

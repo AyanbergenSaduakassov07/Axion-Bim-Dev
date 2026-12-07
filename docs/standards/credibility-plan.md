@@ -75,7 +75,7 @@ Severity: **P0** = an expert or regulator rejects the tool. **P1** = needed befo
 |---|---|---|---|---|
 | G-50 | P0 | No legal signature | Unkeyed SHA-256 certificate | ЭЦП through NCALayer; signed report |
 | G-51 | P0 | No submission path | **Partly** — W25 draft package `GET /audits/{id}/submission` + `axiom submission` (IFC, HTML/JSON report, BCF 3.0, ИТЗ/IDS snapshots, certificate, `manifest.json` `axiom-submission/0-draft`) | Official Qportal / epsd.kz format and API once Gosexpertiza shares one |
-| G-52 | P0 | Single node | SQLite, token login | PostgreSQL, SSO, hosting in KZ, air-gapped install, audit-log export |
+| G-52 | P0 | Single node | SQLite, token login | PostgreSQL, SSO, hosting in KZ, air-gapped install, audit-log export **Partly done 2026-12-07 (W32):** `axiom user export-log` writes every audit entry oldest first as JSONL or CSV, filtered by project and UTC date. Entries are not signed. PostgreSQL, SSO, KZ hosting and air-gapped install remain open. |
 | G-53 | P1 | No security review or registry paperwork | None | External penetration test; software registry requirements (verify) |
 
 ## 2. Score v2: how assessment and weighting should work

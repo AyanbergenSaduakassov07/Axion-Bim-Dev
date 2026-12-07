@@ -1,11 +1,12 @@
 """Command-line entry point. Commands call library/services functions; no logic lives here."""
 
+import csv
 import json
 import logging
 import time
 from collections import Counter
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from axiom.extract import extract, profile
 from axiom.findings import CheckStatus
 from axiom.ids import ids_version_mismatch
 from axiom.repo.db import get_engine, migrate
+from axiom.repo.tables import audit_log
 from axiom.rooms import check_programme, read_programme
 from axiom.score import MhiResult
 from axiom.services import (
@@ -131,6 +133,32 @@ def user_log(project: str | None = typer.Option(None, "--project")) -> None:
     engine = _user_engine()
     project_id = _project_id(engine, project) if project is not None else None
     typer.echo(json.dumps(auth_service.list_audit_log(engine, project_id), default=str, indent=2))
+
+
+class _LogFormat(StrEnum):
+    JSONL = "jsonl"
+    CSV = "csv"
+
+
+@user_app.command("export-log")
+def user_export_log(
+    out: Path = typer.Option(..., "-o", "--out", help="Write the audit log here."),
+    project: str | None = typer.Option(None, "--project"),
+    since: datetime | None = typer.Option(None, "--since", formats=["%Y-%m-%d"], help="UTC date, inclusive."),
+    fmt: _LogFormat = typer.Option(_LogFormat.JSONL, "--format"),
+) -> None:
+    """Export every audit entry, oldest first, for retention outside Axiom."""
+    engine = _user_engine()
+    project_id = _project_id(engine, project) if project is not None else None
+    rows = auth_service.export_audit_log(engine, project_id, since)
+    with out.open("w", newline="", encoding="utf-8") as handle:
+        if fmt is _LogFormat.CSV:
+            writer = csv.DictWriter(handle, fieldnames=list(audit_log.c.keys()))
+            writer.writeheader()
+            writer.writerows(rows)
+        else:
+            handle.writelines(json.dumps(row, default=str) + "\n" for row in rows)
+    typer.echo(f"{len(rows)} entries written to {out}")
 
 
 @app.command()

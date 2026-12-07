@@ -336,3 +336,10 @@ def record(
 def list_audit_log(engine: Engine, project_id: int | None = None, limit: int = 100) -> list[dict]:
     with engine.connect() as conn:
         return repo.list_audit_log(conn, project_id, limit)
+
+
+def export_audit_log(
+    engine: Engine, project_id: int | None = None, since: datetime | None = None
+) -> list[dict]:
+    with engine.connect() as conn:
+        return repo.export_audit_log(conn, project_id, since)

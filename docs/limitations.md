@@ -83,7 +83,8 @@ This document records the intentional design boundaries, known trade-offs, and o
   over a LAN, enable authentication and add the LAN hostname. On an untrusted network, put it behind a TLS reverse proxy.
 - **Team Access**
   Project owners manage member roles and removals, create or revoke single-use invite links that they share manually,
-  and read the project audit log. Invites expire after seven days. A project must retain at least one owner. Users
+  and read the project audit log. Operators export the full log (`axiom user export-log`, JSONL or CSV, optional
+  `--project` and `--since`) for retention outside Axiom; entries are not signed or hash-chained. Invites expire after seven days. A project must retain at least one owner. Users
   can create and revoke their own personal API tokens for scripts. SSO and general per-user API rate limiting are
   out of scope. Failed sign-ins and failed current password checks share a process-local throttle with limits of
   five per user name and 20 per client IP within 15 minutes. The copilot has its own process-local cap of one
