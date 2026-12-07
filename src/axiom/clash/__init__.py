@@ -132,6 +132,12 @@ def _unique_clashes(hits: Iterable[Clash]) -> list[Clash]:
     return [pairs[key] for key in sorted(pairs)]
 
 
+def _triangle_tree() -> ifcopenshell.geom.tree:
+    tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
+    tree.thisown = True  # IfcOpenShell 0.9.0.post1 disowns the shared SWIG pointer during construction.
+    return tree
+
+
 def _tree_meshes(tree: ifcopenshell.geom.tree, model: ifcopenshell.file, on_skip: OnSkip | None) -> Meshes:
     meshes = {}
     for element, mesh in _meshes(model, on_skip):
@@ -262,7 +268,7 @@ def clash_tree(
 ) -> list[Clash]:
     """Measure BVH protrusions and use bounding-box overlap depth for coincident duplicates."""
     _check_tolerance(tolerance_m)
-    tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
+    tree = _triangle_tree()
     left, right = _sides(tree, (a, b), (a_classes, b_classes), (on_skip_a, on_skip_b))
     if not left or not right:
         return []
@@ -296,7 +302,7 @@ def clash_clearance(
 ) -> list[Clearance]:
     """Measure gaps between bodies, with zero for touching or overlapping bodies."""
     check_clearance(clearance_m)
-    tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
+    tree = _triangle_tree()
     left_meshes, right_meshes = _sides(tree, (a, b), (a_classes, b_classes), (on_skip_a, on_skip_b))
     if not left_meshes or not right_meshes:
         return []

@@ -9,6 +9,10 @@ import re
 import resource
 import sys
 import tempfile
+import tracemalloc
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
+from ctypes import CDLL, byref, c_uint, c_uint64
 from itertools import combinations
 from math import comb
 from pathlib import Path
@@ -19,6 +23,7 @@ from unittest.mock import patch
 import ifcopenshell
 from sqlalchemy import Engine
 
+from axiom import clash as geometry
 from axiom.config import Settings
 from axiom.extract import file_sha256
 from axiom.extract.snapshot import RevisionMeta, Snapshot
@@ -135,6 +140,85 @@ def _generate(settings: Settings, target_bytes: int, models: int) -> tuple[int, 
         engine.dispose()
 
 
+def _process_memory() -> tuple[float, float | None]:
+    if sys.platform == "darwin":
+        mach = CDLL(None)
+        task = c_uint.in_dll(mach, "mach_task_self_")
+        # TASK_VM_INFO_REV1 ends at phys_footprint, which accounts for compressed pages.
+        info = (c_uint64 * 19)()
+        count = c_uint(38)
+        if mach.task_info(task, 22, byref(info), byref(count)) != 0 or count.value != 38:
+            raise OSError("Mach task_vm_info failed")
+        return info[2] / MIB, info[18] / MIB  # resident_size, phys_footprint
+    pages = int(Path("/proc/self/statm").read_text().split()[1])
+    return pages * resource.getpagesize() / MIB, None
+
+
+def _peak_rss_mib() -> float:
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (MIB if sys.platform == "darwin" else 1024)
+
+
+@contextmanager
+def _profile_memory(enabled: bool, open_ifc: Callable) -> Iterator[None]:
+    if not enabled:
+        yield
+        return
+
+    def sample(label: str) -> None:
+        python, _ = tracemalloc.get_traced_memory()
+        rss, footprint = _process_memory()
+        log.info(
+            "memory %-23s RSS %8.2f  high water %8.2f  footprint %s  Python %7.2f MiB",
+            label,
+            rss,
+            _peak_rss_mib(),
+            _metric(footprint),
+            python / MIB,
+        )
+
+    def measure(label: str, call: Callable) -> Callable:
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            sample(f"{label} before")
+            result = call(*args, **kwargs)
+            sample(f"{label} after")
+            return result
+
+        return wrapped
+
+    meshes = geometry._meshes
+    duplicates = geometry._duplicate_hits
+
+    def profile_meshes(*args: Any, **kwargs: Any) -> Iterator[geometry.Mesh]:
+        stream = meshes(*args, **kwargs)
+        # _meshes materializes a missing cache entry before yielding the first item.
+        first = measure("mesh lookup", next)(stream, None)
+        if first is not None:
+            yield first
+            yield from stream
+
+    def profile_duplicates(*args: Any, **kwargs: Any) -> Iterator[geometry.Clash]:
+        sample("duplicate scan before")
+        yield from duplicates(*args, **kwargs)
+        sample("duplicate scan after")
+
+    tracemalloc.start()
+    try:
+        with ExitStack() as stack:
+            for module, name, wrapper in (
+                (ifcopenshell, "open", measure("IFC open", open_ifc)),
+                (geometry, "_meshes", profile_meshes),
+                (geometry, "_tree_meshes", measure("tree side", geometry._tree_meshes)),
+                (geometry, "_duplicate_hits", profile_duplicates),
+                (clash, "clash_insulated", measure("pair", clash.clash_insulated)),
+            ):
+                stack.enter_context(patch.object(module, name, wrapper))
+            sample("job before")
+            yield
+            sample("job after")
+    finally:
+        tracemalloc.stop()
+
+
 def _measure_job(payload: dict[str, Any], settings: Settings) -> dict[str, Any]:
     open_s = 0.0
     open_ifc = ifcopenshell.open
@@ -148,10 +232,10 @@ def _measure_job(payload: dict[str, Any], settings: Settings) -> dict[str, Any]:
             open_s += perf_counter() - started
 
     started = perf_counter()
-    with patch.object(ifcopenshell, "open", timed_open):
+    profile_memory = payload.pop("profile_memory", False)
+    with patch.object(ifcopenshell, "open", timed_open), _profile_memory(profile_memory, timed_open):
         job = clash_check(payload, settings)
     mesh_clash_s = perf_counter() - started - open_s
-    peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     engine = get_engine(settings.db_url)
     try:
         run = clash.get_run(engine, job["clash_run_id"])
@@ -162,7 +246,7 @@ def _measure_job(payload: dict[str, Any], settings: Settings) -> dict[str, Any]:
         "hits": run["result_count"],
         "open_s": open_s,
         "mesh_clash_s": mesh_clash_s,
-        "peak_rss_mib": peak_rss / (MIB if sys.platform == "darwin" else 1024),
+        "peak_rss_mib": _peak_rss_mib(),
         "address_limit": resource.getrlimit(resource.RLIMIT_AS)[0] == settings.job_mem_mb * MIB,
         "error": (run["reason"] or run["status"]) if run["status"] != "done" else None,
     }
@@ -172,7 +256,9 @@ def _metric(value: float | int | None) -> str:
     return "—" if value is None else f"{value:.3f}" if isinstance(value, float) else str(value)
 
 
-def _benchmark(settings: Settings, target_mb: int, models: int) -> tuple[str, str, bool]:
+def _benchmark(
+    settings: Settings, target_mb: int, models: int, profile_memory: bool
+) -> tuple[str, str, bool]:
     started = perf_counter()
     project_id, size, elements = _generate(settings, target_mb * MIB, models)
     generate_s = perf_counter() - started
@@ -180,7 +266,11 @@ def _benchmark(settings: Settings, target_mb: int, models: int) -> tuple[str, st
     started = perf_counter()
     result, error = _execute(
         "benchmarks.clash_scale:_measure_job",
-        {"project_id": project_id, "tolerance_m": clash.DEFAULT_TOLERANCE_M},
+        {
+            "project_id": project_id,
+            "tolerance_m": clash.DEFAULT_TOLERANCE_M,
+            "profile_memory": profile_memory,
+        },
         settings,
     )
     job_s = perf_counter() - started
@@ -218,7 +308,9 @@ def _benchmark(settings: Settings, target_mb: int, models: int) -> tuple[str, st
 
 
 def _write_results(out: Path, target_mb: int, row: str, environment: str, settings: Settings) -> None:
-    old = out.read_text(encoding="utf-8").splitlines() if out.exists() else []
+    previous = out.read_text(encoding="utf-8") if out.exists() else ""
+    table, heading, notes = previous.partition("\n## ")
+    old = table.splitlines()
     rows = {int(match[1]): line for line in old if (match := re.match(r"\| (\d+) \|", line))}
     environments = {
         int(match[1]): line for line in old if (match := re.match(r"Environment \((\d+) MiB\)", line))
@@ -247,7 +339,7 @@ def _write_results(out: Path, target_mb: int, row: str, environment: str, settin
         "from the repo root. Set `--target-mb` and `--models` to the values in the row.",
         "",
     ]
-    out.write_text("\n".join(lines), encoding="utf-8")
+    out.write_text("\n".join(lines) + heading + notes, encoding="utf-8")
 
 
 def main() -> int:
@@ -255,6 +347,9 @@ def main() -> int:
     parser.add_argument("--target-mb", required=True, type=int, help="minimum summed IFC size in MiB")
     parser.add_argument("--models", type=int, default=4)
     parser.add_argument("--out", type=Path, default=RESULTS)
+    parser.add_argument(
+        "--profile-memory", action="store_true", help="log phase RSS and tracemalloc in the worker"
+    )
     args = parser.parse_args()
     if args.target_mb < 1 or args.models < 2:
         parser.error("--target-mb must be positive and --models must be at least 2")
@@ -263,8 +358,9 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="axiom-clash-scale-") as temp:
         directory = Path(temp)
         settings = Settings(data_dir=directory, db_url=f"sqlite:///{directory / 'benchmark.db'}")
-        row, environment, passed = _benchmark(settings, args.target_mb, args.models)
-        _write_results(args.out, args.target_mb, row, environment, settings)
+        row, environment, passed = _benchmark(settings, args.target_mb, args.models, args.profile_memory)
+        if not args.profile_memory:
+            _write_results(args.out, args.target_mb, row, environment, settings)
     log.info("%s\n%s", environment, row)
     return 0 if passed else 1
 
