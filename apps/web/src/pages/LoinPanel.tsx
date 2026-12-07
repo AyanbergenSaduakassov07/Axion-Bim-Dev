@@ -66,6 +66,44 @@ function Geometry({ geometry }: { geometry: Loin["geometry"] }) {
   );
 }
 
+type LodRow = { object: string; table: string; lod: Record<string, string> };
+
+const lodRows = (value: unknown): LodRow[] =>
+  Array.isArray(value)
+    ? value.filter((row): row is LodRow => typeof row?.object === "string" && typeof row?.lod === "object" && row.lod !== null)
+    : [];
+
+function LodByObject({ geometry }: { geometry: Loin["geometry"] }) {
+  const { t } = useT();
+  const rows = lodRows(geometry.by_object);
+  if (rows.length === 0) return null;
+  return (
+    <div className="overflow-x-auto">
+      <table className={tableClass}>
+        <caption className="text-left font-medium">{t("Geometry by object and stage")}</caption>
+        <thead className="text-muted">
+          <tr>
+            <th scope="col">{t("Object")}</th>
+            <th scope="col">{t("Stage")}</th>
+            <th scope="col">{t("Level of detail")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.flatMap((row) =>
+            Object.entries(row.lod).map(([stage, detail], i) => (
+              <tr key={`${row.object}-${stage}`} className={i === 0 ? "border-t border-line align-top" : "align-top"}>
+                <th scope="row" className="font-medium">{i === 0 ? `${row.object} (${row.table})` : ""}</th>
+                <td>{stage}</td>
+                <td>{detail}</td>
+              </tr>
+            )),
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Objects({ objects }: { objects: Loin["objects"] }) {
   const { t } = useT();
   return (
@@ -124,6 +162,7 @@ function LoinContent({ loin }: { loin: Loin }) {
         </ul>
       </section>
       <Geometry geometry={loin.geometry} />
+      <LodByObject geometry={loin.geometry} />
       <section>
         <h4 className="font-medium">{t("Documentation")}</h4>
         <ul className={`list-disc pl-4 ${muted(loin.documentation.status) ?? ""}`}>

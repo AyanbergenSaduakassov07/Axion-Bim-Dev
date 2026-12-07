@@ -57,6 +57,18 @@ def _validate(pack: Pack, data: dict, sources: dict) -> None:
     missing = [g for g in GEOMETRY if g not in data["geometry"]]
     if missing:
         raise ValueError(f"{pack.id} loin: geometry lacks {', '.join(missing)}")
+    _validate_by_object(pack, data["geometry"].get("by_object", []))
+
+
+def _validate_by_object(pack: Pack, rows: object) -> None:
+    # optional LOD per element and stage (e.g. СП РК 1.02-114 Прил. Д): object, table, lod {stage: text}
+    if not isinstance(rows, list):
+        raise ValueError(f"{pack.id} loin: geometry.by_object must be a list")
+    for row in rows:
+        lod = row.get("lod") if isinstance(row, dict) else None
+        ok = isinstance(lod, dict) and lod and all(isinstance(v, str) and v for v in lod.values())
+        if not (ok and isinstance(row.get("object"), str) and isinstance(row.get("table"), str)):
+            raise ValueError(f"{pack.id} loin: geometry.by_object row {row!r} lacks object, table or lod")
 
 
 def pack_loin(pack: Pack) -> dict | None:

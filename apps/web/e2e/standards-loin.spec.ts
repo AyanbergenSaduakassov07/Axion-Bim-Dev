@@ -27,5 +27,8 @@ test("selected standards pack shows its level of information need on demand", as
   await expect(panel.getByText("Model handed to Госэкспертиза with the ИТЗ; the expert checks the model against the ИТЗ")).toBeVisible();
   await expect(panel.getByRole("row", { name: /^detail .*LOD 200/ })).toBeVisible();
   await expect(panel.getByRole("row").filter({ hasText: "KZ-WALL" })).toBeVisible();
+  // Annex Д LOD per object and stage
+  await expect(panel.getByRole("row", { name: /Помещение \(Д\.1\) П Номинальная площадь/ })).toBeVisible();
+  await expect(panel.getByRole("row", { name: /РП\/РД Точная площадь, положение, высота/ })).toBeVisible();
   expect(requests).toHaveLength(1);
 });
