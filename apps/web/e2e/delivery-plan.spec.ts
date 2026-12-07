@@ -47,6 +47,15 @@ test("delivery plan check marks delivered, unmet, missing and unplanned containe
   await form.getByRole("button", { name: "Check", exact: true }).click();
   await expect(row("Architecture").getByRole("cell", { name: "Suitability requirement unmet" })).toBeVisible();
 
+  // A BEP order ranks codes within one CDE state: S2 no longer meets a planned S3
+  await csv.fill("container,suitability,due_stage\nArchitecture,S3,design\n");
+  await form.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(row("Architecture").getByRole("cell", { name: "Delivered" })).toBeVisible();
+  await form.getByLabel(/Suitability order from the BEP/).fill("S1, S2, S3, S4");
+  await form.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(row("Architecture").getByRole("cell", { name: "Suitability requirement unmet" })).toBeVisible();
+  await form.getByLabel(/Suitability order from the BEP/).fill("");
+
   // A delivered model left out of the plan is unplanned
   await csv.fill("container,suitability,due_stage\nStructure,S2,design\n");
   await form.getByRole("button", { name: "Check", exact: true }).click();

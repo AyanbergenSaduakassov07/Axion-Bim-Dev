@@ -44,7 +44,9 @@ def list_models(engine: Engine, project_id: int) -> list[dict]:
         return [model_out(r) for r in repo.list_models(conn, project_id)]
 
 
-def delivery_plan_check(engine: Engine, project_id: int, plan_csv: str) -> list[PlanResult]:
+def delivery_plan_check(
+    engine: Engine, project_id: int, plan_csv: str, suitability_order: tuple[str, ...] = ()
+) -> list[PlanResult]:
     rows = parse_plan(plan_csv)
     with engine.connect() as conn:
         _found(repo.get_project(conn, project_id), "project", project_id)
@@ -52,7 +54,7 @@ def delivery_plan_check(engine: Engine, project_id: int, plan_csv: str) -> list[
             (r.name, r.suitability, r.revision_code, r.stage)
             for r in repo.latest_delivery_metadata(conn, project_id)
         ]
-    return check_plan(rows, delivered)
+    return check_plan(rows, delivered, suitability_order=suitability_order)
 
 
 def get_model(engine: Engine, model_id: int) -> dict:

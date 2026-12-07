@@ -73,7 +73,6 @@ Gap register: [credibility-plan.md](docs/standards/credibility-plan.md) (G-01…
 
 | Next | Gap | Who |
 |---|---|---|
-| Per-code suitability order from a project BEP (today CDE state only) | G-16 | code |
 | bSDD cache for a Kazakh classifier, once one is published | G-15 | external |
 | KZ specialist review of packs, Gosexpertiza meeting, pilot agreement, ЭЦП signing | P0 | people |
 

@@ -48,6 +48,7 @@ function PlanResults({ rows }: { rows: PlanResult[] }) {
 export function DeliveryPlanCheck({ projectId }: { projectId: number }) {
   const { t } = useT();
   const [text, setText] = useState("container,suitability,due_stage\n");
+  const [order, setOrder] = useState("");
   const [rows, setRows] = useState<PlanResult[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [isChecking, setIsChecking] = useState(false);
@@ -58,7 +59,10 @@ export function DeliveryPlanCheck({ projectId }: { projectId: number }) {
     setRows(null);
     setError(null);
     try {
-      setRows(await postJson<PlanResult[]>(`/projects/${projectId}/delivery-plan-check`, { plan_csv: text }));
+      setRows(await postJson<PlanResult[]>(`/projects/${projectId}/delivery-plan-check`, {
+        plan_csv: text,
+        suitability_order: order.split(",").map((code) => code.trim()).filter(Boolean),
+      }));
     } catch (err) {
       setError(err instanceof Error ? err : new Error(t("Could not check the delivery plan.")));
     } finally {
@@ -75,6 +79,12 @@ export function DeliveryPlanCheck({ projectId }: { projectId: number }) {
             <textarea className="w-full rounded border border-line bg-bg p-2 font-mono text-sm text-fg"
               value={text} onChange={(event) => setText(event.target.value)} rows={7} spellCheck={false}
               required disabled={isChecking} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            {t("Suitability order from the BEP (optional, lowest first)")}
+            <input className="w-full rounded border border-line bg-bg p-2 font-mono text-sm text-fg"
+              value={order} onChange={(event) => setOrder(event.target.value)} placeholder="S1, S2, S3, S4"
+              spellCheck={false} disabled={isChecking} />
           </label>
           <button className={btnPrimary} type="submit" disabled={isChecking}>
             {isChecking ? t("Checking…") : t("Check")}

@@ -1076,6 +1076,7 @@ export const kk: Record<string, string> = {
   "Schedule CSV": "Ведомость (CSV)",
   "Information delivery plan check": "Ақпаратты жеткізу жоспарын тексеру",
   "TIDP/MIDP CSV": "TIDP/MIDP жоспары (CSV)",
+  "Suitability order from the BEP (optional, lowest first)": "BEP бойынша жарамдылық кодтарының реті (міндетті емес, төменгісінен бастап)",
   "Planned suitability": "Жоспардағы жарамдылық коды",
   "Latest suitability": "Соңғы ревизияның жарамдылық коды",
   "Delivered": "Жеткізілді",

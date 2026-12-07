@@ -56,8 +56,11 @@ def parse_plan(text: str) -> list[PlanRow]:
     return rows
 
 
-def _meets_suitability(expected: str, actual: str, profile: dict) -> bool:
-    # shortcut: compares CDE state only (S2 meets a planned S4); add a per-code order if a BEP defines one
+def _meets_suitability(expected: str, actual: str, profile: dict, bep_order: tuple[str, ...]) -> bool:
+    # a BEP order (lowest first) ranks codes inside one CDE state; without it S2 meets a planned S4
+    codes = [code.casefold() for code in bep_order]
+    if expected.casefold() in codes and actual.casefold() in codes:
+        return codes.index(actual.casefold()) >= codes.index(expected.casefold())
     order = profile.get("state_order")
     if not order:
         return expected == actual
@@ -71,9 +74,16 @@ def _container_key(name: str) -> str:
 
 
 def check_plan(
-    rows: list[PlanRow], delivered: list[DeliveredContainer], *, profile: dict | None = None
+    rows: list[PlanRow],
+    delivered: list[DeliveredContainer],
+    *,
+    profile: dict | None = None,
+    suitability_order: tuple[str, ...] = (),
 ) -> list[PlanResult]:
-    """Compare container presence and suitability. Stage and revision code are contextual metadata."""
+    """Compare container presence and suitability. Stage and revision code are contextual metadata.
+
+    suitability_order is the BEP's code order, lowest first; codes outside it fall back to CDE state order.
+    """
     profile = load_profile(_PROFILE) if profile is None else profile
     models: dict[str, list[str | None]] = defaultdict(list)
     for name, suitability, _, _ in delivered:
@@ -94,7 +104,7 @@ def check_plan(
             issue = "delivered"
         elif actual is None:
             issue = "no_suitability"
-        elif _meets_suitability(expected, actual, profile):
+        elif _meets_suitability(expected, actual, profile, suitability_order):
             issue = "delivered"
         else:
             issue = "suitability_unmet"

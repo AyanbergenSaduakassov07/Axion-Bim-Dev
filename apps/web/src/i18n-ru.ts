@@ -1101,6 +1101,7 @@ export const ru: Record<string, string> = {
   "Schedule CSV": "Ведомость (CSV)",
   "Information delivery plan check": "Проверка плана предоставления информации",
   "TIDP/MIDP CSV": "План TIDP/MIDP (CSV)",
+  "Suitability order from the BEP (optional, lowest first)": "Порядок кодов пригодности из BEP (необязательно, от низшего)",
   "Planned suitability": "Плановый код пригодности",
   "Latest suitability": "Код пригодности последней ревизии",
   "Delivered": "Предоставлен",

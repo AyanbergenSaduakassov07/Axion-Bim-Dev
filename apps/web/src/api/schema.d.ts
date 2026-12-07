@@ -2874,6 +2874,12 @@ export interface components {
              * @description TIDP/MIDP CSV (max 256 KiB in UTF-8).
              */
             plan_csv: string;
+            /**
+             * Suitability Order
+             * @description The BEP's suitability codes, lowest first (optional).
+             * @default []
+             */
+            suitability_order: string[];
         };
         /** EditActionOut */
         EditActionOut: {

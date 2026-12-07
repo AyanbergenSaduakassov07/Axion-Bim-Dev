@@ -54,6 +54,23 @@ def test_profile_without_state_order_uses_exact_match() -> None:
     ]
 
 
+def test_bep_order_ranks_codes_within_a_state_and_falls_back_outside_it() -> None:
+    rows = delivery_plan.parse_plan(HEADER + "Low,S4,\nHigh,S2,\nCase,S3,\nOutside,S2,\n")
+    delivered = [("Low", "S2", None, None), ("High", "S4", None, None), ("Case", "S3", None, None),
+                 ("Outside", "S1", None, None)]  # fmt: skip
+    order = ("s1", "S2", "S3", "S4")  # BEP codes match case-insensitively
+    assert [r.issue for r in delivery_plan.check_plan(rows, delivered)] == ["delivered"] * 4  # state only
+    assert [r.issue for r in delivery_plan.check_plan(rows, delivered, suitability_order=order)] == [
+        "suitability_unmet",
+        "delivered",
+        "delivered",
+        "suitability_unmet",
+    ]
+    # A1 is outside the BEP order, so the CDE state decides: published meets shared
+    a1 = delivery_plan.check_plan(rows[:1], [("Low", "A1", None, None)], suitability_order=order)
+    assert a1[0].issue == "delivered"
+
+
 @pytest.mark.parametrize(
     ("text", "message"),
     [
@@ -99,6 +116,12 @@ def test_api_checks_only_latest_revisions_in_project(tmp_path: Path) -> None:
             dict(container="Draft", issue="missing", status="fail", expected="S1", actual=None),
             dict(container="Absent", issue="missing", status="fail", expected=None, actual=None),
         ]
+        bep = client.post(
+            path, json={"plan_csv": HEADER + "Structure,S0,\n", "suitability_order": ["S1", "S0"]}
+        )
+        assert bep.json()[0]["issue"] == "delivered"
+        repeated = client.post(path, json={"plan_csv": HEADER, "suitability_order": ["S1", " s1 "]})
+        assert repeated.status_code == 422
         invalid = client.post(path, json={"plan_csv": HEADER + ",S2,\n"})
         assert invalid.status_code == 422
         assert "line 2" in invalid.json()["error"]["message"]

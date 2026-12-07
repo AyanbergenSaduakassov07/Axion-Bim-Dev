@@ -3508,6 +3508,17 @@
             "maxLength": 262144,
             "title": "Plan Csv",
             "type": "string"
+          },
+          "suitability_order": {
+            "default": [],
+            "description": "The BEP's suitability codes, lowest first (optional).",
+            "items": {
+              "maxLength": 16,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Suitability Order",
+            "type": "array"
           }
         },
         "required": [
