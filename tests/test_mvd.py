@@ -38,3 +38,28 @@ def test_declared_mvd(
     out = run_mvd(_model(tmp_path / "m.ifc", schema, description), model_id=1)
     assert out.counts["MVD-001"] == {status: 1}
     assert [f.issue_key for f in out.findings] == ([issue] if issue else [])
+
+
+def _rv12(path: Path, *entities: tuple[str, dict]) -> Path:
+    f = ifcopenshell.file(schema="IFC4")
+    f.header.file_description.description = ("ViewDefinition [ReferenceView_V1.2]",)
+    for name, attrs in entities:
+        f.create_entity(name, **attrs)
+    f.write(str(path))
+    return path
+
+
+def test_rv12_scope_warns_once_with_counts_for_out_of_scope_types(tmp_path: Path) -> None:
+    rect = ("IfcRectangleProfileDef", {"ProfileType": "AREA", "XDim": 1.0, "YDim": 1.0})
+    path = _rv12(tmp_path / "m.ifc", ("IfcWall", {"GlobalId": "0" * 22}), rect, rect)
+    out = run_mvd(path, model_id=1)
+    assert out.counts["MVD-002"] == {"warning": 1}
+    [finding] = [f for f in out.findings if f.rule_id == "MVD-002"]
+    assert finding.actual == "IfcRectangleProfileDef x2"
+
+
+def test_rv12_scope_passes_in_scope_types_and_skips_other_views(tmp_path: Path) -> None:
+    wall = ("IfcWall", {"GlobalId": "0" * 22})
+    assert run_mvd(_rv12(tmp_path / "a.ifc", wall), model_id=1).counts["MVD-002"] == {"pass": 1}
+    dtv = _model(tmp_path / "b.ifc", "IFC4", ("ViewDefinition [DesignTransferView_V1.0]",))
+    assert run_mvd(dtv, model_id=1).counts["MVD-002"] == {"not_applicable": 1}

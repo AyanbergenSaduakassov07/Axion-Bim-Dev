@@ -13,7 +13,12 @@ from tests.fixtures.factory import CLEAN, build
 
 def _beam_model(*, with_material: bool = True) -> tuple[ifcopenshell.file, ifcopenshell.entity_instance]:
     model = build(
-        replace(CLEAN, length_unit="mm", no_material=frozenset() if with_material else frozenset({"B1"}))
+        replace(
+            CLEAN,
+            length_unit="mm",
+            no_material=frozenset() if with_material else frozenset({"B1"}),
+            rectangle_profiles=True,
+        )
     )
     return model, next(beam for beam in model.by_type("IfcBeam") if beam.Name == "B1")
 

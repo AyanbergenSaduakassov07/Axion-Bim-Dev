@@ -91,6 +91,7 @@ class Spec:
     pset_overrides: tuple[tuple[str, str, str, object], ...] = field(default=())  # (el, pset, prop, value)
     name_overrides: tuple[tuple[str, str], ...] = ()  # (el, Name written to the file); GUID keeps el
     georeferenced: bool = True  # False: georef tests add their own IfcMapConversion
+    rectangle_profiles: bool = False  # True: IfcRectangleProfileDef (outside IFC4 RV 1.2) for section tests
 
 
 CLEAN = Spec("clean")
@@ -196,7 +197,7 @@ def build(spec: Spec) -> ifcopenshell.file:
         if d.name not in spec.uncontained:
             ifcopenshell.api.spatial.assign_container(f, products=[el], relating_structure=storeys[d.storey])
         if d.name not in spec.no_geometry:
-            _add_geometry(f, body, el, d, scale)
+            _add_geometry(f, body, el, d, scale, rectangle=spec.rectangle_profiles)
         if d.ifc_class in ("IfcColumn", "IfcBeam", "IfcSlab") and d.name not in spec.no_material:
             mat_name = overrides.get(d.name, STRUCTURAL_MATERIAL)
             if mat_name not in materials:
@@ -265,21 +266,28 @@ def _translation(x: float, y: float, z: float) -> np.ndarray:
     return m
 
 
-def _add_geometry(f, body, el, d: ElementDef, scale: float) -> None:
+def _profile(f, x_dim: float, y_dim: float, rectangle: bool):
+    """A centred x_dim by y_dim rectangle; the default outline stays inside IFC4 Reference View 1.2."""
+    if rectangle:
+        return f.create_entity("IfcRectangleProfileDef", ProfileType="AREA", XDim=x_dim, YDim=y_dim)
+    x, y = x_dim / 2, y_dim / 2
+    corners = ((-x, -y), (x, -y), (x, y), (-x, y), (-x, -y))
+    points = f.create_entity("IfcCartesianPointList2D", CoordList=corners)
+    curve = f.create_entity("IfcIndexedPolyCurve", Points=points, SelfIntersect=False)
+    return f.create_entity("IfcArbitraryClosedProfileDef", ProfileType="AREA", OuterCurve=curve)
+
+
+def _add_geometry(f, body, el, d: ElementDef, scale: float, *, rectangle: bool) -> None:
     x, y = d.xy
     z0 = d.storey * STOREY_HEIGHT  # metres
     matrix = _translation(x, y, z0)
     if d.ifc_class == "IfcColumn":
-        profile = f.create_entity(
-            "IfcRectangleProfileDef", ProfileType="AREA", XDim=COLUMN_SIZE * scale, YDim=COLUMN_SIZE * scale
-        )
+        profile = _profile(f, COLUMN_SIZE * scale, COLUMN_SIZE * scale, rectangle)
         rep = ifcopenshell.api.geometry.add_profile_representation(
             f, context=body, profile=profile, depth=d.length
         )
     elif d.ifc_class == "IfcBeam":
-        profile = f.create_entity(
-            "IfcRectangleProfileDef", ProfileType="AREA", XDim=BEAM_W * scale, YDim=BEAM_H * scale
-        )
+        profile = _profile(f, BEAM_W * scale, BEAM_H * scale, rectangle)
         rep = ifcopenshell.api.geometry.add_profile_representation(
             f, context=body, profile=profile, depth=d.length
         )
@@ -298,9 +306,7 @@ def _add_geometry(f, body, el, d: ElementDef, scale: float) -> None:
         if d.axis == "y":
             matrix[:3, :3] = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
     else:  # IfcSlab: rectangle profile extruded downward by SLAB_T from storey level
-        profile = f.create_entity(
-            "IfcRectangleProfileDef", ProfileType="AREA", XDim=d.length * scale, YDim=d.length * scale
-        )
+        profile = _profile(f, d.length * scale, d.length * scale, rectangle)
         rep = ifcopenshell.api.geometry.add_profile_representation(
             f, context=body, profile=profile, depth=SLAB_T
         )

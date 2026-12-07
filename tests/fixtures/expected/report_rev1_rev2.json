@@ -295,7 +295,7 @@
         "not_applicable": 1
       },
       "bSI-GEM112": {
-        "pass": 20
+        "pass": 64
       },
       "bSI-GEM113": {
         "not_applicable": 1
@@ -328,7 +328,7 @@
         "pass": 1
       },
       "bSI-IFC106": {
-        "pass": 326
+        "pass": 348
       },
       "bSI-IFC430": {
         "not_applicable": 1
@@ -481,6 +481,9 @@
     "MVD-001": {
       "pass": 1
     },
+    "MVD-002": {
+      "pass": 1
+    },
     "OPN-001": {
       "not_applicable": 1
     },
@@ -539,7 +542,7 @@
       "not_applicable": 1
     },
     "bSI-GEM112": {
-      "pass": 20
+      "pass": 64
     },
     "bSI-GEM113": {
       "not_applicable": 1
@@ -572,7 +575,7 @@
       "pass": 1
     },
     "bSI-IFC106": {
-      "pass": 326
+      "pass": 348
     },
     "bSI-IFC430": {
       "not_applicable": 1
@@ -671,7 +674,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 105,
+        "passed": 149,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.15
@@ -713,7 +716,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 442,
+        "passed": 464,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.1
@@ -2168,6 +2171,28 @@
         "obligation": null,
         "reference": "buildingSMART MVD Database; Implementation Guide for IFC Header Data 1.0.2",
         "uri": "https://technical.buildingsmart.org/standards/ifc/mvd/mvd-database/"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "metadata",
+      "description": "Advisory check: an IFC4 file declaring ReferenceView_V1.2 uses only the view's entity types.",
+      "dimension": "metadata",
+      "id": "MVD-002",
+      "name": "Entities in scope for IFC4 Reference View 1.2",
+      "required_inputs": [
+        "FILE_DESCRIPTION"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "IFC4 ADD2 TC1 Reference View 1.2, Annex B alphabetical listing of entities (412)",
+        "uri": "https://standards.buildingsmart.org/MVD/RELEASE/IFC4/ADD2_TC1/RV1_2/HTML/annex/annex-b/alphabeticalorder_entities.htm"
       },
       "version": "1"
     }
