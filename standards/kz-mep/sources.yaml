@@ -19,6 +19,9 @@ sources:
   gosexpertiza-2026-08-20:
     title: Госэкспертиза, «Обязательный BIM» — ЭМ СО в IFC + ИТЗ; модель проверяется на соответствие ИТЗ
     url: https://www.gosexpertiza.kz/node/316190
+  gosexpertiza-qa-lod:
+    title: Госэкспертиза Q&A — LOD 200 достаточен для коллизий; детализацию и наполнение задаёт заказчик
+    url: http://www.gosexpertiza.kz/qa?page=22
   sp-rk-1.02-114-2018:
     title: "СП РК 1.02-114-2018 Жизненный цикл строительных объектов. Часть 3: п. 7.4, 7.7, Приложение Е (LOI), табл. Е.3–Е.6"
     url: https://new-shop.ksm.kz/media/egfntd/ntdgo/SP_RK_1.02-114-2018.pdf

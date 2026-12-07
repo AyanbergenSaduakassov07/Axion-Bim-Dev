@@ -1703,6 +1703,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/standards/packs/{pack_id}/loin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Pack Loin */
+        get: operations["get_pack_loin_api_v1_standards_packs__pack_id__loin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vocab/packs": {
         parameters: {
             query?: never;
@@ -3598,6 +3615,47 @@ export interface components {
              * @description Downward uniform load, N/m.
              */
             udl_n_per_m?: number | null;
+        };
+        /** LoinObjectOut */
+        LoinObjectOut: {
+            /** Alphanumeric */
+            alphanumeric: string[];
+            /** Name */
+            name: string;
+            /** Object */
+            object: string[];
+            /** Specification */
+            specification: string;
+        };
+        /**
+         * LoinOut
+         * @description ISO 7817-1 level of information need of a standards pack (G-14).
+         */
+        LoinOut: {
+            /** Actors */
+            actors: {
+                [key: string]: unknown;
+            };
+            /** Documentation */
+            documentation: {
+                [key: string]: unknown;
+            };
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Milestones */
+            milestones: string[];
+            /** Objects */
+            objects: components["schemas"]["LoinObjectOut"][];
+            /** Pack */
+            pack: string;
+            /** Purpose */
+            purpose: {
+                [key: string]: unknown;
+            };
+            /** Standard */
+            standard: string;
         };
         /** Material */
         Material: {
@@ -10440,6 +10498,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_pack_loin_api_v1_standards_packs__pack_id__loin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoinOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

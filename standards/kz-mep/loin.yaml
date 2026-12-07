@@ -1,0 +1,27 @@
+# Level of information need (LOIN) for pack kz-itz-template-mep, structured per ISO 7817-1:2024
+# (supersedes EN 17412-1:2020; edition to re-check against the ISO catalogue before the pack is verified).
+# Milestones come from the pack's stages in index.yaml; objects and alphanumeric information come from the IDS file,
+# so this file holds only what the IDS cannot carry. source keys point into sources.yaml.
+# status: verified | customer_choice | pending_source (same vocabulary as sources.yaml).
+purpose:
+  text: Model handed to Госэкспертиза with the ИТЗ; the expert checks the model against the ИТЗ
+  source: gosexpertiza-2026-08-20
+  status: verified
+actors:
+  requesting: Заказчик (sets the level in the ИТЗ, СП РК 1.02-114-2018 п. 7.4)
+  providing: Проектная организация (delivers the model in IFC)
+  checking: Госэкспертиза
+  source: [sp-rk-1.02-114-2018, gosexpertiza-2026-08-20]
+  status: verified
+geometry:
+  detail: LOD 200 is enough for clash detection; finer detail is set by the customer
+  dimensionality: 3D
+  location: not stated by the sources; Axiom checks georeferencing with GRF rules
+  appearance: not stated by the sources
+  parametric_behaviour: not stated by the sources
+  source: gosexpertiza-qa-lod
+  status: customer_choice
+documentation:
+  items: [ИТЗ, электронная модель (ЭМ) в IFC]
+  source: gosexpertiza-2026-08-20
+  status: verified

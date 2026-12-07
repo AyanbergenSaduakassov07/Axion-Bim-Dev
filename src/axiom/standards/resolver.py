@@ -24,6 +24,7 @@ class Pack:
     naming: Path | None = None  # ISO 19650 container ID profile (standards/iso19650/)
     title: str = ""  # short display name for labels; falls back to the id
     property_consistency: Path | None = None
+    loin: Path | None = None  # ISO 7817-1 level of information need (standards/<pack>/loin.yaml)
 
     @property
     def draft(self) -> bool:
@@ -33,7 +34,8 @@ class Pack:
     def hash(self) -> str:
         """SHA-256 over the pack's IDS files, optional profiles, then sources.yaml, length-prefixed."""
         h = hashlib.sha256()
-        for path in (*self.ids_files, self.naming, self.property_consistency, self.dir / "sources.yaml"):
+        profiles = (self.naming, self.property_consistency, self.loin)
+        for path in (*self.ids_files, *profiles, self.dir / "sources.yaml"):
             if path is None:
                 continue
             data = path.read_bytes()
@@ -85,6 +87,7 @@ def list_packs(root: Path | None = None) -> list[Pack]:
                 property_consistency=folder / e["property_consistency"]
                 if e.get("property_consistency")
                 else None,
+                loin=folder / e["loin"] if e.get("loin") else None,
             )
         )
     return packs

@@ -60,6 +60,7 @@ from axiom.api.schemas import (
     IssuesUpdated,
     IssueUpdate,
     JobOut,
+    LoinOut,
     ModelIn,
     ModelOut,
     ModelSectionIn,
@@ -431,6 +432,13 @@ def delete_project_ids(db: Db, project_id: int, entry_id: int) -> None:
 @router.get("/standards/packs", response_model=list[PackOut], dependencies=[require("authenticated")])
 def list_standards_packs() -> list[dict]:
     return standards.catalog()
+
+
+@router.get(
+    "/standards/packs/{pack_id}/loin", response_model=LoinOut, dependencies=[require("authenticated")]
+)
+def get_pack_loin(pack_id: str) -> dict:
+    return standards.loin(pack_id)
 
 
 @router.get(

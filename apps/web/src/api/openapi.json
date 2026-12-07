@@ -5949,6 +5949,99 @@
         "title": "LoadIn",
         "type": "object"
       },
+      "LoinObjectOut": {
+        "properties": {
+          "alphanumeric": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alphanumeric",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "object": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Object",
+            "type": "array"
+          },
+          "specification": {
+            "title": "Specification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "specification",
+          "name",
+          "object",
+          "alphanumeric"
+        ],
+        "title": "LoinObjectOut",
+        "type": "object"
+      },
+      "LoinOut": {
+        "description": "ISO 7817-1 level of information need of a standards pack (G-14).",
+        "properties": {
+          "actors": {
+            "additionalProperties": true,
+            "title": "Actors",
+            "type": "object"
+          },
+          "documentation": {
+            "additionalProperties": true,
+            "title": "Documentation",
+            "type": "object"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "milestones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/LoinObjectOut"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
+          "pack": {
+            "title": "Pack",
+            "type": "string"
+          },
+          "purpose": {
+            "additionalProperties": true,
+            "title": "Purpose",
+            "type": "object"
+          },
+          "standard": {
+            "title": "Standard",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack",
+          "standard",
+          "milestones",
+          "purpose",
+          "actors",
+          "geometry",
+          "documentation",
+          "objects"
+        ],
+        "title": "LoinOut",
+        "type": "object"
+      },
       "Material": {
         "properties": {
           "attributes": {
@@ -18026,6 +18119,64 @@
           }
         ],
         "summary": "List Standards Packs"
+      }
+    },
+    "/api/v1/standards/packs/{pack_id}/loin": {
+      "get": {
+        "operationId": "get_pack_loin_api_v1_standards_packs__pack_id__loin_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoinOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Pack Loin"
       }
     },
     "/api/v1/vocab/packs": {

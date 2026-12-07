@@ -1,6 +1,7 @@
 """Project pack selection, audits on resolved packs, pack record in reproducibility and certificate."""
 
 from axiom.certificate import digest
+from axiom.standards.loin import GEOMETRY
 from tests.test_api import V1, _model, _upload, client  # noqa: F401 - client is a fixture
 
 KZ = {"jurisdiction": "KZ", "object_type": "building"}
@@ -92,3 +93,17 @@ def test_naming_pack_checks_the_model_name_and_is_certified(client, ifc_path):  
     findings = c.get(f"{V1}/audits/{aid}/findings").json()
     rows = findings["items"] if isinstance(findings, dict) else findings
     assert [f["issue_key"] for f in rows if f["rule_id"] == "ISO19650-NAME-001"] == ["name:fields"]
+
+
+def test_pack_loin_lists_iso_7817_facets_and_ids_objects(client):  # noqa: F811
+    r = client.get(f"{V1}/standards/packs/kz-itz-template-buildings/loin")
+    assert r.status_code == 200
+    loin = r.json()
+    assert loin["standard"] == "ISO 7817-1:2024" and loin["milestones"] == ["design", "working"]
+    assert set(GEOMETRY) <= set(loin["geometry"])
+    wall = next(o for o in loin["objects"] if o["specification"] == "KZ-WALL")
+    assert wall["object"] == ["entity:IFCWALL|IFCWALLSTANDARDCASE"]
+    assert "property:Pset_WallCommon.LoadBearing" in wall["alphanumeric"]
+    # a naming-only pack declares no LOIN; an unknown pack is not found
+    assert client.get(f"{V1}/standards/packs/iso19650-uk-na-guidance/loin").status_code == 404
+    assert client.get(f"{V1}/standards/packs/nope/loin").status_code == 404

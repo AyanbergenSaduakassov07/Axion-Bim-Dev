@@ -665,6 +665,26 @@ class PackOut(BaseModel):
     sha256: str  # over the pack's IDS files and sources.yaml
 
 
+class LoinObjectOut(BaseModel):
+    specification: str  # IDS specification identifier
+    name: str
+    object: list[str]  # applicability facets, "entity:IFCWALL|IFCWALLSTANDARDCASE"
+    alphanumeric: list[str]  # requirement facets, "property:Pset_WallCommon.LoadBearing"
+
+
+class LoinOut(BaseModel):
+    """ISO 7817-1 level of information need of a standards pack (G-14)."""
+
+    pack: str
+    standard: str
+    milestones: list[str]
+    purpose: dict[str, Any]
+    actors: dict[str, Any]
+    geometry: dict[str, Any]
+    documentation: dict[str, Any]
+    objects: list[LoinObjectOut]
+
+
 class StandardsIn(BaseModel):
     jurisdiction: str | None = Field(default=None, max_length=32)
     object_type: str | None = Field(default=None, max_length=32)

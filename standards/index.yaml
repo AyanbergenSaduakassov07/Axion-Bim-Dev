@@ -1,5 +1,5 @@
 # Registry of standards packs the resolver offers. status: draft | verified (others are never resolved).
-# A pack's files live in standards/<path>/: the IDS files listed in `ids`, an optional ISO 19650 `naming` profile, plus sources.yaml.
+# A pack's files live in standards/<path>/: the IDS files listed in `ids`, an optional ISO 19650 `naming` profile, an optional ISO 7817-1 `loin` file, plus sources.yaml.
 # stages use the project delivery stages: concept | design | working | as_built.
 packs:
   - id: kz-itz-template-buildings
@@ -11,6 +11,7 @@ packs:
     status: draft
     path: kz
     ids: [itz-template-buildings.ids]
+    loin: loin.yaml
   - id: kz-itz-template-mep
     title: KZ ИТЗ ИС
     version: "0.1"
@@ -20,6 +21,7 @@ packs:
     status: draft
     path: kz-mep
     ids: [itz-template-mep.ids]
+    loin: loin.yaml
   - id: iso19650-uk-na-guidance
     title: ISO 19650 UK NA
     version: "0.2"

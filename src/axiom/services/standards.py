@@ -19,7 +19,9 @@ from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, RuleMeta, Sco
 from axiom.rules.property_consistency import load_rules, run_property_consistency
 from axiom.rules.provenance import RuleSource
 from axiom.standards import Pack, list_packs, resolve
+from axiom.standards.loin import pack_loin
 from axiom.standards.naming import check_container_id, check_status_codes, load_profile
+from axiom.standards.resolver import RESOLVABLE
 
 NAMING_RULE_ID = "ISO19650-NAME-001"
 STATUS_RULE_ID = "ISO19650-STATUS-001"
@@ -46,7 +48,16 @@ def _pack_out(p: Pack) -> dict:
 
 def catalog() -> list[dict]:
     """Every pack that can be resolved: what the picker offers."""
-    return [_pack_out(p) for p in list_packs() if p.status in ("draft", "verified")]
+    return [_pack_out(p) for p in list_packs() if p.status in RESOLVABLE]
+
+
+def loin(pack_id: str) -> dict:
+    """ISO 7817-1 LOIN of a resolvable pack; LookupError when the pack is unknown or declares none."""
+    pack = next((p for p in list_packs() if p.id == pack_id and p.status in RESOLVABLE), None)
+    result = pack_loin(pack) if pack else None
+    if result is None:
+        raise LookupError(f"no LOIN for pack {pack_id!r}")
+    return result
 
 
 def get_selection(engine: Engine, project_id: int) -> dict:
