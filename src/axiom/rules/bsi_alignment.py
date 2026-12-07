@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from functools import partial
 from typing import Any
 
+import ifcopenshell.geom
 from ifcopenshell import entity_instance, file
 
 from axiom.findings import Category, CheckStatus
@@ -343,6 +344,40 @@ def _als015(model: file) -> Iterable[_Result]:
                 )
 
 
+LIP_TOLERANCE = 1e-4  # thens/alignment.py compare_with_precision, model length unit
+
+
+def _plan_origin(placement: entity_instance) -> tuple[float, float]:
+    matrix = ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), placement).matrix
+    return matrix[12], matrix[13]
+
+
+def _lip002(model: file) -> Iterable[_Result]:
+    """CartesianPosition repeats the evaluated linear placement (plan x, y) as a fallback."""
+    for placement in model.by_type("IfcLinearPlacement"):
+        fallback = _get(placement, "CartesianPosition")
+        if fallback is None:
+            yield placement, _verdict(False, "cartesian:missing", "a CartesianPosition", None, warning=True)
+            continue
+        try:
+            xc, yc = _plan_origin(fallback)
+            xl, yl = _plan_origin(placement)
+            relative = _get(placement, "PlacementRelTo")
+            if relative is not None:
+                xr, yr = _plan_origin(relative)
+                xc, yc = xc + xr, yc + yr
+        except RuntimeError as e:  # a placement the geometry kernel cannot evaluate gets no verdict
+            log.warning("LIP002: cannot evaluate %s: %s", placement, e)
+            continue
+        ok = math.isclose(xc, xl, abs_tol=LIP_TOLERANCE) and math.isclose(yc, yl, abs_tol=LIP_TOLERANCE)
+        yield (
+            placement,
+            _verdict(
+                ok, "cartesian:position", f"({xl:.4f}, {yl:.4f})", f"({xc:.4f}, {yc:.4f})", warning=True
+            ),
+        )
+
+
 _PORTS: tuple[tuple[str, str, _Check], ...] = (
     ("ALB002", "Alignment-layout-relationships", _alb002),
     ("ALB003", "Alignment-nesting", _alb003),
@@ -377,6 +412,7 @@ _PORTS: tuple[tuple[str, str, _Check], ...] = (
     ("ALS011", "Alignment-segment-entity-type-consistency", _als011),
     ("ALS012", "Alignment-segment-start-and-length-attribute-types", _als012),
     ("ALS015", "Alignment-representation-zero-length-final-segment", _als015),
+    ("LIP002", "Linear-placement-fallback-coordinates", _lip002),
 )
 
 BSI_ALIGNMENT_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
@@ -387,7 +423,7 @@ BSI_ALIGNMENT_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
             stem.replace("-", " "),
             f"IFC4X3: {stem.replace('-', ' ').lower()}.",
             category=Category.SPATIAL if rule_id.startswith("ALB") else Category.GEOMETRY,
-            warning=rule_id == "ALB010",
+            warning=rule_id in {"ALB010", "LIP002"},
         ),
         check,
     )

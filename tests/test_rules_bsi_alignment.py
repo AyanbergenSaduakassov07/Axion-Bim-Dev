@@ -238,6 +238,22 @@ def _als015(model: file, valid: bool) -> None:
     _rep(model, _root(model, "Alignment"), "Axis", "Curve2D", model.createIfcCompositeCurve(segments, False))
 
 
+def _lip002(model: file, valid: bool) -> None:
+    curve = model.createIfcPolyline(
+        [model.createIfcCartesianPoint(p) for p in ((0.0, 0.0, 0.0), (100.0, 0.0, 0.0))]
+    )
+    for x in (5.0,) if valid else (6.0, None):  # 5 m along the curve; wrong and missing fallbacks
+        distance = model.createIfcPointByDistanceExpression(
+            model.createIfcLengthMeasure(5.0), 0.0, 0.0, 0.0, curve
+        )
+        fallback = (
+            None
+            if x is None
+            else model.createIfcAxis2Placement3D(model.createIfcCartesianPoint((x, 0.0, 0.0)))
+        )
+        model.createIfcLinearPlacement(None, model.createIfcAxis2PlacementLinear(distance), fallback)
+
+
 @pytest.mark.parametrize(
     ("rule", "build", "failures"),
     [
@@ -258,6 +274,7 @@ def _als015(model: file, valid: bool) -> None:
         ("ALS011", _als011, 2),
         ("ALS012", _als012, 2),
         ("ALS015", _als015, 2),
+        ("LIP002", _lip002, 2),
     ],
 )
 @pytest.mark.parametrize("valid", [True, False], ids=["passing-model", "failing-model"])
@@ -270,7 +287,7 @@ def test_ifc4x3_known_answers(
     out = _run(tmp_path, model)
     counts = out.counts[rule_id]
     found = [f for f in out.findings if f.rule_id == rule_id]
-    status, severity = ("warning", "medium") if rule == "ALB010" else ("fail", "high")
+    status, severity = ("warning", "medium") if rule in {"ALB010", "LIP002"} else ("fail", "high")
     assert set(counts) <= {"pass", status}
     assert counts.get(status, 0) == (0 if valid else failures)
     assert len(found) == counts.get(status, 0)
@@ -302,6 +319,7 @@ def test_alignment_registry_provenance_mhi_and_applicability(tmp_path: Path) -> 
         "ALS011",
         "ALS012",
         "ALS015",
+        "LIP002",
     }
     rules = [m for m in empty.rules if m.id.removeprefix("bSI-") in expected]
     assert len(rules) == len(expected)

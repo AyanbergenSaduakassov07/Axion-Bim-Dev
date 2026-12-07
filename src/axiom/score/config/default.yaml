@@ -1,5 +1,5 @@
 # MHI scoring config (PLAN §3 "MHI (v1)", D-15). Bump `version` on any change: it is stored with every audit.
-version: "2026.12-6"
+version: "2026.12-7"
 weights:
   property_completeness: 0.20
   ids_compliance: 0.20
@@ -23,6 +23,7 @@ rules:
   bSI-ALB*: spatial_integrity
   bSI-GRF*: spatial_integrity
   bSI-ALS*: geometry_integrity
+  bSI-LIP002: geometry_integrity
   bSI-GEM*: geometry_integrity
   bSI-BBX001: geometry_integrity
   MAT-*: material_completeness
