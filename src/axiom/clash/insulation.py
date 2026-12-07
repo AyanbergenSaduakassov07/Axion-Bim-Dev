@@ -21,6 +21,7 @@ from axiom.clash import (
     _over_tolerance,
     clash_clearance,
     clash_tree,
+    mesh_cache,
 )
 
 Classes = tuple[str, ...] | None
@@ -77,6 +78,7 @@ def _state(inflated: float, a_unknown: bool, b_unknown: bool) -> str:
     return "unknown" if a_unknown or b_unknown else "none"
 
 
+@mesh_cache()
 def clash_insulated(
     a: ifcopenshell.file,
     b: ifcopenshell.file,

@@ -115,6 +115,7 @@ function ResultRow({ r, mode, projectId, runId, canWrite, onOpenClash }: {
       ) : (
         <td className="py-1 pr-3 text-right tabular-nums">
           {mode === "clearance" ? fmt((r.distance_m ?? 0) * 1000, 1) : fmt(r.depth_m * 1000, 0)}
+          {mode === "hard" && r.reason && <div className="text-xs text-muted">{t(r.reason)}</div>}
           {mode === "hard" && <div className="text-xs text-muted">{insulationNote(t, r)}</div>}
         </td>
       )}

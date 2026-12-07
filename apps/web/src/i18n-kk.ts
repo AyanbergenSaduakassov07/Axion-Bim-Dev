@@ -597,6 +597,7 @@ export const kk: Record<string, string> = {
   "Zone": "Аймақ",
   "Inside zone": "Аймақ ішінде",
   "Crosses boundary": "Аймақ шекарасын кесіп өтеді",
+  "coincident duplicate": "Беттесетін телнұсқа",
   "Scope": "Аймақ",
   "Between models": "Модельдер арасында",
   "Inside {name}": "{name} ішінде",

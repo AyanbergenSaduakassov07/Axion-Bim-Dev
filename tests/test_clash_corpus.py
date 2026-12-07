@@ -5,25 +5,35 @@ import pytest
 from axiom.clash import Clash
 from axiom.clash.insulation import insulation_of
 from axiom.clash.zones import ZoneHit
-from tests.fixtures.clash_corpus import Case, build_cases, evaluate, score
+from tests.fixtures.clash_corpus import DIAGONAL, Box, Case, _case, build_cases, evaluate, score
 
 CASES = build_cases()
-KNOWN_FAILURES = {
-    "hard-duplicate": "IfcOpenShell's triangle BVH does not report penetration for coincident solids",
-}
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        pytest.param(case, marks=pytest.mark.xfail(reason=KNOWN_FAILURES[case.name], strict=True))
-        if case.name in KNOWN_FAILURES
-        else case
-        for case in CASES
-    ],
-    ids=lambda case: case.name,
-)
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
 def test_known_answer_pairs(case: Case) -> None:
+    assert set(evaluate(case)) == case.expected
+
+
+@pytest.mark.parametrize(("name", "depth_m"), [("hard-duplicate", 1.0), ("hard-duplicate-shifted", 0.998)])
+def test_duplicate_hit_reports_overlap_depth_and_reason(name: str, depth_m: float) -> None:
+    case = next(case for case in CASES if case.name == name)
+    (hit,) = evaluate(case).values()
+    assert isinstance(hit, Clash)
+    assert hit.depth_m == pytest.approx(depth_m)
+    assert hit.reason == "coincident duplicate"
+
+
+def test_shifted_thin_solids_with_overlapping_bounds_can_be_disjoint() -> None:
+    offset = 0.002 * DIAGONAL[0]
+    left = Box(size=(0.001, 1.0, 1.0), x_axis=DIAGONAL)
+    right = Box(origin=(offset, offset, 0.0), size=left.size, x_axis=DIAGONAL)
+    case = _case("hard-thin-diagonal-gap", left, right, hit=False)
+    assert not evaluate(case)
+
+
+def test_coincident_boxes_can_have_different_face_triangulations() -> None:
+    case = _case("hard-duplicate-rotated-cube", Box(), Box(x_axis=(0.0, 1.0, 0.0)), hit=True)
     assert set(evaluate(case)) == case.expected
 
 
@@ -49,8 +59,7 @@ def test_missing_insulation_is_unknown_even_without_a_hit() -> None:
 
 
 def test_corpus_precision_and_recall() -> None:
-    # The report includes the strict xfail in its overall metrics.
-    overall = score((case.expected, set(evaluate(case))) for case in CASES if case.name not in KNOWN_FAILURES)
+    overall = score((case.expected, set(evaluate(case))) for case in CASES)
     assert overall.precision == overall.recall == 1.0
 
 

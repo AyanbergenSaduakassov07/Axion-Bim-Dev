@@ -318,6 +318,7 @@ def _result_values(
         "depth_m": 0.0 if isinstance(hit, Clearance) else hit.depth_m,
         "inflated_by_m": 0.0 if isinstance(hit, Clearance) else hit.inflated_by_m,
         "insulation": "none" if isinstance(hit, Clearance) else hit.insulation,
+        "reason": None if isinstance(hit, Clearance) else hit.reason,
         "distance_m": hit.distance_m if isinstance(hit, Clearance) else None,
         "x": x,
         "y": y,
