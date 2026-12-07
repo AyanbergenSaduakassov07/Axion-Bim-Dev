@@ -172,3 +172,21 @@ def test_one_run_tessellates_each_model_once(monkeypatch: pytest.MonkeyPatch) ->
         assert clash_tree(mep, structure, TOLERANCE_M)
     assert first == baseline and again
     assert sorted(map(id, calls)) == sorted([id(structure), id(mep)])
+
+
+def test_pair_detectors_own_their_native_bvh(monkeypatch: pytest.MonkeyPatch) -> None:
+    sides = clash._sides
+
+    def check_ownership(
+        tree: ifcopenshell.geom.tree,
+        models: tuple[ifcopenshell.file, ifcopenshell.file],
+        classes: tuple[clash.Classes, clash.Classes],
+        skips: tuple[clash.OnSkip | None, clash.OnSkip | None],
+    ) -> tuple[clash.Meshes, clash.Meshes]:
+        assert tree.thisown, "the pair's Python wrapper must destroy the native tree"
+        return sides(tree, models, classes, skips)
+
+    monkeypatch.setattr(clash, "_sides", check_ownership)
+    structure, mep, _ = build_corpus()
+    assert clash_tree(structure, mep, TOLERANCE_M)
+    assert clash.clash_clearance(structure, mep, 0.05)
