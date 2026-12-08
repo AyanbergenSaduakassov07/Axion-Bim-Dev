@@ -14,6 +14,8 @@ from tests.fixtures.factory import CLEAN, build, stable_guid
 
 SPACE_HEIGHT = "LOD-001"
 WALL_LAYERS = "LOD-002"
+SPACE_AREA = "LOD-003"
+BUILD_UP_LAYERS = "LOD-004"
 
 
 @pytest.mark.parametrize(
@@ -108,6 +110,66 @@ def test_wall_layers_require_material_and_thickness_on_every_layer(tmp_path: Pat
     assert "LayerThickness" in failures["W6"]
 
 
+@pytest.mark.parametrize(
+    ("quantity", "ifc_class", "value", "status"),
+    [
+        ("NetFloorArea", "IfcQuantityArea", 18.5, "pass"),
+        ("GrossFloorArea", "IfcQuantityArea", 20.0, "pass"),
+        ("NetFloorArea", "IfcQuantityArea", 0.0, "fail"),
+        ("NetFloorArea", "IfcQuantityLength", 18.5, "fail"),
+        (None, None, None, "fail"),
+    ],
+)
+def test_space_area_requires_positive_area_quantity(
+    tmp_path: Path, quantity: str | None, ifc_class: str | None, value: float | None, status: str
+) -> None:
+    model = build(CLEAN)
+    space = ifcopenshell.api.root.create_entity(model, ifc_class="IfcSpace", name="Room")
+    if quantity is not None:
+        qto = ifcopenshell.api.pset.add_qto(model, product=space, name="Qto_SpaceBaseQuantities")
+        qto.Quantities = [model.create_entity(ifc_class, quantity, None, None, value)]
+    path = tmp_path / "space.ifc"
+    model.write(str(path))
+
+    out = run_lod_stage(path, model_id=1)
+    assert out.counts[SPACE_AREA] == {status: 1}
+    failures = [f for f in out.findings if f.rule_id == SPACE_AREA]
+    assert bool(failures) == (status == "fail")
+
+
+def test_build_up_layers_cover_slabs_and_layered_coverings(tmp_path: Path) -> None:
+    model = build(CLEAN)
+    for slab in model.by_type("IfcSlab"):  # factory slabs carry a single IfcMaterial
+        model.remove(slab)
+    concrete = model.create_entity("IfcMaterial", Name="Concrete")
+    layer = model.create_entity("IfcMaterialLayer", Material=concrete, LayerThickness=0.2)
+    layered = model.create_entity("IfcMaterialLayerSet", MaterialLayers=[layer])
+    thin = model.create_entity("IfcMaterialLayer", Material=concrete, LayerThickness=0.0)
+    broken = model.create_entity("IfcMaterialLayerSet", MaterialLayers=[thin])
+    cases = (
+        ("IfcSlab", "Floor ok", None, layered),
+        ("IfcSlab", "Roof bad", None, broken),
+        ("IfcCovering", "Ceiling ok", "CEILING", layered),
+        ("IfcCovering", "Flooring bare", "FLOORING", concrete),
+        ("IfcCovering", "Cladding", "CLADDING", None),
+    )
+    for ifc_class, name, predefined, material in cases:
+        element = ifcopenshell.api.root.create_entity(
+            model, ifc_class=ifc_class, name=name, predefined_type=predefined
+        )
+        if material is not None:
+            _associate_material(model, element, material)
+    path = tmp_path / "build-up.ifc"
+    model.write(str(path))
+
+    out = run_lod_stage(path, model_id=1)
+    assert out.counts[BUILD_UP_LAYERS] == {"pass": 2, "fail": 2, "not_applicable": 1}
+    failures = {f.element_name: f.actual for f in out.findings if f.rule_id == BUILD_UP_LAYERS}
+    assert failures.keys() == {"Roof bad", "Flooring bare"}
+    assert "LayerThickness" in failures["Roof bad"]
+    assert "IfcMaterial" in failures["Flooring bare"]
+
+
 def test_lod_requires_working_stage_and_kz_building_pack(tmp_path: Path) -> None:
     model = build(CLEAN)
     ifcopenshell.api.root.create_entity(model, ifc_class="IfcSpace", name="Room")
@@ -127,12 +189,14 @@ def test_lod_requires_working_stage_and_kz_building_pack(tmp_path: Path) -> None
     working = audits.run_audit(engine, revision, files_dir=files)
     no_pack = audits.run_audit(engine, revision, files_dir=files, packs=[])
 
-    lod_ids = {SPACE_HEIGHT, WALL_LAYERS}
+    lod_ids = {SPACE_HEIGHT, WALL_LAYERS, SPACE_AREA, BUILD_UP_LAYERS}
     assert not (lod_ids & design.counts.keys())
     assert not (lod_ids & no_pack.counts.keys())
     assert working.reproducibility["packs"] == design.reproducibility["packs"]
     assert working.counts[SPACE_HEIGHT] == {"fail": 1}
     assert working.counts[WALL_LAYERS] == {"fail": len(model.by_type("IfcWall"))}
+    assert working.counts[SPACE_AREA] == {"fail": 1}
+    assert working.counts[BUILD_UP_LAYERS] == {"fail": len(model.by_type("IfcSlab"))}
     assert {f.rule_id for f in working.findings} >= lod_ids
     assert working.mhi == design.mhi
     assert working.completeness == design.completeness
