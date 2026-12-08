@@ -325,6 +325,26 @@ def test_one_georeferenced_model_next_to_unreferenced_ones_still_clashes(setup):
     assert run["status"] == "done"
 
 
+def _site(
+    model: ifcopenshell.file, lat: tuple[int, int, int], lon: tuple[int, int, int]
+) -> ifcopenshell.file:
+    model.create_entity("IfcSite", GlobalId=ifcopenshell.guid.new(), RefLatitude=lat, RefLongitude=lon)
+    return model
+
+
+def test_sites_far_apart_still_clash_but_the_run_says_so(setup):
+    """IfcSite lat/long does not move geometry, so it cannot block; 970 km apart still warns loudly."""
+    engine, files, project_id, (structure, mep), _, m_model, tmp_path = setup
+    s_model = projects.ensure_model(engine, "Tower", "Structure")
+    astana, almaty = ((51, 10, 0), (71, 26, 0)), ((43, 14, 0), (76, 53, 0))
+    revisions.ingest(engine, s_model, _write(_site(structure, *astana), tmp_path / "s3.ifc"), files_dir=files)
+    revisions.ingest(engine, m_model, _write(_site(mep, *almaty), tmp_path / "m3.ifc"), files_dir=files)
+    run = clash.get_run(engine, clash.run(engine, project_id, files))
+    assert run["status"] == "done" and run["result_count"] > 0
+    code, km = run["reason"].split(": ")
+    assert code == "site_far_apart" and 900 < float(km) < 1000
+
+
 def _triage_client(setup, *, auth_on: bool = False, run_jobs: bool = False) -> TestClient:
     engine, *_, tmp_path = setup
     settings = Settings(data_dir=tmp_path, db_url=str(engine.url), auth=auth_on)

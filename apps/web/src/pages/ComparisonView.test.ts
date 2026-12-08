@@ -39,4 +39,6 @@ test("the comparison shows withdrawn findings separately from the resolved KPI",
   assert.match(html, /aria-label="withdrawn MAT-001 C2"/);
   assert.match(html, /New \/ resolved<\/dt><dd[^>]*>0 \/ 0<\/dd>/);
   assert.match(html, /1 withdrawn/);
+  assert.match(html, /−1 removed/);
+  assert.doesNotMatch(html, /\+0 added|0 modified/); // zero counts are noise
 });

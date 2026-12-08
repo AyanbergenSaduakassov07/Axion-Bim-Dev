@@ -4079,6 +4079,24 @@
         "title": "EntityRef",
         "type": "object"
       },
+      "ExportRuleLoad": {
+        "properties": {
+          "findings": {
+            "title": "Findings",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "findings"
+        ],
+        "title": "ExportRuleLoad",
+        "type": "object"
+      },
       "FieldPath": {
         "properties": {
           "kind": {
@@ -5524,6 +5542,13 @@
               "$ref": "#/components/schemas/RuleLoad"
             },
             "title": "By Rule",
+            "type": "array"
+          },
+          "export_settings": {
+            "items": {
+              "$ref": "#/components/schemas/ExportRuleLoad"
+            },
+            "title": "Export Settings",
             "type": "array"
           },
           "overdue": {

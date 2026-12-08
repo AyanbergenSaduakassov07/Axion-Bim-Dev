@@ -48,6 +48,7 @@ export function decidableAfter(t: T, r: Gate["reasons"][number]): string[] {
 export function clashReasonText(t: T, reason: string): string {
   const [code, classes] = reason.split(": ");
   if (code === "no_element_pairs") return t("No IfcElement with geometry in the selected models, so there is nothing to compare.");
+  if (code === "site_far_apart") return t("IfcSite locations of these models are {km} km apart and no map conversion aligns them. Clashes assume the models share a local origin; check placement before trusting them.", { km: classes });
   if (code === "unsupported_classes") return t("Only classes the clash check does not compare were found: {classes}.", { classes });
   return reason;
 }

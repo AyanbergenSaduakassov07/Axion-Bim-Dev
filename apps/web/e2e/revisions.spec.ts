@@ -72,14 +72,14 @@ test("re-exported C1: an editor confirms the suggested match and the re-compare 
   const panel = page.getByRole("region", { name: "Possible re-exported elements" });
   const row = panel.getByRole("row").filter({ hasText: "IfcColumn" });
   await expect(row).toContainText("same position");
-  await expect(page.getByText("+1 added · −1 removed · 0 modified")).toBeVisible();
+  await expect(page.getByText("+1 added · −1 removed", { exact: true })).toBeVisible();
   const recompare = panel.getByRole("button", { name: "Re-compare with confirmed matches" });
   await expect(recompare).toBeDisabled(); // nothing confirmed yet
   await row.getByRole("button", { name: /^Confirm / }).click();
   await expect(row).toContainText("Confirmed");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/identity-matches.png`, fullPage: true });
   await recompare.click();
-  await expect(page.getByText("+0 added · −0 removed · 1 modified")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("1 modified", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("cell", { name: "identity", exact: true })).toBeVisible(); // property change row for the pair
 });
 

@@ -22,6 +22,21 @@ def test_tally_counts_untriaged_as_open_and_flags_overdue():
     assert t["by_rule"] == [{"rule_id": "MAT-001", "active": 2}, {"rule_id": "QTO-001", "active": 1}]
 
 
+def test_untriaged_exporter_findings_are_one_issue_per_rule():
+    """23,784 bSI-IFC106 findings are one export-settings fix, not 23,784 issues nobody triages."""
+    rows = [(f"x{i}", "bSI-IFC106") for i in range(500)] + [("s1", "IFC-SCHEMA"), ("s2", "IFC-SCHEMA")]
+    rows += [("t1", "bSI-QTY001"), ("d1", "MAT-001")]
+    issues = {"t1": ("in_progress", "Dana", None)}  # a triaged exporter finding stays its own issue
+    t = issue_tally(rows, issues, TODAY)
+    assert t["states"]["open"] == 3 and t["states"]["in_progress"] == 1  # two rules + MAT-001
+    assert t["unassigned"] == 3
+    assert t["export_settings"] == [
+        {"rule_id": "bSI-IFC106", "findings": 500},
+        {"rule_id": "IFC-SCHEMA", "findings": 2},
+    ]
+    assert t["by_rule"] == [{"rule_id": "bSI-QTY001", "active": 1}, {"rule_id": "MAT-001", "active": 1}]
+
+
 def test_dashboard_endpoint(client, ifc_path):  # noqa: F811
     mid = _model(client)
     job = _upload(client, mid, ifc_path("rev1"))

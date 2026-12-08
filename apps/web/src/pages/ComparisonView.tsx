@@ -108,6 +108,11 @@ function Kpis({ c, seqs, resolvedByRemoval }: { c: Comparison; seqs: [number, nu
     resolvedByRemoval && t("{n} resolved only because the element was removed", { n: resolvedByRemoval }),
     t("{p} persistent · {u} uncertain", { p: events.persistent ?? 0, u: events.uncertain ?? 0 }),
   ].filter(Boolean).join(" · ");
+  const changeDetails = [
+    changes.added && t("+{n} added", { n: changes.added }),
+    changes.removed && t("−{n} removed", { n: changes.removed }),
+    changes.modified && t("{n} modified", { n: changes.modified }),
+  ].filter(Boolean).join(" · ") || t("no element changes");
   const kpi = (label: string, value: string, sub: string, cls = "") => (
     <div className="rounded border border-line bg-raised px-3 py-2">
       <dt className="text-xs text-muted">{label}</dt>
@@ -120,7 +125,7 @@ function Kpis({ c, seqs, resolvedByRemoval }: { c: Comparison; seqs: [number, nu
       {kpi(t("Health index"), mhi.delta == null ? "—" : `${mhi.delta > 0 ? "+" : ""}${fmt(mhi.delta)}`, mhi.comparable === false
         ? t("not comparable: scored against different requirement sets")
         : `r${seqs[0]} ${fmt(mhi.base)} → r${seqs[1]} ${fmt(mhi.head)}`, tone)}
-      {kpi(t("Elements changed"), String((changes.added ?? 0) + (changes.removed ?? 0) + (changes.modified ?? 0)), t("+{a} added · −{r} removed · {m} modified", { a: changes.added ?? 0, r: changes.removed ?? 0, m: changes.modified ?? 0 }))}
+      {kpi(t("Elements changed"), String((changes.added ?? 0) + (changes.removed ?? 0) + (changes.modified ?? 0)), changeDetails)}
       {kpi(t("Recurring findings"), String(events.recurring ?? 0), t("fixed before, back again"), events.recurring ? "text-sev-critical" : "")}
       {kpi(
         t("New / resolved"),

@@ -50,6 +50,7 @@ CLEARANCE_ENGINE = "ifcopenshell-tree-clearance"
 ZONES_ENGINE = "ifcopenshell-tree-zones"
 OPENINGS_ENGINE = "openings-v1"
 DEFAULT_TOLERANCE_M = 0.010
+SITE_GAP_WARN_M = 1000.0  # sites of one building further apart than this are a placement error
 MAX_TOLERANCE_M = 0.5
 MAX_SKIPPED = 200
 MAX_RESOLVED = 500
@@ -190,6 +191,23 @@ def _georef_mismatch(coordination: dict, pairs: list[tuple[int, int]], all_pairs
     )
 
 
+def _site_gap_km(coordination: dict, pairs: list[tuple[int, int]]) -> float | None:
+    """Largest IfcSite distance between paired models when nothing stronger (a map conversion) aligns them.
+    Site lat/long does not move geometry, so this only warns: the clashes assume a shared local origin."""
+    georef = next(c for c in coordination["checks"] if c["check"] == "georeferencing")
+    names = {m["model_id"]: m["name"] for m in coordination["models"]}
+    gaps = []
+    for a, b in pairs:
+        facts = [ModelFacts(names[m], None, georef["actual"].get(names[m]), ()) for m in (a, b)]
+        verdict = next(c for c in check(facts) if c["check"] == "georeferencing")
+        if verdict["status"] != "warning":
+            continue
+        gap_m = max((o or {}).get("horizontal_m", 0.0) for o in verdict["offsets"].values())
+        if gap_m > SITE_GAP_WARN_M:
+            gaps.append(gap_m / 1000)
+    return max(gaps, default=None)
+
+
 def run(
     engine: Engine,
     project_id: int,
@@ -232,6 +250,8 @@ def run(
         elif _georef_mismatch(coordination, pairs, model_pairs is None):
             status, reason = "not_evaluated", "the models' georeferencing differs"
         else:
+            if (gap_km := _site_gap_km(coordination, pairs)) is not None:
+                reason = f"site_far_apart: {gap_km:.0f}"
             with mesh_cache():
                 results, ignored, skipped = _clash(
                     engine,

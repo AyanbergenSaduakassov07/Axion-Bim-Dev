@@ -12,6 +12,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import issues as issue_repo
+from axiom.score.mhi import NORMATIVE_PREFIXES
 from axiom.services import gate
 from axiom.services.issues import STATES
 
@@ -20,13 +21,18 @@ Triage = tuple[str, str | None, date | None]  # state, assignee, due date
 
 
 def issue_tally(rows: Iterable[tuple[str, str]], issues: dict[str, Triage], today: date) -> dict:
-    """Counts over findings; a finding with no triage row is open. Done = accepted or closed."""
+    """Counts over findings; a finding with no triage row is open. Done = accepted or closed.
+    Untriaged IFC validation findings count as one open issue per rule."""
     states: Counter[str] = Counter()
     rules: Counter[str] = Counter()
     active: Counter[str] = Counter()
     late: Counter[str | None] = Counter()  # None = unassigned
     unassigned = 0
+    export: Counter[str] = Counter()
     for key, rule_id in rows:
+        if key not in issues and rule_id.startswith(NORMATIVE_PREFIXES):
+            export[rule_id] += 1
+            continue
         state, assignee, due = issues.get(key, ("open", None, None))
         states[state] += 1
         if state in DONE:
@@ -39,12 +45,15 @@ def issue_tally(rows: Iterable[tuple[str, str]], issues: dict[str, Triage], toda
         else:
             unassigned += 1
             late[None] += overdue
+    states["open"] += len(export)
+    unassigned += len(export)
     return {
         "states": {s: states[s] for s in STATES},
         "overdue": sum(late.values()),
         "unassigned": unassigned,
         "by_assignee": [{"assignee": a, "active": n, "overdue": late[a]} for a, n in active.most_common()],
         "by_rule": [{"rule_id": r, "active": n} for r, n in rules.most_common()],
+        "export_settings": [{"rule_id": r, "findings": n} for r, n in export.most_common()],
     }
 
 

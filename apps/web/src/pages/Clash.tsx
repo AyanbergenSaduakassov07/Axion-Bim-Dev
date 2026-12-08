@@ -322,7 +322,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
                 </span>
                 <span>{fmt(run.duration_s, 2)} s</span>
                 <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
-                {run.reason && <span>{clashReasonText(t, run.reason)}</span>}
+                {run.reason && <span className={run.reason.startsWith("site_far_apart") ? "text-sev-high" : ""} role={run.status === "done" ? "status" : undefined}>{clashReasonText(t, run.reason)}</span>}
               </p>
               <PairSettingsSummary run={run} models={models} />
             </div>

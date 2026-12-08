@@ -22,6 +22,7 @@ function Body({ d }: { d: Data }) {
   const { t } = useT();
   const s = d.issues.states;
   const active = s.open + s.in_progress + s.disputed;
+  const exportSettings = d.issues.export_settings ?? [];
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -52,6 +53,13 @@ function Body({ d }: { d: Data }) {
         />
         <Bars title={t("Active issues by rule")} empty={t("No active issues.")} rows={d.issues.by_rule.slice(0, 8).map((r) => ({ label: r.rule_id, n: r.active }))} />
       </div>
+      {exportSettings.length > 0 && (
+        <Bars
+          title={t("IFC validation findings grouped by rule")}
+          empty=""
+          rows={exportSettings.slice(0, 8).map((r) => ({ label: r.rule_id, n: r.findings, note: t("{n} findings", { n: r.findings }) }))}
+        />
+      )}
     </div>
   );
 }

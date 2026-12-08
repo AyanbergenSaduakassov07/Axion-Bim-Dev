@@ -3052,6 +3052,13 @@ export interface components {
             /** Step Id */
             step_id: number;
         };
+        /** ExportRuleLoad */
+        ExportRuleLoad: {
+            /** Findings */
+            findings: number;
+            /** Rule Id */
+            rule_id: string;
+        };
         /** FieldPath */
         FieldPath: {
             /** Kind */
@@ -3529,6 +3536,8 @@ export interface components {
             by_assignee: components["schemas"]["AssigneeLoad"][];
             /** By Rule */
             by_rule: components["schemas"]["RuleLoad"][];
+            /** Export Settings */
+            export_settings?: components["schemas"]["ExportRuleLoad"][];
             /** Overdue */
             overdue: number;
             /** States */

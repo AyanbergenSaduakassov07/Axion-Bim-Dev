@@ -584,12 +584,18 @@ class RuleLoad(BaseModel):
     active: int
 
 
+class ExportRuleLoad(BaseModel):
+    rule_id: str
+    findings: int
+
+
 class IssueTally(BaseModel):
     states: dict[IssueState, int]
     overdue: int
     unassigned: int
     by_assignee: list[AssigneeLoad]
     by_rule: list[RuleLoad]
+    export_settings: list[ExportRuleLoad] = Field(default_factory=list)
 
 
 class Dashboard(BaseModel):

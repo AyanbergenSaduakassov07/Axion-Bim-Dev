@@ -45,6 +45,7 @@ test("decidable-after lines name the outcome and the amount", () => {
 
 test("clash reasons: coded ones get text, plain sentences pass through", () => {
   assert.match(clashReasonText(t, "no_element_pairs"), /nothing to compare/);
+  assert.match(clashReasonText(t, "site_far_apart: 6126"), /6126 km apart/);
   assert.match(clashReasonText(t, "unsupported_classes: IfcAlignment, IfcRoad"), /IfcAlignment, IfcRoad/);
   assert.equal(clashReasonText(t, "the models' georeferencing differs"), "the models' georeferencing differs");
 });
