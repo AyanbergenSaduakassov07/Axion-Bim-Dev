@@ -150,16 +150,20 @@ def test_mgn_is_opt_in_and_has_no_effect_on_the_gate(tmp_path, ifc_path, fixture
     model = ifcopenshell.open(str(ifc_path(fixture)))
     _door(model, 0.8)
     _door(model, 0.9)
+    fire_exit = _element(model, "IfcDoor")  # G-19: a too-narrow evacuation exit is advisory too
+    fire_exit.OverallWidth = 0.7
+    _pset(fire_exit, "Pset_DoorCommon", FireExit=True, HandicapAccessible=False)
     path = tmp_path / "fixture_with_doors.ifc"
     model.write(str(path))
     files = tmp_path / "files"
     revision = revisions.ingest(engine, model_id, path, files_dir=files).revision_id
 
     default = audits.run_audit(engine, revision, files_dir=files)
-    assert DOOR not in default.counts
+    assert DOOR not in default.counts and "KZ-FIRE-001" not in default.counts
     pack = replace(resolve("KZ", "building", "design")[0], ids_files=())
     selected = audits.run_audit(engine, revision, files_dir=files, packs=[pack])
-    assert selected.counts[DOOR] == {"fail": 1, "insufficient_data": 1}
+    assert selected.counts[DOOR] == {"fail": 1, "insufficient_data": 1, "not_applicable": 1}
+    assert selected.counts["KZ-FIRE-001"]["fail"] == 1
     assert selected.mhi == default.mhi
     assert selected.completeness == default.completeness
     assert gate.audit_gate(engine, selected.audit_run_id) == gate.audit_gate(engine, default.audit_run_id)

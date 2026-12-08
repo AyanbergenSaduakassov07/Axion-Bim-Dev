@@ -14,6 +14,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
+from axiom.rules.kz_fire import FIRE_RULE_IDS
 from axiom.rules.kz_mgn import MGN_RULE_IDS
 from axiom.rules.property_consistency import PROPERTY_CONSISTENCY_PREFIX
 from axiom.score.gate import (
@@ -29,6 +30,7 @@ WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this findin
 # Upload names; "working"/"as_built" are the gate-policy names for the same stages (pilot P7).
 DeliveryStage = Literal["concept", "design", "construction", "handover", "working", "as_built", "unknown"]
 _STORED_STAGES = {"construction": "working", "handover": "as_built", "unknown": None}
+ADVISORY_RULE_IDS = MGN_RULE_IDS | FIRE_RULE_IDS
 
 
 def _policy(project) -> GatePolicy:
@@ -75,11 +77,11 @@ def for_audit(conn: Connection, audit) -> dict:
     model = repo.get_model(conn, rev.model_id)
     policy = _effective(conn, repo.get_project(conn, model.project_id), rev.stage)
     waived = {i.identity_key for i in issue_repo.list_issues(conn, model.id) if i.state == WAIVED_STATE}
-    # Advisory findings (configurable pair rules, МГН dimensions) do not contribute even to the comment count.
+    # Advisory findings (pair rules, МГН and fire dimensions) do not contribute even to the comment count.
     stored = tuple(
         f
         for f in audit_repo.load_findings(conn, audit.id)
-        if not f.rule_id.startswith(PROPERTY_CONSISTENCY_PREFIX) and f.rule_id not in MGN_RULE_IDS
+        if not f.rule_id.startswith(PROPERTY_CONSISTENCY_PREFIX) and f.rule_id not in ADVISORY_RULE_IDS
     )
     findings = [(f.severity, f.status, f.identity_key) for f in stored]
     summary = audit_repo.load_audit_summary(conn, audit.id)

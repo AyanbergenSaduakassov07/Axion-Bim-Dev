@@ -31,6 +31,13 @@ sources:
     url: https://new-shop.ksm.kz/media/egfntd/ntdgo/SP_RK_3.06-101-2012.pdf
     publisher: ЕГФНТД (Единый государственный фонд нормативно-технической документации), free official text
     sha256: 1ac7cacad8541557a8b7c0dc0c88557d673cfbfe482aa83f9a4983adef3f5d0f
+  sp-rk-2.02-101-2022:
+    title: "СП РК 2.02-101-2022 Пожарная безопасность зданий и сооружений (изм. по приказ №90-НҚ от 11.08.2026): п. 5.2.1–5.2.3, 5.3.11, 5.3.12"
+    url: https://new-shop.ksm.kz/media/egfntd/ntdgo/C%D0%9F_%D0%A0%D0%9A_2.02-101.pdf
+    publisher: ЕГФНТД (Единый государственный фонд нормативно-технической документации), free official text
+    sha256: fd7ee4d7020f0bf8a82e50d5184a0775dd196c575d733eb10ebec6595f93d8b3
+    retrieved: "2026-12-08"
+    note: "Replaces СП РК 2.02-101-2014 from 2023-03-01 (preface item 4). Rules in src/axiom/rules/kz_fire.py."
 ifc_versions: {status: verified, source: rds-rk-1.02-04-2018, note: "IFC2X3, IFC4, IFC4X3_ADD2 all satisfy 'IFC 2x3 or newer'"}
 requirement_basis: {status: verified, source: [sp-rk-1.02-114-2018, gosexpertiza-2026-08-20], clause: "7.4, 7.7", note: "п. 7.7: базовые требования LOI определяются по Прил. Е; п. 7.4: уровень задаёт ИТЗ (EIR). Прил. Е одна для стадий П, РП, РД. Заказчик может добавить атрибуты (п. 7.7)."}
 # IFC mapping of Annex Е attribute names is Axiom's reading of ISO 16739 and needs review by a Kazakh BIM specialist.

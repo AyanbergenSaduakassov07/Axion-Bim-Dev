@@ -23,6 +23,7 @@ from axiom.rules import run_rules
 from axiom.rules.bsi import run_bsi
 from axiom.rules.classification_codes import run_classification_codes
 from axiom.rules.engine import AuditOutput
+from axiom.rules.kz_fire import run_fire
 from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
 from axiom.rules.lod_stage import run_lod_stage
 from axiom.rules.mvd import run_mvd
@@ -109,12 +110,13 @@ def run_audit(
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
     if status_out:
         out = _merge(out, status_out)  # optional revision metadata is advisory
-    # Pair comparisons, МГН dimensions and LOD checks are advisory, so their verdicts are outside scoring and
-    # required-rule completeness.
+    # Pair comparisons, МГН and fire dimensions and LOD checks are advisory, so their verdicts are outside
+    # scoring and required-rule completeness.
     for pair_out in consistency:
         out = _merge(out, pair_out)
     if ifc and ifc.exists() and kz_building:
         out = _merge(out, run_mgn(ifc, model_id))
+        out = _merge(out, run_fire(ifc, model_id))  # G-19, advisory like МГН
         if revision and revision.stage == "working":
             out = _merge(out, run_lod_stage(ifc, model_id))
     if files_dir and ifc and ifc.exists():  # G-33: advisory like МГН, so after the score
