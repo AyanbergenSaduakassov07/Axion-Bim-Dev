@@ -420,6 +420,114 @@ def _gem052(model: file) -> Iterable[_Result]:
             yield sub, res
 
 
+# --- topology (GEM001, BRP002; features/steps/utils/geometry.py get_edges, get_loop_connectivity) ------
+
+_Edge = tuple[_Point, _Point]
+_FACE_SETS = ("IfcTriangulatedFaceSet", "IfcPolygonalFaceSet")
+
+
+def _edge_loop_ends(oriented_edge: entity_instance) -> list[_Point]:
+    edge = oriented_edge.EdgeElement
+    return [edge.EdgeStart.VertexGeometry.Coordinates, edge.EdgeEnd.VertexGeometry.Coordinates]
+
+
+def _ring(points: list[_Point]) -> Iterable[_Edge]:
+    return zip(points, points[1:] + points[:1], strict=True)
+
+
+def _directed_edges(model: file, inst: entity_instance) -> Iterable[_Edge]:
+    """Edges by vertex coordinates, in the direction each face loop uses them."""
+    if inst.is_a("IfcConnectedFaceSet"):
+        for bound in (i for i in model.traverse(inst) if i.is_a("IfcFaceBound")):
+            loop = bound.Bound
+            if _is(loop, "IfcPolyLoop"):
+                points = [p.Coordinates for p in loop.Polygon]
+                yield from _ring(points if bound.Orientation else points[::-1])
+            elif _is(loop, "IfcEdgeLoop"):
+                for oriented in loop.EdgeList:
+                    ends = _edge_loop_ends(oriented)
+                    if oriented.Orientation != bool(bound.Orientation):  # each False reverses once
+                        ends.reverse()
+                    yield ends[0], ends[1]
+        return
+    coords = inst.Coordinates.CoordList
+    faces = inst.CoordIndex if inst.is_a(_FACE_SETS[0]) else (f.CoordIndex for f in inst.Faces)
+    loops = list(faces)
+    if inst.is_a(_FACE_SETS[1]):
+        loops += [
+            inner
+            for f in inst.Faces
+            if f.is_a("IfcIndexedPolygonalFaceWithVoids")
+            for inner in f.InnerCoordIndices
+        ]
+    for loop in loops:
+        yield from _ring([coords[i - 1] for i in loop])
+
+
+def _edge_usage(model: file, inst: entity_instance) -> Iterable[CheckResult]:
+    edges = list(_directed_edges(model, inst))
+    for key, counts, expected in (
+        ("edges:use", Counter(frozenset(e) for e in edges), 2),
+        ("edges:oriented_use", Counter(edges), 1),
+    ):
+        bad = sorted({n for n in counts.values() if n != expected})
+        yield _verdict(not bad, key, f"each used {expected}x", f"edges used {bad}x" if bad else None)
+
+
+def _gem001(model: file) -> Iterable[_Result]:
+    for shell in model.by_type("IfcClosedShell"):
+        if any(i.is_a("IfcFacetedBrep") for i in model.get_inverse(shell)):
+            for verdict in _edge_usage(model, shell):
+                yield shell, verdict
+    for cls in _FACE_SETS:
+        if _has_entity(model, cls):
+            for face_set in model.by_type(cls):
+                if face_set.Closed is True:
+                    for verdict in _edge_usage(model, face_set):
+                        yield face_set, verdict
+
+
+def _components(edges: Iterable[Iterable[_Point]]) -> int:
+    """Connected components of the graph spanned by the edges (union-find)."""
+    parent: dict[_Point, _Point] = {}
+
+    def root(p: _Point) -> _Point:
+        while parent.setdefault(p, p) != p:
+            parent[p] = parent[parent[p]]
+            p = parent[p]
+        return p
+
+    for edge in edges:
+        a, *rest = edge
+        for b in rest:
+            parent[root(b)] = root(a)
+    return len({root(p) for p in list(parent)})
+
+
+def _face_loop_starts(face: entity_instance) -> list[_Point]:
+    """First vertex of every loop of a face: the face's area connects its outer and inner bounds."""
+    starts = []
+    for bound in face.Bounds:
+        loop = _get(bound, "Bound") if _is(bound, "IfcFaceBound") else None  # malformed files
+        if _is(loop, "IfcPolyLoop"):
+            starts.append(loop.Polygon[0].Coordinates)
+        elif _is(loop, "IfcEdgeLoop"):
+            starts += [_edge_loop_ends(e)[0] for e in loop.EdgeList]
+    return starts
+
+
+def _brp002(model: file) -> Iterable[_Result]:
+    for face_set in model.by_type("IfcConnectedFaceSet"):
+        links = [
+            list(pair)
+            for face in face_set.CfsFaces
+            if _is(face, "IfcFace")
+            for pair in combinations(_face_loop_starts(face), 2)
+        ]
+        count = _components([*_directed_edges(model, face_set), *links])
+        yield face_set, _verdict(count == 1, "faces:components", 1, count)
+
+
 _PORTED: dict[str, tuple[str, str, _Check]] = {
     "GEM002": (
         "Space-representation",
@@ -440,6 +548,16 @@ _PORTED: dict[str, tuple[str, str, _Check]] = {
         "Unique-representation-identifier",
         "Representation identifiers are unique per product.",
         _gem003,
+    ),
+    "GEM001": (
+        "Closed-shell-edge-usage",
+        "Closed faceted shells and closed face sets use every edge twice, once in each direction.",
+        _gem001,
+    ),
+    "BRP002": (
+        "Single-component-in-connected-faceset",
+        "The faces and bounding loops of a connected face set form one connected component.",
+        _brp002,
     ),
     "GEM011": (
         "Curve-segments-consistency",

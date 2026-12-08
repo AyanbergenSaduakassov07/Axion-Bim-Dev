@@ -132,9 +132,37 @@ def _run(tmp_path: Path, model: file) -> AuditOutput:
     return run_bsi(path, 1)
 
 
+_TETRA = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+
+def _gem001(model: file, valid: bool) -> None:
+    faces = [(1, 3, 2), (1, 2, 4), (2, 3, 4), (1, 4, 3) if valid else (1, 3, 4)]  # one flipped face
+    points = model.createIfcCartesianPointList3D(_TETRA)
+    model.createIfcTriangulatedFaceSet(points, None, True, faces)
+
+
+def _brp002(model: file, valid: bool) -> None:
+    shift = 0.0 if valid else 5.0  # the second triangle shares an edge, or floats apart
+    second = tuple((x + shift, y, z) for x, y, z in (_TETRA[0], _TETRA[3], _TETRA[1]))
+    loops = (_TETRA[:3], second)
+    faces = [
+        model.createIfcFace(
+            [
+                model.createIfcFaceOuterBound(
+                    model.createIfcPolyLoop([model.createIfcCartesianPoint(c) for c in loop]), True
+                )
+            ]
+        )
+        for loop in loops
+    ]
+    model.createIfcOpenShell(faces)
+
+
 @pytest.mark.parametrize(
     ("rule", "build", "bad_status"),
     [
+        ("GEM001", _gem001, "fail"),
+        ("BRP002", _brp002, "fail"),
         ("GEM002", _gem002, "fail"),
         ("GEM003", _gem003, "fail"),
         ("GEM004", _gem004, "fail"),
@@ -173,8 +201,10 @@ def test_representation_known_answers(
 def test_empty_older_model_has_rule_provenance_and_no_applicable_population(tmp_path: Path) -> None:
     output = _run(tmp_path, ifcopenshell.file(schema="IFC2X3"))
     config = load_config()
-    rules = [meta for meta in output.rules if meta.id.startswith(("bSI-GEM", "bSI-BBX", "bSI-IFC43"))]
-    assert len(rules) == 12
+    rules = [
+        meta for meta in output.rules if meta.id.startswith(("bSI-GEM", "bSI-BBX", "bSI-BRP", "bSI-IFC43"))
+    ]
+    assert len(rules) == 14
     for meta in rules:
         assert output.counts[meta.id] == {"not_applicable": 1}
         assert meta.source.edition == PINNED_SHA

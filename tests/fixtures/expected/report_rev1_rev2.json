@@ -207,8 +207,8 @@
         },
         "head": 100.0,
         "requirement_sets": [
-          "9dd4a6ba647b",
-          "9dd4a6ba647b"
+          "7a29019ebce0",
+          "7a29019ebce0"
         ]
       },
       "ruleset_mismatch": false,
@@ -271,6 +271,12 @@
         "not_applicable": 1
       },
       "bSI-BLT003": {
+        "not_applicable": 1
+      },
+      "bSI-BRP002": {
+        "not_applicable": 1
+      },
+      "bSI-GEM001": {
         "not_applicable": 1
       },
       "bSI-GEM002": {
@@ -411,6 +417,8 @@
       "bSI-BLT001",
       "bSI-BLT002",
       "bSI-BLT003",
+      "bSI-BRP002",
+      "bSI-GEM001",
       "bSI-GEM002",
       "bSI-GEM003",
       "bSI-GEM004",
@@ -530,6 +538,12 @@
       "not_applicable": 1
     },
     "bSI-BLT003": {
+      "not_applicable": 1
+    },
+    "bSI-BRP002": {
+      "not_applicable": 1
+    },
+    "bSI-GEM001": {
       "not_applicable": 1
     },
     "bSI-GEM002": {
@@ -669,7 +683,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.12-7",
+    "config_version": "2026.12-8",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -786,11 +800,11 @@
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.12-7"
+    "scoring_config": "2026.12-8"
   },
   "requirement_set": {
-    "config": "2026.12-7",
-    "id": "9dd4a6ba647b",
+    "config": "2026.12-8",
+    "id": "7a29019ebce0",
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset": "4ac54f9372cc721a"
@@ -1912,6 +1926,50 @@
         "obligation": null,
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM003_Unique-representation-identifier.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM003_Unique-representation-identifier.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Closed faceted shells and closed face sets use every edge twice, once in each direction.",
+      "dimension": "geometry",
+      "id": "bSI-GEM001",
+      "name": "Closed shell edge usage",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "GEM001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/GEM/GEM001_Closed-shell-edge-usage.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/GEM/GEM001_Closed-shell-edge-usage.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "The faces and bounding loops of a connected face set form one connected component.",
+      "dimension": "geometry",
+      "id": "bSI-BRP002",
+      "name": "Single component in connected faceset",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "BRP002",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/BRP/BRP002_Single-component-in-connected-faceset.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BRP/BRP002_Single-component-in-connected-faceset.feature"
       },
       "version": "2"
     },
