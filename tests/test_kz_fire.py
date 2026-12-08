@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import ifcopenshell
+import ifcopenshell.api
 
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_fire import FIRE_RULE_IDS, run_fire
@@ -98,3 +99,18 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 def test_rule_ids_are_the_advisory_set():
     assert {"KZ-FIRE-001", "KZ-FIRE-002", "KZ-FIRE-003", "KZ-FIRE-004"} == FIRE_RULE_IDS
+
+
+def test_overall_size_falls_back_to_door_base_quantities(tmp_path):
+    # Qto_DoorBaseQuantities names the overall size Width/Height, not OverallWidth/OverallHeight.
+    model = _model()
+    door = _exit(model, 0, 0)
+    door.OverallWidth = door.OverallHeight = None
+    qto = ifcopenshell.api.run("pset.add_qto", model, product=door, name="Qto_DoorBaseQuantities")
+    qto.Quantities = [
+        model.createIfcQuantityLength("Width", None, None, 800),
+        model.createIfcQuantityLength("Height", None, None, 1700),
+    ]
+    out = _run(tmp_path, model)
+    assert _keys(out, "KZ-FIRE-001") == {door.GlobalId: "exit:width"}
+    assert _keys(out, "KZ-FIRE-002") == {door.GlobalId: "exit:height"}

@@ -51,13 +51,15 @@ def _result(
     return CheckResult(status, key, expected, actual, f"{STANDARD} §{clause}. {message}", evidence)
 
 
-def _length(element: entity_instance, attribute: str, *fallback_sets: str) -> tuple[float | None, str]:
-    """An IFC attribute in project units, else the same-named property with its own unit."""
+def _length(
+    element: entity_instance, attribute: str, *fallback_sets: str, quantity: str = ""
+) -> tuple[float | None, str]:
+    """An IFC attribute in project units, else the property `quantity` (default: same name), own unit."""
     unit = get_project_unit(element.file, "LENGTHUNIT", use_cache=True)
     value = _scaled(getattr(element, attribute, None), unit, "LENGTHUNIT")
     if value is not None and value > 0:
         return value, f"{element.is_a()}.{attribute}"
-    return _width(element, attribute, *fallback_sets)
+    return _width(element, quantity or attribute, *fallback_sets)
 
 
 def _is_exit(door: entity_instance) -> bool:
@@ -71,7 +73,7 @@ def _exit_width(door: entity_instance) -> CheckResult:
     expected = f"Clear exit width ≥ {EXIT_MIN_WIDTH_M:.2f} m"
     clear, source = _width(door, "ClearWidth", DOOR_PSET, DOOR_QTO, "BaseQuantities")
     if clear is None:
-        overall, source = _length(door, "OverallWidth", DOOR_QTO)
+        overall, source = _length(door, "OverallWidth", DOOR_QTO, "BaseQuantities", quantity="Width")
         if overall is not None and _greater(EXIT_MIN_WIDTH_M, overall):
             return _result(
                 CheckStatus.FAIL,
@@ -114,7 +116,7 @@ def _exit_height(door: entity_instance) -> CheckResult:
         return PASS
     height, kind = clear, "clear"
     if clear is None:
-        height, source = _length(door, "OverallHeight", DOOR_QTO)
+        height, source = _length(door, "OverallHeight", DOOR_QTO, "BaseQuantities", quantity="Height")
         kind = "overall"
     actual = f"{height:g} m {kind}" if height is not None else None
     if height is not None and _greater(TECHNICAL_EXIT_MIN_HEIGHT_M, height):

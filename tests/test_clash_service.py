@@ -345,6 +345,18 @@ def test_sites_far_apart_still_clash_but_the_run_says_so(setup):
     assert code == "site_far_apart" and 900 < float(km) < 1000
 
 
+def test_sites_under_a_kilometre_apart_raise_no_warning(setup):
+    engine, files, project_id, (structure, mep), _, m_model, tmp_path = setup
+    s_model = projects.ensure_model(engine, "Tower", "Structure")
+    near = ((51, 10, 0), (71, 26, 0)), ((51, 10, 20), (71, 26, 0))  # 20" of latitude ≈ 0.6 km
+    revisions.ingest(
+        engine, s_model, _write(_site(structure, *near[0]), tmp_path / "s4.ifc"), files_dir=files
+    )
+    revisions.ingest(engine, m_model, _write(_site(mep, *near[1]), tmp_path / "m4.ifc"), files_dir=files)
+    run = clash.get_run(engine, clash.run(engine, project_id, files))
+    assert run["status"] == "done" and run["reason"] is None
+
+
 def _triage_client(setup, *, auth_on: bool = False, run_jobs: bool = False) -> TestClient:
     engine, *_, tmp_path = setup
     settings = Settings(data_dir=tmp_path, db_url=str(engine.url), auth=auth_on)
