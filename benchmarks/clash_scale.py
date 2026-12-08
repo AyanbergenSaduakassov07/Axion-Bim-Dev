@@ -155,7 +155,10 @@ def _process_memory() -> tuple[float, float | None]:
 
 
 def _peak_rss_mib() -> float:
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (MIB if sys.platform == "darwin" else 1024)
+    """Job high-water mark plus the largest isolated clash worker's (G-32): an upper bound with one worker."""
+    unit = MIB if sys.platform == "darwin" else 1024
+    usage = (resource.getrusage(who).ru_maxrss for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
+    return sum(usage) / unit
 
 
 @contextmanager

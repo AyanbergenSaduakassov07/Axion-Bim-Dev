@@ -38,3 +38,21 @@ Measured on one 12 MiB model of the 50 MiB federation (19,683 box elements, 24 v
 | Triangle BVH, per side | 35–55 MiB | freed after each pair (W29) |
 
 `no-normals` saves 2 MiB of the 148 MiB tessellation cost, so it is not worth a setting. The tree only accepts native `triangulation_element` objects, so the cache cannot be swapped for compact NumPy arrays without a custom BVH. Evicting a model's meshes after its last pair does not lower the peak, because the pair that finishes the first model still needs every model meshed. No source change was made. The next real reduction is a custom array-based BVH, or running pairs in separate processes that each open only two models. Both are larger jobs than this wave.
+
+## G-32 isolated pair workers (W35, 2026-12-08)
+
+Federations above `ISOLATE_ABOVE_MB` (700 MiB on disk) clash each model pair in its own worker process (`axiom.services.clash_worker`). A worker opens only its two models, so the job's peak memory follows the largest pair, not the whole federation. Each model is meshed again for every pair it is in. `AXIOM_CLASH_ISOLATE_MB=0` forces isolation and `AXIOM_CLASH_WORKERS` runs that many pairs at once. A job timeout kills the job's whole process group, workers included. The peak-RSS column adds the job process's high-water mark to the largest worker's.
+
+| Target MiB | Mode | Workers | Mesh + clash s | Job s | Peak RSS MiB (job + largest worker) | Hits |
+|---:|---|---:|---:|---:|---:|---:|
+| 50 | in-process | — | 75.391 | 77.124 | 789.781 | 6/6 |
+| 50 | isolated | 1 | 77.345 | 77.745 | 719.266 (118.5 + 600.8) | 6/6 |
+| 200 | in-process | — | 298.107 | 302.634 | 1838.594 | 6/6 |
+| 200 | isolated | 1 | 364.119 | 364.527 | 2118.859 | 6/6 |
+| 200 | isolated | 3 | 205.740 | 206.193 | 1835.469, concurrent workers not summed | 6/6 |
+
+Findings:
+
+- At this four-model shape one pair holds half the federation. That is why isolation saves little memory here: −9% at 50 MiB, and at 200 MiB the worker peak equals the in-process peak. Most of the peak comes from tessellating and building the BVHs for the pair being checked, which both paths hold. Isolation drops the other models' open files and cached meshes. That saving grows with the model count.
+- With one worker, the time cost was +22% at 200 MiB (364 s against 298 s; both runs on the same loaded host). Three workers brought the run to 206 s, but each concurrent worker needs its own memory.
+- 500 MiB and 1 GiB remain unmeasured. The in-process projection of about 9 MiB RSS per IFC MiB is why the threshold is 700 MiB: below it the in-process path stays under 8 GiB and avoids the re-meshing cost that previously timed out the 214 MB hospital.

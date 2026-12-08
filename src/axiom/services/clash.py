@@ -10,9 +10,15 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
+import pickle  # noqa: S403 - only for our own clash worker's stdout
+import subprocess  # noqa: S404
+import sys
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from itertools import combinations
@@ -25,7 +31,7 @@ from ifcopenshell.util.element import get_aggregate, get_container
 from ifcopenshell.util.representation import get_representations_iter
 from sqlalchemy import Engine
 
-from axiom.clash import Clash, Clearance, check_clearance, clash_clearance, mesh_cache
+from axiom.clash import Clash, Clearance, OnSkip, check_clearance, clash_clearance, mesh_cache
 from axiom.clash.insulation import clash_insulated
 from axiom.clash.openings import clash_openings
 from axiom.clash.zones import clash_zones
@@ -58,6 +64,11 @@ GroupBy = Literal["element", "storey", "class_pair", "system"]
 ClashStatus = Literal["new", "active", "approved"]
 ClashMode = Literal["hard", "clearance", "zones", "openings"]
 _DIRECTED_MODES = ("zones", "openings")
+# shortcut: on-disk size as a memory proxy. In-process runs peak near 9 MiB RSS per IFC MiB
+# (benchmarks/RESULTS-clash-scale.md), so 700 MiB stays under the 8 GiB job cap; isolation re-meshes each
+# model per pair, so it is used only above that. Measure RSS instead if it misfires.
+# AXIOM_CLASH_ISOLATE_MB overrides it (0 isolates every run).
+ISOLATE_ABOVE_MB = 700
 
 
 class PairSetting(TypedDict):
@@ -326,6 +337,23 @@ def _result_values(
     }
 
 
+@dataclass(frozen=True)
+class PairJob:
+    """Everything one model pair needs besides its two files; picklable for the isolated worker."""
+
+    a_model: int
+    b_model: int
+    mode: ClashMode
+    threshold_m: float
+    clearance: bool
+    rules: tuple[dict[str, str], ...]
+    classes: tuple[tuple[str, ...], tuple[str, ...]]
+    zone_names: tuple[str, ...] | None
+
+
+PairResult = tuple[list[dict], int, list[dict]]  # rows, ignored count, skipped elements
+
+
 def _clash(
     engine: Engine,
     files_dir: Path,
@@ -340,20 +368,116 @@ def _clash(
     mode: ClashMode,
     zone_names: list[str] | None,
     on_progress: Callable[[int, int], None] | None = None,
-) -> tuple[list[dict], int, list[dict]]:
-    detect, default_threshold_m = (
-        (clash_insulated, tolerance_m) if clearance_m is None else (clash_clearance, clearance_m)
-    )
+) -> PairResult:
+    default_threshold_m = tolerance_m if clearance_m is None else clearance_m
     thresholds = {
         pair: setting["tolerance_m"] if clearance_m is None else setting.get("clearance_m")
         for pair, setting in pair_settings.items()
     }
+    jobs = []
+    for a_model, b_model in pairs:
+        threshold_m = thresholds.get((min(a_model, b_model), max(a_model, b_model)))  # settings are unordered
+        jobs.append(
+            PairJob(
+                a_model,
+                b_model,
+                mode,
+                default_threshold_m if threshold_m is None else threshold_m,
+                clearance_m is not None,
+                tuple(rules),
+                classes,
+                None if zone_names is None else tuple(zone_names),
+            )
+        )
     with engine.connect() as conn:
         shas = {model: browse_repo.get_revision(conn, rev).file_sha256 for model, rev in revision_ids.items()}
-    files = {model: ifcopenshell.open(str(files_dir / f"{sha}.ifc")) for model, sha in shas.items()}
-    if mode not in _DIRECTED_MODES:
-        _require_clashable(files, pairs)
+    paths = {model: files_dir / f"{sha}.ifc" for model, sha in shas.items()}
+    isolate = (
+        sum(path.stat().st_size for path in paths.values())
+        > _env_int("AXIOM_CLASH_ISOLATE_MB", ISOLATE_ABOVE_MB, 0) * 1024 * 1024
+    )
+    run_pairs = _isolated_pairs if isolate else _shared_pairs
+    outcomes = run_pairs(jobs, paths, revision_ids, on_progress)
     results, ignored, skipped = [], 0, {}
+    for rows, pair_ignored, pair_skipped in outcomes:
+        results.extend(rows)
+        ignored += pair_ignored
+        skipped.update({(s["revision_id"], s["global_id"]): s for s in pair_skipped})
+    return results, ignored, list(skipped.values())
+
+
+Progress = Callable[[int, int], None] | None
+
+
+def _shared_pairs(
+    jobs: list[PairJob], paths: dict[int, Path], revision_ids: dict[int, int], on_progress: Progress
+) -> list[PairResult]:
+    """Every model open in this process; the caller's mesh cache tessellates each model once."""
+    files = {model: ifcopenshell.open(str(path)) for model, path in paths.items()}
+    if jobs and jobs[0].mode not in _DIRECTED_MODES:
+        _require_clashable(files, [(job.a_model, job.b_model) for job in jobs])
+    outcomes = []
+    for done, job in enumerate(jobs):
+        if on_progress is not None:
+            on_progress(done, len(jobs))
+        outcomes.append(pair_rows(files[job.a_model], files[job.b_model], job, revision_ids))
+    return outcomes
+
+
+def _isolated_pairs(
+    jobs: list[PairJob], paths: dict[int, Path], revision_ids: dict[int, int], on_progress: Progress
+) -> list[PairResult]:
+    """One worker process per pair opens only its two models, so peak memory is one pair, not the federation.
+    Each model is tessellated again for every pair it is in: slower, bounded."""
+    requests = [(str(paths[j.a_model]), str(paths[j.b_model]), j, revision_ids) for j in jobs]
+    done = 0
+    outcomes, reasons = [], []
+    with ThreadPoolExecutor(max_workers=_env_int("AXIOM_CLASH_WORKERS", 1, 1)) as pool:
+        for result, pair_reasons in pool.map(_run_worker, requests):  # map keeps pair order
+            outcomes.append(result)
+            reasons.append(pair_reasons)
+            done += 1
+            if on_progress is not None:
+                on_progress(done, len(jobs))
+    if jobs and jobs[0].mode not in _DIRECTED_MODES and all(a or b for a, b in reasons):
+        raise NotEvaluated(next(r for pair in reasons for r in pair if r))
+    return outcomes
+
+
+def _env_int(name: str, default: int, minimum: int) -> int:
+    try:
+        return max(minimum, int(os.environ.get(name, default)))
+    except ValueError:
+        log.warning("%s is not an integer; using %s", name, default)
+        return default
+
+
+def _run_worker(request: tuple) -> tuple[PairResult, tuple[str | None, str | None]]:
+    proc = subprocess.run(
+        [sys.executable, "-m", "axiom.services.clash_worker"],
+        input=pickle.dumps(request),
+        capture_output=True,
+        check=False,
+    )
+    stderr = proc.stderr[-2000:].decode(errors="replace")
+    if proc.returncode != 0:
+        raise RuntimeError(f"clash worker exited with {proc.returncode}: {stderr}")
+    try:
+        status, value = pickle.loads(proc.stdout)  # noqa: S301 - our own child process wrote it
+    except (pickle.UnpicklingError, EOFError, ValueError, TypeError) as e:
+        raise RuntimeError(f"clash worker returned no result: {stderr}") from e
+    if status == "not_evaluated":
+        raise NotEvaluated(value)
+    if status != "ok":
+        raise RuntimeError(f"clash worker failed: {value}")
+    return value
+
+
+def pair_rows(
+    a_file: ifcopenshell.file, b_file: ifcopenshell.file, job: PairJob, revision_ids: dict[int, int]
+) -> PairResult:
+    """Rows of one model pair; shared by the in-process loop and the isolated worker."""
+    skipped: dict[tuple[int, str], dict] = {}
 
     def record_skip(rev: int, element: ifcopenshell.entity_instance, reason: str) -> None:
         skipped[(rev, element.GlobalId)] = {
@@ -363,49 +487,60 @@ def _clash(
             "reason": reason,
         }
 
-    for done, (a_model, b_model) in enumerate(pairs):
-        if on_progress is not None:
-            on_progress(done, len(pairs))
-        a_file, b_file = files[a_model], files[b_model]
-        a_rev, b_rev = revision_ids[a_model], revision_ids[b_model]
-        on_skip_a = partial(record_skip, a_rev)
-        on_skip_b = partial(record_skip, b_rev)
-        if mode in _DIRECTED_MODES:
-            if mode == "zones":
-                pair_hits = clash_zones(a_file, b_file, zone_names, on_skip_a=on_skip_a, on_skip_b=on_skip_b)
-            else:
-                pair_hits = clash_openings(a_file, b_file, on_skip_a=on_skip_a, on_skip_b=on_skip_b)
-            if pair_hits is None and mode == "openings":
-                raise NotEvaluated(f"model {a_model} has no door or window with a Body")
-            if pair_hits is None:
-                names = "all spaces" if zone_names is None else repr(zone_names)
-                raise NotEvaluated(f"model {a_model} has no matching zone with a Body for {names}")
-            for hit, kind, reason in pair_hits:
-                row = _result_values(
-                    hit, (a_model, b_model), revision_ids, a_file.by_guid(hit.a), b_file.by_guid(hit.b)
-                )
-                results.append({**row, "kind": kind, "reason": reason})
+    models = (job.a_model, job.b_model)
+    on_skip = {
+        "on_skip_a": partial(record_skip, revision_ids[job.a_model]),
+        "on_skip_b": partial(record_skip, revision_ids[job.b_model]),
+    }
+    if job.mode in _DIRECTED_MODES:
+        rows = _directed_rows(a_file, b_file, job, revision_ids, on_skip)
+        return rows, 0, list(skipped.values())
+    detect = clash_clearance if job.clearance else clash_insulated
+    hits = detect(
+        a_file,
+        b_file,
+        job.threshold_m,
+        preserve_sides=job.a_model != job.b_model,
+        a_classes=job.classes[0],
+        b_classes=job.classes[1],
+        **on_skip,
+    )
+    rows, ignored = [], 0
+    for hit in hits:
+        a, b = a_file.by_guid(hit.a), b_file.by_guid(hit.b)
+        if job.a_model == job.b_model and _same_aggregate(a, b):
             continue
-        threshold_m = thresholds.get((min(a_model, b_model), max(a_model, b_model)))  # settings are unordered
-        hits = detect(
-            a_file,
-            b_file,
-            default_threshold_m if threshold_m is None else threshold_m,
-            preserve_sides=a_model != b_model,
-            on_skip_a=on_skip_a,
-            on_skip_b=on_skip_b,
-            a_classes=classes[0],
-            b_classes=classes[1],
+        if _ignored(list(job.rules), a.is_a(), b.is_a()):
+            ignored += 1
+            continue
+        rows.append(_result_values(hit, models, revision_ids, a, b))
+    return rows, ignored, list(skipped.values())
+
+
+def _directed_rows(
+    a_file: ifcopenshell.file,
+    b_file: ifcopenshell.file,
+    job: PairJob,
+    revision_ids: dict[int, int],
+    on_skip: dict[str, OnSkip],
+) -> list[dict]:
+    zone_names = None if job.zone_names is None else list(job.zone_names)
+    if job.mode == "zones":
+        pair_hits = clash_zones(a_file, b_file, zone_names, **on_skip)
+    else:
+        pair_hits = clash_openings(a_file, b_file, **on_skip)
+    if pair_hits is None and job.mode == "openings":
+        raise NotEvaluated(f"model {job.a_model} has no door or window with a Body")
+    if pair_hits is None:
+        names = "all spaces" if zone_names is None else repr(zone_names)
+        raise NotEvaluated(f"model {job.a_model} has no matching zone with a Body for {names}")
+    rows = []
+    for hit, kind, reason in pair_hits:
+        row = _result_values(
+            hit, (job.a_model, job.b_model), revision_ids, a_file.by_guid(hit.a), b_file.by_guid(hit.b)
         )
-        for hit in hits:
-            a, b = a_file.by_guid(hit.a), b_file.by_guid(hit.b)
-            if a_model == b_model and _same_aggregate(a, b):
-                continue
-            if _ignored(rules, a.is_a(), b.is_a()):
-                ignored += 1
-                continue
-            results.append(_result_values(hit, (a_model, b_model), revision_ids, a, b))
-    return results, ignored, list(skipped.values())
+        rows.append({**row, "kind": kind, "reason": reason})
+    return rows
 
 
 def list_runs(engine: Engine, project_id: int) -> list[dict]:

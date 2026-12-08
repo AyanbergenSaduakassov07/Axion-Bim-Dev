@@ -9,10 +9,13 @@ from __future__ import annotations
 import importlib
 import logging
 import multiprocessing as mp
+import os
 import resource
+import signal
 import threading
 from functools import partial
 from multiprocessing.connection import Connection
+from multiprocessing.process import BaseProcess
 
 from sqlalchemy import Engine
 
@@ -92,7 +95,7 @@ def _execute(
     try:
         # poll() also returns on EOF, so a crashed child is noticed at once, not at the timeout
         if not recv.poll(settings.job_timeout_s):
-            proc.kill()
+            _kill_group(proc)
             return None, f"exceeded the time limit of {settings.job_timeout_s:g} s"
         try:
             status, value, evidence = recv.recv()
@@ -104,14 +107,24 @@ def _execute(
     finally:
         proc.join(5)
         if proc.is_alive():
-            proc.kill()
+            _kill_group(proc)
         recv.close()
+
+
+def _kill_group(proc: BaseProcess) -> None:
+    """Kill the job child and the workers it started (isolated clash pairs share its process group)."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (AttributeError, ProcessLookupError, PermissionError):  # no killpg, or the group is gone
+        proc.kill()
 
 
 def _child(
     target: str, payload: dict, settings: Settings, conn: Connection, job_id: int | None = None
 ) -> None:
     logging.basicConfig(level=logging.INFO)
+    if hasattr(os, "setpgrp"):
+        os.setpgrp()  # lead a process group so a timeout also kills the clash workers
     _limit_memory(settings.job_mem_mb)
     if job_id is not None:
         progress.install(partial(_store_progress, get_engine(settings.db_url), job_id))
