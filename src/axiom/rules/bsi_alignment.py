@@ -1,7 +1,8 @@
 """IFC4X3 checks from the pinned buildingSMART alignment features (MIT).
 
 ALB000, ALS000, AXG000 and VRT000 only activate functional parts. ALB005 is disabled.
-The layout-to-geometry cross-checks ALB021–023 and ALS010 are deferred with the curve work.
+ALB021–023 and ALS010 compare business logic with representation by entity type and count; where upstream
+reads a non-existent `Alignment.vertical`, the nested IfcAlignmentVertical is used.
 ALS016 and ALS017 require evaluating segment positions and derivatives.
 """
 
@@ -344,6 +345,151 @@ def _als015(model: file) -> Iterable[_Result]:
                 )
 
 
+# --- business logic vs representation (ALB021–023, ALS010; utils/ifc43x_alignment_validation) ---------
+
+# layout segment PredefinedType -> allowed ParentCurve types of its representation segment(s)
+_SEGMENT_CURVES = {
+    "BLOSSCURVE": ("IfcThirdOrderPolynomialSpiral",),
+    "CIRCULARARC": ("IfcCircle",),
+    "CLOTHOID": ("IfcClothoid",),
+    "COSINECURVE": ("IfcCosineSpiral",),
+    "CUBIC": ("IfcPolynomialCurve",),
+    "HELMERTCURVE": ("IfcSecondOrderPolynomialSpiral",),  # represented by two segments
+    "LINE": ("IfcLine", "IfcPolyline"),
+    "LINEARTRANSITION": ("IfcClothoid",),
+    "SINECURVE": ("IfcSineSpiral",),
+    "VIENNESEBEND": ("IfcSeventhOrderPolynomialSpiral",),
+    "CONSTANTGRADIENT": ("IfcLine",),
+    "PARABOLICARC": ("IfcPolynomialCurve",),
+    "CONSTANTCANT": ("IfcLine",),
+}
+HELMERT = "HELMERTCURVE"
+
+
+def _predefined(segment: entity_instance) -> str | None:
+    return _get(_get(segment, "DesignParameters"), "PredefinedType")
+
+
+def _expected_curves(layout: entity_instance) -> list[tuple[str, ...]]:
+    """Allowed ParentCurve types per representation segment, in order (HELMERTCURVE counts twice)."""
+    out = []
+    for seg in _segments(layout):
+        kind = _predefined(seg)
+        allowed = _SEGMENT_CURVES.get(kind, ())
+        out.extend([allowed] * (2 if kind == HELMERT else 1))
+    return out
+
+
+def _parent_types(curve: entity_instance) -> list[str]:
+    return [seg.ParentCurve.is_a() for seg in curve.Segments]
+
+
+def _rep_items(inst: entity_instance) -> Iterable[tuple[entity_instance, entity_instance]]:
+    """(shape representation, item) for every item of the product's representations."""
+    shape = _get(inst, "Representation")
+    for rep in _get(shape, "Representations") or ():
+        for item in rep.Items or ():
+            yield rep, item
+
+
+def _layouts(alignment: entity_instance) -> dict[str, entity_instance]:
+    return {child.is_a(): child for child in _children(alignment, "IsNestedBy") if child.is_a() in LAYOUTS}
+
+
+def _curves(alignment: entity_instance) -> dict[str, entity_instance]:
+    """Last representation item of each exact curve class; a segmented reference curve's base curve
+    stands in for a missing gradient curve."""
+    curves = {item.is_a(): item for _, item in _rep_items(alignment) if item.is_a() in CURVES}
+    if CURVES[2] in curves and CURVES[1] not in curves:
+        curves[CURVES[1]] = curves[CURVES[2]].BaseCurve
+    return curves
+
+
+def _als010(model: file) -> Iterable[_Result]:
+    for segment in model.by_type(SEGMENT):
+        expected = 2 if _predefined(segment) == HELMERT else 1
+        for rep in _get(_get(segment, "Representation"), "Representations") or ():
+            count = len(rep.Items or ())
+            yield segment, _verdict(count == expected, "representation:items", expected, count)
+
+
+def _alb021(model: file) -> Iterable[_Result]:
+    for alignment in model.by_type(ALIGNMENT, include_subtypes=False):
+        layouts = _layouts(alignment)
+        if not layouts or alignment.Representation is None:
+            continue
+        curves = _curves(alignment)
+        has_vertical, has_cant = LAYOUTS[1] in layouts, LAYOUTS[2] in layouts
+        items = list(_rep_items(alignment))
+        axis_composite = any(
+            item.is_a() == CURVES[0] and rep.RepresentationIdentifier == "Axis" for rep, item in items
+        )
+        problems = [
+            (CURVES[2] in curves and not has_cant, "cant:missing", LAYOUTS[2], None),
+            (CURVES[1] in curves and not has_vertical, "vertical:missing", LAYOUTS[1], None),
+            (axis_composite and (has_vertical or has_cant), "axis:layouts", None, "vertical or cant layout"),
+            (any(i.is_a() == CURVES[1] for _, i in items) and has_cant, "gradient:cant", None, LAYOUTS[2]),
+        ]
+        failed = [(key, exp, obs) for bad, key, exp, obs in problems if bad]
+        for key, exp, obs in failed:
+            yield alignment, _verdict(False, key, exp, obs)
+        if not failed:
+            yield alignment, PASS
+
+
+_LAYOUT_CURVE = dict(zip(LAYOUTS, CURVES, strict=True))  # layout -> its representation curve class
+
+
+def _alb022(model: file) -> Iterable[_Result]:
+    for layout in (inst for cls in LAYOUTS for inst in model.by_type(cls)):
+        for alignment in _related(layout, "Nests", "RelatingObject"):
+            if alignment.is_a() != ALIGNMENT:
+                continue
+            curve = _curves(alignment).get(_LAYOUT_CURVE[layout.is_a()])
+            if curve is None:
+                continue  # business logic only
+            expected, observed = len(_expected_curves(layout)), len(curve.Segments)
+            yield (
+                layout,
+                _verdict(
+                    expected == observed, "segments:count", f"{expected} segments", f"{observed} segments"
+                ),
+            )
+
+
+def _types_match(expected: list[tuple[str, ...]], observed: list[str]) -> bool:
+    return len(expected) == len(observed) and all(o in e for e, o in zip(expected, observed, strict=True))
+
+
+def _compare(inst: entity_instance, layout: entity_instance, curve: entity_instance) -> _Result:
+    expected, observed = _expected_curves(layout), _parent_types(curve)
+    shown = ", ".join("/".join(e) or "None" for e in expected)
+    return inst, _verdict(_types_match(expected, observed), "segments:types", shown, ", ".join(observed))
+
+
+def _alb023(model: file) -> Iterable[_Result]:
+    for alignment in model.by_type(ALIGNMENT):
+        layouts = _layouts(alignment)
+        for _, item in _rep_items(alignment):
+            curve = item
+            while curve.is_a() in CURVES[1:]:  # upstream compares the base curves of 3D representations
+                curve = curve.BaseCurve
+            if curve.is_a() == CURVES[0] and LAYOUTS[0] in layouts:
+                yield _compare(alignment, layouts[LAYOUTS[0]], curve)
+    for cls, curve_cls in _LAYOUT_CURVE.items():
+        for layout in model.by_type(cls):
+            for _, item in _rep_items(layout):
+                if item.is_a(curve_cls):
+                    yield _compare(layout, layout, item)
+    for segment in model.by_type(SEGMENT):
+        allowed = _SEGMENT_CURVES.get(_predefined(segment), ())
+        for _, item in _rep_items(segment):
+            parent = _get(item, "ParentCurve")
+            if parent is not None:
+                ok = parent.is_a() in allowed
+                yield segment, _verdict(ok, "segment:type", "/".join(allowed) or "None", parent.is_a())
+
+
 LIP_TOLERANCE = 1e-4  # thens/alignment.py compare_with_precision, model length unit
 
 
@@ -385,6 +531,9 @@ _PORTS: tuple[tuple[str, str, _Check], ...] = (
     ("ALB010", "Alignment-nesting-referents", _alb010),
     ("ALB012", "Alignment-vertical-segment-radius-of-curvature", _alb012),
     ("ALB015", "Alignment-business-logic-zero-length-final-segment", _alb015),
+    ("ALB021", "Alignment-overall-agreement-of-business-logic-and-geometry", _alb021),
+    ("ALB022", "Alignment-agreement-on-number-of-segments", _alb022),
+    ("ALB023", "Alignment-same-segment-types-in-business-logic-and-geometry", _alb023),
     ("ALB030", "Alignment-local-placement", _alb030),
     ("ALB031", "Alignment-layouts-default-case", _alb031),
     ("ALB032", "Alignment-layouts-reusing-horizontal", _alb032),
@@ -409,6 +558,7 @@ _PORTS: tuple[tuple[str, str, _Check], ...] = (
         "Alignment-cant-shape-representation",
         partial(_shape, cls=LAYOUTS[2], rep_type="Curve3D", item_types=(CURVES[2],), optional_labels=True),
     ),
+    ("ALS010", "Alignment-segment-shape-representation-has-the-correct-number-of-items", _als010),
     ("ALS011", "Alignment-segment-entity-type-consistency", _als011),
     ("ALS012", "Alignment-segment-start-and-length-attribute-types", _als012),
     ("ALS015", "Alignment-representation-zero-length-final-segment", _als015),

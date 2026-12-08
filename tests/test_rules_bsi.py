@@ -79,14 +79,27 @@ def _clean(f, project):
 
 def test_registry_cites_source_commit_and_licence():
     assert [m.id for m, _ in BSI_RULES] == [
-        f"bSI-{i}" for i in ("PJS001", "PJS002", "PJS003", "PJS101", "SPS001", "SPS002", "SPS005", "SPS007")
+        f"bSI-{i}"
+        for i in (
+            "PJS001",
+            "PJS002",
+            "PJS003",
+            "PJS101",
+            "SPS001",
+            "SPS002",
+            "SPS003",
+            "SPS005",
+            "SPS007",
+            "SPS008",
+        )
     ]
     for m, _ in BSI_RULES:
         assert m.source.kind == "ifc_spec"
         assert m.source.edition == "893f8275049b8960c3ce0c7379b4b57aefeaa8f9"
         assert "MIT" in m.source.reference
         assert m.source.uri.endswith(".feature")
-    assert {m.id: m.severity for m, _ in BSI_RULES}["bSI-PJS101"] == "medium"
+    severity = {m.id: m.severity for m, _ in BSI_RULES}
+    assert severity["bSI-PJS101"] == severity["bSI-SPS008"] == "medium"
 
 
 def test_clean_model_has_no_bsi_findings(tmp_path):

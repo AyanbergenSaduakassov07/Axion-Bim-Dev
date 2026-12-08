@@ -153,7 +153,7 @@ LOD_RULES = (
             dimension=Category.MATERIAL,
             scope=Scope.ELEMENT,
             applies_to=("IfcSlab", "IfcCovering"),  # coverings only when CEILING, FLOORING or ROOFING
-            description="Advisory check for floor, roof and ceiling layer materials and thicknesses at РП/РД.",
+            description="Advisory check of floor, roof and ceiling layer materials and thicknesses at РП/РД.",
             source=SOURCE,
             required_inputs=("IfcMaterialLayer.Material", "IfcMaterialLayer.LayerThickness"),
         ),

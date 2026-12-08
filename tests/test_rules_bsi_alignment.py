@@ -254,6 +254,55 @@ def _lip002(model: file, valid: bool) -> None:
         model.createIfcLinearPlacement(None, model.createIfcAxis2PlacementLinear(distance), fallback)
 
 
+def _horizontal_alignment(model: file, segments: int = 1) -> tuple[entity_instance, list[entity_instance]]:
+    alignment, horizontal = _root(model, "Alignment"), _root(model, "AlignmentHorizontal")
+    _rel(model, "Nests", alignment, horizontal)
+    segs = [
+        _root(model, "AlignmentSegment", DesignParameters=_horizontal_params(model)) for _ in range(segments)
+    ]
+    _rel(model, "Nests", horizontal, *segs)
+    return alignment, segs
+
+
+def _circle_segment(model: file) -> entity_instance:
+    circle = model.createIfcCircle(
+        model.createIfcAxis2Placement2D(model.createIfcCartesianPoint((0.0, 0.0))), 50.0
+    )
+    return model.createIfcCurveSegment(
+        "DISCONTINUOUS",
+        circle.Position,
+        model.createIfcLengthMeasure(0.0),
+        model.createIfcLengthMeasure(1.0),
+        circle,
+    )
+
+
+def _als010(model: file, valid: bool) -> None:
+    _, (segment,) = _horizontal_alignment(model)
+    items = (_curve_segment(model),) if valid else (_curve_segment(model), _curve_segment(model))
+    _rep(model, segment, "Axis", "Segment", *items)
+
+
+def _alb021(model: file, valid: bool) -> None:
+    alignment, _ = _horizontal_alignment(model)
+    base = model.createIfcCompositeCurve([_curve_segment(model)], False)
+    item = base if valid else model.createIfcGradientCurve([_curve_segment(model)], False, base, None)
+    _rep(model, alignment, "Axis", "Curve2D" if valid else "Curve3D", item)
+
+
+def _alb022(model: file, valid: bool) -> None:
+    alignment, _ = _horizontal_alignment(model, segments=2)
+    segments = [_curve_segment(model, 10.0), _curve_segment(model)][: 2 if valid else 1]
+    _rep(model, alignment, "Axis", "Curve2D", model.createIfcCompositeCurve(segments, False))
+
+
+def _alb023(model: file, valid: bool) -> None:
+    alignment, (segment,) = _horizontal_alignment(model)
+    make = _curve_segment if valid else _circle_segment  # a LINE segment drawn as an IfcCircle fails
+    _rep(model, alignment, "Axis", "Curve2D", model.createIfcCompositeCurve([make(model)], False))
+    _rep(model, segment, "Axis", "Segment", make(model))
+
+
 @pytest.mark.parametrize(
     ("rule", "build", "failures"),
     [
@@ -263,6 +312,9 @@ def _lip002(model: file, valid: bool) -> None:
         ("ALB010", _alb010, 1),
         ("ALB012", _alb012, 2),
         ("ALB015", _alb015, 3),
+        ("ALB021", _alb021, 1),
+        ("ALB022", _alb022, 1),
+        ("ALB023", _alb023, 2),
         ("ALB030", _alb030, 1),
         ("ALB031", _alb031, 1),
         ("ALB032", _alb032, 3),
@@ -271,6 +323,7 @@ def _lip002(model: file, valid: bool) -> None:
         ("ALS006", lambda model, valid: _layout_rep(model, "Horizontal", valid), 3),
         ("ALS007", lambda model, valid: _layout_rep(model, "Vertical", valid), 3),
         ("ALS008", lambda model, valid: _layout_rep(model, "Cant", valid), 3),
+        ("ALS010", _als010, 1),
         ("ALS011", _als011, 2),
         ("ALS012", _als012, 2),
         ("ALS015", _als015, 2),
@@ -308,6 +361,9 @@ def test_alignment_registry_provenance_mhi_and_applicability(tmp_path: Path) -> 
         "ALB010",
         "ALB012",
         "ALB015",
+        "ALB021",
+        "ALB022",
+        "ALB023",
         "ALB030",
         "ALB031",
         "ALB032",
@@ -316,6 +372,7 @@ def test_alignment_registry_provenance_mhi_and_applicability(tmp_path: Path) -> 
         "ALS006",
         "ALS007",
         "ALS008",
+        "ALS010",
         "ALS011",
         "ALS012",
         "ALS015",

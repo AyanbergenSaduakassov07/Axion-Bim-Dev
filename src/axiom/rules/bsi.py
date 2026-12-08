@@ -3,8 +3,8 @@
 Each rule implements only what its .feature file states, at the pinned commit. They read the IFC file
 (relationships and non-element IfcRoot entities are not in the snapshot), so they run next to the IDS and
 schema layers, not in the snapshot rule registry. Not ported (see docs/standards/plan.md S2 note):
-PJS000 (activation scenario, no checkable statement), SPS003/SPS006/SPS008 (outside the T17 list),
-SPS004 (@disabled upstream). SPS002 spatial classes without a table row are NOT_APPLICABLE.
+PJS000 (activation scenario, no checkable statement), SPS004 and SPS006 (@disabled upstream).
+SPS002 spatial classes without a table row are NOT_APPLICABLE.
 """
 
 from __future__ import annotations
@@ -462,10 +462,58 @@ def sps007(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
         yield el, _fail(f"containment:{key}", expected, actual, message)
 
 
+def sps003(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
+    for el in model.by_type("IfcElement"):
+        if not _get(el, "Decomposes"):
+            continue
+        if not _get(el, "ContainedInStructure"):
+            yield el, PASS
+        else:
+            yield (
+                el,
+                _fail(
+                    "containment:aggregated",
+                    "ContainedInStructure empty",
+                    "contained",
+                    "an aggregated IfcElement must not also be spatially contained",
+                ),
+            )
+
+
+# scenario schemas: storeys in any schema, sites in IFC4/IFC4X3, infrastructure facilities in IFC4X3
+_SPS008_CLASSES = (
+    ("IfcBuildingStorey", ("IFC2X3", "IFC4", "IFC4X3")),
+    ("IfcSite", ("IFC4", "IFC4X3")),
+    *((cls, ("IFC4X3",)) for cls in ("IfcBridge", "IfcMarineFacility", "IfcRailway", "IfcRoad")),
+)
+
+
+def sps008(model: ifcopenshell.file) -> Iterable[tuple[Any, CheckResult]]:
+    schema = _schema(model)
+    for cls, schemas in _SPS008_CLASSES:
+        if schema not in schemas or not _has_entity(model, cls):
+            continue
+        for el in model.by_type(cls, include_subtypes=False):
+            if el.Representation is None:
+                yield el, PASS
+            else:
+                yield (
+                    el,
+                    _fail(
+                        "representation:present",
+                        "Representation empty",
+                        el.Representation.is_a(),
+                        f"{cls} is a container and should not have its own representation",
+                        warning=True,
+                    ),
+                )
+
+
 # --- registry and runner ---------------------------------------------------------------------------
 
 _Check = Callable[[ifcopenshell.file], Iterable[tuple[Any, CheckResult]]]
-# id -> (feature file stem, category, description); PJS101 is the only @industry-practice (warning) rule
+# id -> (feature file stem, category, description); WARNING_RULES are @industry-practice
+WARNING_RULES = {"PJS101", "SPS008"}
 _PORTED = {
     "PJS001": (
         "Correct-conversion-based-units",
@@ -502,6 +550,12 @@ _PORTED = {
         "parent and aggregates only allowed parts (Decomposes and IsDecomposedBy, including the IfcProject). "
         "Classes without a table row are not applicable.",
     ),
+    "SPS003": (
+        "Correct-containment-of-assemblies",
+        Category.SPATIAL,
+        "An IfcElement aggregated in another object (Decomposes non-empty) is not contained with "
+        "IfcRelContainedInSpatialStructure.",
+    ),
     "SPS005": (
         "Simultaneous-spatial-relationships",
         Category.SPATIAL,
@@ -514,10 +568,17 @@ _PORTED = {
         "IfcRelContainedInSpatialStructure follows the Spatial Containment concept template: grids, "
         "annotations and elements are contained; aggregated parts and other products are not.",
     ),
+    "SPS008": (
+        "Spatial-container-representations",
+        Category.SPATIAL,
+        "IfcBuildingStorey (all schemas), IfcSite (IFC4, IFC4X3) and IfcBridge, IfcMarineFacility, "
+        "IfcRailway, IfcRoad (IFC4X3) have no representation of their own (industry practice: a warning).",
+    ),
 }
 _CHECKS: dict[str, _Check] = {
     "PJS001": pjs001, "PJS002": pjs002, "PJS003": pjs003, "PJS101": pjs101,
-    "SPS001": sps001, "SPS002": sps002, "SPS005": sps005, "SPS007": sps007,
+    "SPS001": sps001, "SPS002": sps002, "SPS003": sps003, "SPS005": sps005, "SPS007": sps007,
+    "SPS008": sps008,
 }  # fmt: skip
 BSI_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
     (
@@ -527,7 +588,7 @@ BSI_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
             stem.replace("-", " "),
             desc,
             category=cat,
-            warning=rid == "PJS101",
+            warning=rid in WARNING_RULES,
         ),
         _CHECKS[rid],
     )

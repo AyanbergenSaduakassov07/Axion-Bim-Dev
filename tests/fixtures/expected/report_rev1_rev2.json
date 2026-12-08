@@ -375,11 +375,17 @@
       "bSI-SPS002": {
         "pass": 5
       },
+      "bSI-SPS003": {
+        "not_applicable": 1
+      },
       "bSI-SPS005": {
         "pass": 16
       },
       "bSI-SPS007": {
         "pass": 20
+      },
+      "bSI-SPS008": {
+        "pass": 3
       },
       "bSI-SWE002": {
         "not_applicable": 1
@@ -439,8 +445,10 @@
       "bSI-QTY001",
       "bSI-SPS001",
       "bSI-SPS002",
+      "bSI-SPS003",
       "bSI-SPS005",
       "bSI-SPS007",
+      "bSI-SPS008",
       "bSI-SWE002"
     ],
     "unresolved_rule_ids": []
@@ -626,11 +634,17 @@
     "bSI-SPS002": {
       "pass": 5
     },
+    "bSI-SPS003": {
+      "not_applicable": 1
+    },
     "bSI-SPS005": {
       "pass": 16
     },
     "bSI-SPS007": {
       "pass": 20
+    },
+    "bSI-SPS008": {
+      "pass": 3
     },
     "bSI-SWE002": {
       "not_applicable": 1
@@ -751,7 +765,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 62,
+        "passed": 65,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.15
@@ -1266,6 +1280,28 @@
     {
       "applies_to": [],
       "category": "spatial",
+      "description": "An IfcElement aggregated in another object (Decomposes non-empty) is not contained with IfcRelContainedInSpatialStructure.",
+      "dimension": "spatial",
+      "id": "bSI-SPS003",
+      "name": "Correct containment of assemblies",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "SPS003",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS003_Correct-containment-of-assemblies.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS003_Correct-containment-of-assemblies.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
       "description": "Each IfcElement has exactly one non-empty relationship of Nests, Decomposes, ContainedInStructure, AdheresToElement, VoidsElements.",
       "dimension": "spatial",
       "id": "bSI-SPS005",
@@ -1304,6 +1340,28 @@
         "obligation": null,
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS007_Spatial-containment.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS007_Spatial-containment.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "spatial",
+      "description": "IfcBuildingStorey (all schemas), IfcSite (IFC4, IFC4X3) and IfcBridge, IfcMarineFacility, IfcRailway, IfcRoad (IFC4X3) have no representation of their own (industry practice: a warning).",
+      "dimension": "spatial",
+      "id": "bSI-SPS008",
+      "name": "Spatial container representations",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "medium",
+      "source": {
+        "clause": "SPS008",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/SPS/SPS008_Spatial-container-representations.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SPS/SPS008_Spatial-container-representations.feature"
       },
       "version": "2"
     },
