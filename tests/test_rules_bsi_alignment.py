@@ -303,6 +303,26 @@ def _alb023(model: file, valid: bool) -> None:
     _rep(model, segment, "Axis", "Segment", make(model))
 
 
+def _als016(model: file, valid: bool) -> None:
+    # two 10 m straights along x; the second starts where the first ends, or 1 m further on
+    line = model.createIfcLine(
+        model.createIfcCartesianPoint((0.0, 0.0)),
+        model.createIfcVector(model.createIfcDirection((1.0, 0.0)), 1.0),
+    )
+    segments = [
+        model.createIfcCurveSegment(
+            "CONTSAMEGRADIENT",
+            model.createIfcAxis2Placement2D(model.createIfcCartesianPoint((x, 0.0))),
+            model.createIfcLengthMeasure(0.0),
+            model.createIfcLengthMeasure(10.0),
+            line,
+        )
+        for x in (0.0, 10.0 if valid else 11.0)
+    ]
+    alignment, _ = _horizontal_alignment(model, 2)
+    _rep(model, alignment, "Axis", "Curve2D", model.createIfcCompositeCurve(segments, False))
+
+
 @pytest.mark.parametrize(
     ("rule", "build", "failures"),
     [
@@ -327,6 +347,7 @@ def _alb023(model: file, valid: bool) -> None:
         ("ALS011", _als011, 2),
         ("ALS012", _als012, 2),
         ("ALS015", _als015, 2),
+        ("ALS016", _als016, 1),
         ("LIP002", _lip002, 2),
     ],
 )
@@ -340,7 +361,7 @@ def test_ifc4x3_known_answers(
     out = _run(tmp_path, model)
     counts = out.counts[rule_id]
     found = [f for f in out.findings if f.rule_id == rule_id]
-    status, severity = ("warning", "medium") if rule in {"ALB010", "LIP002"} else ("fail", "high")
+    status, severity = ("warning", "medium") if rule in {"ALB010", "ALS016", "LIP002"} else ("fail", "high")
     assert set(counts) <= {"pass", status}
     assert counts.get(status, 0) == (0 if valid else failures)
     assert len(found) == counts.get(status, 0)
@@ -376,6 +397,8 @@ def test_alignment_registry_provenance_mhi_and_applicability(tmp_path: Path) -> 
         "ALS011",
         "ALS012",
         "ALS015",
+        "ALS016",
+        "ALS017",
         "LIP002",
     }
     rules = [m for m in empty.rules if m.id.removeprefix("bSI-") in expected]

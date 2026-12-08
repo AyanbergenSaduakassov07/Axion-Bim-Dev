@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import logging
 import math
 import re
 from collections import Counter
@@ -12,11 +13,21 @@ from functools import cache, partial
 from importlib.resources import files
 from itertools import combinations, pairwise
 
+import ifcopenshell.geom
+import ifcopenshell.util.unit
+import numpy as np
 from ifcopenshell import entity_instance, file
 
 from axiom.findings import Category
 from axiom.rules.bsi import PASS, _Check, _get, _has_entity, _is, _meta, _schema
-from axiom.rules.bsi_alignment import CURVE_SEGMENT, CURVES, _representations, _verdict
+from axiom.rules.bsi_alignment import (
+    _DEFAULT_PRECISION,
+    CURVE_SEGMENT,
+    CURVES,
+    _precision,
+    _representations,
+    _verdict,
+)
 from axiom.rules.engine import CheckResult, RuleMeta
 
 _Result = tuple[entity_instance | None, CheckResult]
@@ -26,7 +37,7 @@ _GEOMETRIC_CONTEXT = "IfcGeometricRepresentationContext"
 _INDEXED_CURVE = "IfcIndexedPolyCurve"
 _BODY_TYPES = ("SweptSolid", "Clipping", "Brep", "Tessellation")
 _CONTEXT_TYPES = ("Model", "Plan", "NotDefined")
-_DEFAULT_PRECISION = 1e-5  # features/steps/utils/ifc.py, in the model's length unit
+log = logging.getLogger(__name__)
 
 
 def _gem002(model: file) -> Iterable[_Result]:
@@ -106,25 +117,6 @@ def _gem051(model: file) -> Iterable[_Result]:
                 warning=True,
             ),
         )
-
-
-def _precision(model: file, item: entity_instance) -> float:
-    """Use the largest defined precision of the representations using this item."""
-    pending = [item]
-    seen = {item}
-    precisions = []
-    while pending:
-        current = pending.pop()
-        if _is(current, "IfcRepresentation"):
-            precision = _get(current.ContextOfItems, "Precision")
-            if precision is not None:
-                precisions.append(precision)
-            continue
-        for parent in model.get_inverse(current):
-            if parent not in seen:
-                seen.add(parent)
-                pending.append(parent)
-    return max(precisions, default=_DEFAULT_PRECISION)
 
 
 def _gem111(model: file) -> Iterable[_Result]:
@@ -528,6 +520,124 @@ def _brp002(model: file) -> Iterable[_Result]:
         yield face_set, _verdict(count == 1, "faces:components", 1, count)
 
 
+def _plane_deviation(outer: list[_Point], loops: list[list[_Point]]) -> Decimal | None:
+    """Largest distance of any loop point from the Newell plane through the outer loop's centroid."""
+    with localcontext() as ctx:
+        ctx.prec = 40  # the step's mp.prec = 128 bits
+        pts = [tuple(map(Decimal, p)) for p in outer]
+        n = len(pts)
+        nx = sum((a[1] - b[1]) * (a[2] + b[2]) for a, b in zip(pts, pts[1:] + pts[:1], strict=True))
+        ny = sum((a[2] - b[2]) * (a[0] + b[0]) for a, b in zip(pts, pts[1:] + pts[:1], strict=True))
+        nz = sum((a[0] - b[0]) * (a[1] + b[1]) for a, b in zip(pts, pts[1:] + pts[:1], strict=True))
+        mag = (nx * nx + ny * ny + nz * nz).sqrt()
+        if not mag:
+            return None  # degenerate: upstream leaves it to a future rule
+        normal = (nx / mag, ny / mag, nz / mag)
+        d = -sum(c * sum(p[k] for p in pts) / n for k, c in enumerate(normal))
+        return max(
+            abs(sum(c * Decimal(v) for c, v in zip(normal, p, strict=True)) + d)
+            for loop in (outer, *loops)
+            for p in loop
+        )
+
+
+def _face_deviation(face: entity_instance) -> Decimal | None:
+    """Plane deviation of a polygonal face, or None where the upstream step does not apply."""
+    bounds = [b for b in face.Bounds or () if _is(b, "IfcFaceBound")]
+    outer = [b for b in bounds if _is(b, "IfcFaceOuterBound")]
+    inner = [b for b in bounds if not _is(b, "IfcFaceOuterBound")]
+    if len(outer) != 1 or not _is(outer[0].Bound, "IfcPolyLoop"):
+        return None
+    polygon = [p.Coordinates for p in outer[0].Bound.Polygon]
+    if len(polygon) == 3 and not inner:
+        return None  # triangles are planar
+    loops = [[p.Coordinates for p in b.Bound.Polygon] for b in inner if _is(b.Bound, "IfcPolyLoop")]
+    return _plane_deviation(polygon, loops)
+
+
+def _brp003(model: file) -> Iterable[_Result]:
+    # One verdict per face set, not per face: a tight-precision Revit export has ~75k off-plane faces.
+    for face_set in model.by_type("IfcConnectedFaceSet"):
+        faces = [f for f in face_set.CfsFaces or () if _is(f, "IfcFace") and f.is_a() == "IfcFace"]
+        deviations = [d for d in map(_face_deviation, faces) if d is not None]
+        if not deviations:
+            continue
+        precision = Decimal(_precision(model, face_set))
+        off = [d for d in deviations if d > precision]
+        actual = f"{len(off)} of {len(deviations)} faces off-plane, worst {max(deviations):.3g}"
+        yield face_set, _verdict(not off, "faces:planar", f"within {precision:g}", actual)
+
+
+def _segment_gap(a: np.ndarray, b: np.ndarray, tol: float) -> tuple[bool, float]:
+    """(parallel, distance) of two segments, as upstream nearest_points_on_line_segments."""
+    r, u, v = b[0] - a[0], a[1] - a[0], b[1] - b[0]
+    ru, rv, uu, uv, vv = r @ u, r @ v, u @ u, u @ v, v @ v
+    det = max(0.0, uu * vv - uv * uv)
+    parallel = math.sqrt(det) < tol * math.sqrt(uu) * math.sqrt(vv)
+    if parallel:
+        s, t = np.clip(ru / uu, 0, 1), 0.0
+    else:
+        s, t = np.clip((ru * vv - rv * uv) / det, 0, 1), np.clip((ru * uv - rv * uu) / det, 0, 1)
+    big_s, big_t = np.clip((t * uv + ru) / uu, 0, 1), np.clip((s * uv - rv) / vv, 0, 1)
+    return parallel, float(np.linalg.norm(b[0] + big_t * v - a[0] - big_s * u))
+
+
+def _parallel_neighbours_meet(a: np.ndarray, b: np.ndarray, precision: float) -> bool:
+    """Parallel neighbouring edges share an end but do not overlap (test_parallel_neighbour_no_overlap)."""
+    length = float(np.linalg.norm(a[1] - a[0]))
+    ends = (b - a[0]) @ ((a[1] - a[0]) / length)
+    return bool((ends <= precision).all() or (ends >= length - precision).all())
+
+
+def _self_intersection(edges: np.ndarray, precision: float) -> tuple[int, int] | None:
+    """First pair of edges (i, j) of a tessellated closed curve that cross or overlap."""
+    n = len(edges)
+    lo, hi = edges.min(axis=1), edges.max(axis=1)
+    for i in range(n):
+        # shortcut: numpy bounding-box sweep instead of upstream's rtree, O(n^2) on huge profiles
+        near = np.nonzero(
+            (lo[:i] - precision <= hi[i]).all(axis=1) & (hi[:i] + precision >= lo[i]).all(axis=1)
+        )[0]
+        for j in near:
+            parallel, gap = _segment_gap(edges[i], edges[j], precision)
+            if j in {(i - 1) % n, (i + 1) % n}:
+                if parallel and not _parallel_neighbours_meet(edges[i], edges[j], precision):
+                    return i, int(j)
+            elif gap < precision:
+                return i, int(j)
+    return None
+
+
+def _swe001(model: file) -> Iterable[_Result]:
+    scale = ifcopenshell.util.unit.calculate_unit_scale(model)
+    seen: set[int] = set()  # profiles may share a curve
+    for profile in model.by_type("IfcArbitraryClosedProfileDef"):
+        for key, curve in [
+            ("outer", profile.OuterCurve),
+            *(("inner", c) for c in _get(profile, "InnerCurves") or ()),
+        ]:
+            if curve is None or curve.id() in seen:
+                continue
+            seen.add(curve.id())
+            found = _precision(model, curve, default=None)
+            precision = _DEFAULT_PRECISION if found is None else found * scale  # kernel output is in metres
+            settings = ifcopenshell.geom.settings(
+                MESHER_LINEAR_DEFLECTION=max(min(precision * 10, 0.01), 1e-4), NO_WIRE_INTERSECTION_CHECK=True
+            )
+            try:
+                shape = ifcopenshell.geom.create_shape(settings, curve)
+            except RuntimeError as e:  # a curve the kernel cannot evaluate gets no verdict
+                log.warning("SWE001: cannot evaluate %s: %s", curve, e)
+                continue
+            verts = np.array(shape.verts).reshape(-1, 3)
+            hit = _self_intersection(verts[np.array(shape.edges).reshape(-1, 2)], precision)
+            actual = None if hit is None else f"edges {hit[0]} and {hit[1]} of the tessellated curve meet"
+            yield (
+                curve,
+                _verdict(hit is None, f"profile:{key}:self_intersection", "no self-intersections", actual),
+            )
+
+
 _PORTED: dict[str, tuple[str, str, _Check]] = {
     "GEM002": (
         "Space-representation",
@@ -558,6 +668,16 @@ _PORTED: dict[str, tuple[str, str, _Check]] = {
         "Single-component-in-connected-faceset",
         "The faces and bounding loops of a connected face set form one connected component.",
         _brp002,
+    ),
+    "BRP003": (
+        "Planar-faces-are-planar",
+        "Polygonal faces without an explicit surface lie in one plane within context precision.",
+        _brp003,
+    ),
+    "SWE001": (
+        "Arbitrary-profile-boundary-no-self-intersections",
+        "Arbitrary closed profile outer and inner boundaries do not cross or touch themselves.",
+        _swe001,
     ),
     "GEM011": (
         "Curve-segments-consistency",

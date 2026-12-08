@@ -207,8 +207,8 @@
         },
         "head": 100.0,
         "requirement_sets": [
-          "7a29019ebce0",
-          "7a29019ebce0"
+          "0e31a8da174e",
+          "0e31a8da174e"
         ]
       },
       "ruleset_mismatch": false,
@@ -274,6 +274,9 @@
         "not_applicable": 1
       },
       "bSI-BRP002": {
+        "not_applicable": 1
+      },
+      "bSI-BRP003": {
         "not_applicable": 1
       },
       "bSI-GEM001": {
@@ -393,6 +396,9 @@
       "bSI-SPS008": {
         "pass": 3
       },
+      "bSI-SWE001": {
+        "pass": 16
+      },
       "bSI-SWE002": {
         "not_applicable": 1
       }
@@ -418,6 +424,7 @@
       "bSI-BLT002",
       "bSI-BLT003",
       "bSI-BRP002",
+      "bSI-BRP003",
       "bSI-GEM001",
       "bSI-GEM002",
       "bSI-GEM003",
@@ -457,6 +464,7 @@
       "bSI-SPS005",
       "bSI-SPS007",
       "bSI-SPS008",
+      "bSI-SWE001",
       "bSI-SWE002"
     ],
     "unresolved_rule_ids": []
@@ -541,6 +549,9 @@
       "not_applicable": 1
     },
     "bSI-BRP002": {
+      "not_applicable": 1
+    },
+    "bSI-BRP003": {
       "not_applicable": 1
     },
     "bSI-GEM001": {
@@ -660,6 +671,9 @@
     "bSI-SPS008": {
       "pass": 3
     },
+    "bSI-SWE001": {
+      "pass": 16
+    },
     "bSI-SWE002": {
       "not_applicable": 1
     }
@@ -683,7 +697,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.12-8",
+    "config_version": "2026.12-9",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -709,7 +723,7 @@
         "insufficient_data": 0,
         "model_elements": 16,
         "not_evaluated": 0,
-        "passed": 149,
+        "passed": 165,
         "score": 100.0,
         "warnings": 0,
         "weight": 0.15
@@ -800,11 +814,11 @@
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.12-8"
+    "scoring_config": "2026.12-9"
   },
   "requirement_set": {
-    "config": "2026.12-8",
-    "id": "7a29019ebce0",
+    "config": "2026.12-9",
+    "id": "0e31a8da174e",
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset": "4ac54f9372cc721a"
@@ -1970,6 +1984,50 @@
         "obligation": null,
         "reference": "buildingSMART/ifc-gherkin-rules features/rules/BRP/BRP002_Single-component-in-connected-faceset.feature (MIT)",
         "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BRP/BRP002_Single-component-in-connected-faceset.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Polygonal faces without an explicit surface lie in one plane within context precision.",
+      "dimension": "geometry",
+      "id": "bSI-BRP003",
+      "name": "Planar faces are planar",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "BRP003",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/BRP/BRP003_Planar-faces-are-planar.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/BRP/BRP003_Planar-faces-are-planar.feature"
+      },
+      "version": "2"
+    },
+    {
+      "applies_to": [],
+      "category": "geometry",
+      "description": "Arbitrary closed profile outer and inner boundaries do not cross or touch themselves.",
+      "dimension": "geometry",
+      "id": "bSI-SWE001",
+      "name": "Arbitrary profile boundary no self intersections",
+      "required_inputs": [
+        "IFC file"
+      ],
+      "scope": "model",
+      "severity": "high",
+      "source": {
+        "clause": "SWE001",
+        "edition": "893f8275049b8960c3ce0c7379b4b57aefeaa8f9",
+        "kind": "ifc_spec",
+        "obligation": null,
+        "reference": "buildingSMART/ifc-gherkin-rules features/rules/SWE/SWE001_Arbitrary-profile-boundary-no-self-intersections.feature (MIT)",
+        "uri": "https://github.com/buildingSMART/ifc-gherkin-rules/blob/893f8275049b8960c3ce0c7379b4b57aefeaa8f9/features/rules/SWE/SWE001_Arbitrary-profile-boundary-no-self-intersections.feature"
       },
       "version": "2"
     },

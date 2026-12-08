@@ -3,7 +3,8 @@
 ALB000, ALS000, AXG000 and VRT000 only activate functional parts. ALB005 is disabled.
 ALB021–023 and ALS010 compare business logic with representation by entity type and count; where upstream
 reads a non-existent `Alignment.vertical`, the nested IfcAlignmentVertical is used.
-ALS016 and ALS017 require evaluating segment positions and derivatives.
+ALS016/017 evaluate segment ends with the IfcOpenShell function evaluator; the vertical gradient check
+compares end and start slopes (upstream never sets the following slope and raises instead).
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ from functools import partial
 from typing import Any
 
 import ifcopenshell.geom
-from ifcopenshell import entity_instance, file
+import ifcopenshell.util.unit
+from ifcopenshell import entity_instance, file, ifcopenshell_wrapper
 
 from axiom.findings import Category, CheckStatus
 from axiom.rules.bsi import PASS, _Check, _fail, _get, _is, _meta
@@ -32,6 +34,7 @@ CURVES = ("IfcCompositeCurve", "IfcGradientCurve", "IfcSegmentedReferenceCurve")
 POLYLINES = ("IfcIndexedPolycurve", "IfcPolyline")
 AXIS_CURVES = (*POLYLINES, "IfcOffsetCurveByDistances")
 RADIUS_TOLERANCE = 1e-3  # ALB012, in the length unit of the model
+_DEFAULT_PRECISION = 1e-5  # features/steps/utils/ifc.py, in the model's length unit
 ZERO_LENGTH_TOLERANCE = 1e-12  # thens/attributes.py uses utils/geometry.py GEOM_TOLERANCE
 
 _Result = tuple[entity_instance, CheckResult]
@@ -41,6 +44,27 @@ def _verdict(ok: bool, key: str, expected: object, actual: object, *, warning: b
     if ok:
         return PASS
     return _fail(key, str(expected), str(actual), f"Expected {expected}, observed {actual}", warning)
+
+
+def _precision(
+    model: file, item: entity_instance, default: float | None = _DEFAULT_PRECISION
+) -> float | None:
+    """Use the largest defined precision of the representations using this item."""
+    pending = [item]
+    seen = {item}
+    precisions = []
+    while pending:
+        current = pending.pop()
+        if _is(current, "IfcRepresentation"):
+            precision = _get(current.ContextOfItems, "Precision")
+            if precision is not None:
+                precisions.append(precision)
+            continue
+        for parent in model.get_inverse(current):
+            if parent not in seen:
+                seen.add(parent)
+                pending.append(parent)
+    return max(precisions, default=default)
 
 
 def _related(inst: entity_instance, inverse: str, attr: str) -> Iterable[Any]:
@@ -524,6 +548,71 @@ def _lip002(model: file) -> Iterable[_Result]:
         )
 
 
+# --- segment continuity (ALS016/017; thens/alignment.py, utils/geometry.py) ---------------------------
+_POSITION_CODES = ("CONTINUOUS", "CONTSAMEGRADIENT", "CONTSAMEGRADIENTSAMECURVATURE")
+_TANGENCY_CODES = _POSITION_CODES[1:]
+_SLOPE_EPS = 1e-12  # utils/geometry.py GEOM_TOLERANCE
+
+
+def _segment_end(segment: entity_instance, at_end: bool) -> list[list[float]]:
+    """4x4 transform at the start or end of a curve segment, lengths in metres."""
+    settings = ifcopenshell.geom.settings()
+    function = ifcopenshell_wrapper.map_shape(settings, segment)
+    evaluator = ifcopenshell_wrapper.function_item_evaluator(settings, function)
+    return evaluator.evaluate(function.length() if at_end else 0.0)
+
+
+def _slope(run: float, rise: float) -> float:
+    return math.copysign(math.inf, rise) if abs(run) < _SLOPE_EPS else rise / run
+
+
+def _continuity(end: list[list[float]], start: list[list[float]], kind: str, scale: float) -> float:
+    if kind == "position":
+        return math.dist((end[0][3] / scale, end[1][3] / scale), (start[0][3] / scale, start[1][3] / scale))
+    if kind == "tangency":  # upstream does not wrap the angle difference
+        return abs(math.atan2(start[1][0], start[0][0]) - math.atan2(end[1][0], end[0][0]))
+    return abs(_slope(start[0][0], start[1][0]) - _slope(end[0][0], end[1][0]))
+
+
+def _continuity_rule(
+    model: file, rep_type: str, curve_type: str, kinds: tuple[str, str]
+) -> Iterable[_Result]:
+    scale = ifcopenshell.util.unit.calculate_unit_scale(model)
+    for alignment in model.by_type(ALIGNMENT):
+        for rep in _representations(alignment):
+            if rep.RepresentationType != rep_type:
+                continue
+            for curve in (c for c in model.traverse(rep) if c.is_a() == curve_type):
+                segments = [s for s in curve.Segments or () if s.is_a() == CURVE_SEGMENT]
+                pairs = list(zip(segments, segments[1:], strict=False))
+                for kind in kinds:
+                    yield from _pair_continuity(model, pairs, kind, scale)
+
+
+def _pair_continuity(
+    model: file, pairs: list[tuple[entity_instance, entity_instance]], kind: str, scale: float
+) -> Iterable[_Result]:
+    codes = _POSITION_CODES if kind == "position" else _TANGENCY_CODES
+    for current, following in pairs:
+        if current.Transition not in codes:
+            return  # upstream returns at the first pair the scenario does not apply to
+        precision = _precision(model, current)
+        try:
+            observed = _continuity(_segment_end(current, True), _segment_end(following, False), kind, scale)
+        except RuntimeError as e:
+            log.warning("continuity: cannot evaluate %s: %s", current, e)
+            continue
+        if kind == "tangency":
+            expected = math.atan2(precision, current.SegmentLength.wrappedValue)
+        else:
+            expected = precision
+        ok = not abs(observed) > expected
+        yield (
+            current,
+            _verdict(ok, f"continuity:{kind}", f"at most {expected:.3g}", f"{observed:.3g}", warning=True),
+        )
+
+
 _PORTS: tuple[tuple[str, str, _Check], ...] = (
     ("ALB002", "Alignment-layout-relationships", _alb002),
     ("ALB003", "Alignment-nesting", _alb003),
@@ -562,6 +651,16 @@ _PORTS: tuple[tuple[str, str, _Check], ...] = (
     ("ALS011", "Alignment-segment-entity-type-consistency", _als011),
     ("ALS012", "Alignment-segment-start-and-length-attribute-types", _als012),
     ("ALS015", "Alignment-representation-zero-length-final-segment", _als015),
+    (
+        "ALS016",
+        "Alignment-horizontal-segment-geometric-continuity",
+        partial(_continuity_rule, rep_type="Curve2D", curve_type=CURVES[0], kinds=("position", "tangency")),
+    ),
+    (
+        "ALS017",
+        "Alignment-vertical-segment-geometric-continuity",
+        partial(_continuity_rule, rep_type="Curve3D", curve_type=CURVES[1], kinds=("position", "gradient")),
+    ),
     ("LIP002", "Linear-placement-fallback-coordinates", _lip002),
 )
 
@@ -573,7 +672,7 @@ BSI_ALIGNMENT_RULES: tuple[tuple[RuleMeta, _Check], ...] = tuple(
             stem.replace("-", " "),
             f"IFC4X3: {stem.replace('-', ' ').lower()}.",
             category=Category.SPATIAL if rule_id.startswith("ALB") else Category.GEOMETRY,
-            warning=rule_id in {"ALB010", "LIP002"},
+            warning=rule_id in {"ALB010", "ALS016", "ALS017", "LIP002"},
         ),
         check,
     )
