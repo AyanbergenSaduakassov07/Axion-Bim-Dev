@@ -32,9 +32,26 @@ test("upload stores suitability and revision codes; schedule check flags a room 
   // rev1 has no IfcSpace, so a scheduled room is missing in the model and nothing is missing in the schedule
   await page.goto(`/revisions/${revision.id}/rooms`);
   const schedule = page.locator("form").filter({ hasText: "Cross-check with drawing schedules" });
-  await schedule.getByLabel("Schedule CSV").fill("number,name,area_m2\n101,Office,20\n");
-  await schedule.getByRole("button", { name: "Check", exact: true }).click();
+  const check = () => schedule.getByRole("button", { name: "Check", exact: true }).click();
+  await schedule.getByLabel("Schedule text").fill("number,name,area_m2\n101,Office,20\n");
+  await check();
   const row = page.getByRole("row").filter({ hasText: "101" });
   await expect(row.getByRole("cell", { name: "Missing in model" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Missing in schedule" })).toHaveCount(0);
+
+  // W40: a semicolon text file loads into the text box; .xlsx and .pdf go to their upload routes
+  const file = schedule.getByLabel(/^Schedule file/);
+  await file.setInputFiles({ name: "rooms.txt", mimeType: "text/plain", buffer: Buffer.from("number;name;area_m2\n202;Lab;30\n") });
+  await expect(schedule.getByLabel("Schedule text")).toHaveValue(/202;Lab/);
+  await check();
+  await expect(page.getByRole("row").filter({ hasText: "202" }).getByRole("cell", { name: "Missing in model" })).toBeVisible();
+  for (const name of ["rooms.xlsx", "rooms.pdf"]) {
+    const sent = page.waitForResponse((r) => r.url().endsWith(`/schedule-check/${name.split(".")[1]}`));
+    await file.setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from("not a schedule") });
+    await expect(schedule.getByLabel("Schedule text")).toBeHidden();
+    await check();
+    expect((await sent).status()).toBe(400);
+    await expect(schedule.getByRole("alert")).toBeVisible();
+    await schedule.getByRole("button", { name: "Clear schedule file" }).click();
+  }
 });
