@@ -85,7 +85,7 @@ def test_clash_matrix_hard_tolerance_is_unordered_and_pair_specific(tmp_path: Pa
         run, hits = _run(client, engine, settings, project, {**payload, "pair_settings": [pair]})
         (hit,) = hits
         assert hit["b_global_id"] == stable_guid("clash-Pipe C")
-        assert run["pair_settings"] == [{**pair, "clearance_m": None}]
+        assert run["pair_settings"] == [{**pair, "clearance_m": None, "insulation": None}]
         assert baseline["pair_settings"] is None
         listed = client.get(f"/api/v1/projects/{project}/clash-runs").json()
         assert listed[0]["pair_settings"] == run["pair_settings"]

@@ -2121,6 +2121,18 @@
             ],
             "title": "Clearance M"
           },
+          "insulation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "false skips recorded insulation in hard mode.",
+            "title": "Insulation"
+          },
           "responsible": {
             "anyOf": [
               {
@@ -2257,7 +2269,8 @@
             "enum": [
               "applied",
               "unknown",
-              "none"
+              "none",
+              "off"
             ],
             "title": "Insulation",
             "type": "string"

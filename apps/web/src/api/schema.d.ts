@@ -2439,6 +2439,11 @@ export interface components {
             b_model_id: number;
             /** Clearance M */
             clearance_m?: number | null;
+            /**
+             * Insulation
+             * @description false skips recorded insulation in hard mode.
+             */
+            insulation?: boolean | null;
             /** Responsible */
             responsible?: string | null;
             /** Tolerance M */
@@ -2488,7 +2493,7 @@ export interface components {
              * @default none
              * @enum {string}
              */
-            insulation: "applied" | "unknown" | "none";
+            insulation: "applied" | "unknown" | "none" | "off";
             /** Issue Assignee */
             issue_assignee?: string | null;
             /** Issue Due Date */
