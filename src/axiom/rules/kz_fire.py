@@ -13,6 +13,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import ifcopenshell
+import ifcopenshell.geom
+import numpy as np
 from ifcopenshell import entity_instance
 from ifcopenshell.util.element import get_pset
 from ifcopenshell.util.unit import get_project_unit
@@ -32,7 +34,12 @@ EXIT_MIN_HEIGHT_M = 2.0  # §5.2.1, except exits to a technical floor (§5.2.3, 
 TECHNICAL_EXIT_MIN_HEIGHT_M = 1.8  # §5.2.3
 TREAD_MIN_M = 0.25  # §5.3.11, strictly "более 0,25 м"
 RISER_MAX_M = 0.22  # §5.3.12, "не более 0,22 м"
+STAIR_MIN_WIDTH_M = (
+    0.9  # §5.3.9 "для всех остальных случаев"; 0.7 m single workplaces, 1.35/1.8 m by occupancy
+)
+HEADROOM_MIN_M = 2.2  # §5.3.17, read as the flight's clear headroom
 STAIR_PSET = "Pset_StairFlightCommon"
+CURVED_FLIGHTS = frozenset({"CURVED", "SPIRAL", "WINDER"})
 PASS = CheckResult(CheckStatus.PASS)
 NOT_APPLICABLE = CheckResult(CheckStatus.NOT_APPLICABLE)
 
@@ -142,12 +149,15 @@ def _exit_height(door: entity_instance) -> CheckResult:
     )
 
 
+def _stair_value(flight: entity_instance, attribute: str) -> tuple[float | None, str]:
+    # IFC4 moved the stair dimensions from attributes to Pset_StairFlightCommon.
+    value, source = _width(flight, attribute, STAIR_PSET)
+    return (value, source) if value is not None else _length(flight, attribute)
+
+
 def _stair_check(attribute: str, clause: str, key: str, expected: str, ok: Callable[[float], bool]):
     def check(flight: entity_instance) -> CheckResult:
-        # IFC4 moved the stair dimensions from attributes to Pset_StairFlightCommon.
-        value, source = _width(flight, attribute, STAIR_PSET)
-        if value is None:
-            value, source = _length(flight, attribute)
+        value, source = _stair_value(flight, attribute)
         if value is None:
             return _result(
                 CheckStatus.INSUFFICIENT_DATA,
@@ -169,6 +179,95 @@ def _stair_check(attribute: str, clause: str, key: str, expected: str, ok: Calla
         )
 
     return check
+
+
+def _hull(points: np.ndarray) -> np.ndarray:
+    """Convex hull of 2D points (monotone chain), counter-clockwise."""
+    pts = sorted({(round(x, 6), round(y, 6)) for x, y in points})
+    if len(pts) < 3:
+        return np.array(pts, dtype=float)
+
+    def chain(seq: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        out: list[tuple[float, float]] = []
+        for p in seq:
+            while (
+                len(out) >= 2
+                and (
+                    (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                    - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])
+                )
+                <= 0
+            ):
+                out.pop()
+            out.append(p)
+        return out[:-1]
+
+    return np.array(chain(pts) + chain(pts[::-1]), dtype=float)
+
+
+def _footprint_sides(points: np.ndarray) -> tuple[float, float] | None:
+    """Sides of the minimum-area rectangle around the plan footprint (rotating calipers over hull edges)."""
+    hull = _hull(points)
+    best: tuple[float, float] | None = None
+    for start, end in zip(hull, np.roll(hull, -1, axis=0), strict=True):
+        edge = end - start
+        length = float(np.hypot(*edge))
+        if length == 0:
+            continue
+        along = edge / length
+        across = np.array([-along[1], along[0]])
+        sides = (float(np.ptp(hull @ along)), float(np.ptp(hull @ across)))
+        if best is None or sides[0] * sides[1] < best[0] * best[1]:
+            best = sides
+    return best
+
+
+def _plan_points(flight: entity_instance) -> np.ndarray | None:
+    if flight.Representation is None:
+        return None
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    try:
+        shape = ifcopenshell.geom.create_shape(settings, flight)
+    except RuntimeError as e:  # no evaluable body: report missing data, not an error
+        log.warning("KZ-FIRE-005: no geometry for #%s: %s", flight.id(), e)
+        return None
+    verts = np.array(shape.geometry.verts).reshape(-1, 3)
+    return verts[:, :2] if len(verts) >= 3 else None
+
+
+def _stair_width(flight: entity_instance) -> CheckResult:
+    clause = "5.3.9"
+    expected = f"Flight width ≥ {STAIR_MIN_WIDTH_M:g} m on evacuation stairs (more by occupancy and class)"
+
+    def missing(message: str) -> CheckResult:
+        return _result(CheckStatus.INSUFFICIENT_DATA, clause, "stair:width_unknown", expected, message)
+
+    if str(getattr(flight, "PredefinedType", "") or "") in CURVED_FLIGHTS:
+        return missing("Curved flight: measure the width by hand.")
+    tread, _ = _stair_value(flight, "TreadLength")
+    treads = getattr(flight, "NumberOfTreads", None) or get_pset(flight, STAIR_PSET, "NumberOfTreads")
+    if tread is None or not isinstance(treads, int | float) or treads <= 0:
+        return missing("Provide NumberOfTreads and TreadLength so the run can be told apart from the width.")
+    points = _plan_points(flight)
+    sides = _footprint_sides(points) if points is not None else None
+    if not sides:
+        return missing("The flight has no body geometry to measure.")
+    run = treads * tread
+    # shortcut: straight flights only; the side farther from treads × tread is taken as the width.
+    width = max(sides, key=lambda side: abs(side - run))
+    if _greater(STAIR_MIN_WIDTH_M, round(width, 3)):
+        return _result(
+            CheckStatus.FAIL,
+            clause,
+            "stair:width",
+            expected,
+            "The flight footprint is narrower than an evacuation flight. 0.7 m is allowed only for stairs to "
+            "single workplaces; confirm that the flight serves evacuation.",
+            actual=f"{width:.3f} m",
+            source="geometry footprint",
+        )
+    return PASS
 
 
 def _meta(id: str, name: str, clause: str, applies_to: tuple[str, ...], inputs: tuple[str, ...]) -> RuleMeta:
@@ -238,6 +337,32 @@ FIRE_RULES = (
             "riser",
             f"Riser ≤ {RISER_MAX_M:g} m on evacuation stairs",
             lambda v: not _greater(v, RISER_MAX_M),
+        ),
+    ),
+    Rule(
+        _meta(
+            "KZ-FIRE-005",
+            "Stair flight width screening for evacuation",
+            "5.3.9",
+            ("IfcStairFlight",),
+            ("Body geometry", "NumberOfTreads", "TreadLength"),
+        ),
+        _stair_width,
+    ),
+    Rule(
+        _meta(
+            "KZ-FIRE-006",
+            "Stair headroom screening for evacuation",
+            "5.3.17",
+            ("IfcStairFlight",),
+            ("Headroom",),
+        ),
+        _stair_check(
+            "Headroom",
+            "5.3.17",
+            "headroom",
+            f"Headroom ≥ {HEADROOM_MIN_M:g} m above evacuation stairs",
+            lambda v: not _greater(HEADROOM_MIN_M, v),
         ),
     ),
 )

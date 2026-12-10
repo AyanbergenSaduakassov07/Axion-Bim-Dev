@@ -98,7 +98,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {"KZ-FIRE-001", "KZ-FIRE-002", "KZ-FIRE-003", "KZ-FIRE-004"} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-00{i}" for i in range(1, 7)} == FIRE_RULE_IDS
 
 
 def test_overall_size_falls_back_to_door_base_quantities(tmp_path):
@@ -114,3 +114,77 @@ def test_overall_size_falls_back_to_door_base_quantities(tmp_path):
     out = _run(tmp_path, model)
     assert _keys(out, "KZ-FIRE-001") == {door.GlobalId: "exit:width"}
     assert _keys(out, "KZ-FIRE-002") == {door.GlobalId: "exit:height"}
+
+
+def _flight(model: ifcopenshell.file, x: float, y: float, treads: int, tread: float):
+    """A straight flight with an extruded x × y (mm) plan footprint and attribute tread data."""
+    context = ifcopenshell.api.run("context.add_context", model, context_type="Model")
+    body = ifcopenshell.api.run(
+        "context.add_context",
+        model,
+        context_type="Model",
+        context_identifier="Body",
+        target_view="MODEL_VIEW",
+        parent=context,
+    )
+    flight = _element(model, "IfcStairFlight")
+    flight.NumberOfTreads, flight.TreadLength = treads, tread
+    profile = model.createIfcRectangleProfileDef("AREA", None, None, x, y)
+    rep = ifcopenshell.api.run(
+        "geometry.add_profile_representation", model, context=body, profile=profile, depth=1.0
+    )
+    ifcopenshell.api.run("geometry.assign_representation", model, product=flight, representation=rep)
+    ifcopenshell.api.run("geometry.edit_object_placement", model, product=flight)
+    return flight
+
+
+def test_stair_width_from_footprint_tells_run_from_width(tmp_path):
+    model = _model()
+    narrow = _flight(model, 3000, 800, 10, 300)  # run 3.0 m, width 0.8 m
+    short_wide = _flight(model, 900, 1200, 3, 300)  # run 0.9 m is the SHORT side; width 1.2 m passes
+    exact = _flight(model, 900, 2800, 10, 280)  # width exactly 0.9 m passes ("не менее")
+    no_treads = _element(model, "IfcStairFlight")
+    curved = _flight(model, 3000, 600, 10, 300)
+    curved.PredefinedType = "CURVED"
+    keys = _keys(_run(tmp_path, model), "KZ-FIRE-005")
+    assert keys == {
+        narrow.GlobalId: "stair:width",
+        no_treads.GlobalId: "stair:width_unknown",
+        curved.GlobalId: "stair:width_unknown",
+    }
+    assert short_wide.GlobalId not in keys and exact.GlobalId not in keys
+
+
+def test_stair_headroom_limit(tmp_path):
+    model = _model()
+    low = _element(model, "IfcStairFlight")
+    _pset(low, "Pset_StairFlightCommon", Headroom=model.createIfcPositiveLengthMeasure(2100))
+    ok = _element(model, "IfcStairFlight")
+    _pset(ok, "Pset_StairFlightCommon", Headroom=model.createIfcPositiveLengthMeasure(2200))
+    blank = _element(model, "IfcStairFlight")
+    assert _keys(_run(tmp_path, model), "KZ-FIRE-006") == {
+        low.GlobalId: "stair:headroom",
+        blank.GlobalId: "stair:headroom_unknown",
+    }
+
+
+def test_clear_width_property_with_its_own_unit(tmp_path):
+    model = _model()  # project unit: millimetre
+    door = _exit(model, 1000, 2100)
+    prop = next(
+        p
+        for rel in door.IsDefinedBy
+        for p in rel.RelatingPropertyDefinition.HasProperties
+        if p.Name == "FireExit"
+    )
+    metre = model.createIfcSIUnit(None, "LENGTHUNIT", None, "METRE")
+    clear = model.createIfcPropertySingleValue(
+        "ClearWidth", None, model.createIfcPositiveLengthMeasure(1.2), metre
+    )
+    prop_set = next(
+        rel.RelatingPropertyDefinition
+        for rel in door.IsDefinedBy
+        if prop in rel.RelatingPropertyDefinition.HasProperties
+    )
+    prop_set.HasProperties = (*prop_set.HasProperties, clear)
+    assert _keys(_run(tmp_path, model), "KZ-FIRE-001") == {}  # 1.2 m passes; read as 1.2 mm it would fail
