@@ -76,6 +76,7 @@ test("P20: triage clashes by pair, ignore rule, group, approve, compare runs", a
   await pairs.getByLabel("Structure × Copy", { exact: true }).uncheck();
   await pairs.getByLabel("MEP × Copy", { exact: true }).uncheck();
   await pairs.getByLabel("Structure × MEP · Responsible").fill("MEP team"); // T58 pair settings
+  await expect(pairs.getByLabel("Structure × MEP · Insulation")).toBeChecked(); // W39 per-pair insulation
   await page.getByRole("button", { name: "Run clash check" }).click();
   const results = page.getByTestId("clash-results");
   await expect(results.locator("tbody tr")).toHaveCount(2, { timeout: 60_000 });
