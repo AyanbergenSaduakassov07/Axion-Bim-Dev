@@ -13,15 +13,22 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from functools import cache, partial
+from itertools import combinations
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 import ifcopenshell
 import ifcopenshell.geom
 import numpy as np
 from ifcopenshell import entity_instance
+from ifcopenshell.ifcopenshell_wrapper import CURVES_SURFACES_AND_SOLIDS, triangulation_element
 from ifcopenshell.util.element import get_pset
+from ifcopenshell.util.placement import get_local_placement
+from ifcopenshell.util.representation import get_representations_iter
+from ifcopenshell.util.shape import get_edges, get_faces, get_vertices
 from ifcopenshell.util.unit import get_project_unit
+from shapely import area, get_parts, linestrings, polygonize, polygons, union_all
+from shapely.errors import GEOSException
 
 from axiom.findings import Category, CheckStatus, Finding, Severity
 from axiom.rules.bsi import _finding
@@ -40,6 +47,8 @@ GENERAL_OCCUPANCY_LIMIT = 50
 SPACE_OCCUPANCY_PSET = "Pset_SpaceOccupancyRequirements"
 EXIT_MIN_HEIGHT_M = 2.0  # §5.2.1, except exits to a technical floor (§5.2.3, 1.8 m)
 TECHNICAL_EXIT_MIN_HEIGHT_M = 1.8  # §5.2.3
+EXIT_SPACING_FACTOR = 1.5  # §5.2.9 formula (1)
+EXIT_SPACING_TOLERANCE_M = 0.01
 TREAD_MIN_M = 0.25  # §5.3.11, strictly "более 0,25 м"
 RISER_MAX_M = 0.22  # §5.3.12, "не более 0,22 м"
 STAIR_MIN_WIDTH_M = (
@@ -311,18 +320,123 @@ def _footprint_sides(points: np.ndarray) -> tuple[float, float] | None:
     return best
 
 
-def _plan_points(flight: entity_instance) -> np.ndarray | None:
-    if flight.Representation is None:
+def _plan_shape(
+    element: entity_instance, *, footprint: entity_instance | None = None
+) -> triangulation_element | None:
+    if element.Representation is None:
         return None
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", True)
+    if footprint is not None:
+        settings.set("dimensionality", CURVES_SURFACES_AND_SOLIDS)
     try:
-        shape = ifcopenshell.geom.create_shape(settings, flight)
+        return cast(triangulation_element, ifcopenshell.geom.create_shape(settings, element, footprint))
     except RuntimeError as e:  # no evaluable body: report missing data, not an error
-        log.warning("No stair flight geometry for #%s: %s", flight.id(), e)
+        log.warning("No %s geometry for #%s: %s", element.is_a(), element.id(), e)
         return None
-    verts = np.array(shape.geometry.verts).reshape(-1, 3)
-    return verts[:, :2] if len(verts) >= 3 else None
+
+
+def _plan_points(flight: entity_instance) -> np.ndarray | None:
+    shape = _plan_shape(flight)
+    if shape is None:
+        return None
+    verts = get_vertices(shape.geometry, is_2d=True)
+    return verts if len(verts) >= 3 else None
+
+
+def _space_perimeter(space: entity_instance) -> float | None:
+    representation = next(
+        (rep for rep in get_representations_iter(space) if rep.RepresentationIdentifier == "FootPrint"), None
+    )
+    shape = _plan_shape(space, footprint=representation)
+    if shape is None:
+        return None
+    vertices = get_vertices(shape.geometry, is_2d=True)  # Geometry is already in metres.
+    if not np.isfinite(vertices).all():
+        return None
+    try:
+        triangles = polygons(vertices[get_faces(shape.geometry)])
+        surfaces = triangles[area(triangles) > 0]
+        if not len(surfaces) and representation is not None:
+            surfaces = get_parts(polygonize(linestrings(vertices[get_edges(shape.geometry)])))
+        footprint = union_all(surfaces)
+    except GEOSException as exc:
+        log.warning("Invalid room footprint for #%s: %s", space.id(), exc)
+        return None
+    perimeter = sum(polygon.exterior.length for polygon in get_parts(footprint))
+    return perimeter if perimeter > 0 and math.isfinite(perimeter) else None
+
+
+def _exit_separation(exits: set[entity_instance], model: ifcopenshell.file) -> float | None:
+    unit = get_project_unit(model, "LENGTHUNIT", use_cache=True) if model.by_type("IfcProject") else None
+    scale = _scaled(1, unit, "LENGTHUNIT")
+    if scale is None:
+        return None
+    centres = []
+    for door in exits:
+        placement = door.ObjectPlacement
+        # shortcut: local placements only, add grid and linear placements when transforms are supported.
+        if placement is None or not placement.is_a("IfcLocalPlacement"):
+            return None
+        try:
+            transform = get_local_placement(placement)
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            log.warning("Invalid exit placement for #%s: %s", door.id(), exc)
+            return None
+        if not np.isfinite(transform).all():
+            return None
+        centres.append(transform[:2, 3])
+    separation = max(math.dist(a, b) for a, b in combinations(centres, 2)) * scale
+    return separation if math.isfinite(separation) else None
+
+
+def _exit_spacing(space: entity_instance) -> CheckResult:
+    # shortcut: corridors need formula (2) with corridor length D, add when corridor length is modelled
+    labels = (space.Name, space.LongName, space.ObjectType)
+    if any(word in (label or "").casefold() for label in labels for word in ("коридор", "дәліз", "corridor")):
+        return NOT_APPLICABLE
+    exits = {
+        door
+        for boundary in space.BoundedBy
+        if (door := boundary.RelatedBuildingElement) is not None and door.is_a("IfcDoor") and _is_exit(door)
+    }
+    count = len(exits)
+    if count < 2:
+        return NOT_APPLICABLE
+
+    clause = "5.2.9"
+    perimeter = _space_perimeter(space)
+    if perimeter is None:
+        return _result(
+            CheckStatus.INSUFFICIENT_DATA,
+            clause,
+            "exit:perimeter_unknown",
+            "Measurable room footprint",
+            "Provide room geometry to measure the outer perimeter for formula (1).",
+        )
+    required = EXIT_SPACING_FACTOR * math.sqrt(perimeter) / (count - 1)
+    expected = f"Exit separation ≥ {required:.2f} m"
+    distance = _exit_separation(exits, space.file)
+    if distance is None:
+        return _result(
+            CheckStatus.INSUFFICIENT_DATA,
+            clause,
+            "exit:position_unknown",
+            expected,
+            "Provide resolvable placements for all evacuation exits and the project length unit.",
+        )
+    if distance >= required - EXIT_SPACING_TOLERANCE_M:
+        return PASS
+    return _result(
+        CheckStatus.FAIL,
+        clause,
+        "exit:spacing",
+        expected,
+        f"Farthest exit separation L={distance:.2f} m is below the required {required:.2f} m "
+        f"(P={perimeter:.2f} m, n={count}, formula (1)).",
+        actual=f"{distance:.2f} m",
+        source="space footprint and door placements",
+    )
 
 
 def _stair_width(flight: entity_instance) -> tuple[float | None, str]:
@@ -588,6 +702,21 @@ FIRE_RULES = (
             ),
         ),
         _occupancy_stair_width,
+    ),
+    Rule(
+        _meta(
+            "KZ-FIRE-009",
+            "Evacuation exit spacing within a room",
+            "5.2.9",
+            ("IfcSpace",),
+            (
+                "IfcRelSpaceBoundary relating the space to each IfcDoor",
+                f"{DOOR_PSET}.FireExit",
+                "Space footprint geometry",
+                "Door placements and project length unit",
+            ),
+        ),
+        _exit_spacing,
     ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
