@@ -8,8 +8,12 @@ import { btnPrimary, Empty, ErrorState, Panel, RevisionNav, Status } from "../ui
 const HEADER = "match,count_min,count_max,area_min_m2,area_max_m2\n";
 type RoomResult = components["schemas"]["RoomResult"];
 type ScheduleResult = components["schemas"]["ScheduleResult"];
-type ScheduleKind = "rooms" | "openings";
-const SCHEDULE_HEADER: Record<ScheduleKind, string> = { rooms: "number,name,area_m2\n", openings: "mark,count\n" };
+type ScheduleKind = components["schemas"]["ScheduleIn"]["kind"];
+const SCHEDULE_HEADER: Record<ScheduleKind, string> = {
+  rooms: "number,name,area_m2\n",
+  openings: "mark,count\n",
+  quantities: "ifc_class,type,unit,quantity\n",
+};
 
 const formatValue = (value: number | null | undefined) =>
   value?.toLocaleString(locale(), { maximumSignificantDigits: 21 }) ?? "—";
@@ -110,6 +114,9 @@ function useIssueLabel() {
     area_differs: t("Area differs"),
     area_unknown: t("Area not in model"),
     count_differs: t("Count differs"),
+    quantity_differs: t("Quantity differs"),
+    quantity_partial: t("Quantity missing for some elements"),
+    quantity_unknown: t("Quantity not in model"),
   };
   return (issue: ScheduleResult["issue"]) => labels[issue];
 }
@@ -191,6 +198,7 @@ function ScheduleCheck({ revisionId }: { revisionId: number }) {
               onChange={(e) => changeKind(e.target.value as ScheduleKind)} disabled={isChecking}>
               <option value="rooms">{t("Room schedule (number, name, area)")}</option>
               <option value="openings">{t("Door and window schedule (mark, count)")}</option>
+              <option value="quantities">{t("Quantity schedule (IFC class, type, unit, quantity)")}</option>
             </select>
           </label>
           <label className="flex flex-col gap-1 text-xs text-muted">
