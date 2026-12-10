@@ -23,6 +23,7 @@ export function PairPicker({ formId, pairs, off, setOff, mode, overrides, setOve
   const thresholdField = hard ? "toleranceMm" : "clearanceMm";
   const thresholdLabel = hard ? t("Pair tolerance (mm)") : t("Pair clearance (mm)");
   const responsibleLabel = t("Responsible");
+  const insulationLabel = t("Insulation");
   const toggle = (key: string) => setOff((current) => {
     const next = new Set(current);
     if (!next.delete(key)) next.add(key);
@@ -60,6 +61,17 @@ export function PairPicker({ formId, pairs, off, setOff, mode, overrides, setOve
                     onChange={(e) => update(key, { [thresholdField]: e.target.value })}
                   />
                 </label>
+                {hard && (
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      aria-label={`${label} · ${insulationLabel}`}
+                      checked={overrides[key]?.insulation !== false}
+                      onChange={(e) => update(key, { insulation: e.target.checked })}
+                    />
+                    {insulationLabel}
+                  </label>
+                )}
                 <label className="flex items-center gap-1">
                   {responsibleLabel}
                   <input

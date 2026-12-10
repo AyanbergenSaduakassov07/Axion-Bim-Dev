@@ -41,6 +41,7 @@ class ClashPairSetting(BaseModel):
     tolerance_m: float
     clearance_m: float | None = None
     responsible: str | None = Field(None, max_length=80)
+    insulation: bool | None = Field(None, description="false skips recorded insulation in hard mode.")
 
 
 class ClashRunIn(BaseModel):
@@ -143,7 +144,7 @@ class ClashResultOut(ClashIdentity):
     reason: str | None = None
     depth_m: float
     inflated_by_m: float = 0.0
-    insulation: Literal["applied", "unknown", "none"] = "none"
+    insulation: Literal["applied", "unknown", "none", "off"] = "none"
     distance_m: float | None
     x: float
     y: float

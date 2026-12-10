@@ -31,7 +31,7 @@ from ifcopenshell.util.element import get_aggregate, get_container
 from ifcopenshell.util.representation import get_representations_iter
 from sqlalchemy import Engine
 
-from axiom.clash import Clash, Clearance, OnSkip, check_clearance, clash_clearance, mesh_cache
+from axiom.clash import Clash, Clearance, OnSkip, check_clearance, clash_clearance, clash_tree, mesh_cache
 from axiom.clash.insulation import clash_insulated
 from axiom.clash.openings import clash_openings
 from axiom.clash.zones import clash_zones
@@ -78,6 +78,7 @@ class PairSetting(TypedDict):
     tolerance_m: float
     clearance_m: NotRequired[float | None]
     responsible: NotRequired[str | None]
+    insulation: NotRequired[bool | None]
 
 
 def project_of_model(engine: Engine, model_id: int) -> int:
@@ -135,6 +136,8 @@ def validate_pair_settings(
         pair = (min(a, b), max(a, b))
         if pair in indexed:
             raise ValueError("pair_settings must not repeat a model pair")
+        if mode == "clearance" and setting.get("insulation") is False:
+            raise ValueError("disabling insulation is only supported in hard mode")
         check_tolerance(setting["tolerance_m"])
         clearance = setting.get("clearance_m")
         if clearance is not None:
@@ -369,6 +372,7 @@ class PairJob:
     rules: tuple[dict[str, str], ...]
     classes: tuple[tuple[str, ...], tuple[str, ...]]
     zone_names: tuple[str, ...] | None
+    insulation: bool = True
 
 
 PairResult = tuple[list[dict], int, list[dict]]  # rows, ignored count, skipped elements
@@ -390,13 +394,12 @@ def _clash(
     on_progress: Callable[[int, int], None] | None = None,
 ) -> PairResult:
     default_threshold_m = tolerance_m if clearance_m is None else clearance_m
-    thresholds = {
-        pair: setting["tolerance_m"] if clearance_m is None else setting.get("clearance_m")
-        for pair, setting in pair_settings.items()
-    }
     jobs = []
     for a_model, b_model in pairs:
-        threshold_m = thresholds.get((min(a_model, b_model), max(a_model, b_model)))  # settings are unordered
+        setting = pair_settings.get((min(a_model, b_model), max(a_model, b_model)))
+        threshold_m = None
+        if setting is not None:
+            threshold_m = setting["tolerance_m"] if clearance_m is None else setting.get("clearance_m")
         jobs.append(
             PairJob(
                 a_model,
@@ -407,6 +410,7 @@ def _clash(
                 tuple(rules),
                 classes,
                 None if zone_names is None else tuple(zone_names),
+                insulation=setting is None or setting.get("insulation") is not False,
             )
         )
     with engine.connect() as conn:
@@ -515,7 +519,10 @@ def pair_rows(
     if job.mode in _DIRECTED_MODES:
         rows = _directed_rows(a_file, b_file, job, revision_ids, on_skip)
         return rows, 0, list(skipped.values())
-    detect = clash_clearance if job.clearance else clash_insulated
+    insulation_off = job.mode == "hard" and not job.insulation
+    detect = clash_tree if insulation_off else clash_insulated
+    if job.clearance:
+        detect = clash_clearance
     hits = detect(
         a_file,
         b_file,
@@ -533,7 +540,10 @@ def pair_rows(
         if _ignored(list(job.rules), a.is_a(), b.is_a()):
             ignored += 1
             continue
-        rows.append(_result_values(hit, models, revision_ids, a, b))
+        row = _result_values(hit, models, revision_ids, a, b)
+        if insulation_off:
+            row["insulation"] = "off"
+        rows.append(row)
     return rows, ignored, list(skipped.values())
 
 

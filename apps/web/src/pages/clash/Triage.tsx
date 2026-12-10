@@ -93,7 +93,9 @@ const insulationNote = (t: (s: string, v?: Record<string, string | number>) => s
     ? t("includes {mm} mm insulation", { mm: fmt(r.inflated_by_m * 1000, 0) })
     : r.insulation === "unknown"
       ? t("insulation unknown")
-      : null;
+      : r.insulation === "off"
+        ? t("insulation off for this pair")
+        : null;
 
 function ResultRow({ r, mode, projectId, runId, canWrite, onOpenClash }: {
   r: ClashResult; mode: Mode; projectId: number; runId: number; canWrite: boolean; onOpenClash: OpenClash;
