@@ -1,6 +1,6 @@
 """Cross-check the model against schedules from the project documentation (G-12, СП РК 1.02-117 п. 7.2.3).
 
-Schedule kinds, exported from the project documentation as delimited text or XLSX:
+Schedule kinds, exported from the project documentation as delimited text, XLSX or vector PDF:
 - rooms (экспликация помещений): number,name,area_m2 -> IfcSpace.Name / LongName / floor area
 - openings (ведомость заполнения проёмов): mark,count -> IfcDoor/IfcWindow type mark (Pset_*Common.Reference)
 - quantities (ведомость объёмов работ): ifc_class,type,unit,quantity -> element counts or declared quantities
@@ -24,6 +24,7 @@ from zipfile import BadZipFile, ZipFile
 from zlib import error as ZlibError
 
 import ifcopenshell
+import pdfplumber
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 from ifcopenshell.ifcopenshell_wrapper import schema_by_name
@@ -32,6 +33,8 @@ from ifcopenshell.util.unit import calculate_unit_scale, get_property_unit, get_
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 from openpyxl.xml.constants import XLSX
+from pdfplumber.page import Page
+from pdfplumber.utils.exceptions import MalformedPDFException, PdfminerException
 
 from axiom.rooms import _floor_area
 
@@ -46,15 +49,34 @@ COLUMNS: dict[ScheduleKind, tuple[str, ...]] = {
     "openings": ("mark", "count"),
     "quantities": ("ifc_class", "type", "unit", "quantity"),
 }
+_HEADER_ALIASES: dict[ScheduleKind, dict[str, str]] = {
+    "rooms": {
+        "номер": "number", "номер помещения": "number", "№": "number", "поз": "number",
+        "нөмірі": "number", "бөлме нөмірі": "number",
+        "наименование": "name", "наименование помещения": "name", "атауы": "name", "бөлменің атауы": "name",
+        "площадь": "area_m2", "площадь помещения": "area_m2", "ауданы": "area_m2",
+    },
+    "openings": {
+        "марка": "mark", "обозначение": "mark", "маркасы": "mark", "поз": "mark",
+        "количество": "count", "кол": "count", "кол-во": "count", "саны": "count",
+    },
+    "quantities": {},
+}  # fmt: skip
 _DELIMITERS = ",;\t"
 _UNITS = {
     "m": "m", "m²": "m2", "m2": "m2", "м²": "m2", "м2": "m2",
     "m³": "m3", "m3": "m3", "м³": "m3", "mm": "mm", "мм": "mm", "шт": "pcs", "pcs": "pcs",
 }  # fmt: skip
 _UNIT_SUFFIX = re.compile(rf"(?<=[\d\s])({'|'.join(_UNITS)})\Z", re.IGNORECASE)
+_HEADER_UNIT = re.compile(r"\s*(?:,\s*([^,()]+)|\(([^()]+)\))$")
+_HEADER_PUNCTUATION = " .,;:!?…"
+_COLUMN_UNITS = {"area_m2": "m2", "count": "pcs"}
 # shortcut: fixed expansion budgets for schedule uploads, revisit when larger workbooks are needed
 _MAX_EXPANDED_XLSX = 32 * 1024 * 1024
 _MAX_SHEET_TEXT = 8 * 1024 * 1024
+_MAX_PDF_PAGES = 50
+_MAX_PDF_TEXT = 8 * 1024 * 1024
+_PDF_TEXT_TABLE_SETTINGS = {"vertical_strategy": "text", "horizontal_strategy": "text"}
 # shortcut: one absolute tolerance covering schedules rounded to 0.1 m²; make it a project setting on request
 AREA_TOLERANCE_M2 = 0.1
 # shortcut: one relative tolerance for measured quantities; make it a project setting on request
@@ -81,6 +103,14 @@ class InvalidScheduleWorkbook(ValueError):
     """The upload could not be read as an XLSX workbook."""
 
 
+class InvalidSchedulePDF(ValueError):
+    """The upload could not be read as a PDF."""
+
+
+class _MissingScheduleHeader(ValueError):
+    """No table header matched the requested schedule kind."""
+
+
 @dataclass(frozen=True)
 class ScheduleResult:
     key: str
@@ -101,38 +131,70 @@ def _result(key: str, issue: Issue, expected: object, actual: object, gids: list
     )
 
 
-def _number(value: str, column: str, line: int, unit: str, *, integer: bool = False) -> float | None:
+def _location(line: int | str) -> str:
+    return f"schedule line {line}" if isinstance(line, int) else f"schedule {line}"
+
+
+def _number(value: str, column: str, line: int | str, unit: str, *, integer: bool = False) -> float | None:
     if not value:
         return None
     if suffix := _UNIT_SUFFIX.search(value):
         token = suffix.group()
         if _UNITS[token.casefold()] != unit:
-            raise ValueError(f"schedule line {line}: {column} expects {unit}, found {token}")
+            raise ValueError(f"{_location(line)}: {column} expects {unit}, found {token}")
         value = value[: suffix.start()].rstrip()
     value = value.replace(",", ".")
     try:
         number = Decimal(value) if integer else float(value)
     except (ValueError, InvalidOperation) as exc:
-        raise ValueError(f"schedule line {line}: {column} must be a number") from exc
+        raise ValueError(f"{_location(line)}: {column} must be a number") from exc
     if (isinstance(number, Decimal) and not number.is_finite()) or not isfinite(number) or number < 0:
-        raise ValueError(f"schedule line {line}: {column} must be a finite number ≥ 0")
+        raise ValueError(f"{_location(line)}: {column} must be a finite number ≥ 0")
     if isinstance(number, Decimal):
         if number != number.to_integral_value():
-            raise ValueError(f"schedule line {line}: {column} must be a number with no fractional part")
+            raise ValueError(f"{_location(line)}: {column} must be a number with no fractional part")
         return int(number)
     return number
 
 
-def _column_names(fields: list[str]) -> list[str]:
-    return [field.strip().casefold() for field in fields]
+def _header_cell(kind: ScheduleKind, field: str) -> tuple[str, str | None]:
+    name = " ".join(field.casefold().replace("ё", "е").split()).rstrip(_HEADER_PUNCTUATION)
+    unit = None
+    if suffix := _HEADER_UNIT.search(name):
+        unit = (suffix.group(1) or suffix.group(2)).strip().rstrip(_HEADER_PUNCTUATION)
+        name = name[: suffix.start()].rstrip(_HEADER_PUNCTUATION)
+    return _HEADER_ALIASES[kind].get(name, name), unit
+
+
+def _matching_header(kind: ScheduleKind, fields: list[str]) -> list[tuple[str, str | None]] | None:
+    header = [_header_cell(kind, field) for field in fields]
+    return header if set(COLUMNS[kind]).issubset(name for name, _ in header) else None
+
+
+def _header_layout(
+    kind: ScheduleKind, header: list[tuple[str, str | None]], line: int | str
+) -> tuple[list[str], str | None]:
+    names = [name for name, _ in header]
+    if any(names.count(column) > 1 for column in COLUMNS[kind]):
+        raise ValueError(f"{_location(line)}: duplicate {kind} schedule header columns")
+    quantity_unit = None
+    for name, unit in header:
+        if unit is None or name not in COLUMNS[kind]:
+            continue
+        normalized = _UNITS.get(unit)
+        if name == "quantity" and (normalized == "pcs" or normalized in _MEASURES):
+            quantity_unit = normalized
+        else:
+            expected = _COLUMN_UNITS.get(name)
+            if expected is None or normalized != expected:
+                raise ValueError(f"{_location(line)}: {name} expects {expected or 'no unit'}, found {unit}")
+    return names, quantity_unit
 
 
 def _text_rows(kind: ScheduleKind, text: str) -> Iterator[tuple[int, list[str]]]:
     source = StringIO(text.removeprefix("\ufeff"), newline="")
-    columns = set(COLUMNS[kind])
     for line, raw in enumerate(source, 1):
-        candidate = raw.casefold()
-        if not all(column in candidate for column in columns):
+        if not any(delimiter in raw for delimiter in _DELIMITERS):
             yield line, []
             continue
         try:
@@ -144,7 +206,7 @@ def _text_rows(kind: ScheduleKind, text: str) -> Iterator[tuple[int, list[str]]]
                 fields = next(csv.reader([raw], delimiter=delimiter, strict=True, skipinitialspace=True))
             except csv.Error:
                 continue
-            if columns.issubset(_column_names(fields)):
+            if _matching_header(kind, fields) is not None:
                 break
         else:
             yield line, []
@@ -162,38 +224,42 @@ def _text_rows(kind: ScheduleKind, text: str) -> Iterator[tuple[int, list[str]]]
 
 
 def _parse_rows(
-    kind: ScheduleKind, records: Iterator[tuple[int, list[str]]], *, strict_width: bool
+    kind: ScheduleKind,
+    records: Iterator[tuple[int | str, list[str]]],
+    *,
+    strict_width: bool,
+    repeated_headers: bool = False,
 ) -> list[dict]:
     columns = COLUMNS[kind]
-    line = 1
+    line = "page 1 row 1" if repeated_headers else 1
     for line, fields in records:
-        header = _column_names(fields)
-        if not set(columns).issubset(header):
-            continue
-        if any(header.count(column) != 1 for column in columns):
-            raise ValueError(f"schedule line {line}: duplicate {kind} schedule header columns")
-        break
+        if (candidate := _matching_header(kind, fields)) is not None:
+            header, quantity_unit = _header_layout(kind, candidate, line)
+            break
     else:
-        raise ValueError(
-            f"schedule line {line}: invalid {kind} schedule header: expected {','.join(columns)}"
+        raise _MissingScheduleHeader(
+            f"{_location(line)}: invalid {kind} schedule header: expected {','.join(columns)}"
         )
 
     rows = []
     for line, fields in records:
         if not any(field.strip() for field in fields):
             continue
+        if repeated_headers and (candidate := _matching_header(kind, fields)) is not None:
+            header, quantity_unit = _header_layout(kind, candidate, line)
+            continue
         if strict_width and len(fields) != len(header):
-            raise ValueError(f"schedule line {line}: expected {len(header)} fields")
+            raise ValueError(f"{_location(line)}: expected {len(header)} fields")
         values = dict(zip(header, fields, strict=False))
         cells: dict[str, Any] = {column: values.get(column, "").strip() for column in columns}
         if not cells[columns[0]]:
-            raise ValueError(f"schedule line {line}: {columns[0]} is empty")
+            raise ValueError(f"{_location(line)}: {columns[0]} is empty")
         if kind == "rooms":
             cells["area_m2"] = _number(cells["area_m2"], "area_m2", line, "m2")
         elif kind == "openings":
             cells["count"] = _number(cells["count"], "count", line, "pcs", integer=True)
         else:
-            cells["quantity"] = _schedule_quantity(cells["unit"], cells["quantity"], line)
+            cells["quantity"] = _schedule_quantity(cells["unit"], cells["quantity"], line, quantity_unit)
             cells["line"] = line
         rows.append(cells)
     return rows
@@ -240,12 +306,58 @@ def parse_xlsx_schedule(kind: ScheduleKind, data: bytes) -> list[dict]:
         return _parse_rows(kind, records, strict_width=False)
 
 
-def _schedule_quantity(unit: str, value: str, line: int) -> float:
+def _pdf_rows(pages: list[Page], *, text_strategy: bool = False) -> Iterator[tuple[str, list[str]]]:
+    text_bytes = table_bytes = 0
+    has_text = False
+    for page in pages:
+        try:
+            text = page.extract_text()
+            text_bytes += len(text.encode("utf-8"))
+            if text_bytes > _MAX_PDF_TEXT:
+                raise ValueError("PDF schedule exceeds 8 MiB of extracted text")
+            has_text |= bool(text.strip())
+            tables = page.extract_tables(_PDF_TEXT_TABLE_SETTINGS) if text_strategy else page.extract_tables()
+        finally:
+            page.close()
+        row_number = 0
+        for table in tables:
+            for row in table:
+                row_number += 1
+                fields = [" ".join((cell or "").splitlines()) for cell in row]
+                table_bytes += 1 + sum(1 + len(field.encode("utf-8")) for field in fields)
+                if table_bytes > _MAX_PDF_TEXT:
+                    raise ValueError("PDF schedule exceeds 8 MiB of extracted table text")
+                yield f"page {page.page_number} row {row_number}", fields
+    if not has_text:
+        raise ValueError("PDF schedule has no text layer; OCR is not supported")
+
+
+def parse_pdf_schedule(kind: ScheduleKind, data: bytes) -> list[dict]:
+    # shortcut: DWG is not read, export the schedule to PDF or XLSX
+    if not data.startswith(b"%PDF-"):
+        raise InvalidSchedulePDF("Expected a PDF schedule")
+    try:
+        with pdfplumber.open(BytesIO(data)) as pdf:
+            pages = pdf.pages
+            if len(pages) > _MAX_PDF_PAGES:
+                raise ValueError(f"PDF schedule exceeds {_MAX_PDF_PAGES} pages")
+            try:
+                return _parse_rows(kind, _pdf_rows(pages), strict_width=True, repeated_headers=True)
+            except _MissingScheduleHeader:
+                records = _pdf_rows(pages, text_strategy=True)
+                return _parse_rows(kind, records, strict_width=True, repeated_headers=True)
+    except (MalformedPDFException, PdfminerException, OSError, ZlibError) as exc:
+        raise InvalidSchedulePDF("Could not read the PDF schedule") from exc
+
+
+def _schedule_quantity(unit: str, value: str, line: int | str, header_unit: str | None) -> float:
     if unit != "pcs" and unit not in _MEASURES:
-        raise ValueError(f"schedule line {line}: unit must be pcs, m, m2 or m3")
+        raise ValueError(f"{_location(line)}: unit must be pcs, m, m2 or m3")
+    if header_unit is not None and unit != header_unit:
+        raise ValueError(f"{_location(line)}: quantity header expects {header_unit}, found {unit}")
     quantity = _number(value, "quantity", line, unit)
     if not quantity:
-        raise ValueError(f"schedule line {line}: quantity must be a positive number")
+        raise ValueError(f"{_location(line)}: quantity must be a positive number")
     return quantity
 
 
@@ -327,7 +439,7 @@ def _quantity_keys(model: ifcopenshell.file, rows: list[dict]) -> list[QuantityK
     keys = []
     for row in rows:
         name = row["ifc_class"]
-        error = f"schedule line {row['line']}: unknown IFC entity {name!r} in {model.schema_identifier}"
+        error = f"{_location(row['line'])}: unknown IFC entity {name!r} in {model.schema_identifier}"
         try:
             declaration = schema.declaration_by_name(name).as_entity()
         except RuntimeError as exc:

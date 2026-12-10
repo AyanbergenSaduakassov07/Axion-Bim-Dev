@@ -1629,6 +1629,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/schedule-check/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Schedule Pdf
+         * @description Cross-check tables from a PDF schedule against the model (G-12).
+         */
+        post: operations["check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/schedule-check/xlsx": {
         parameters: {
             query?: never;
@@ -2123,6 +2143,19 @@ export interface components {
              * @default
              */
             name: string;
+        };
+        /** Body_check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post */
+        Body_check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post: {
+            /**
+             * File
+             * @description Vector PDF schedule with a text layer (max 5 MiB).
+             */
+            file: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rooms" | "openings" | "quantities";
         };
         /** Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post */
         Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post: {
@@ -10385,6 +10418,70 @@ export interface operations {
             };
             /** @description The project role does not allow this action. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResult"][];
+                };
+            };
+            /** @description Invalid PDF. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Upload exceeds 5 MiB. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

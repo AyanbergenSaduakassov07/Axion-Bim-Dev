@@ -1116,7 +1116,7 @@ export const ru: Record<string, string> = {
   "Room schedule (number, name, area)": "Экспликация помещений (номер, наименование, площадь)",
   "Door and window schedule (mark, count)": "Ведомость заполнения проёмов (марка, количество)",
   "Quantity schedule (IFC class, type, unit, quantity)": "Ведомость объёмов работ (класс IFC, тип, единица измерения, объём)",
-  "Schedule file (.csv, .txt, .tsv, .xlsx)": "Файл ведомости (.csv, .txt, .tsv, .xlsx)",
+  "Schedule file (.csv, .txt, .tsv, .xlsx, .pdf)": "Файл ведомости (.csv, .txt, .tsv, .xlsx, .pdf)",
   "Clear schedule file": "Убрать файл ведомости",
   "Schedule text": "Текст ведомости",
   "Could not read the schedule file.": "Не удалось прочитать файл ведомости.",

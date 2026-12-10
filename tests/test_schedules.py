@@ -11,7 +11,13 @@ import ifcopenshell
 import ifcopenshell.api
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from openpyxl import Workbook
+from reportlab.lib.colors import black
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen.canvas import Canvas
+from reportlab.platypus import Table
 
 from axiom.api import create_app
 from axiom.config import Settings
@@ -101,6 +107,35 @@ def test_parse_schedule_accepts_decimal_comma_and_bom() -> None:
 @pytest.mark.parametrize(
     "text",
     [
+        "Номер помещения;Наименование;Площадь, м²\n101;Hall;12,5\n",
+        "№ п/п;Номер  помещения;Наименование;Площадь помещения (м²).\n9;101;Hall;12,5\n",
+        "Бөлме нөмірі;Бөлменің атауы;Ауданы\n101;Hall;12,5\n",
+    ],
+)
+def test_parse_rooms_schedule_accepts_local_headers(text: str) -> None:
+    assert parse_schedule("rooms", text) == parse_schedule("rooms", "number,name,area_m2\n101,Hall,12.5\n")
+
+
+def test_parse_openings_schedule_accepts_kazakh_headers() -> None:
+    assert parse_schedule("openings", "Маркасы;Саны (шт.)\nД-1;2\n") == [{"mark": "Д-1", "count": 2}]
+
+
+@pytest.mark.parametrize(
+    ("header", "message"),
+    [
+        ("Номер;Наименование;Площадь, мм²", "area_m2 expects m2, found мм²"),
+        ("Номер;Наименование;Площадь;area_m2", "duplicate"),
+        ("№ п/п;Наименование;Площадь", "invalid rooms schedule header"),
+    ],
+)
+def test_parse_schedule_rejects_invalid_local_headers(header: str, message: str) -> None:
+    with pytest.raises(ValueError, match=f"schedule line 2: .*{message}"):
+        parse_schedule("rooms", f"Room schedule\n{header}\n")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "number;name;area_m2\n101;Hall;12,5\n",
         "number;name;area_m2;Level, reference\n101;Hall;12,5;Ground\n",
         'Room Schedule\r\n\r\n" NUMBER "\t"NAME"\t"Area_m2"\t"Level"\r\n"101"\t"Hall"\t"12.50 m²"\t"1"\r\n',
@@ -137,6 +172,14 @@ def test_parse_openings_and_quantities_accept_matching_units() -> None:
     assert [row["quantity"] for row in quantities] == [2, 1.25, 3]
     with pytest.raises(ValueError, match=r"schedule line 2: quantity.*m³"):
         parse_schedule("quantities", "ifc_class;type;unit;quantity\nIfcWall;;m2;1,25 m³\n")
+
+
+def test_quantity_header_unit_must_match_the_row_unit() -> None:
+    header = "ifc_class;type;unit;quantity (м²)\n"
+    (row,) = parse_schedule("quantities", header + "IfcWall;;m2;2\n")
+    assert row["quantity"] == 2
+    with pytest.raises(ValueError, match=r"schedule line 2: quantity header expects m2, found m3"):
+        parse_schedule("quantities", header + "IfcWall;;m3;2\n")
 
 
 def test_schedule_rows_with_missing_area_or_count_do_not_pass() -> None:
@@ -299,11 +342,13 @@ def test_schedule_check_api(schedule_client: tuple[TestClient, str]) -> None:
         assert ifc_class in message
 
 
-def _xlsx_rooms(area: float | str = 12.5) -> bytes:
+def _xlsx_rooms(
+    area: float | str = 12.5, *, header: tuple[str, str, str] = ("NUMBER", "Name", "area_m2")
+) -> bytes:
     workbook = Workbook()
     sheet = workbook.active
     assert sheet is not None
-    for row in [("Room schedule",), (), ("NUMBER", "Name", "area_m2"), ("Office 101", "Office East", area)]:
+    for row in [("Room schedule",), (), header, ("Office 101", "Office East", area)]:
         sheet.append(row)
     workbook.create_sheet("Other").append(("Unrelated sheet",))
     workbook.active = 1
@@ -312,12 +357,19 @@ def _xlsx_rooms(area: float | str = 12.5) -> bytes:
         return output.getvalue()
 
 
-def test_rooms_schedule_xlsx_matches_csv(schedule_client: tuple[TestClient, str]) -> None:
+@pytest.mark.parametrize(
+    "header", [("NUMBER", "Name", "area_m2"), ("Номер помещения", "Наименование", "Площадь, м²")]
+)
+def test_rooms_schedule_xlsx_matches_csv(
+    schedule_client: tuple[TestClient, str], header: tuple[str, str, str]
+) -> None:
     client, url = schedule_client
     csv_result = client.post(
         url, json={"kind": "rooms", "schedule_csv": "number,name,area_m2\nOffice 101,Office East,12.5\n"}
     )
-    result = client.post(f"{url}/xlsx", data={"kind": "rooms"}, files={"file": ("rooms.xlsx", _xlsx_rooms())})
+    result = client.post(
+        f"{url}/xlsx", data={"kind": "rooms"}, files={"file": ("rooms.xlsx", _xlsx_rooms(header=header))}
+    )
     assert result.status_code == csv_result.status_code == 200, result.text
     assert result.json() == csv_result.json()
     assert result.json()[0]["status"] == "pass"
@@ -359,3 +411,120 @@ def test_rooms_schedule_xlsx_rejects_renamed_macro_workbook(schedule_client: tup
         f"{url}/xlsx", data={"kind": "rooms"}, files={"file": ("rooms.xlsx", output.getvalue())}
     )
     assert result.status_code == 400, result.text
+
+
+def _cyrillic_font() -> str:
+    for path in (
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+    ):
+        if path.is_file():
+            font = TTFont("ScheduleCyrillic", str(path))
+            pdfmetrics.registerFont(font)
+            return font.fontName
+    pytest.skip("No Cyrillic TrueType font available")
+
+
+def _pdf_tables(*pages: list[tuple[str, ...]], font: str = "Helvetica", grid: bool = True) -> bytes:
+    output = BytesIO()
+    canvas = Canvas(output)
+    for rows in pages:
+        if rows:
+            style = [("FONTNAME", (0, 0), (-1, -1), font)]
+            if grid:
+                style.append(("GRID", (0, 0), (-1, -1), 1, black))
+            table = Table(rows, colWidths=[160] * len(rows[0]), style=style)
+            _, height = table.wrapOn(canvas, 500, 700)
+            table.drawOn(canvas, 40, 750 - height)
+        canvas.showPage()
+    canvas.save()
+    return output.getvalue()
+
+
+def _post_pdf(schedule_client: tuple[TestClient, str], contents: bytes, kind: str = "rooms") -> Response:
+    client, url = schedule_client
+    return client.post(f"{url}/pdf", data={"kind": kind}, files={"file": ("schedule.pdf", contents)})
+
+
+@pytest.mark.parametrize("localized", [False, True])
+def test_rooms_schedule_pdf_matches_csv_across_pages(
+    schedule_client: tuple[TestClient, str], localized: bool
+) -> None:
+    client, url = schedule_client
+    header = (
+        ("Номер помещения", "Наименование", "Площадь, м²") if localized else ("number", "name", "area_m2")
+    )
+    font = _cyrillic_font() if localized else "Helvetica"
+    data = _pdf_tables(
+        [header, ("Office 101", "Office\nEast", "12,5")],
+        [header, ("102", "Office West", "29.5")],
+        [("WC", "", "4"), ("201", "Lobby", "40")],
+        font=font,
+    )
+    csv_result = client.post(
+        url,
+        json={
+            "kind": "rooms",
+            "schedule_csv": (
+                "number,name,area_m2\nOffice 101,Office East,12.5\n102,Office West,29.5\n"
+                "WC,,4\n201,Lobby,40\n"
+            ),
+        },
+    )
+    response = _post_pdf(schedule_client, data)
+    assert response.status_code == csv_result.status_code == 200, response.text
+    assert response.json() == csv_result.json()
+
+
+def test_rooms_schedule_pdf_falls_back_to_text_tables(schedule_client: tuple[TestClient, str]) -> None:
+    data = _pdf_tables(
+        [("number", "name", "area_m2"), ("101", "Hall", "12.5"), ("102", "", "29.5"), ("103", "Lobby", "35")],
+        grid=False,
+    )
+    result = _post_pdf(schedule_client, data)
+    assert result.status_code == 200, result.text
+    assert result.json()[1]["key"] == "102"
+    assert result.json()[1]["status"] == "pass"
+
+
+def test_rooms_schedule_pdf_keeps_page_and_row_in_parse_errors(
+    schedule_client: tuple[TestClient, str],
+) -> None:
+    header = ("number", "name", "area_m2")
+    data = _pdf_tables([header, ("102", "Office West", "29.5")], [header, ("WC", "", "bad")])
+    result = _post_pdf(schedule_client, data)
+    assert result.status_code == 422, result.text
+    assert "page 2 row 2: area_m2 must be a number" in result.json()["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("contents", "status"), [(b"not a PDF", 400), (b"%PDF-invalid", 400), (b"x" * (5 * 2**20 + 1), 413)]
+)
+def test_rooms_schedule_pdf_rejects_invalid_uploads(
+    schedule_client: tuple[TestClient, str], contents: bytes, status: int
+) -> None:
+    result = _post_pdf(schedule_client, contents)
+    assert result.status_code == status, result.text
+
+
+def test_rooms_schedule_pdf_requires_a_text_layer(schedule_client: tuple[TestClient, str]) -> None:
+    result = _post_pdf(schedule_client, _pdf_tables([]))
+    assert result.status_code == 422, result.text
+    assert "no text layer; OCR is not supported" in result.json()["error"]["message"]
+
+
+def test_rooms_schedule_pdf_caps_page_count(schedule_client: tuple[TestClient, str]) -> None:
+    result = _post_pdf(schedule_client, _pdf_tables(*([[]] * 51)))
+    assert result.status_code == 422, result.text
+    assert "50 pages" in result.json()["error"]["message"]
+
+
+def test_rooms_schedule_pdf_caps_extracted_text(
+    schedule_client: tuple[TestClient, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("axiom.schedules._MAX_PDF_TEXT", 30)
+    result = _post_pdf(
+        schedule_client, _pdf_tables([("number", "name", "area_m2"), ("102", "Office West", "29.5")])
+    )
+    assert result.status_code == 422, result.text
+    assert "exceeds 8 MiB of extracted text" in result.json()["error"]["message"]
