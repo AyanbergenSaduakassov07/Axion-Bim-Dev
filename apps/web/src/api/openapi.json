@@ -2196,8 +2196,24 @@
             "title": "Responsible"
           },
           "tolerance_m": {
+            "description": "Hard-clash tolerance in metres. Ignored in zones mode.",
             "title": "Tolerance M",
             "type": "number"
+          },
+          "zone_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IfcSpace Name or LongName globs for a zones pair. Omit to inherit the run globs.",
+            "title": "Zone Names"
           }
         },
         "required": [
@@ -2587,7 +2603,7 @@
                 "type": "null"
               }
             ],
-            "description": "Threshold overrides for unordered model pairs in hard and clearance modes.",
+            "description": "Overrides for unordered hard/clearance pairs and directed zones pairs.",
             "title": "Pair Settings"
           },
           "tolerance_m": {
@@ -2684,6 +2700,7 @@
             "type": "string"
           },
           "model_pairs": {
+            "description": "Evaluated model pairs. In zones mode, the zone model is first.",
             "items": {
               "maxItems": 2,
               "minItems": 2,
@@ -14746,6 +14763,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid zone name globs."
           },
           "401": {
             "description": "A valid bearer token is required.",

@@ -63,7 +63,8 @@ def _ingest(engine: Engine, model_id: int, model: ifcopenshell.file, settings: S
         (False, ["Plan*"], "done"),
         (False, ["Maintenance ar?a"], "done"),
         (False, ["Boiler*"], "not_evaluated"),
-        (False, [], "not_evaluated"),
+        (False, [], "invalid"),
+        (False, [" "], "invalid"),
     ],
 )
 def test_clash_zones_via_job(
@@ -88,6 +89,10 @@ def test_clash_zones_via_job(
             f"/api/v1/projects/{project}/clash-runs",
             json={"mode": "zones", "model_pairs": [[zone_id, element_id]], "zone_names": zone_names},
         )
+        if expected_status == "invalid":
+            assert response.status_code == 400, response.text
+            assert "zone_names" in response.json()["error"]["message"]
+            return
         assert response.status_code == 202, response.text
         assert Runner(engine, settings).run_once()
         job = jobs.get_job(engine, response.json()["job_id"])

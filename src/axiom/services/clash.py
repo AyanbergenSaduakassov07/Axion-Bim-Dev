@@ -79,6 +79,7 @@ class PairSetting(TypedDict):
     clearance_m: NotRequired[float | None]
     responsible: NotRequired[str | None]
     insulation: NotRequired[bool | None]
+    zone_names: NotRequired[list[str] | None]
 
 
 def project_of_model(engine: Engine, model_id: int) -> int:
@@ -119,31 +120,63 @@ def validate_model_pairs(
         )
 
 
+class InvalidZoneNames(ValueError):
+    """A zone filter was supplied without usable globs."""
+
+
+def validate_zone_names(zone_names: list[str] | None) -> None:
+    if zone_names is not None and (not zone_names or any(not glob.strip() for glob in zone_names)):
+        raise InvalidZoneNames("zone_names must contain at least one glob and must not contain blank globs")
+
+
 def validate_pair_settings(
-    engine: Engine, project_id: int, settings: list[PairSetting] | None, *, mode: ClashMode
+    engine: Engine,
+    project_id: int,
+    settings: list[PairSetting] | None,
+    *,
+    mode: ClashMode,
+    model_pairs: list[tuple[int, int]] | None = None,
 ) -> dict[tuple[int, int], PairSetting]:
-    if settings is not None and mode in _DIRECTED_MODES:
-        raise ValueError("pair_settings is only supported in hard and clearance modes")
+    if settings is not None and mode == "openings":
+        raise ValueError("pair_settings is not supported in openings mode")
     if not settings:
         return {}
     with engine.connect() as conn:
         model_ids = {model.id for model in browse_repo.list_models(conn, project_id)}
+    directed_pairs = (
+        {tuple(pair) for pair in model_pairs} if mode == "zones" and model_pairs is not None else None
+    )
     indexed = {}
     for setting in settings:
         a, b = setting["a_model_id"], setting["b_model_id"]
         if a not in model_ids or b not in model_ids:
             raise ValueError("pair_settings must name models in the project")
-        pair = (min(a, b), max(a, b))
+        pair = (a, b) if mode == "zones" else (min(a, b), max(a, b))
+        if directed_pairs is not None and pair not in directed_pairs:
+            raise ValueError(
+                "pair_settings must match a directed model_pairs entry in zones mode (zone model first)"
+            )
         if pair in indexed:
             raise ValueError("pair_settings must not repeat a model pair")
-        if mode == "clearance" and setting.get("insulation") is False:
-            raise ValueError("disabling insulation is only supported in hard mode")
-        check_tolerance(setting["tolerance_m"])
-        clearance = setting.get("clearance_m")
-        if clearance is not None:
-            check_clearance(clearance)
+        _validate_pair_options(setting, mode)
         indexed[pair] = setting
     return indexed
+
+
+def _validate_pair_options(setting: PairSetting, mode: ClashMode) -> None:
+    if mode == "zones":
+        for field in ("clearance_m", "insulation"):
+            if field in setting:
+                raise ValueError(f"pair_settings.{field} is not supported in zones mode")
+        validate_zone_names(setting.get("zone_names"))
+        return
+    if "zone_names" in setting:
+        raise ValueError("pair_settings.zone_names is only supported in zones mode")
+    if mode == "clearance" and setting.get("insulation") is False:
+        raise ValueError("disabling insulation is only supported in hard mode")
+    check_tolerance(setting["tolerance_m"])
+    if (clearance := setting.get("clearance_m")) is not None:
+        check_clearance(clearance)
 
 
 class NotEvaluated(Exception):
@@ -232,7 +265,11 @@ def run(
     if mode == "openings" and not model_pairs:
         raise ValueError("openings mode needs model_pairs: [filling model, element model]")
     clearance_m = check_clearance(clearance_m) if mode == "clearance" else None
-    settings_by_pair = validate_pair_settings(engine, project_id, pair_settings, mode=mode)
+    if mode == "zones":
+        validate_zone_names(zone_names)
+    settings_by_pair = validate_pair_settings(
+        engine, project_id, pair_settings, mode=mode, model_pairs=model_pairs
+    )
     started = time.perf_counter()
     coordination = project_coordination(engine, project_id)
     latest = {m["model_id"]: m["revision_id"] for m in coordination["models"] if m["revision_id"]}
@@ -256,7 +293,7 @@ def run(
             if (gap_km := _site_gap_km(coordination, pairs)) is not None:
                 reason = f"site_far_apart: {gap_km:.0f}"
             with mesh_cache():
-                results, ignored, skipped = _clash(
+                (results, ignored, skipped), pairs, pair_reason = _clash(
                     engine,
                     files_dir,
                     revision_ids,
@@ -270,6 +307,7 @@ def run(
                     zone_names=zone_names,
                     on_progress=on_progress,
                 )
+            reason = "\n".join(filter(None, (reason, pair_reason))) or None
     except NotEvaluated as exc:
         status, reason, results, ignored, skipped = "not_evaluated", str(exc), [], 0, []
     except Exception:
@@ -376,6 +414,7 @@ class PairJob:
 
 
 PairResult = tuple[list[dict], int, list[dict]]  # rows, ignored count, skipped elements
+PairOutcome = PairResult | str  # an unevaluated zone pair carries its reason
 
 
 def _clash(
@@ -392,14 +431,17 @@ def _clash(
     mode: ClashMode,
     zone_names: list[str] | None,
     on_progress: Callable[[int, int], None] | None = None,
-) -> PairResult:
+) -> tuple[PairResult, list[tuple[int, int]], str]:
     default_threshold_m = tolerance_m if clearance_m is None else clearance_m
     jobs = []
     for a_model, b_model in pairs:
-        setting = pair_settings.get((min(a_model, b_model), max(a_model, b_model)))
+        pair = (a_model, b_model) if mode == "zones" else (min(a_model, b_model), max(a_model, b_model))
+        setting = pair_settings.get(pair)
         threshold_m = None
-        if setting is not None:
+        pair_zones = None if setting is None else setting.get("zone_names")
+        if setting is not None and mode != "zones":
             threshold_m = setting["tolerance_m"] if clearance_m is None else setting.get("clearance_m")
+        globs = zone_names if pair_zones is None else pair_zones
         jobs.append(
             PairJob(
                 a_model,
@@ -409,7 +451,7 @@ def _clash(
                 clearance_m is not None,
                 tuple(rules),
                 classes,
-                None if zone_names is None else tuple(zone_names),
+                None if globs is None else tuple(globs),
                 insulation=setting is None or setting.get("insulation") is not False,
             )
         )
@@ -421,13 +463,27 @@ def _clash(
         > _env_int("AXIOM_CLASH_ISOLATE_MB", ISOLATE_ABOVE_MB, 0) * 1024 * 1024
     )
     run_pairs = _isolated_pairs if isolate else _shared_pairs
-    outcomes = run_pairs(jobs, paths, revision_ids, on_progress)
+    return _combine_pair_outcomes(pairs, run_pairs(jobs, paths, revision_ids, on_progress))
+
+
+def _combine_pair_outcomes(
+    pairs: list[tuple[int, int]], outcomes: list[PairOutcome]
+) -> tuple[PairResult, list[tuple[int, int]], str]:
     results, ignored, skipped = [], 0, {}
-    for rows, pair_ignored, pair_skipped in outcomes:
+    evaluated, reasons = [], []
+    for pair, outcome in zip(pairs, outcomes, strict=True):
+        if isinstance(outcome, str):
+            reasons.append(outcome)
+            continue
+        evaluated.append(pair)
+        rows, pair_ignored, pair_skipped = outcome
         results.extend(rows)
         ignored += pair_ignored
         skipped.update({(s["revision_id"], s["global_id"]): s for s in pair_skipped})
-    return results, ignored, list(skipped.values())
+    reason = "\n".join(reasons)
+    if not evaluated:
+        raise NotEvaluated(reason)
+    return (results, ignored, list(skipped.values())), evaluated, reason
 
 
 Progress = Callable[[int, int], None] | None
@@ -435,7 +491,7 @@ Progress = Callable[[int, int], None] | None
 
 def _shared_pairs(
     jobs: list[PairJob], paths: dict[int, Path], revision_ids: dict[int, int], on_progress: Progress
-) -> list[PairResult]:
+) -> list[PairOutcome]:
     """Every model open in this process; the caller's mesh cache tessellates each model once."""
     files = {model: ifcopenshell.open(str(path)) for model, path in paths.items()}
     if jobs and jobs[0].mode not in _DIRECTED_MODES:
@@ -450,7 +506,7 @@ def _shared_pairs(
 
 def _isolated_pairs(
     jobs: list[PairJob], paths: dict[int, Path], revision_ids: dict[int, int], on_progress: Progress
-) -> list[PairResult]:
+) -> list[PairOutcome]:
     """One worker process per pair opens only its two models, so peak memory is one pair, not the federation.
     Each model is tessellated again for every pair it is in: slower, bounded."""
     requests = [(str(paths[j.a_model]), str(paths[j.b_model]), j, revision_ids) for j in jobs]
@@ -476,7 +532,7 @@ def _env_int(name: str, default: int, minimum: int) -> int:
         return default
 
 
-def _run_worker(request: tuple) -> tuple[PairResult, tuple[str | None, str | None]]:
+def _run_worker(request: tuple) -> tuple[PairOutcome, tuple[str | None, str | None]]:
     proc = subprocess.run(
         [sys.executable, "-m", "axiom.services.clash_worker"],
         input=pickle.dumps(request),
@@ -499,7 +555,7 @@ def _run_worker(request: tuple) -> tuple[PairResult, tuple[str | None, str | Non
 
 def pair_rows(
     a_file: ifcopenshell.file, b_file: ifcopenshell.file, job: PairJob, revision_ids: dict[int, int]
-) -> PairResult:
+) -> PairOutcome:
     """Rows of one model pair; shared by the in-process loop and the isolated worker."""
     skipped: dict[tuple[int, str], dict] = {}
 
@@ -518,7 +574,7 @@ def pair_rows(
     }
     if job.mode in _DIRECTED_MODES:
         rows = _directed_rows(a_file, b_file, job, revision_ids, on_skip)
-        return rows, 0, list(skipped.values())
+        return rows if isinstance(rows, str) else (rows, 0, list(skipped.values()))
     insulation_off = job.mode == "hard" and not job.insulation
     detect = clash_tree if insulation_off else clash_insulated
     if job.clearance:
@@ -553,7 +609,7 @@ def _directed_rows(
     job: PairJob,
     revision_ids: dict[int, int],
     on_skip: dict[str, OnSkip],
-) -> list[dict]:
+) -> list[dict] | str:
     zone_names = None if job.zone_names is None else list(job.zone_names)
     if job.mode == "zones":
         pair_hits = clash_zones(a_file, b_file, zone_names, **on_skip)
@@ -563,7 +619,7 @@ def _directed_rows(
         raise NotEvaluated(f"model {job.a_model} has no door or window with a Body")
     if pair_hits is None:
         names = "all spaces" if zone_names is None else repr(zone_names)
-        raise NotEvaluated(f"model {job.a_model} has no matching zone with a Body for {names}")
+        return f"Pair ({job.a_model}, {job.b_model}) not evaluated: no matching zone with a Body for {names}"
     rows = []
     for hit, kind, reason in pair_hits:
         row = _result_values(

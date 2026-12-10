@@ -85,7 +85,7 @@ def test_clash_matrix_hard_tolerance_is_unordered_and_pair_specific(tmp_path: Pa
         run, hits = _run(client, engine, settings, project, {**payload, "pair_settings": [pair]})
         (hit,) = hits
         assert hit["b_global_id"] == stable_guid("clash-Pipe C")
-        assert run["pair_settings"] == [{**pair, "clearance_m": None, "insulation": None}]
+        assert run["pair_settings"] == [{**pair, "clearance_m": None, "insulation": None, "zone_names": None}]
         assert baseline["pair_settings"] is None
         listed = client.get(f"/api/v1/projects/{project}/clash-runs").json()
         assert listed[0]["pair_settings"] == run["pair_settings"]
@@ -127,7 +127,6 @@ def test_clash_matrix_rejects_invalid_settings(tmp_path: Path) -> None:
             "tolerance out of range": {"pair_settings": [{**pair, "tolerance_m": 0.51}]},
             "clearance out of range": {"pair_settings": [{**pair, "clearance_m": 0.0}]},
             "responsible too long": {"pair_settings": [{**pair, "responsible": "x" * 81}]},
-            "zones": {"mode": "zones", "model_pairs": [[a, b]]},
             "openings": {"mode": "openings", "model_pairs": [[a, b]]},
         }
         for case, overrides in cases.items():

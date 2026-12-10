@@ -4,6 +4,7 @@ import type { ClashGroupBy, ClashResult, ClashRun, ClashStatus } from "../../api
 import { useClashCompare, useClashGroups, useClashResults, useClashToIssue, useSetClashStatus, type ClashFilter } from "../../api/queries";
 import { useT } from "../../i18n";
 import { btn, ErrorState, fmt, input } from "../../ui";
+import { zoneSettingsKey } from "./zonePairs";
 
 const PAGE = 100; // API caps limit at 500: page by offset, never grow the limit
 const STATUSES: ClashStatus[] = ["new", "active", "approved"];
@@ -247,8 +248,9 @@ function unorderedPairsKey(pairs: readonly (readonly (string | number)[])[]): st
 }
 
 function sameRunSettings(a: ClashRun, b: ClashRun): boolean {
-  return a.mode === b.mode && a.engine === b.engine &&
-    (a.mode === "hard" ? a.tolerance_m === b.tolerance_m : a.clearance_m === b.clearance_m) &&
+  if (a.mode !== b.mode || a.engine !== b.engine) return false;
+  if (a.mode === "zones") return zoneSettingsKey(a) === zoneSettingsKey(b);
+  return (a.mode === "hard" ? a.tolerance_m === b.tolerance_m : a.clearance_m === b.clearance_m) &&
     unorderedPairsKey(a.model_pairs) === unorderedPairsKey(b.model_pairs) &&
     unorderedPairsKey(a.ignore_rules.map(({ a_class, b_class }) => [a_class, b_class])) ===
       unorderedPairsKey(b.ignore_rules.map(({ a_class, b_class }) => [a_class, b_class]));

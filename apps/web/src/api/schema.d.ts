@@ -2512,8 +2512,16 @@ export interface components {
             insulation?: boolean | null;
             /** Responsible */
             responsible?: string | null;
-            /** Tolerance M */
+            /**
+             * Tolerance M
+             * @description Hard-clash tolerance in metres. Ignored in zones mode.
+             */
             tolerance_m: number;
+            /**
+             * Zone Names
+             * @description IfcSpace Name or LongName globs for a zones pair. Omit to inherit the run globs.
+             */
+            zone_names?: string[] | null;
         };
         /** ClashResultOut */
         ClashResultOut: {
@@ -2634,7 +2642,7 @@ export interface components {
             ][] | null;
             /**
              * Pair Settings
-             * @description Threshold overrides for unordered model pairs in hard and clearance modes.
+             * @description Overrides for unordered hard/clearance pairs and directed zones pairs.
              */
             pair_settings?: components["schemas"]["ClashPairSetting"][] | null;
             /**
@@ -2682,7 +2690,10 @@ export interface components {
              * @enum {string}
              */
             mode: "hard" | "clearance" | "zones" | "openings";
-            /** Model Pairs */
+            /**
+             * Model Pairs
+             * @description Evaluated model pairs. In zones mode, the zone model is first.
+             */
             model_pairs: [
                 number,
                 number
@@ -8215,6 +8226,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Accepted"];
                 };
+            };
+            /** @description Invalid zone name globs. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A valid bearer token is required. */
             401: {

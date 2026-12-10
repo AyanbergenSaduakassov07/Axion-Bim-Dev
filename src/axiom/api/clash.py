@@ -38,10 +38,14 @@ class ClashIgnoreRule(BaseModel):
 class ClashPairSetting(BaseModel):
     a_model_id: int
     b_model_id: int
-    tolerance_m: float
+    tolerance_m: float = Field(description="Hard-clash tolerance in metres. Ignored in zones mode.")
     clearance_m: float | None = None
     responsible: str | None = Field(None, max_length=80)
     insulation: bool | None = Field(None, description="false skips recorded insulation in hard mode.")
+    zone_names: list[str] | None = Field(
+        None,
+        description="IfcSpace Name or LongName globs for a zones pair. Omit to inherit the run globs.",
+    )
 
 
 class ClashRunIn(BaseModel):
@@ -56,7 +60,8 @@ class ClashRunIn(BaseModel):
         None, description="In zones mode, each pair lists the zone model first and the element model second."
     )
     pair_settings: list[ClashPairSetting] | None = Field(
-        None, description="Threshold overrides for unordered model pairs in hard and clearance modes."
+        None,
+        description="Overrides for unordered hard/clearance pairs and directed zones pairs.",
     )
     ignore_rules: list[ClashIgnoreRule] | None = None
     a_classes: list[IfcClass] | None = Field(
@@ -104,7 +109,9 @@ class ClashRunOut(BaseModel):
     status: Literal["done", "not_evaluated", "error"]
     reason: str | None
     revision_ids: list[int]
-    model_pairs: list[tuple[int, int]]
+    model_pairs: list[tuple[int, int]] = Field(
+        description="Evaluated model pairs. In zones mode, the zone model is first."
+    )
     pair_settings: list[ClashPairSetting] | None = None
     ignore_rules: list[ClashIgnoreRule]
     a_classes: list[str] = []
@@ -196,15 +203,26 @@ class ClashStatusIn(BaseModel):
     "/projects/{project_id}/clash-runs",
     response_model=Accepted,
     status_code=202,
+    responses={400: {"description": "Invalid zone name globs."}},
     dependencies=[require("write", ("project", "project_id"))],
 )
 def request_clash_run(request: Request, db: Db, project_id: int, body: ClashRunIn) -> dict:
     project_of(db, "project", project_id)  # 404 also when auth is off
     payload = {"project_id": project_id, **body.model_dump(mode="json")}
+    if body.pair_settings is not None:
+        payload["pair_settings"] = [
+            setting.model_dump(mode="json", exclude_unset=True) for setting in body.pair_settings
+        ]
     try:
         if body.model_pairs is not None:
             clash.validate_model_pairs(db, project_id, body.model_pairs, mode=body.mode)
-        clash.validate_pair_settings(db, project_id, payload["pair_settings"], mode=body.mode)
+        if body.mode == "zones":
+            clash.validate_zone_names(body.zone_names)
+        clash.validate_pair_settings(
+            db, project_id, payload["pair_settings"], mode=body.mode, model_pairs=body.model_pairs
+        )
+    except clash.InvalidZoneNames as e:
+        raise HTTPException(400, str(e)) from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     return {"job_id": request.app.state.enqueue("clash", payload)}
