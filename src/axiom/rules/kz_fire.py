@@ -1,14 +1,15 @@
 """Advisory fire-safety checks for СП РК 2.02-101-2022 (evacuation exits and stairs), on IFC data only.
 
 Exit widths are screened against the 0.9 m floor and the 1.2 m occupancy case of §5.2.2. Stair flight
-widths also screen the 1.35 m storey occupancy case of §5.3.9. The reviewer confirms the functional
-fire class and which stair flights serve evacuation.
+widths also screen the storey occupancy and functional fire class cases of §5.3.9. The reviewer
+confirms the recorded functional fire class and which stair flights serve evacuation.
 """
 
 from __future__ import annotations
 
 import logging
 import math
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
@@ -22,7 +23,7 @@ import ifcopenshell.geom
 import numpy as np
 from ifcopenshell import entity_instance
 from ifcopenshell.ifcopenshell_wrapper import CURVES_SURFACES_AND_SOLIDS, triangulation_element
-from ifcopenshell.util.element import get_pset
+from ifcopenshell.util.element import get_parent, get_pset
 from ifcopenshell.util.placement import get_local_placement
 from ifcopenshell.util.representation import get_representations_iter
 from ifcopenshell.util.shape import get_edges, get_faces, get_vertices
@@ -52,9 +53,13 @@ EXIT_SPACING_TOLERANCE_M = 0.01
 TREAD_MIN_M = 0.25  # §5.3.11, strictly "более 0,25 м"
 RISER_MAX_M = 0.22  # §5.3.12, "не более 0,22 м"
 STAIR_MIN_WIDTH_M = (
-    0.9  # §5.3.9 "для всех остальных случаев"; 0.7 m single workplaces, 1.35/1.8 m by occupancy
+    0.9  # §5.3.9 "для всех остальных случаев"; 0.7 m single workplaces, 1.35/1.8 m by occupancy or class
 )
 OCCUPANCY_STAIR_MIN_WIDTH_M = 1.35
+CLASS_F11_MIN_WIDTH_M = 1.35
+CLASS_F41_MIN_WIDTH_M = 1.80
+FUNCTIONAL_CLASS_PROPERTY = "Pset_BuildingCommon.OccupancyType"
+FUNCTIONAL_CLASS_PATTERN = re.compile(r"[ФF]\s*(\d)\.(\d)", re.IGNORECASE)
 STOREY_OCCUPANCY_LIMIT = 200
 HEADROOM_MIN_M = 2.2  # §5.3.17, read as the flight's clear headroom
 STAIR_PSET = "Pset_StairFlightCommon"
@@ -572,10 +577,98 @@ def _occupancy_stair_width(
     else:
         return replace(PASS, evidence=evidence)
 
-    # shortcut: the Ф4.1 1.80 m case is deferred until the model carries the functional fire class.
-    message += " Confirm the functional fire class for the Ф1.1 and Ф4.1 (1.80 m) cases."
+    message += (
+        f" KZ-FIRE-010 screens the Ф1.1 and Ф4.1 cases when {FUNCTIONAL_CLASS_PROPERTY} records the class."
+    )
     status = CheckStatus.FAIL if key == "stair:width" else CheckStatus.INSUFFICIENT_DATA
     return CheckResult(status, key, expected, actual, f"{STANDARD} §{clause}. {message}", evidence)
+
+
+def _containing_building(element: entity_instance) -> entity_instance | None:
+    seen: set[entity_instance] = set()
+    parent: entity_instance | None = element
+    while parent is not None and parent not in seen:
+        if parent.is_a("IfcBuilding"):
+            return parent
+        seen.add(parent)
+        parent = get_parent(parent)
+    return None
+
+
+_BuildingFireData = dict[entity_instance, tuple[tuple[str, ...], int | None]]
+
+
+def _building_fire_data(model: ifcopenshell.file) -> _BuildingFireData:
+    data: _BuildingFireData = {}
+    pset, prop = FUNCTIONAL_CLASS_PROPERTY.split(".")
+    for building in model.by_type("IfcBuilding"):
+        occupancy = get_pset(building, pset, prop)
+        if isinstance(occupancy, str):
+            classes = tuple(
+                sorted({f"Ф{major}.{minor}" for major, minor in FUNCTIONAL_CLASS_PATTERN.findall(occupancy)})
+            )
+            if classes:
+                data[building] = classes, 0
+
+    schools = {building for building, (classes, _) in data.items() if "Ф4.1" in classes}
+    if schools:
+        unit = get_project_unit(model, "LENGTHUNIT", use_cache=True) if model.by_type("IfcProject") else None
+        for storey in model.by_type("IfcBuildingStorey"):
+            building = _containing_building(storey)
+            if building is not None and building in schools:
+                classes, count = data[building]
+                if count is not None:
+                    elevation = _scaled(storey.Elevation, unit, "LENGTHUNIT")
+                    data[building] = classes, None if elevation is None else count + (elevation >= 0)
+    return data
+
+
+def _class_stair_width(
+    flight: entity_instance, *, read_buildings: Callable[[], _BuildingFireData]
+) -> CheckResult:
+    building = _containing_building(flight)
+    if building is None:
+        return NOT_APPLICABLE
+    classes, storeys = read_buildings().get(building, ((), 0))
+    clause = "5.3.9"
+    message = f"{STANDARD} §{clause}. "
+    if len(classes) > 1:
+        message += f"Recorded classes {', '.join(classes)} use the strictest applicable width. "
+    evidence: dict[str, str | int | float] = {"clause": clause}
+    if storeys is None:
+        return CheckResult(
+            CheckStatus.INSUFFICIENT_DATA,
+            "stair:storeys_unknown",
+            "Above-ground storey count",
+            message=message + "Provide storey elevations and a valid project length unit for class Ф4.1.",
+            evidence={**evidence, "functional_class": "Ф4.1"},
+        )
+    # shortcut: continuous shafts use one building-wide minimum, refine once flight service is known.
+    if "Ф4.1" in classes and storeys >= 4:
+        functional_class, minimum = "Ф4.1", CLASS_F41_MIN_WIDTH_M
+        evidence["storeys"] = storeys
+        message += f"Class {functional_class} with {storeys} above-ground storeys requires {minimum:.2f} m. "
+        if storeys > 5:
+            message += "This is a conservative screen beyond the four- and five-storey cases in the clause. "
+    elif "Ф1.1" in classes:
+        functional_class, minimum = "Ф1.1", CLASS_F11_MIN_WIDTH_M
+        message += f"Class {functional_class} requires {minimum:.2f} m. "
+    else:
+        return NOT_APPLICABLE
+
+    expected = f"Evacuation flight width ≥ {minimum:.2f} m"
+    evidence["functional_class"] = functional_class
+    width, missing = _stair_width(flight)
+    if width is None:
+        status, key, actual = CheckStatus.INSUFFICIENT_DATA, "stair:width_unknown", None
+        message += missing
+    else:
+        evidence["width_m"] = width
+        if not _greater(minimum, width):
+            return replace(PASS, message=message.rstrip(), evidence=evidence)
+        status, key, actual = CheckStatus.FAIL, "stair:class_width", f"{width:g} m"
+        message += "The flight is narrower than the minimum. Confirm that it serves evacuation."
+    return CheckResult(status, key, expected, actual, message, evidence)
 
 
 def _meta(id: str, name: str, clause: str, applies_to: tuple[str, ...], inputs: tuple[str, ...]) -> RuleMeta:
@@ -720,6 +813,22 @@ FIRE_RULES = (
         ),
         _exit_spacing,
     ),
+    Rule(
+        _meta(
+            "KZ-FIRE-010",
+            "Evacuation flight width by functional class",
+            "5.3.9",
+            ("IfcStairFlight",),
+            (
+                FUNCTIONAL_CLASS_PROPERTY,
+                "IfcBuildingStorey.Elevation (Ф4.1)",
+                "Body geometry",
+                "NumberOfTreads",
+                "TreadLength",
+            ),
+        ),
+        _class_stair_width,
+    ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
 
@@ -729,10 +838,13 @@ def run_fire(ifc_path: Path, model_id: int) -> AuditOutput:
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
     read_occupancy = cache(partial(_storey_occupancy, model))
+    read_buildings = cache(partial(_building_fire_data, model))
     for meta, rule_check in FIRE_RULES:
         check = rule_check
         if rule_check is _occupancy_stair_width:
             check = partial(rule_check, read_occupancy=read_occupancy)
+        elif rule_check is _class_stair_width:
+            check = partial(rule_check, read_buildings=read_buildings)
         tally: Counter = Counter()
         for ifc_class in meta.applies_to:
             for element in model.by_type(ifc_class):

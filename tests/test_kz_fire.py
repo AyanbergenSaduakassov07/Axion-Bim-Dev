@@ -16,6 +16,7 @@ from tests.test_kz_mgn import _element, _model, _pset
 OCCUPANCY_WIDTH = "KZ-FIRE-007"
 FLIGHT_OCCUPANCY_WIDTH = "KZ-FIRE-008"
 EXIT_SPACING = "KZ-FIRE-009"
+FLIGHT_CLASS_WIDTH = "KZ-FIRE-010"
 
 
 def _run(tmp_path: Path, model: ifcopenshell.file) -> AuditOutput:
@@ -201,7 +202,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-00{i}" for i in range(1, 10)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 11)} == FIRE_RULE_IDS
     assert FIRE_RULE_IDS <= ADVISORY_RULE_IDS
 
 
@@ -261,7 +262,7 @@ def test_stair_width_from_footprint_tells_run_from_width(tmp_path):
 
 def _storey(
     model: ifcopenshell.file, name: str, elevation: float | None, occupancies: tuple[int | None, ...]
-) -> None:
+) -> ifcopenshell.entity_instance:
     storey = _element(model, "IfcBuildingStorey")
     storey.Name, storey.Elevation = name, elevation
     parent = storey
@@ -275,6 +276,7 @@ def _storey(
                 OccupancyNumber=model.createIfcCountMeasure(occupancy),
             )
         parent = space
+    return storey
 
 
 @pytest.mark.parametrize(
@@ -321,7 +323,10 @@ def test_stair_width_by_storey_occupancy(
         assert "width_m" not in finding.evidence
     else:
         assert finding.evidence["width_m"] == pytest.approx(width_mm / 1000)
-    assert all(term in finding.message for term in ("Ф1.1", "Ф4.1", "1.80 m", "functional fire class"))
+    assert all(
+        term in finding.message
+        for term in ("Ф1.1", "Ф4.1", FLIGHT_CLASS_WIDTH, "Pset_BuildingCommon.OccupancyType")
+    )
     if status == "fail":
         assert all(term in finding.message for term in ("Level 2", f"{persons} persons", "serves evacuation"))
         assert out.counts["KZ-FIRE-005"] == {"pass": 1}
@@ -370,6 +375,96 @@ def test_stair_occupancy_is_counted_per_storey_once_per_model(
 
     assert _run(tmp_path, model).counts.get(FLIGHT_OCCUPANCY_WIDTH) == {"not_applicable": 2}
     assert calls == 1
+
+
+def _building_storey(
+    model: ifcopenshell.file, occupancy_type: str | None, elevations: tuple[float | None, ...]
+) -> ifcopenshell.entity_instance:
+    building = _element(model, "IfcBuilding")
+    if occupancy_type is not None:
+        _pset(building, "Pset_BuildingCommon", OccupancyType=occupancy_type)
+    storeys = [_storey(model, f"Level {i + 1}", elevation, ()) for i, elevation in enumerate(elevations)]
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, building, storeys)
+    return storeys[0]
+
+
+@pytest.mark.parametrize(
+    ("occupancy_type", "storeys", "width_mm", "status", "key", "functional_class", "minimum"),
+    [
+        ("Ф4.1 школа", 5, 1500, "fail", "stair:class_width", "Ф4.1", "1.80 m"),
+        ("Ф4.1", 5, 1850, "pass", None, None, None),
+        ("Ф4.1", 3, 1500, "not_applicable", None, None, None),
+        ("school (f 4.1)", 4, 1500, "fail", "stair:class_width", "Ф4.1", "1.80 m"),
+        ("F4.1", 4, 1800, "pass", None, None, None),
+        ("Ф1.1", 1, 1200, "fail", "stair:class_width", "Ф1.1", "1.35 m"),
+        ("Ф1.1", 1, 1400, "pass", None, None, None),
+        (None, 5, 1200, "not_applicable", None, None, None),
+        ("Ф1.3", 5, 1200, "not_applicable", None, None, None),
+        ("Ф4.1", 5, None, "insufficient_data", "stair:width_unknown", "Ф4.1", "1.80 m"),
+        ("Ф1.1 и Ф4.1", 6, 1500, "fail", "stair:class_width", "Ф4.1", "1.80 m"),
+        ("Ф1.1 и Ф4.1", 3, 1200, "fail", "stair:class_width", "Ф1.1", "1.35 m"),
+    ],
+)
+def test_stair_width_by_functional_class(
+    tmp_path: Path,
+    *,
+    occupancy_type: str | None,
+    storeys: int,
+    width_mm: float | None,
+    status: str,
+    key: str | None,
+    functional_class: str | None,
+    minimum: str | None,
+) -> None:
+    model = _model()
+    elevations = tuple(i * 3500.0 for i in range(-1, storeys))
+    storey = _building_storey(model, occupancy_type, elevations)
+    stair = _element(model, "IfcStair")
+    flight = _flight(model, 3000, width_mm, 10, 300) if width_mm else _element(model, "IfcStairFlight")
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, stair, [flight])
+    model.createIfcRelContainedInSpatialStructure(ifcopenshell.guid.new(), None, None, None, [stair], storey)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(FLIGHT_CLASS_WIDTH) == {status: 1}
+    findings = [f for f in out.findings if f.rule_id == FLIGHT_CLASS_WIDTH]
+    if key is None:
+        assert findings == []
+        return
+    (finding,) = findings
+    assert (finding.global_id, finding.status, finding.issue_key) == (flight.GlobalId, status, key)
+    assert finding.evidence["functional_class"] == functional_class
+    assert finding.evidence["clause"] == "5.3.9"
+    assert functional_class in finding.message and minimum in finding.message
+    if functional_class == "Ф4.1":
+        assert finding.evidence["storeys"] == storeys
+        assert f"{storeys} above-ground storeys" in finding.message
+    if width_mm is None:
+        assert "Provide NumberOfTreads and TreadLength" in finding.message
+    else:
+        assert finding.actual == f"{width_mm / 1000:g} m"
+        assert finding.evidence["width_m"] == pytest.approx(width_mm / 1000)
+    if occupancy_type == "Ф1.1 и Ф4.1":
+        assert "strictest applicable" in finding.message
+    if storeys >= 6:
+        assert "conservative" in finding.message
+
+
+def test_stair_class_width_requires_elevations_in_its_building(tmp_path: Path) -> None:
+    model = _model()
+    school = _building_storey(model, "F4.1", (0, 3500, 7000, 10500))
+    other_building = _building_storey(model, "F4.1", (0, 3500, 7000, 10500, None))
+    wide = _flight(model, 3000, 1850, 10, 300)
+    unknown = _flight(model, 3000, 1850, 10, 300)
+    for storey, flight in ((school, wide), (other_building, unknown)):
+        model.createIfcRelContainedInSpatialStructure(
+            ifcopenshell.guid.new(), None, None, None, [flight], storey
+        )
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(FLIGHT_CLASS_WIDTH) == {"pass": 1, "insufficient_data": 1}
+    assert _keys(out, FLIGHT_CLASS_WIDTH) == {unknown.GlobalId: "stair:storeys_unknown"}
 
 
 def test_stair_headroom_limit(tmp_path):
