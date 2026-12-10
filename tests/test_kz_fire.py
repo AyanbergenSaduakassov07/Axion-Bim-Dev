@@ -10,10 +10,12 @@ import pytest
 from axiom.rules import kz_fire
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_fire import FIRE_RULE_IDS, run_fire
+from axiom.services.gate import ADVISORY_RULE_IDS
 from tests.test_kz_mgn import _element, _model, _pset
 
 OCCUPANCY_WIDTH = "KZ-FIRE-007"
 FLIGHT_OCCUPANCY_WIDTH = "KZ-FIRE-008"
+EXIT_SPACING = "KZ-FIRE-009"
 
 
 def _run(tmp_path: Path, model: ifcopenshell.file) -> AuditOutput:
@@ -199,7 +201,8 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-00{i}" for i in range(1, 9)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-00{i}" for i in range(1, 10)} == FIRE_RULE_IDS
+    assert FIRE_RULE_IDS <= ADVISORY_RULE_IDS
 
 
 def test_overall_size_falls_back_to_door_base_quantities(tmp_path):
@@ -402,3 +405,181 @@ def test_clear_width_property_with_its_own_unit(tmp_path):
     )
     prop_set.HasProperties = (*prop_set.HasProperties, clear)
     assert _keys(_run(tmp_path, model), "KZ-FIRE-001") == {}  # 1.2 m passes; read as 1.2 mm it would fail
+
+
+def _spacing_room(model: ifcopenshell.file, *, footprint: bool = True) -> ifcopenshell.entity_instance:
+    space = _element(model, "IfcSpace")
+    if footprint:
+        context = ifcopenshell.api.run("context.add_context", model, context_type="Model")
+        profile = model.createIfcRectangleProfileDef("AREA", None, None, 10_000.0, 6_000.0)
+        rep = ifcopenshell.api.run(
+            "geometry.add_profile_representation", model, context=context, profile=profile, depth=3.0
+        )
+        ifcopenshell.api.run("geometry.assign_representation", model, product=space, representation=rep)
+        ifcopenshell.api.run("geometry.edit_object_placement", model, product=space)
+    return space
+
+
+def _spacing_exit(
+    space: ifcopenshell.entity_instance, x: float | None, *, fire_exit: bool = True
+) -> ifcopenshell.entity_instance:
+    model = space.file
+    door = _exit(model, 1000, 2100, clear=950, fire_exit=fire_exit)
+    if x is not None:
+        point = model.createIfcCartesianPoint((x, 0.0, 0.0))
+        door.ObjectPlacement = model.createIfcLocalPlacement(None, model.createIfcAxis2Placement3D(point))
+    model.createIfcRelSpaceBoundary(
+        ifcopenshell.guid.new(), None, None, None, space, door, None, "PHYSICAL", "INTERNAL"
+    )
+    return door
+
+
+@pytest.mark.parametrize(
+    ("positions", "status", "required"),
+    [
+        ((0.0, 9000.0), "pass", None),
+        ((0.0, 4000.0), "fail", "8.49"),
+        ((0.0, 4300.0, 2000.0), "pass", None),
+        ((0.0, 4000.0, 2000.0), "fail", "4.24"),
+        ((0.0, 8476.0), "pass", None),
+        ((0.0, 8474.0), "fail", "8.49"),
+        ((0.0,), "not_applicable", None),
+    ],
+)
+def test_room_exit_spacing(
+    tmp_path: Path, positions: tuple[float, ...], status: str, required: str | None
+) -> None:
+    model = _model()  # Millimetres, with metre output for the room perimeter and exit separation.
+    space = _spacing_room(model)
+    for x in positions:
+        _spacing_exit(space, x)
+    _spacing_exit(space, 10_000.0, fire_exit=False)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(EXIT_SPACING) == {status: 1}
+    if status == "fail":
+        (finding,) = [f for f in out.findings if f.rule_id == EXIT_SPACING]
+        assert (finding.global_id, finding.ifc_class, finding.issue_key) == (
+            space.GlobalId,
+            "IfcSpace",
+            "exit:spacing",
+        )
+        assert all(
+            value in finding.message
+            for value in (
+                f"L={max(positions) / 1000:.2f} m",
+                f"{required} m",
+                "P=32.00 m",
+                f"n={len(positions)}",
+            )
+        )
+    else:
+        assert not _keys(out, EXIT_SPACING)
+
+
+@pytest.mark.parametrize("footprint", [False, True])
+def test_room_exit_spacing_requires_perimeter_and_all_exit_placements(
+    tmp_path: Path, footprint: bool
+) -> None:
+    model = _model()
+    space = _spacing_room(model, footprint=footprint)
+    _spacing_exit(space, 0.0)
+    _spacing_exit(space, 9000.0)
+    if footprint:
+        _spacing_exit(space, None)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(EXIT_SPACING) == {"insufficient_data": 1}
+    key = "exit:position_unknown" if footprint else "exit:perimeter_unknown"
+    assert _keys(out, EXIT_SPACING) == {space.GlobalId: key}
+
+
+@pytest.mark.parametrize(
+    ("field", "label"), [("Name", "КОРИДОР 1"), ("LongName", "ДӘЛІЗ"), ("ObjectType", "Corridor")]
+)
+def test_room_exit_spacing_skips_corridors(tmp_path: Path, field: str, label: str) -> None:
+    model = _model()
+    space = _spacing_room(model)
+    setattr(space, field, label)
+    _spacing_exit(space, 0.0)
+    _spacing_exit(space, 4000.0)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(EXIT_SPACING) == {"not_applicable": 1}
+    assert not _keys(out, EXIT_SPACING)
+
+
+def test_room_exit_spacing_uses_world_xy_and_counts_each_exit_once(tmp_path: Path) -> None:
+    model = _model()
+    space = _spacing_room(model)
+    first = _spacing_exit(space, 0.0)
+    second = _spacing_exit(space, 9000.0)
+    offset = model.createIfcCartesianPoint((-5000.0, 0.0, 9000.0))
+    second.ObjectPlacement.PlacementRelTo = model.createIfcLocalPlacement(
+        None, model.createIfcAxis2Placement3D(offset)
+    )
+    model.createIfcRelSpaceBoundary(
+        ifcopenshell.guid.new(), None, None, None, space, first, None, "PHYSICAL", "INTERNAL"
+    )
+
+    out = _run(tmp_path, model)
+
+    (finding,) = [f for f in out.findings if f.rule_id == EXIT_SPACING]
+    assert finding.status == "fail"
+    assert finding.actual == "4.00 m"
+    assert "n=2" in finding.message
+
+
+def test_room_exit_spacing_excludes_inner_footprint_rings(tmp_path: Path) -> None:
+    model = _model()
+    space = _spacing_room(model)
+    solid = space.Representation.Representations[0].Items[0]
+
+    def ring(x: float, y: float) -> ifcopenshell.entity_instance:
+        xy = ((-x, -y), (x, -y), (x, y), (-x, y), (-x, -y))
+        return model.createIfcPolyline([model.createIfcCartesianPoint(point) for point in xy])
+
+    solid.SweptArea = model.createIfcArbitraryProfileDefWithVoids(
+        "AREA", None, ring(5000, 3000), [ring(1000, 1000)]
+    )
+    _spacing_exit(space, 0.0)
+    _spacing_exit(space, 9000.0)
+
+    assert _run(tmp_path, model).counts.get(EXIT_SPACING) == {"pass": 1}
+
+
+@pytest.mark.parametrize("closed", [True, False])
+def test_room_exit_spacing_with_a_footprint_curve(tmp_path: Path, closed: bool) -> None:
+    model = _model()
+    space = _spacing_room(model, footprint=False)
+    context = ifcopenshell.api.run("context.add_context", model, context_type="Plan")
+    xy = [
+        (0.0, 0.0),
+        (10_000.0, 0.0),
+        (10_000.0, 6000.0),
+        (6000.0, 6000.0),
+        (6000.0, 4000.0),
+        (4000.0, 4000.0),
+        (4000.0, 6000.0),
+        (0.0, 6000.0),
+    ]
+    if closed:
+        xy.append(xy[0])
+    curve = model.createIfcPolyline([model.createIfcCartesianPoint(point) for point in xy])
+    rep = model.createIfcShapeRepresentation(
+        context, "FootPrint", "GeometricCurveSet", [model.createIfcGeometricCurveSet([curve])]
+    )
+    ifcopenshell.api.run("geometry.assign_representation", model, product=space, representation=rep)
+    _spacing_exit(space, 0.0)
+    _spacing_exit(space, 8800.0)
+
+    (finding,) = [f for f in _run(tmp_path, model).findings if f.rule_id == EXIT_SPACING]
+    if closed:
+        assert finding.status == "fail"
+        assert "P=36.00 m" in finding.message
+    else:
+        assert finding.status == "insufficient_data"
+        assert finding.issue_key == "exit:perimeter_unknown"
