@@ -1,6 +1,6 @@
 """Cross-check the model against schedules from the project documentation (G-12, СП РК 1.02-117 п. 7.2.3).
 
-Schedule kinds, exported from the project documentation as CSV:
+Schedule kinds, exported from the project documentation as delimited text or XLSX:
 - rooms (экспликация помещений): number,name,area_m2 -> IfcSpace.Name / LongName / floor area
 - openings (ведомость заполнения проёмов): mark,count -> IfcDoor/IfcWindow type mark (Pset_*Common.Reference)
 - quantities (ведомость объёмов работ): ifc_class,type,unit,quantity -> element counts or declared quantities
@@ -9,17 +9,29 @@ Schedule kinds, exported from the project documentation as CSV:
 from __future__ import annotations
 
 import csv
+import re
 from collections import Counter, defaultdict
+from collections.abc import Generator, Iterator
+from contextlib import closing
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from heapq import nsmallest
-from io import StringIO
+from io import BytesIO, StringIO
 from math import isfinite
 from typing import Any, Literal
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile, ZipFile
+from zlib import error as ZlibError
 
 import ifcopenshell
+from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import fromstring
 from ifcopenshell.ifcopenshell_wrapper import schema_by_name
 from ifcopenshell.util.element import get_pset, get_psets, get_type
 from ifcopenshell.util.unit import calculate_unit_scale, get_property_unit, get_unit_scale
+from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
+from openpyxl.xml.constants import XLSX
 
 from axiom.rooms import _floor_area
 
@@ -27,12 +39,22 @@ ScheduleKind = Literal["rooms", "openings", "quantities"]
 Issue = Literal[
     "match", "missing_in_model", "missing_in_schedule", "duplicate", "name_differs", "area_differs",
     "area_unknown", "count_differs", "quantity_differs", "quantity_partial", "quantity_unknown",
+    "area_missing_in_schedule", "count_missing_in_schedule",
 ]  # fmt: skip
 COLUMNS: dict[ScheduleKind, tuple[str, ...]] = {
     "rooms": ("number", "name", "area_m2"),
     "openings": ("mark", "count"),
     "quantities": ("ifc_class", "type", "unit", "quantity"),
 }
+_DELIMITERS = ",;\t"
+_UNITS = {
+    "m": "m", "m²": "m2", "m2": "m2", "м²": "m2", "м2": "m2",
+    "m³": "m3", "m3": "m3", "м³": "m3", "mm": "mm", "мм": "mm", "шт": "pcs", "pcs": "pcs",
+}  # fmt: skip
+_UNIT_SUFFIX = re.compile(rf"(?<=[\d\s])({'|'.join(_UNITS)})\Z", re.IGNORECASE)
+# shortcut: fixed expansion budgets for schedule uploads, revisit when larger workbooks are needed
+_MAX_EXPANDED_XLSX = 32 * 1024 * 1024
+_MAX_SHEET_TEXT = 8 * 1024 * 1024
 # shortcut: one absolute tolerance covering schedules rounded to 0.1 m²; make it a project setting on request
 AREA_TOLERANCE_M2 = 0.1
 # shortcut: one relative tolerance for measured quantities; make it a project setting on request
@@ -50,7 +72,13 @@ _STATUS: dict[str, Literal["pass", "fail", "not_evaluated"]] = {
     "match": "pass",
     "area_unknown": "not_evaluated",
     "quantity_unknown": "not_evaluated",
+    "area_missing_in_schedule": "not_evaluated",
+    "count_missing_in_schedule": "not_evaluated",
 }
+
+
+class InvalidScheduleWorkbook(ValueError):
+    """The upload could not be read as an XLSX workbook."""
 
 
 @dataclass(frozen=True)
@@ -73,52 +101,149 @@ def _result(key: str, issue: Issue, expected: object, actual: object, gids: list
     )
 
 
-def _number(value: str, column: str, line: int, *, integer: bool = False) -> float | None:
-    if not value.strip():
+def _number(value: str, column: str, line: int, unit: str, *, integer: bool = False) -> float | None:
+    if not value:
         return None
+    if suffix := _UNIT_SUFFIX.search(value):
+        token = suffix.group()
+        if _UNITS[token.casefold()] != unit:
+            raise ValueError(f"schedule line {line}: {column} expects {unit}, found {token}")
+        value = value[: suffix.start()].rstrip()
+    value = value.replace(",", ".")
     try:
-        number = int(value) if integer else float(value.replace(",", "."))
-    except ValueError as exc:
+        number = Decimal(value) if integer else float(value)
+    except (ValueError, InvalidOperation) as exc:
         raise ValueError(f"schedule line {line}: {column} must be a number") from exc
-    if not isfinite(number) or number < 0:
+    if (isinstance(number, Decimal) and not number.is_finite()) or not isfinite(number) or number < 0:
         raise ValueError(f"schedule line {line}: {column} must be a finite number ≥ 0")
+    if isinstance(number, Decimal):
+        if number != number.to_integral_value():
+            raise ValueError(f"schedule line {line}: {column} must be a number with no fractional part")
+        return int(number)
     return number
 
 
-def parse_schedule(kind: ScheduleKind, text: str) -> list[dict]:
-    """Validate CSV rows and retain line numbers for model-schema validation of quantities."""
-    columns = COLUMNS[kind]
-    reader = csv.reader(StringIO(text.removeprefix("﻿"), newline=""), strict=True)
-    rows = []
-    try:
-        header = [h.strip() for h in next(reader, [])]
-        if sorted(header) != sorted(columns):
-            raise ValueError(f"invalid {kind} schedule header: expected {','.join(columns)}")
-        for fields in reader:
-            if not any(f.strip() for f in fields):
+def _column_names(fields: list[str]) -> list[str]:
+    return [field.strip().casefold() for field in fields]
+
+
+def _text_rows(kind: ScheduleKind, text: str) -> Iterator[tuple[int, list[str]]]:
+    source = StringIO(text.removeprefix("\ufeff"), newline="")
+    columns = set(COLUMNS[kind])
+    for line, raw in enumerate(source, 1):
+        candidate = raw.casefold()
+        if not all(column in candidate for column in columns):
+            yield line, []
+            continue
+        try:
+            preferred = csv.Sniffer().sniff(raw, delimiters=_DELIMITERS).delimiter
+        except csv.Error:
+            preferred = ","
+        for delimiter in dict.fromkeys(preferred + _DELIMITERS):
+            try:
+                fields = next(csv.reader([raw], delimiter=delimiter, strict=True, skipinitialspace=True))
+            except csv.Error:
                 continue
-            if len(fields) != len(header):
-                raise ValueError(f"schedule line {reader.line_num}: expected {len(header)} fields")
-            cells: dict[str, Any] = {k: v.strip() for k, v in zip(header, fields, strict=True)}
-            if not cells[columns[0]]:
-                raise ValueError(f"schedule line {reader.line_num}: {columns[0]} is empty")
-            if kind == "rooms":
-                cells["area_m2"] = _number(cells["area_m2"], "area_m2", reader.line_num)
-            elif kind == "openings":
-                cells["count"] = _number(cells["count"], "count", reader.line_num, integer=True)
-            else:
-                cells["quantity"] = _schedule_quantity(cells["unit"], cells["quantity"], reader.line_num)
-                cells["line"] = reader.line_num
-            rows.append(cells)
+            if columns.issubset(_column_names(fields)):
+                break
+        else:
+            yield line, []
+            continue
+        yield line, fields
+        break
+    else:
+        return
+
+    reader = csv.reader(source, delimiter=delimiter, strict=True, skipinitialspace=True)
+    try:
+        yield from ((line + reader.line_num, fields) for fields in reader)
     except csv.Error as exc:
-        raise ValueError(f"schedule line {reader.line_num}: {exc}") from exc
+        raise ValueError(f"schedule line {line + reader.line_num}: {exc}") from exc
+
+
+def _parse_rows(
+    kind: ScheduleKind, records: Iterator[tuple[int, list[str]]], *, strict_width: bool
+) -> list[dict]:
+    columns = COLUMNS[kind]
+    line = 1
+    for line, fields in records:
+        header = _column_names(fields)
+        if not set(columns).issubset(header):
+            continue
+        if any(header.count(column) != 1 for column in columns):
+            raise ValueError(f"schedule line {line}: duplicate {kind} schedule header columns")
+        break
+    else:
+        raise ValueError(
+            f"schedule line {line}: invalid {kind} schedule header: expected {','.join(columns)}"
+        )
+
+    rows = []
+    for line, fields in records:
+        if not any(field.strip() for field in fields):
+            continue
+        if strict_width and len(fields) != len(header):
+            raise ValueError(f"schedule line {line}: expected {len(header)} fields")
+        values = dict(zip(header, fields, strict=False))
+        cells: dict[str, Any] = {column: values.get(column, "").strip() for column in columns}
+        if not cells[columns[0]]:
+            raise ValueError(f"schedule line {line}: {columns[0]} is empty")
+        if kind == "rooms":
+            cells["area_m2"] = _number(cells["area_m2"], "area_m2", line, "m2")
+        elif kind == "openings":
+            cells["count"] = _number(cells["count"], "count", line, "pcs", integer=True)
+        else:
+            cells["quantity"] = _schedule_quantity(cells["unit"], cells["quantity"], line)
+            cells["line"] = line
+        rows.append(cells)
     return rows
+
+
+def parse_schedule(kind: ScheduleKind, text: str) -> list[dict]:
+    """Validate delimited schedule text and retain line numbers for quantity validation."""
+    return _parse_rows(kind, _text_rows(kind, text), strict_width=True)
+
+
+def _xlsx_rows(data: bytes) -> Generator[tuple[int, list[str]], None, None]:
+    if not data.startswith(b"PK\x03\x04"):
+        raise InvalidScheduleWorkbook("Expected an XLSX schedule workbook")
+    try:
+        with BytesIO(data) as source:
+            with ZipFile(source) as archive:
+                if sum(entry.file_size for entry in archive.infolist()) > _MAX_EXPANDED_XLSX:
+                    raise InvalidScheduleWorkbook("XLSX schedule expands to too much data")
+                manifest = fromstring(archive.read("[Content_Types].xml"))
+                types = {entry.get("ContentType", "").casefold() for entry in manifest}
+                if XLSX not in types or any("macroenabled" in t or "vbaproject" in t for t in types):
+                    raise InvalidScheduleWorkbook("Expected a macro-free XLSX schedule workbook")
+            with closing(load_workbook(source, read_only=True, data_only=True, keep_links=False)) as book:
+                sheet = book.worksheets[0]
+                sheet.reset_dimensions()
+                budget = _MAX_SHEET_TEXT
+                for line, values in enumerate(sheet.iter_rows(values_only=True), 1):
+                    fields = ["" if value is None else str(value) for value in values]
+                    budget -= 1 + sum(1 + len(field) for field in fields)
+                    if budget < 0:
+                        raise InvalidScheduleWorkbook("XLSX schedule sheet is too large")
+                    yield line, fields
+    except InvalidScheduleWorkbook:
+        raise
+    except (
+        BadZipFile, DefusedXmlException, IndexError, InvalidFileException, KeyError, OSError,
+        OverflowError, ParseError, RuntimeError, TypeError, ValueError, ZlibError,
+    ) as exc:  # fmt: skip
+        raise InvalidScheduleWorkbook("Could not read the XLSX schedule workbook") from exc
+
+
+def parse_xlsx_schedule(kind: ScheduleKind, data: bytes) -> list[dict]:
+    with closing(_xlsx_rows(data)) as records:
+        return _parse_rows(kind, records, strict_width=False)
 
 
 def _schedule_quantity(unit: str, value: str, line: int) -> float:
     if unit != "pcs" and unit not in _MEASURES:
         raise ValueError(f"schedule line {line}: unit must be pcs, m, m2 or m3")
-    quantity = _number(value, "quantity", line)
+    quantity = _number(value, "quantity", line, unit)
     if not quantity:
         raise ValueError(f"schedule line {line}: quantity must be a positive number")
     return quantity
@@ -129,12 +254,13 @@ def _check_room(row: dict, space: ifcopenshell.entity_instance, scale: float) ->
     out = []
     if row["name"] and (space.LongName or "").strip().casefold() != row["name"].casefold():
         out.append(_result(key, "name_differs", row["name"], space.LongName, gid))
-    if row["area_m2"] is not None:
-        area = _floor_area(space, scale)
-        if area is None:
-            out.append(_result(key, "area_unknown", row["area_m2"], None, gid))
-        elif abs(area - row["area_m2"]) > AREA_TOLERANCE_M2:
-            out.append(_result(key, "area_differs", row["area_m2"], round(area, 2), gid))
+    area = _floor_area(space, scale)
+    if row["area_m2"] is None:
+        out.append(_result(key, "area_missing_in_schedule", None, area, gid))
+    elif area is None:
+        out.append(_result(key, "area_unknown", row["area_m2"], None, gid))
+    elif abs(area - row["area_m2"]) > AREA_TOLERANCE_M2:
+        out.append(_result(key, "area_differs", row["area_m2"], round(area, 2), gid))
     return out or [_result(key, "match", row["number"], space.Name, gid)]
 
 
@@ -176,15 +302,18 @@ def _check_openings(model: ifcopenshell.file, rows: list[dict]) -> list[Schedule
     listed = Counter(row["mark"] for row in rows)
     out = []
     for row in rows:
-        gids = marks.get(row["mark"], [])
-        if listed[row["mark"]] > 1:
-            out.append(_result(row["mark"], "duplicate", listed[row["mark"]], len(gids), gids))
+        mark, count = row["mark"], row["count"]
+        gids = marks.get(mark, [])
+        if listed[mark] > 1:
+            out.append(_result(mark, "duplicate", listed[mark], len(gids), gids))
         elif not gids:
-            out.append(_result(row["mark"], "missing_in_model", row["count"], 0, []))
-        elif row["count"] is not None and row["count"] != len(gids):
-            out.append(_result(row["mark"], "count_differs", row["count"], len(gids), gids))
+            out.append(_result(mark, "missing_in_model", count, 0, []))
+        elif count is None:
+            out.append(_result(mark, "count_missing_in_schedule", None, len(gids), gids))
+        elif count != len(gids):
+            out.append(_result(mark, "count_differs", count, len(gids), gids))
         else:
-            out.append(_result(row["mark"], "match", row["count"], len(gids), gids))
+            out.append(_result(mark, "match", count, len(gids), gids))
     out.extend(
         _result(mark, "missing_in_schedule", None, len(gids), gids)
         for mark, gids in sorted(marks.items())

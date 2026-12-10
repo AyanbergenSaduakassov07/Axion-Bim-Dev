@@ -1,16 +1,27 @@
 """Room programme checks for stored revisions."""
 
+from typing import Annotated
+
 import ifcopenshell
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, require
 from axiom.rooms import RoomResult, check_programme, parse_programme
-from axiom.schedules import ScheduleKind, ScheduleResult, check_schedule, parse_schedule
+from axiom.schedules import (
+    InvalidScheduleWorkbook,
+    ScheduleKind,
+    ScheduleResult,
+    check_schedule,
+    parse_schedule,
+    parse_xlsx_schedule,
+)
 from axiom.services import browse
+from axiom.services.uploads import TooLargeError
 
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
 MAX_PROGRAMME_BYTES = 256 * 1024
+MAX_SCHEDULE_XLSX_BYTES = 2 * 1024 * 1024
 
 
 class RoomsIn(BaseModel):
@@ -42,7 +53,9 @@ class ScheduleIn(BaseModel):
     kind: ScheduleKind
     schedule_csv: str = Field(
         max_length=MAX_PROGRAMME_BYTES,
-        description="Schedule CSV (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity.",
+        description=(
+            "Delimited schedule text (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity."
+        ),
     )
 
     @field_validator("schedule_csv")
@@ -62,6 +75,36 @@ def check_schedule_rows(request: Request, revision_id: int, body: ScheduleIn) ->
         rows = parse_schedule(body.kind, body.schedule_csv)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    return _check_revision_schedule(request, revision_id, body.kind, rows)
+
+
+@router.post(
+    "/revisions/{revision_id}/schedule-check/xlsx",
+    dependencies=[require("read", ("revision", "revision_id"))],
+    responses={400: {"description": "Invalid XLSX workbook."}, 413: {"description": "Upload exceeds 2 MiB."}},
+)
+def check_schedule_xlsx(
+    request: Request,
+    revision_id: int,
+    kind: Annotated[ScheduleKind, Form()],
+    file: Annotated[UploadFile, File(description="XLSX schedule workbook (first worksheet, max 2 MiB).")],
+) -> list[ScheduleResult]:
+    """Cross-check the first worksheet of an XLSX schedule against the model (G-12)."""
+    data = file.file.read(MAX_SCHEDULE_XLSX_BYTES + 1)
+    if len(data) > MAX_SCHEDULE_XLSX_BYTES:
+        raise TooLargeError("XLSX schedule exceeds 2 MiB")
+    try:
+        rows = parse_xlsx_schedule(kind, data)
+    except InvalidScheduleWorkbook as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return _check_revision_schedule(request, revision_id, kind, rows)
+
+
+def _check_revision_schedule(
+    request: Request, revision_id: int, kind: ScheduleKind, rows: list[dict]
+) -> list[ScheduleResult]:
     state = request.app.state
     path = browse.revision_file(state.engine, state.settings.files_dir, revision_id)
-    return check_schedule(ifcopenshell.open(path), body.kind, rows)
+    return check_schedule(ifcopenshell.open(path), kind, rows)

@@ -1055,6 +1055,31 @@
         "title": "Body_add_project_ids_api_v1_projects__project_id__ids_post",
         "type": "object"
       },
+      "Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "XLSX schedule workbook (first worksheet, max 2 MiB).",
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "rooms",
+              "openings",
+              "quantities"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "file"
+        ],
+        "title": "Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post",
+        "type": "object"
+      },
       "Body_import_bcf_api_v1_models__model_id__issues_bcf_post": {
         "properties": {
           "author": {
@@ -8977,7 +9002,7 @@
             "type": "string"
           },
           "schedule_csv": {
-            "description": "Schedule CSV (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity.",
+            "description": "Delimited schedule text (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity.",
             "maxLength": 262144,
             "title": "Schedule Csv",
             "type": "string"
@@ -9033,7 +9058,9 @@
               "count_differs",
               "quantity_differs",
               "quantity_partial",
-              "quantity_unknown"
+              "quantity_unknown",
+              "area_missing_in_schedule",
+              "count_missing_in_schedule"
             ],
             "title": "Issue",
             "type": "string"
@@ -17962,6 +17989,85 @@
           }
         ],
         "summary": "Check Schedule Rows"
+      }
+    },
+    "/api/v1/revisions/{revision_id}/schedule-check/xlsx": {
+      "post": {
+        "description": "Cross-check the first worksheet of an XLSX schedule against the model (G-12).",
+        "operationId": "check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleResult"
+                  },
+                  "title": "Response Check Schedule Xlsx Api V1 Revisions  Revision Id  Schedule Check Xlsx Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid XLSX workbook."
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "413": {
+            "description": "Upload exceeds 2 MiB."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Schedule Xlsx"
       }
     },
     "/api/v1/revisions/{revision_id}/stage": {
