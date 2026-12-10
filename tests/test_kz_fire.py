@@ -4,10 +4,14 @@ from pathlib import Path
 
 import ifcopenshell
 import ifcopenshell.api
+import ifcopenshell.guid
+import pytest
 
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_fire import FIRE_RULE_IDS, run_fire
 from tests.test_kz_mgn import _element, _model, _pset
+
+OCCUPANCY_WIDTH = "KZ-FIRE-007"
 
 
 def _run(tmp_path: Path, model: ifcopenshell.file) -> AuditOutput:
@@ -50,6 +54,101 @@ def test_exit_width_uses_clear_width_and_overall_as_upper_bound(tmp_path):
     assert out.counts["KZ-FIRE-001"] == {"fail": 2, "insufficient_data": 1, "pass": 1, "not_applicable": 1}
     (f,) = [f for f in out.findings if f.rule_id == "KZ-FIRE-001" and f.global_id == narrow.GlobalId]
     assert f.evidence["clause"] == "5.2.2" and "СП РК 2.02-101-2022" in f.message
+
+
+def _space_boundary(
+    door: ifcopenshell.entity_instance, occupancy: int | None, *, external: bool = False
+) -> ifcopenshell.entity_instance:
+    model = door.file
+    space = _element(model, "IfcExternalSpatialElement" if external else "IfcSpace")
+    if occupancy is not None:
+        _pset(
+            space, "Pset_SpaceOccupancyRequirements", OccupancyNumber=model.createIfcCountMeasure(occupancy)
+        )
+    model.createIfcRelSpaceBoundary(
+        ifcopenshell.guid.new(), None, None, None, space, door, None, "PHYSICAL", "EXTERNAL"
+    )
+    return space
+
+
+@pytest.mark.parametrize(
+    ("occupancy", "overall", "clear", "status", "key"),
+    [
+        (51, 1300, 1100, "fail", "exit:width"),
+        (51, 1300, 1200, "pass", None),
+        (51, 1150, None, "fail", "exit:width"),
+        (51, 1200, None, "insufficient_data", "exit:width_unknown"),
+        (30, 1300, 1100, "insufficient_data", "exit:class_unknown"),
+        (50, 1300, 1200, "insufficient_data", "exit:class_unknown"),
+        (10, 1300, 1100, "not_applicable", None),
+        (15, 1300, 1100, "not_applicable", None),
+        (None, 1300, 1100, "insufficient_data", "exit:occupancy_unknown"),
+    ],
+)
+def test_exit_width_by_occupancy(
+    tmp_path: Path,
+    *,
+    occupancy: int | None,
+    overall: float,
+    clear: float | None,
+    status: str,
+    key: str | None,
+) -> None:
+    model = _model()
+    door = _exit(model, overall, 2100, clear)
+    space = _space_boundary(door, occupancy)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(OCCUPANCY_WIDTH) == {status: 1}
+    findings = [f for f in out.findings if f.rule_id == OCCUPANCY_WIDTH]
+    if key is None:
+        assert findings == []
+        return
+    (finding,) = findings
+    assert finding.issue_key == key
+    assert finding.status == status
+    assert finding.evidence["clause"] == "5.2.2"
+    assert finding.evidence["occupancy_number"] == occupancy
+    assert finding.evidence["space_global_ids"] == [space.GlobalId]
+    if occupancy is not None:
+        assert finding.actual is not None and f"{occupancy} persons" in finding.actual
+    if status == "fail":
+        assert "Ф1.3/Ф1.4" in finding.message and "confirm" in finding.message.lower()
+        assert finding.actual is not None
+        assert ("1.15 m overall" if clear is None else "1.1 m") in finding.actual
+    if key == "exit:class_unknown":
+        assert "Ф1.1" in finding.message and "confirm" in finding.message.lower()
+
+
+def test_exit_width_uses_the_maximum_known_occupancy_and_identifies_tied_spaces(tmp_path: Path) -> None:
+    model = _model()
+    door = _exit(model, 1300, 2100, clear=1100)
+    _space_boundary(door, 10)
+    _space_boundary(door, None)
+    busiest = _space_boundary(door, 65)
+    tied = _space_boundary(door, 65)
+
+    (finding,) = [f for f in _run(tmp_path, model).findings if f.rule_id == OCCUPANCY_WIDTH]
+
+    assert finding.status == "fail"
+    assert finding.evidence["occupancy_number"] == 65
+    assert finding.evidence["space_global_ids"] == sorted([busiest.GlobalId, tied.GlobalId])
+
+
+def test_occupancy_width_requires_a_fire_exit_with_an_ifc_space(tmp_path: Path) -> None:
+    model = _model()
+    unbounded = _exit(model, 1000, 2100, clear=850)
+    exterior = _exit(model, 1300, 2100, clear=1100)
+    _space_boundary(exterior, 65, external=True)
+    ordinary = _exit(model, 1300, 2100, clear=1100, fire_exit=False)
+    _space_boundary(ordinary, 65)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(OCCUPANCY_WIDTH) == {"not_applicable": 3}
+    assert _keys(out, OCCUPANCY_WIDTH) == {}
+    assert _keys(out, "KZ-FIRE-001") == {unbounded.GlobalId: "exit:width"}
 
 
 def test_exit_height_distinguishes_clear_height_and_technical_floor_exception(tmp_path: Path) -> None:
@@ -98,7 +197,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-00{i}" for i in range(1, 7)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-00{i}" for i in range(1, 8)} == FIRE_RULE_IDS
 
 
 def test_overall_size_falls_back_to_door_base_quantities(tmp_path):
