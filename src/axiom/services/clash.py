@@ -166,11 +166,11 @@ def validate_pair_settings(
 def _validate_pair_options(setting: PairSetting, mode: ClashMode) -> None:
     if mode == "zones":
         for field in ("clearance_m", "insulation"):
-            if field in setting:
+            if setting.get(field) is not None:
                 raise ValueError(f"pair_settings.{field} is not supported in zones mode")
         validate_zone_names(setting.get("zone_names"))
         return
-    if "zone_names" in setting:
+    if setting.get("zone_names") is not None:
         raise ValueError("pair_settings.zone_names is only supported in zones mode")
     if mode == "clearance" and setting.get("insulation") is False:
         raise ValueError("disabling insulation is only supported in hard mode")

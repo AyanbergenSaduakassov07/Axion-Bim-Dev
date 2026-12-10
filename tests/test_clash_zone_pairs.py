@@ -48,7 +48,8 @@ def test_zone_pair_globs_round_trip_and_allow_partial_results(
         assert {hit["b_model"] for hit in hits} == {"A"}
         assert len(hits) == 2
         stored = clash.get_run(engine, run["id"])["pair_settings"]
-        assert stored == options
+        defaults = {"clearance_m": None, "responsible": None, "insulation": None}
+        assert stored == [{**defaults, **option} for option in options]
         assert [setting["zone_names"] for setting in run["pair_settings"]] == [["Plant"], ["Absent*"]]
 
         run, hits = _run(
@@ -78,9 +79,8 @@ def test_zone_pair_validation_in_service_and_api(tmp_path: Path) -> None:
         pair = {"a_model_id": source, "b_model_id": first, "tolerance_m": 0.01}
         cases = [
             ("zones", {"a_model_id": first, "b_model_id": source}, 422, "directed"),
-            ("zones", {"clearance_m": None}, 422, "clearance_m"),
+            ("zones", {"clearance_m": 0.05}, 422, "clearance_m"),
             ("zones", {"insulation": True}, 422, "insulation"),
-            ("zones", {"insulation": None}, 422, "insulation"),
             ("zones", {"zone_names": []}, 400, "zone_names"),
             ("zones", {"zone_names": ["Plant", " "]}, 400, "blank"),
             ("hard", {"zone_names": ["Plant"]}, 422, "zone_names"),

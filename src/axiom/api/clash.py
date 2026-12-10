@@ -209,10 +209,6 @@ class ClashStatusIn(BaseModel):
 def request_clash_run(request: Request, db: Db, project_id: int, body: ClashRunIn) -> dict:
     project_of(db, "project", project_id)  # 404 also when auth is off
     payload = {"project_id": project_id, **body.model_dump(mode="json")}
-    if body.pair_settings is not None:
-        payload["pair_settings"] = [
-            setting.model_dump(mode="json", exclude_unset=True) for setting in body.pair_settings
-        ]
     try:
         if body.model_pairs is not None:
             clash.validate_model_pairs(db, project_id, body.model_pairs, mode=body.mode)
