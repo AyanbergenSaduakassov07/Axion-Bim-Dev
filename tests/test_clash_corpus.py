@@ -15,7 +15,15 @@ def test_known_answer_pairs(case: Case) -> None:
     assert set(evaluate(case)) == case.expected
 
 
-@pytest.mark.parametrize(("name", "depth_m"), [("hard-duplicate", 1.0), ("hard-duplicate-shifted", 0.998)])
+@pytest.mark.parametrize(
+    ("name", "depth_m"),
+    [
+        ("hard-duplicate", 1.0),
+        ("hard-duplicate-shifted", 0.998),
+        ("hard-duplicate-l-extrusion-tessellation", 0.016),
+        ("hard-duplicate-l-shifted", 0.016),
+    ],
+)
 def test_duplicate_hit_reports_overlap_depth_and_reason(name: str, depth_m: float) -> None:
     case = next(case for case in CASES if case.name == name)
     (hit,) = evaluate(case).values()
@@ -60,6 +68,7 @@ def test_missing_insulation_is_unknown_even_without_a_hit() -> None:
 
 def test_corpus_precision_and_recall() -> None:
     overall = score((case.expected, set(evaluate(case))) for case in CASES)
+    assert overall.cases == 31
     assert overall.precision == overall.recall == 1.0
 
 
