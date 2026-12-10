@@ -385,6 +385,8 @@ def _exit_separation(exits: set[entity_instance], model: ifcopenshell.file) -> f
             return None
         if not np.isfinite(transform).all():
             return None
+        # shortcut: placement origin stands in for the door centre (off by up to half a leaf),
+        # use the body centroid when L sits near the limit.
         centres.append(transform[:2, 3])
     separation = max(math.dist(a, b) for a, b in combinations(centres, 2)) * scale
     return separation if math.isfinite(separation) else None

@@ -25,6 +25,7 @@ dependencies = [
     "pyproj>=3.7",
     "defusedxml>=0.7.1",
     "pdfplumber>=0.11",
+    "shapely>=2.1",  # room footprints (also pulled by ifcopenshell; imported directly)
 ]
 
 [project.scripts]
