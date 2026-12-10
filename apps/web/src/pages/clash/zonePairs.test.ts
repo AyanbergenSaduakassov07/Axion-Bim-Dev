@@ -5,9 +5,12 @@ import { buildZoneRun, zoneSettingsKey } from "./zonePairs.ts";
 test("builds directed pairs and only sends globs for checked rows with overrides", () => {
   assert.deepEqual(buildZoneRun(8, [2, 3, 4, 5, 8], { 2: " Plant*, Service? ", 3: " , ", 7: "Stale*", 8: "Self*" }, "Base*, Hall?"), {
     mode: "zones",
-    model_pairs: [[8, 2], [8, 3]],
+    model_pairs: [[8, 2], [8, 3], [8, 8]], // the zone model may also hold the elements
     zone_names: ["Base*", "Hall?"],
-    pair_settings: [{ a_model_id: 8, b_model_id: 2, tolerance_m: 0.01, zone_names: ["Plant*", "Service?"] }],
+    pair_settings: [
+      { a_model_id: 8, b_model_id: 2, tolerance_m: 0.01, zone_names: ["Plant*", "Service?"] },
+      { a_model_id: 8, b_model_id: 8, tolerance_m: 0.01, zone_names: ["Self*"] },
+    ],
   });
   assert.deepEqual(buildZoneRun(8, [2], { 2: "" }, ""), {
     mode: "zones", model_pairs: [[8, 2]], zone_names: null,

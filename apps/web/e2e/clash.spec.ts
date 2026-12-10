@@ -176,10 +176,10 @@ test("T45: submit ordered zone models and optional globs, then show both result 
   await expect(page.getByTestId("clash-ignore")).toBeHidden();
 
   const zones = page.getByLabel("Zones from");
-  const elements = page.getByLabel("Elements from");
+  const elements = page.getByRole("group", { name: "Elements from" });
   const globs = page.getByLabel(/^Zone name globs/);
   await zones.selectOption({ label: "Services" });
-  await elements.selectOption({ label: "Structure" });
+  await elements.getByLabel("Structure", { exact: true }).check();
   await globs.fill("  Lab*, Plant? Office*  ");
 
   const submit = async () => {
@@ -198,7 +198,8 @@ test("T45: submit ordered zone models and optional globs, then show both result 
   await expect(viewer.getByText("Inside zone · Structure", { exact: true })).toBeVisible();
   await viewer.getByRole("button", { name: "Close 3D viewer" }).click();
 
-  await elements.selectOption({ label: "Services" });
+  await elements.getByLabel("Structure", { exact: true }).uncheck();
+  await elements.getByLabel("Services", { exact: true }).check();
   await globs.clear();
   expect(await submit()).toEqual({ mode: "zones", model_pairs: [[2, 2]], zone_names: null });
   await expect(page.getByText("No clashes match.", { exact: true })).toBeVisible();

@@ -138,7 +138,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const [zoneElementGlobs, setZoneElementGlobs] = useState<ZoneElementGlobs>({});
   const sourceModel = models.find((m) => m.id === sourceModelId)?.id ?? models[0]?.id;
   const elementModel = models.find((m) => m.id === elementModelId)?.id ?? models[0]?.id;
-  const zoneElements = models.filter(({ id }) => id !== sourceModel);
+  const zoneElements = models; // the zone model itself may hold the elements (one-file projects)
   const zoneRun = mode === "zones" ? buildZoneRun(sourceModel, zoneElements.map(({ id }) => id), zoneElementGlobs, zoneNames) : undefined;
   const [jobId, setJobId] = useState<number>();
   const [selected, setSelected] = useState<number>();

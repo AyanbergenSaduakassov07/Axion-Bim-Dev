@@ -19,7 +19,7 @@ export function buildZoneRun(
   const pair_settings: PairSetting[] = [];
   for (const element of elementIds) {
     const globs = elementGlobs[element];
-    if (element === source || globs == null) continue;
+    if (globs == null) continue;
     model_pairs.push([source, element]);
     const zone_names = splitPatterns(globs);
     if (zone_names.length) {
