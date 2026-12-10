@@ -10,6 +10,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import cache
 from math import isclose
+from typing import NamedTuple
 
 import ifcopenshell
 import ifcopenshell.geom
@@ -172,8 +173,19 @@ def _hit_guids(hit: TreeClash, left: ifcopenshell.file, preserve_sides: bool) ->
 
 _DUPLICATE_OFFSET_M = 0.002 + 1e-9  # allow rounding at the 2 mm cutoff
 _Bounds = tuple[ifcopenshell.entity_instance, NDArray[np.float64], NDArray[np.float64]]
-_Solid = tuple[NDArray[np.float64], NDArray[np.intp], float, NDArray[np.float64], bool]
 _VOLUME_REL_TOLERANCE = 1e-6
+_AREA_REL_TOLERANCE = 1e-6
+_MOMENT_REL_TOLERANCE = 1e-6
+
+
+class _Solid(NamedTuple):
+    volume: float
+    normals: NDArray[np.float64]
+    fills_bounds: bool
+    area: float
+    centroid: NDArray[np.float64]
+    second_moment: NDArray[np.float64]
+    length: float
 
 
 def _bounds(meshes: Meshes) -> Iterator[_Bounds]:
@@ -192,31 +204,60 @@ def _solid(mesh: triangulation_element) -> _Solid | None:
         return None
     vertices = get_vertices(geometry)
     vertices = vertices - vertices.min(axis=0)
-    triangles = vertices[faces]
-    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-    volume = abs(float(np.einsum("ij,ij->", triangles[:, 0], normals))) / 6
-
-    points, indices = np.unique(vertices.round(6), axis=0, return_inverse=True)
-    faces = np.sort(indices[faces], axis=1)
-    edges = np.concatenate((faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [0, 2]]))
+    _, indices = np.unique(vertices.round(6), axis=0, return_inverse=True)
+    welded_faces = np.sort(indices[faces], axis=1)
+    edges = np.concatenate((welded_faces[:, [0, 1]], welded_faces[:, [1, 2]], welded_faces[:, [0, 2]]))
     if not np.all(np.unique(edges, axis=0, return_counts=True)[1] == 2):
         return None
-    fills_bounds = isclose(volume, float(vertices.max(axis=0).prod()), rel_tol=_VOLUME_REL_TOLERANCE)
-    return points, faces[np.lexsort(faces.T)], volume, normals, fills_bounds
+
+    triangles = vertices[faces]
+    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    tetra_volumes = np.einsum("ij,ij->i", triangles[:, 0], normals) / 6
+    signed_volume = float(tetra_volumes.sum())
+    volume = abs(signed_volume)
+    if volume == 0 or not np.isfinite(volume):
+        return None
+
+    # Integrate x and xxᵀ over each tetrahedron with vertices (0, a, b, c).
+    weights = tetra_volumes / signed_volume
+    triangle_sums = triangles.sum(axis=1)
+    centroid = (weights @ triangle_sums) / 4
+    raw_moment = (
+        np.einsum("n,ni,nj->ij", weights, triangle_sums, triangle_sums)
+        + np.einsum("n,nki,nkj->ij", weights, triangles, triangles)
+    ) / 20
+    central_moment = volume * (raw_moment - np.outer(centroid, centroid))
+    area = float(np.linalg.norm(normals, axis=1).sum()) / 2
+    extents = vertices.max(axis=0)
+    fills_bounds = isclose(volume, float(extents.prod()), rel_tol=_VOLUME_REL_TOLERANCE)
+    return _Solid(
+        volume,
+        normals,
+        fills_bounds,
+        area,
+        centroid,
+        central_moment[np.triu_indices(3)],
+        float(extents.max()),
+    )
 
 
 def _same_occupied_solid(first: _Solid, second: _Solid, offset: NDArray[np.float64]) -> bool:
-    points, faces, volume, normals, fills_bounds = first
-    other_points, other_faces, other_volume, _, other_fills_bounds = second
     # The surface swept by the shift bounds how much solid volume can cease to overlap.
-    swept_volume = float(np.abs(normals @ offset).sum()) / 4
-    if min(volume, other_volume) <= swept_volume or not isclose(
-        volume, other_volume, rel_tol=_VOLUME_REL_TOLERANCE
+    swept_volume = float(np.abs(first.normals @ offset).sum()) / 4
+    if min(first.volume, second.volume) <= swept_volume or not isclose(
+        first.volume, second.volume, rel_tol=_VOLUME_REL_TOLERANCE
     ):
         return False
-    # shortcut: non-box shapes require matching tessellations until surface equivalence is available.
-    return (fills_bounds and other_fills_bounds) or (
-        np.array_equal(points, other_points) and np.array_equal(faces, other_faces)
+    if first.fills_bounds and second.fills_bounds:
+        return True
+    if not isclose(first.area, second.area, rel_tol=_AREA_REL_TOLERANCE):
+        return False
+    centroid_delta = second.centroid - first.centroid + offset
+    moment_scale = max(first.volume, second.volume) * max(first.length, second.length) ** 2
+    # shortcut: distinct surfaces can share invariants, compare boundaries if exact equivalence is needed.
+    return bool(
+        np.all(np.abs(centroid_delta) <= _DUPLICATE_OFFSET_M)
+        and np.all(np.abs(first.second_moment - second.second_moment) <= _MOMENT_REL_TOLERANCE * moment_scale)
     )
 
 

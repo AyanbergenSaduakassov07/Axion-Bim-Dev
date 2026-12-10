@@ -1,11 +1,13 @@
 """Small IFC pairs with labels derived from the dimensions and positions below."""
 
 from collections.abc import Iterable, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import sqrt
 from typing import Literal
 
 import ifcopenshell
+import ifcopenshell.api.geometry
+import ifcopenshell.api.profile
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
 
@@ -52,12 +54,57 @@ class Pipe:
     thickness_m: float | None = None
 
 
-def _build_model(key: str, side: str, shape: Box | Pipe | None) -> tuple[ifcopenshell.file, str]:
+@dataclass(frozen=True)
+class Prism:
+    points: tuple[tuple[float, float], ...]
+    height: float = 0.3
+    origin: Point = (0.0, 0.0, 0.0)
+    representation: Literal["extrusion", "tessellation"] = "extrusion"
+
+
+def _prism_mesh(model: ifcopenshell.file, shape: Prism) -> ifcopenshell.entity_instance:
+    x0, y0, z0 = shape.origin
+    count = len(shape.points)
+    vertices = [(x + x0, y + y0, z) for z in (z0, z0 + shape.height) for x, y in shape.points]
+    # The L outline is visible from its first corner. Split a bottom triangle to force a different mesh.
+    x, y, z = (sum(values) / 3 for values in zip(*vertices[:3], strict=True))
+    vertices.append((x, y, z))
+    centre = len(vertices)
+    faces = [(1, 3, centre), (3, 2, centre), (2, 1, centre)]
+    faces.extend((1, i + 1, i) for i in range(3, count))
+    faces.extend((count + 1, count + i, count + i + 1) for i in range(2, count))
+    for i in range(1, count + 1):
+        j = i % count + 1
+        faces.extend(((i, j, i + count), (j, j + count, i + count)))
+    points = model.createIfcCartesianPointList3D(vertices)
+    return model.createIfcTriangulatedFaceSet(points, None, True, faces)
+
+
+def _build_prism(
+    model: ifcopenshell.file, body: ifcopenshell.entity_instance, name: str, shape: Prism
+) -> ifcopenshell.entity_instance:
+    if shape.representation == "extrusion":
+        profile = ifcopenshell.api.profile.add_arbitrary_profile(
+            model, profile=(*shape.points, shape.points[0])
+        )
+        _extrude(model, body, "IfcColumn", name, profile, origin=shape.origin, depth=shape.height)
+        return model.by_type("IfcColumn")[0]
+    product = ifcopenshell.api.root.create_entity(model, ifc_class="IfcColumn", name=name)
+    representation = model.createIfcShapeRepresentation(
+        body, "Body", "Tessellation", [_prism_mesh(model, shape)]
+    )
+    ifcopenshell.api.geometry.assign_representation(model, product=product, representation=representation)
+    return product
+
+
+def _build_model(key: str, side: str, shape: Box | Pipe | Prism | None) -> tuple[ifcopenshell.file, str]:
     model, body = _model()
     model.header.file_name.time_stamp = "2026-01-01T00:00:00"
     name = ZONE_NAME if isinstance(shape, Box) and shape.ifc_class == "IfcSpace" else key
     if shape is None:
         product = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBeam", name=name)
+    elif isinstance(shape, Prism):
+        product = _build_prism(model, body, name, shape)
     elif isinstance(shape, Pipe):
         profile = model.create_entity("IfcCircleProfileDef", ProfileType="AREA", Radius=0.10)
         _extrude(
@@ -99,8 +146,8 @@ def _build_model(key: str, side: str, shape: Box | Pipe | None) -> tuple[ifcopen
 
 def _case(
     name: str,
-    a: Box,
-    b: Box | Pipe | None,
+    a: Box | Prism,
+    b: Box | Pipe | Prism | None,
     *,
     hit: bool,
     mode: Mode = "hard",
@@ -113,6 +160,22 @@ def _case(
     right, right_guid = _build_model(f"{name}-{'a' if duplicate else 'b'}", "b", b)
     expected = frozenset({(left_guid, right_guid)}) if hit else frozenset()
     return Case(name, left, right, mode, threshold_m, expected, zone_kind, insulation)
+
+
+def _prism_cases() -> Iterable[Case]:
+    w, h, arm, stem = 0.12, 0.016, 0.013, 0.045
+    points = ((0.0, 0.0), (w, 0.0), (w, arm), (stem, arm), (stem, h), (0.0, h))
+    left = Prism(points)
+    tessellated = replace(left, representation="tessellation")
+    yield _case("hard-duplicate-l-extrusion-tessellation", left, tessellated, hit=True)
+    yield _case("hard-duplicate-l-shifted", left, replace(tessellated, origin=(0.0015, 0.0, 0.0)), hit=True)
+    # All profiles share bounds, perimeter and area. The mirror's centroid stays within 2 mm.
+    mirror = tuple((x, h - y) for x, y in reversed(points))
+    rotated = tuple((w - x, h - y) for x, y in points)
+    x1, x2 = (w - stem) / 2, (w + stem) / 2
+    tee = ((0.0, 0.0), (w, 0.0), (w, arm), (x2, arm), (x2, h), (x1, h), (x1, arm), (0.0, arm))
+    for label, other in (("mirror", mirror), ("tee", tee), ("rotated", rotated)):
+        yield _case(f"hard-distinct-l-{label}", left, Prism(other), hit=False)
 
 
 def _hard_cases() -> Iterable[Case]:
@@ -136,6 +199,7 @@ def _hard_cases() -> Iterable[Case]:
     # Separate federated models can repeat a GUID. Their identical occupied volumes still overlap.
     yield _case("hard-duplicate", base, base, hit=True, duplicate=True)
     yield _case("hard-duplicate-shifted", base, Box(origin=(0.002, 0.0, 0.0)), hit=True)
+    yield from _prism_cases()
     wall = Box(size=(0.20, 1.40, 1.0), ifc_class="IfcWall")
     yield _case("hard-pipe-through-wall", wall, Pipe((-0.45, 0.15, 0.55), 0.90), hit=True)
     # The wall ends at Y=0.70 and the nearest point on the cylinder is Y=0.705.
