@@ -170,7 +170,7 @@ function ScheduleCheck({ revisionId }: { revisionId: number }) {
   const [error, setError] = useState<Error | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [isReading, setIsReading] = useState(false);
-  const [workbook, setWorkbook] = useState<File | null>(null);
+  const [upload, setUpload] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const isBusy = isChecking || isReading;
 
@@ -187,11 +187,11 @@ function ScheduleCheck({ revisionId }: { revisionId: number }) {
     if (!file) return;
     setRows(null);
     setError(null);
-    if (/\.xlsx$/i.test(file.name)) {
-      setWorkbook(file);
+    if (/\.(xlsx|pdf)$/i.test(file.name)) {
+      setUpload(file);
       return;
     }
-    setWorkbook(null);
+    setUpload(null);
     setIsReading(true);
     try {
       if (file.size <= 2 * MAX_SCHEDULE_TEXT_BYTES + 2) {
@@ -213,9 +213,9 @@ function ScheduleCheck({ revisionId }: { revisionId: number }) {
     }
   }
 
-  function clearWorkbook() {
+  function clearFile() {
     if (fileInput.current) fileInput.current.value = "";
-    setWorkbook(null);
+    setUpload(null);
     setRows(null);
     setError(null);
   }
@@ -227,11 +227,12 @@ function ScheduleCheck({ revisionId }: { revisionId: number }) {
     setRows(null);
     try {
       const url = `/revisions/${revisionId}/schedule-check`;
-      if (workbook) {
+      if (upload) {
+        const format = /\.pdf$/i.test(upload.name) ? "pdf" : "xlsx";
         const form = new FormData();
         form.set("kind", kind);
-        form.set("file", workbook);
-        setRows(await postForm<ScheduleResult[]>(`${url}/xlsx`, form));
+        form.set("file", upload);
+        setRows(await postForm<ScheduleResult[]>(`${url}/${format}`, form));
       } else {
         setRows(await postJson<ScheduleResult[]>(url, { kind, schedule_csv: text }));
       }
@@ -257,12 +258,12 @@ function ScheduleCheck({ revisionId }: { revisionId: number }) {
             </select>
           </label>
           <label className="flex flex-col gap-1 text-xs text-muted">
-            {t("Schedule file (.csv, .txt, .tsv, .xlsx)")}
+            {t("Schedule file (.csv, .txt, .tsv, .xlsx, .pdf)")}
             <input ref={fileInput} className="w-fit max-w-full text-sm text-fg" type="file"
-              accept=".csv,.txt,.tsv,.xlsx" onChange={handleFile} disabled={isBusy} />
+              accept=".csv,.txt,.tsv,.xlsx,.pdf" onChange={handleFile} disabled={isBusy} />
           </label>
-          {workbook ? (
-            <button type="button" className="block text-sm underline" onClick={clearWorkbook} disabled={isBusy}>
+          {upload ? (
+            <button type="button" className="block text-sm underline" onClick={clearFile} disabled={isBusy}>
               {t("Clear schedule file")}
             </button>
           ) : (

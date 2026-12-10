@@ -1055,6 +1055,31 @@
         "title": "Body_add_project_ids_api_v1_projects__project_id__ids_post",
         "type": "object"
       },
+      "Body_check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Vector PDF schedule with a text layer (max 5 MiB).",
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "rooms",
+              "openings",
+              "quantities"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "file"
+        ],
+        "title": "Body_check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post",
+        "type": "object"
+      },
       "Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post": {
         "properties": {
           "file": {
@@ -17989,6 +18014,85 @@
           }
         ],
         "summary": "Check Schedule Rows"
+      }
+    },
+    "/api/v1/revisions/{revision_id}/schedule-check/pdf": {
+      "post": {
+        "description": "Cross-check tables from a PDF schedule against the model (G-12).",
+        "operationId": "check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_schedule_pdf_api_v1_revisions__revision_id__schedule_check_pdf_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleResult"
+                  },
+                  "title": "Response Check Schedule Pdf Api V1 Revisions  Revision Id  Schedule Check Pdf Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid PDF."
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "413": {
+            "description": "Upload exceeds 5 MiB."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Schedule Pdf"
       }
     },
     "/api/v1/revisions/{revision_id}/schedule-check/xlsx": {

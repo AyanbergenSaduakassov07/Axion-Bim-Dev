@@ -9,10 +9,12 @@ from pydantic import BaseModel, Field, field_validator
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, require
 from axiom.rooms import RoomResult, check_programme, parse_programme
 from axiom.schedules import (
+    InvalidSchedulePDF,
     InvalidScheduleWorkbook,
     ScheduleKind,
     ScheduleResult,
     check_schedule,
+    parse_pdf_schedule,
     parse_schedule,
     parse_xlsx_schedule,
 )
@@ -22,6 +24,7 @@ from axiom.services.uploads import TooLargeError
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
 MAX_PROGRAMME_BYTES = 256 * 1024
 MAX_SCHEDULE_XLSX_BYTES = 2 * 1024 * 1024
+MAX_SCHEDULE_PDF_BYTES = 5 * 1024 * 1024
 
 
 class RoomsIn(BaseModel):
@@ -100,6 +103,30 @@ def check_schedule_xlsx(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return _check_revision_schedule(request, revision_id, kind, rows)
+
+
+@router.post(
+    "/revisions/{revision_id}/schedule-check/pdf",
+    dependencies=[require("read", ("revision", "revision_id"))],
+    responses={400: {"description": "Invalid PDF."}, 413: {"description": "Upload exceeds 5 MiB."}},
+)
+def check_schedule_pdf(
+    request: Request,
+    revision_id: int,
+    kind: Annotated[ScheduleKind, Form()],
+    file: Annotated[UploadFile, File(description="Vector PDF schedule with a text layer (max 5 MiB).")],
+) -> list[ScheduleResult]:
+    """Cross-check tables from a PDF schedule against the model (G-12)."""
+    data = file.file.read(MAX_SCHEDULE_PDF_BYTES + 1)
+    if len(data) > MAX_SCHEDULE_PDF_BYTES:
+        raise TooLargeError("PDF schedule exceeds 5 MiB")
+    try:
+        rows = parse_pdf_schedule(kind, data)
+        return _check_revision_schedule(request, revision_id, kind, rows)
+    except InvalidSchedulePDF as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 def _check_revision_schedule(

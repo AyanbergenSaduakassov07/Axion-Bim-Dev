@@ -1091,7 +1091,7 @@ export const kk: Record<string, string> = {
   "Room schedule (number, name, area)": "Үй-жайлар экспликациясы (нөмір, атауы, ауданы)",
   "Door and window schedule (mark, count)": "Ойықтарды толтыру ведомосы (таңба, саны)",
   "Quantity schedule (IFC class, type, unit, quantity)": "Жұмыс көлемдерінің ведомосы (IFC класы, түрі, өлшем бірлігі, көлемі)",
-  "Schedule file (.csv, .txt, .tsv, .xlsx)": "Ведомость файлы (.csv, .txt, .tsv, .xlsx)",
+  "Schedule file (.csv, .txt, .tsv, .xlsx, .pdf)": "Ведомость файлы (.csv, .txt, .tsv, .xlsx, .pdf)",
   "Clear schedule file": "Ведомость файлын алып тастау",
   "Schedule text": "Ведомость мәтіні",
   "Could not read the schedule file.": "Ведомость файлын оқу мүмкін болмады.",
