@@ -7,11 +7,13 @@ import ifcopenshell.api
 import ifcopenshell.guid
 import pytest
 
+from axiom.rules import kz_fire
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_fire import FIRE_RULE_IDS, run_fire
 from tests.test_kz_mgn import _element, _model, _pset
 
 OCCUPANCY_WIDTH = "KZ-FIRE-007"
+FLIGHT_OCCUPANCY_WIDTH = "KZ-FIRE-008"
 
 
 def _run(tmp_path: Path, model: ifcopenshell.file) -> AuditOutput:
@@ -197,7 +199,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-00{i}" for i in range(1, 8)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-00{i}" for i in range(1, 9)} == FIRE_RULE_IDS
 
 
 def test_overall_size_falls_back_to_door_base_quantities(tmp_path):
@@ -252,6 +254,119 @@ def test_stair_width_from_footprint_tells_run_from_width(tmp_path):
         curved.GlobalId: "stair:width_unknown",
     }
     assert short_wide.GlobalId not in keys and exact.GlobalId not in keys
+
+
+def _storey(
+    model: ifcopenshell.file, name: str, elevation: float | None, occupancies: tuple[int | None, ...]
+) -> None:
+    storey = _element(model, "IfcBuildingStorey")
+    storey.Name, storey.Elevation = name, elevation
+    parent = storey
+    for occupancy in occupancies:
+        space = _element(model, "IfcSpace")
+        model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, parent, [space])
+        if occupancy is not None:
+            _pset(
+                space,
+                "Pset_SpaceOccupancyRequirements",
+                OccupancyNumber=model.createIfcCountMeasure(occupancy),
+            )
+        parent = space
+
+
+@pytest.mark.parametrize(
+    ("occupancies", "width_mm", "status", "key", "persons"),
+    [
+        ((70, 70, 70), 900, "fail", "stair:width", 210),
+        ((70, 70, 70), 1400, "pass", None, 210),
+        ((70, 70, 70), 1350, "pass", None, 210),
+        ((110, None, 100), 900, "fail", "stair:width", 210),
+        ((70, 70, 70), None, "insufficient_data", "stair:width_unknown", 210),
+        ((50, 50, 50), 900, "not_applicable", None, 150),
+        ((100, 100), 900, "not_applicable", None, 200),
+        ((None,), 900, "insufficient_data", "stair:occupancy_unknown", None),
+        ((100, None), 900, "insufficient_data", "stair:occupancy_partial", 100),
+    ],
+)
+def test_stair_width_by_storey_occupancy(
+    tmp_path: Path,
+    *,
+    occupancies: tuple[int | None, ...],
+    width_mm: float | None,
+    status: str,
+    key: str | None,
+    persons: int | None,
+) -> None:
+    model = _model()
+    _storey(model, "Level 2", 3500, occupancies)
+    _storey(model, "Ground", 0, (None,))
+    flight = _flight(model, 3000, width_mm, 10, 300) if width_mm else _element(model, "IfcStairFlight")
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(FLIGHT_OCCUPANCY_WIDTH) == {status: 1}
+    findings = [f for f in out.findings if f.rule_id == FLIGHT_OCCUPANCY_WIDTH]
+    if key is None:
+        assert findings == []
+        return
+    (finding,) = findings
+    assert (finding.global_id, finding.status, finding.issue_key) == (flight.GlobalId, status, key)
+    assert finding.evidence["clause"] == "5.3.9"
+    assert finding.evidence["storey_name"] == "Level 2"
+    assert finding.evidence["storey_occupancy"] == persons
+    if width_mm is None:
+        assert "width_m" not in finding.evidence
+    else:
+        assert finding.evidence["width_m"] == pytest.approx(width_mm / 1000)
+    assert all(term in finding.message for term in ("Ф1.1", "Ф4.1", "1.80 m", "functional fire class"))
+    if status == "fail":
+        assert all(term in finding.message for term in ("Level 2", f"{persons} persons", "serves evacuation"))
+        assert out.counts["KZ-FIRE-005"] == {"pass": 1}
+
+
+@pytest.mark.parametrize("elevation", [0, 1000, -3000])
+def test_stair_occupancy_excludes_first_floor_and_basements(tmp_path: Path, elevation: float) -> None:
+    model = _model()
+    _storey(model, "Excluded floor", elevation, (300 if elevation < 0 else 500,))
+    _flight(model, 3000, 900, 10, 300)
+
+    assert _run(tmp_path, model).counts.get(FLIGHT_OCCUPANCY_WIDTH) == {"not_applicable": 1}
+
+
+def test_stair_occupancy_requires_storey_elevation(tmp_path: Path) -> None:
+    model = _model()
+    _storey(model, "Ground", 0, (0,))
+    _storey(model, "Unknown elevation", None, (210,))
+    flight = _flight(model, 3000, 900, 10, 300)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(FLIGHT_OCCUPANCY_WIDTH) == {"insufficient_data": 1}
+    assert _keys(out, FLIGHT_OCCUPANCY_WIDTH) == {flight.GlobalId: "stair:occupancy_unknown"}
+
+
+def test_stair_occupancy_is_counted_per_storey_once_per_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = _model()
+    _storey(model, "Basement", -3000, (300,))
+    _storey(model, "Ground", 0, (500,))
+    _storey(model, "Level 2", 3500, (150,))
+    _storey(model, "Level 3", 7000, (150,))
+    _flight(model, 3000, 900, 10, 300)
+    _flight(model, 3000, 1400, 10, 300)
+    read_occupancies = kz_fire._storey_occupancy
+    calls = 0
+
+    def count_reads(model: ifcopenshell.file) -> kz_fire._StoreyOccupancy | None:
+        nonlocal calls
+        calls += 1
+        return read_occupancies(model)
+
+    monkeypatch.setattr(kz_fire, "_storey_occupancy", count_reads)
+
+    assert _run(tmp_path, model).counts.get(FLIGHT_OCCUPANCY_WIDTH) == {"not_applicable": 2}
+    assert calls == 1
 
 
 def test_stair_headroom_limit(tmp_path):
