@@ -1,7 +1,8 @@
 """Advisory fire-safety checks for СП РК 2.02-101-2022 (evacuation exits and stairs), on IFC data only.
 
-Exit widths are screened against the 0.9 m floor and the 1.2 m occupancy case of §5.2.2. The
-reviewer confirms the functional fire class and which stair flights serve evacuation.
+Exit widths are screened against the 0.9 m floor and the 1.2 m occupancy case of §5.2.2. Stair flight
+widths also screen the 1.35 m storey occupancy case of §5.3.9. The reviewer confirms the functional
+fire class and which stair flights serve evacuation.
 """
 
 from __future__ import annotations
@@ -11,7 +12,9 @@ import math
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
+from functools import cache, partial
 from pathlib import Path
+from typing import NamedTuple
 
 import ifcopenshell
 import ifcopenshell.geom
@@ -42,6 +45,8 @@ RISER_MAX_M = 0.22  # §5.3.12, "не более 0,22 м"
 STAIR_MIN_WIDTH_M = (
     0.9  # §5.3.9 "для всех остальных случаев"; 0.7 m single workplaces, 1.35/1.8 m by occupancy
 )
+OCCUPANCY_STAIR_MIN_WIDTH_M = 1.35
+STOREY_OCCUPANCY_LIMIT = 200
 HEADROOM_MIN_M = 2.2  # §5.3.17, read as the flight's clear headroom
 STAIR_PSET = "Pset_StairFlightCommon"
 CURVED_FLIGHTS = frozenset({"CURVED", "SPIRAL", "WINDER"})
@@ -134,12 +139,17 @@ def _served_spaces(door: entity_instance) -> set[entity_instance]:
     }
 
 
-def _peak_occupancy(spaces: set[entity_instance]) -> tuple[int | float | None, list[str]]:
+def _space_occupancies(spaces: set[entity_instance]) -> dict[entity_instance, int | float]:
     occupancies: dict[entity_instance, int | float] = {}
     for space in spaces:
         count = get_pset(space, SPACE_OCCUPANCY_PSET, "OccupancyNumber")
         if type(count) in (int, float) and math.isfinite(count) and count >= 0:
             occupancies[space] = count
+    return occupancies
+
+
+def _peak_occupancy(spaces: set[entity_instance]) -> tuple[int | float | None, list[str]]:
+    occupancies = _space_occupancies(spaces)
     occupancy = max(occupancies.values(), default=None)
     return occupancy, sorted(space.GlobalId for space in spaces if occupancies.get(space) == occupancy)
 
@@ -309,32 +319,34 @@ def _plan_points(flight: entity_instance) -> np.ndarray | None:
     try:
         shape = ifcopenshell.geom.create_shape(settings, flight)
     except RuntimeError as e:  # no evaluable body: report missing data, not an error
-        log.warning("KZ-FIRE-005: no geometry for #%s: %s", flight.id(), e)
+        log.warning("No stair flight geometry for #%s: %s", flight.id(), e)
         return None
     verts = np.array(shape.geometry.verts).reshape(-1, 3)
     return verts[:, :2] if len(verts) >= 3 else None
 
 
-def _stair_width(flight: entity_instance) -> CheckResult:
-    clause = "5.3.9"
-    expected = f"Flight width ≥ {STAIR_MIN_WIDTH_M:g} m on evacuation stairs (more by occupancy and class)"
-
-    def missing(message: str) -> CheckResult:
-        return _result(CheckStatus.INSUFFICIENT_DATA, clause, "stair:width_unknown", expected, message)
-
+def _stair_width(flight: entity_instance) -> tuple[float | None, str]:
     if str(getattr(flight, "PredefinedType", "") or "") in CURVED_FLIGHTS:
-        return missing("Curved flight: measure the width by hand.")
+        return None, "Curved flight: measure the width by hand."
     tread, _ = _stair_value(flight, "TreadLength")
     treads = getattr(flight, "NumberOfTreads", None) or get_pset(flight, STAIR_PSET, "NumberOfTreads")
     if tread is None or not isinstance(treads, int | float) or treads <= 0:
-        return missing("Provide NumberOfTreads and TreadLength so the run can be told apart from the width.")
+        return None, "Provide NumberOfTreads and TreadLength so the run can be told apart from the width."
     points = _plan_points(flight)
     sides = _footprint_sides(points) if points is not None else None
     if not sides:
-        return missing("The flight has no body geometry to measure.")
+        return None, "The flight has no body geometry to measure."
     run = treads * tread
     # shortcut: straight flights only; the side farther from treads × tread is taken as the width.
-    width = max(sides, key=lambda side: abs(side - run))
+    return max(sides, key=lambda side: abs(side - run)), ""
+
+
+def _base_stair_width(flight: entity_instance) -> CheckResult:
+    clause = "5.3.9"
+    expected = f"Flight width ≥ {STAIR_MIN_WIDTH_M:g} m on evacuation stairs (more by occupancy and class)"
+    width, missing = _stair_width(flight)
+    if width is None:
+        return _result(CheckStatus.INSUFFICIENT_DATA, clause, "stair:width_unknown", expected, missing)
     if _greater(STAIR_MIN_WIDTH_M, round(width, 3)):
         return _result(
             CheckStatus.FAIL,
@@ -347,6 +359,107 @@ def _stair_width(flight: entity_instance) -> CheckResult:
             source="geometry footprint",
         )
     return PASS
+
+
+class _StoreyOccupancy(NamedTuple):
+    name: str | None
+    count: int | float | None
+    issue_key: str = ""
+
+
+def _count_storey(storey: entity_instance) -> _StoreyOccupancy:
+    spaces: set[entity_instance] = set()
+    pending = [storey]
+    while pending:
+        children = {
+            child
+            for rel in pending.pop().IsDecomposedBy
+            if rel.is_a("IfcRelAggregates")
+            for child in rel.RelatedObjects
+            if child.is_a("IfcSpace")
+        } - spaces
+        spaces.update(children)
+        pending.extend(children)
+    occupancies = _space_occupancies(spaces)
+    name = storey.Name or f"IfcBuildingStorey #{storey.id()}"
+    if not occupancies:
+        return _StoreyOccupancy(name, None, "stair:occupancy_unknown")
+    issue = "stair:occupancy_partial" if len(occupancies) < len(spaces) else ""
+    return _StoreyOccupancy(name, sum(occupancies.values()), issue)
+
+
+def _storey_occupancy(model: ifcopenshell.file) -> _StoreyOccupancy | None:
+    storeys = model.by_type("IfcBuildingStorey")
+    if not storeys or not model.by_type("IfcProject"):
+        return _StoreyOccupancy(None, None, "stair:occupancy_unknown")
+    unit = get_project_unit(model, "LENGTHUNIT", use_cache=True)
+    elevations: dict[entity_instance, float] = {}
+    missing_elevation = None
+    for storey in storeys:
+        elevation = _scaled(storey.Elevation, unit, "LENGTHUNIT")
+        if elevation is None:
+            if missing_elevation is None:
+                missing_elevation = storey.Name or f"IfcBuildingStorey #{storey.id()}"
+        elif elevation >= 0:
+            elevations[storey] = elevation
+    first = min(elevations, key=elevations.__getitem__, default=None)
+    totals = sorted(
+        (_count_storey(storey) for storey in elevations if storey != first),
+        key=lambda storey: storey.count if storey.count is not None else -1,
+        reverse=True,
+    )
+    busiest = totals[0] if totals else None
+    if busiest and busiest.count is not None and busiest.count > STOREY_OCCUPANCY_LIMIT:
+        return _StoreyOccupancy(busiest.name, busiest.count)
+    if missing_elevation is not None:
+        return _StoreyOccupancy(missing_elevation, None, "stair:occupancy_unknown")
+    if busiest is None or busiest.count is None:
+        return busiest
+    incomplete = next((storey for storey in totals if storey.issue_key), None)
+    if incomplete is not None:
+        return _StoreyOccupancy(incomplete.name, incomplete.count, "stair:occupancy_partial")
+    return None
+
+
+def _occupancy_stair_width(
+    flight: entity_instance, *, read_occupancy: Callable[[], _StoreyOccupancy | None]
+) -> CheckResult:
+    storey = read_occupancy()
+    if storey is None:
+        return NOT_APPLICABLE
+
+    clause = "5.3.9"
+    minimum = OCCUPANCY_STAIR_MIN_WIDTH_M
+    expected = (
+        f"Flight width ≥ {minimum:.2f} m when a counted storey exceeds {STOREY_OCCUPANCY_LIMIT} persons"
+    )
+    width, missing = _stair_width(flight)
+    evidence = {"clause": clause, "storey_name": storey.name, "storey_occupancy": storey.count}
+    if width is not None:
+        evidence["width_m"] = width
+    actual = f"{width:g} m" if width is not None else None
+    if storey.issue_key == "stair:occupancy_unknown":
+        key = storey.issue_key
+        message = f"Provide storey elevations and {SPACE_OCCUPANCY_PSET}.OccupancyNumber for counted spaces."
+    elif storey.issue_key == "stair:occupancy_partial":
+        key = storey.issue_key
+        message = f"Complete the missing {SPACE_OCCUPANCY_PSET}.OccupancyNumber data on {storey.name}."
+    elif width is None:
+        key = "stair:width_unknown"
+        message = f"{storey.name} has {storey.count:g} persons in the known occupancy data. {missing}"
+    elif _greater(minimum, width):
+        key = "stair:width"
+        message = (
+            f"{storey.name} has {storey.count:g} persons in the known occupancy data. "
+            f"The flight is narrower than {minimum:.2f} m. Confirm that the stair serves evacuation."
+        )
+    else:
+        return replace(PASS, evidence=evidence)
+
+    # shortcut: the Ф4.1 1.80 m case is deferred until the model carries the functional fire class.
+    message += " Confirm the functional fire class for the Ф1.1 and Ф4.1 (1.80 m) cases."
+    status = CheckStatus.FAIL if key == "stair:width" else CheckStatus.INSUFFICIENT_DATA
+    return CheckResult(status, key, expected, actual, f"{STANDARD} §{clause}. {message}", evidence)
 
 
 def _meta(id: str, name: str, clause: str, applies_to: tuple[str, ...], inputs: tuple[str, ...]) -> RuleMeta:
@@ -426,7 +539,7 @@ FIRE_RULES = (
             ("IfcStairFlight",),
             ("Body geometry", "NumberOfTreads", "TreadLength"),
         ),
-        _stair_width,
+        _base_stair_width,
     ),
     Rule(
         _meta(
@@ -459,6 +572,23 @@ FIRE_RULES = (
         ),
         _occupancy_exit_width,
     ),
+    Rule(
+        _meta(
+            "KZ-FIRE-008",
+            "Stair flight width 1.35 m (storey occupancy over 200)",
+            "5.3.9",
+            ("IfcStairFlight",),
+            (
+                "IfcBuildingStorey.Elevation",
+                "IfcRelAggregates decomposing storeys into IfcSpace",
+                f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",
+                "Body geometry",
+                "NumberOfTreads",
+                "TreadLength",
+            ),
+        ),
+        _occupancy_stair_width,
+    ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
 
@@ -467,7 +597,11 @@ def run_fire(ifc_path: Path, model_id: int) -> AuditOutput:
     model = ifcopenshell.open(str(ifc_path))
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
-    for meta, check in FIRE_RULES:
+    read_occupancy = cache(partial(_storey_occupancy, model))
+    for meta, rule_check in FIRE_RULES:
+        check = rule_check
+        if rule_check is _occupancy_stair_width:
+            check = partial(rule_check, read_occupancy=read_occupancy)
         tally: Counter = Counter()
         for ifc_class in meta.applies_to:
             for element in model.by_type(ifc_class):
