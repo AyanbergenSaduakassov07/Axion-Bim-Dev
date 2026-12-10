@@ -1,15 +1,16 @@
 """Advisory fire-safety checks for СП РК 2.02-101-2022 (evacuation exits and stairs), on IFC data only.
 
-The model inputs used here do not establish occupant load or functional fire class. The exit width
-screen checks the 0.9 m floor of §5.2.2. Stair dimensions are screened against evacuation limits;
-the reviewer confirms which flights serve evacuation.
+Exit widths are screened against the 0.9 m floor and the 1.2 m occupancy case of §5.2.2. The
+reviewer confirms the functional fire class and which stair flights serve evacuation.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import ifcopenshell
@@ -29,7 +30,11 @@ log = logging.getLogger(__name__)
 
 STANDARD = "СП РК 2.02-101-2022"
 SOURCE_URL = "https://new-shop.ksm.kz/media/egfntd/ntdgo/C%D0%9F_%D0%A0%D0%9A_2.02-101.pdf"
-EXIT_MIN_WIDTH_M = 0.9  # §5.2.2, "во всех остальных случаях"; 1.2 m applies above occupancy thresholds
+EXIT_MIN_WIDTH_M = 0.9  # §5.2.2, "во всех остальных случаях"
+OCCUPANCY_EXIT_MIN_WIDTH_M = 1.2
+F11_OCCUPANCY_LIMIT = 15
+GENERAL_OCCUPANCY_LIMIT = 50
+SPACE_OCCUPANCY_PSET = "Pset_SpaceOccupancyRequirements"
 EXIT_MIN_HEIGHT_M = 2.0  # §5.2.1, except exits to a technical floor (§5.2.3, 1.8 m)
 TECHNICAL_EXIT_MIN_HEIGHT_M = 1.8  # §5.2.3
 TREAD_MIN_M = 0.25  # §5.3.11, strictly "более 0,25 м"
@@ -77,11 +82,15 @@ def _is_exit(door: entity_instance) -> bool:
 def _exit_width(door: entity_instance) -> CheckResult:
     if not _is_exit(door):
         return NOT_APPLICABLE
-    expected = f"Clear exit width ≥ {EXIT_MIN_WIDTH_M:.2f} m"
+    return _exit_width_at_least(door, EXIT_MIN_WIDTH_M)
+
+
+def _exit_width_at_least(door: entity_instance, minimum: float) -> CheckResult:
+    expected = f"Clear exit width ≥ {minimum:.2f} m"
     clear, source = _width(door, "ClearWidth", DOOR_PSET, DOOR_QTO, "BaseQuantities")
     if clear is None:
         overall, source = _length(door, "OverallWidth", DOOR_QTO, "BaseQuantities", quantity="Width")
-        if overall is not None and _greater(EXIT_MIN_WIDTH_M, overall):
+        if overall is not None and _greater(minimum, overall):
             return _result(
                 CheckStatus.FAIL,
                 "5.2.2",
@@ -98,7 +107,7 @@ def _exit_width(door: entity_instance) -> CheckResult:
             expected,
             "Provide Pset_DoorCommon.ClearWidth for this evacuation exit.",
         )
-    if _greater(EXIT_MIN_WIDTH_M, clear):
+    if _greater(minimum, clear):
         return _result(
             CheckStatus.FAIL,
             "5.2.2",
@@ -109,6 +118,76 @@ def _exit_width(door: entity_instance) -> CheckResult:
             source=source,
         )
     return PASS
+
+
+def _served_spaces(door: entity_instance) -> set[entity_instance]:
+    boundaries = getattr(door, "ProvidesBoundaries", None)
+    if boundaries is None:
+        boundaries = door.file.get_inverse(door)
+    return {
+        space
+        for rel in boundaries
+        if rel.is_a("IfcRelSpaceBoundary")
+        and rel.RelatedBuildingElement == door
+        and (space := rel.RelatingSpace) is not None
+        and space.is_a("IfcSpace")
+    }
+
+
+def _peak_occupancy(spaces: set[entity_instance]) -> tuple[int | float | None, list[str]]:
+    occupancies: dict[entity_instance, int | float] = {}
+    for space in spaces:
+        count = get_pset(space, SPACE_OCCUPANCY_PSET, "OccupancyNumber")
+        if type(count) in (int, float) and math.isfinite(count) and count >= 0:
+            occupancies[space] = count
+    occupancy = max(occupancies.values(), default=None)
+    return occupancy, sorted(space.GlobalId for space in spaces if occupancies.get(space) == occupancy)
+
+
+def _occupancy_exit_width(door: entity_instance) -> CheckResult:
+    if not _is_exit(door) or not (spaces := _served_spaces(door)):
+        return NOT_APPLICABLE
+    occupancy, space_ids = _peak_occupancy(spaces)
+    # §5.2.2 says «из помещений класса Ф1.1 при числе эвакуирующихся более 15 человек».
+    if occupancy is not None and occupancy <= F11_OCCUPANCY_LIMIT:
+        return NOT_APPLICABLE
+    expected = f"Clear exit width ≥ {OCCUPANCY_EXIT_MIN_WIDTH_M:.2f} m when applicable"
+    if occupancy is None:
+        result = _result(
+            CheckStatus.INSUFFICIENT_DATA,
+            "5.2.2",
+            "exit:occupancy_unknown",
+            expected,
+            f"Provide {SPACE_OCCUPANCY_PSET}.OccupancyNumber for the spaces served by this exit.",
+        )
+    elif occupancy <= GENERAL_OCCUPANCY_LIMIT:
+        result = _result(
+            CheckStatus.INSUFFICIENT_DATA,
+            "5.2.2",
+            "exit:class_unknown",
+            expected,
+            "Confirm whether the space is class Ф1.1 for the 1.20 m width requirement.",
+        )
+    else:
+        result = _exit_width_at_least(door, OCCUPANCY_EXIT_MIN_WIDTH_M)
+        # shortcut: the functional fire class requires reviewer confirmation until the model carries it.
+        if result.status == CheckStatus.FAIL:
+            result = replace(
+                result,
+                message=f"{result.message} The 1.20 m requirement does not apply to residential "
+                "classes Ф1.3/Ф1.4. Confirm the functional fire class.",
+            )
+    occupancy_actual = "Occupancy unknown" if occupancy is None else f"{occupancy:g} persons"
+    return replace(
+        result,
+        actual=f"{result.actual} ({occupancy_actual})" if result.actual else occupancy_actual,
+        evidence={
+            "clause": "5.2.2",
+            **result.evidence,
+            "occupancy_number": occupancy,
+            "space_global_ids": space_ids,
+        },
+    )
 
 
 def _exit_height(door: entity_instance) -> CheckResult:
@@ -364,6 +443,21 @@ FIRE_RULES = (
             f"Headroom ≥ {HEADROOM_MIN_M:g} m above evacuation stairs",
             lambda v: not _greater(HEADROOM_MIN_M, v),
         ),
+    ),
+    Rule(
+        _meta(
+            "KZ-FIRE-007",
+            "Evacuation exit clear width (1.2 m occupancy case)",
+            "5.2.2",
+            ("IfcDoor",),
+            (
+                f"{DOOR_PSET}.FireExit",
+                "IfcRelSpaceBoundary relating an IfcSpace to the door",
+                f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",
+                "ClearWidth or IfcDoor.OverallWidth",
+            ),
+        ),
+        _occupancy_exit_width,
     ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
