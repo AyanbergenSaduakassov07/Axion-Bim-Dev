@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 import ifcopenshell
 import ifcopenshell.api
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
 from axiom.api import create_app
 from axiom.config import Settings
@@ -92,6 +96,54 @@ def test_parse_schedule_rejects_bad_input(kind: str, text: str, message: str) ->
 def test_parse_schedule_accepts_decimal_comma_and_bom() -> None:
     rows = parse_schedule("rooms", '﻿number,name,area_m2\r\n101,Hall,"12,5"\r\n')
     assert rows == [{"number": "101", "name": "Hall", "area_m2": 12.5}]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "number;name;area_m2\n101;Hall;12,5\n",
+        "number;name;area_m2;Level, reference\n101;Hall;12,5;Ground\n",
+        'Room Schedule\r\n\r\n" NUMBER "\t"NAME"\t"Area_m2"\t"Level"\r\n"101"\t"Hall"\t"12.50 m²"\t"1"\r\n',
+    ],
+)
+def test_parse_rooms_schedule_accepts_excel_and_revit_delimiters(text: str) -> None:
+    assert parse_schedule("rooms", text) == [{"number": "101", "name": "Hall", "area_m2": 12.5}]
+
+
+@pytest.mark.parametrize("unit", ["m²", "m2", "м²", "м2"])
+def test_parse_rooms_schedule_accepts_matching_area_units(unit: str) -> None:
+    (row,) = parse_schedule("rooms", f'number,name,area_m2\n101,Hall,"12,5{unit}"\n')
+    assert row["area_m2"] == 12.5
+
+
+@pytest.mark.parametrize("unit", ["mm", "мм"])
+def test_parse_rooms_schedule_rejects_conflicting_unit_with_line(unit: str) -> None:
+    with pytest.raises(ValueError, match=rf"schedule line 4: area_m2.*{unit}"):
+        parse_schedule("rooms", f"Room Schedule\n\nnumber\tname\tarea_m2\n101\tHall\t12.50 {unit}\n")
+
+
+def test_parse_rooms_schedule_reports_missing_header_with_line() -> None:
+    with pytest.raises(ValueError, match=r"schedule line 3: .*header"):
+        parse_schedule("rooms", "Room schedule\n\nnumber,area_m2\n")
+
+
+def test_parse_openings_and_quantities_accept_matching_units() -> None:
+    (opening,) = parse_schedule("openings", "mark;count\nД-1;2,0 шт\n")
+    assert opening["count"] == 2
+    quantities = parse_schedule(
+        "quantities",
+        "ifc_class;type;unit;quantity\nIfcWall;;m;2 m\nIfcWall;;m3;1,25 м³\nIfcWall;;pcs;3 pcs\n",
+    )
+    assert [row["quantity"] for row in quantities] == [2, 1.25, 3]
+    with pytest.raises(ValueError, match=r"schedule line 2: quantity.*m³"):
+        parse_schedule("quantities", "ifc_class;type;unit;quantity\nIfcWall;;m2;1,25 m³\n")
+
+
+def test_schedule_rows_with_missing_area_or_count_do_not_pass() -> None:
+    model = _with_openings(_model())
+    rooms = check_schedule(model, "rooms", parse_schedule("rooms", "number,name,area_m2\n102,,\n"))
+    openings = check_schedule(model, "openings", parse_schedule("openings", "mark,count\nОК-1,\n"))
+    assert rooms[0].status == openings[0].status == "not_evaluated"
 
 
 @pytest.fixture
@@ -209,7 +261,8 @@ def test_quantity_schedule_rejects_invalid_input(row: str) -> None:
         parse_schedule("quantities", f"ifc_class,type,unit,quantity\n{row}\n")
 
 
-def test_schedule_check_api(tmp_path: Path) -> None:
+@pytest.fixture
+def schedule_client(tmp_path: Path) -> Iterator[tuple[TestClient, str]]:
     settings = Settings(tmp_path, f"sqlite:///{tmp_path / 'test.db'}")
     app = create_app(settings, run_jobs=False)
     with TestClient(app) as client:
@@ -218,30 +271,91 @@ def test_schedule_check_api(tmp_path: Path) -> None:
         path = tmp_path / "rooms.ifc"
         _model().write(path)
         revision = revisions.ingest(engine, model_id, path, files_dir=settings.files_dir).revision_id
-        url = f"/api/v1/revisions/{revision}/schedule-check"
-        ok = client.post(url, json={"kind": "rooms", "schedule_csv": "number,name,area_m2\n102,,29.5\n"})
-        assert ok.status_code == 200, ok.text
-        assert ok.json()[0] | {"global_ids": []} == {
-            "key": "102", "issue": "match", "status": "pass", "expected": "102", "actual": "102",
-            "global_ids": [],
-        }  # fmt: skip
-        bad = client.post(url, json={"kind": "rooms", "schedule_csv": "mark,count\n"})
-        assert bad.status_code == 422
-        header = "ifc_class,type,unit,quantity\n"
-        ok_quantity = client.post(
-            url, json={"kind": "quantities", "schedule_csv": header + "IfcSpace,,pcs,3\n"}
+        yield client, f"/api/v1/revisions/{revision}/schedule-check"
+
+
+def test_schedule_check_api(schedule_client: tuple[TestClient, str]) -> None:
+    client, url = schedule_client
+    ok = client.post(url, json={"kind": "rooms", "schedule_csv": "number,name,area_m2\n102,,29.5\n"})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()[0] | {"global_ids": []} == {
+        "key": "102", "issue": "match", "status": "pass", "expected": "102", "actual": "102",
+        "global_ids": [],
+    }  # fmt: skip
+    bad = client.post(url, json={"kind": "rooms", "schedule_csv": "mark,count\n"})
+    assert bad.status_code == 422
+    header = "ifc_class,type,unit,quantity\n"
+    ok_quantity = client.post(url, json={"kind": "quantities", "schedule_csv": header + "IfcSpace,,pcs,3\n"})
+    assert ok_quantity.status_code == 200, ok_quantity.text
+    assert ok_quantity.json()[0]["issue"] == "match"
+    for ifc_class in ("IfcUnknown", "IfcRail", "IfcLengthMeasure"):
+        bad_class = client.post(
+            url,
+            json={"kind": "quantities", "schedule_csv": f"{header}IfcSpace,,pcs,3\n\n{ifc_class},,pcs,1\n"},
         )
-        assert ok_quantity.status_code == 200, ok_quantity.text
-        assert ok_quantity.json()[0]["issue"] == "match"
-        for ifc_class in ("IfcUnknown", "IfcRail", "IfcLengthMeasure"):
-            bad_class = client.post(
-                url,
-                json={
-                    "kind": "quantities",
-                    "schedule_csv": f"{header}IfcSpace,,pcs,3\n\n{ifc_class},,pcs,1\n",
-                },
-            )
-            assert bad_class.status_code == 400, bad_class.text
-            message = bad_class.json()["error"]["message"]
-            assert "schedule line 4" in message
-            assert ifc_class in message
+        assert bad_class.status_code == 400, bad_class.text
+        message = bad_class.json()["error"]["message"]
+        assert "schedule line 4" in message
+        assert ifc_class in message
+
+
+def _xlsx_rooms(area: float | str = 12.5) -> bytes:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    for row in [("Room schedule",), (), ("NUMBER", "Name", "area_m2"), ("Office 101", "Office East", area)]:
+        sheet.append(row)
+    workbook.create_sheet("Other").append(("Unrelated sheet",))
+    workbook.active = 1
+    with BytesIO() as output:
+        workbook.save(output)
+        return output.getvalue()
+
+
+def test_rooms_schedule_xlsx_matches_csv(schedule_client: tuple[TestClient, str]) -> None:
+    client, url = schedule_client
+    csv_result = client.post(
+        url, json={"kind": "rooms", "schedule_csv": "number,name,area_m2\nOffice 101,Office East,12.5\n"}
+    )
+    result = client.post(f"{url}/xlsx", data={"kind": "rooms"}, files={"file": ("rooms.xlsx", _xlsx_rooms())})
+    assert result.status_code == csv_result.status_code == 200, result.text
+    assert result.json() == csv_result.json()
+    assert result.json()[0]["status"] == "pass"
+
+
+def test_rooms_schedule_xlsx_keeps_sheet_row_in_parse_errors(schedule_client: tuple[TestClient, str]) -> None:
+    client, url = schedule_client
+    result = client.post(
+        f"{url}/xlsx", data={"kind": "rooms"}, files={"file": ("rooms.xlsx", _xlsx_rooms("12.5 mm"))}
+    )
+    assert result.status_code == 422, result.text
+    assert "schedule line 4: area_m2" in result.json()["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("contents", "status"), [(b"not a workbook", 400), (b"PK\x03\x04invalid", 400), (b"x" * (2**21 + 1), 413)]
+)
+def test_rooms_schedule_xlsx_rejects_invalid_uploads(
+    schedule_client: tuple[TestClient, str], contents: bytes, status: int
+) -> None:
+    client, url = schedule_client
+    result = client.post(f"{url}/xlsx", data={"kind": "rooms"}, files={"file": ("rooms.xlsx", contents)})
+    assert result.status_code == status, result.text
+
+
+def test_rooms_schedule_xlsx_rejects_renamed_macro_workbook(schedule_client: tuple[TestClient, str]) -> None:
+    client, url = schedule_client
+    output = BytesIO()
+    with ZipFile(BytesIO(_xlsx_rooms())) as source, ZipFile(output, "w") as target:
+        for name in source.namelist():
+            content = source.read(name)
+            if name == "[Content_Types].xml":
+                content = content.replace(
+                    b"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+                    b"application/vnd.ms-excel.sheet.macroEnabled.main+xml",
+                )
+            target.writestr(name, content)
+    result = client.post(
+        f"{url}/xlsx", data={"kind": "rooms"}, files={"file": ("rooms.xlsx", output.getvalue())}
+    )
+    assert result.status_code == 400, result.text

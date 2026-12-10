@@ -1629,6 +1629,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/schedule-check/xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Schedule Xlsx
+         * @description Cross-check the first worksheet of an XLSX schedule against the model (G-12).
+         */
+        post: operations["check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/stage": {
         parameters: {
             query?: never;
@@ -2103,6 +2123,19 @@ export interface components {
              * @default
              */
             name: string;
+        };
+        /** Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post */
+        Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post: {
+            /**
+             * File
+             * @description XLSX schedule workbook (first worksheet, max 2 MiB).
+             */
+            file: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rooms" | "openings" | "quantities";
         };
         /** Body_import_bcf_api_v1_models__model_id__issues_bcf_post */
         Body_import_bcf_api_v1_models__model_id__issues_bcf_post: {
@@ -4584,7 +4617,7 @@ export interface components {
             kind: "rooms" | "openings" | "quantities";
             /**
              * Schedule Csv
-             * @description Schedule CSV (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity.
+             * @description Delimited schedule text (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity.
              */
             schedule_csv: string;
         };
@@ -4600,7 +4633,7 @@ export interface components {
              * Issue
              * @enum {string}
              */
-            issue: "match" | "missing_in_model" | "missing_in_schedule" | "duplicate" | "name_differs" | "area_differs" | "area_unknown" | "count_differs" | "quantity_differs" | "quantity_partial" | "quantity_unknown";
+            issue: "match" | "missing_in_model" | "missing_in_schedule" | "duplicate" | "name_differs" | "area_differs" | "area_unknown" | "count_differs" | "quantity_differs" | "quantity_partial" | "quantity_unknown" | "area_missing_in_schedule" | "count_missing_in_schedule";
             /** Key */
             key: string;
             /**
@@ -10347,6 +10380,70 @@ export interface operations {
             };
             /** @description The project role does not allow this action. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_check_schedule_xlsx_api_v1_revisions__revision_id__schedule_check_xlsx_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResult"][];
+                };
+            };
+            /** @description Invalid XLSX workbook. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Upload exceeds 2 MiB. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
