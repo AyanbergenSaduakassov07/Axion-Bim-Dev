@@ -10,6 +10,8 @@ import { Triage } from "./clash/Triage";
 import { clashScene, ClashViewer, type SceneRequest } from "./clash/ClashViewer";
 import { PairPicker, type PairRow } from "./clash/PairPicker";
 import { buildPairSettings, DEFAULT_TOLERANCE_MM, MAX_CLEARANCE_MM, MAX_TOLERANCE_MM, MIN_CLEARANCE_MM, pairKey, type Pair, type PairOverrides } from "./clash/pairSettings";
+import { ZonePairPicker } from "./clash/ZonePairPicker";
+import { buildZoneRun, splitPatterns, type ZoneElementGlobs } from "./clash/zonePairs";
 
 // shortcut: mirrors the backend L4 defaults (services/clash.DEFAULT_IGNORE_RULES); expose them via the API if they start to change
 const DEFAULT_IGNORE_RULES: ClashIgnoreRule[] = [
@@ -34,12 +36,14 @@ function PairSettingsSummary({ run, models }: { run: ClashRun; models: Model[] }
   const names = new Map(models.map(({ id, name }) => [id, name]));
   return (
     <ul className="space-y-1 text-xs text-muted">
-      {run.pair_settings.map(({ a_model_id: a, b_model_id: b, tolerance_m, clearance_m, responsible }) => {
+      {run.pair_settings.map(({ a_model_id: a, b_model_id: b, tolerance_m, clearance_m, responsible, zone_names }) => {
         const threshold = run.mode === "clearance" ? clearance_m ?? run.clearance_m : tolerance_m;
         const mm = threshold == null ? "—" : (threshold * 1000).toLocaleString(locale(), { maximumSignificantDigits: 15 });
+        const globs = zone_names ?? run.zone_names;
+        const settings = run.mode === "zones" ? globs?.join(", ") ?? t("All spaces") : t("{mm} mm", { mm });
         return (
-          <li key={pairKey([a, b])}>
-            {names.get(a) ?? `#${a}`} × {names.get(b) ?? `#${b}`}: {t("{mm} mm", { mm })}
+          <li key={`${a}:${b}`}>
+            {names.get(a) ?? `#${a}`} × {names.get(b) ?? `#${b}`}: {settings}
             {responsible && ` · ${responsible}`}
           </li>
         );
@@ -131,8 +135,11 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const [sourceModelId, setSourceModelId] = useState<number>();
   const [elementModelId, setElementModelId] = useState<number>();
   const [zoneNames, setZoneNames] = useState("");
+  const [zoneElementGlobs, setZoneElementGlobs] = useState<ZoneElementGlobs>({});
   const sourceModel = models.find((m) => m.id === sourceModelId)?.id ?? models[0]?.id;
   const elementModel = models.find((m) => m.id === elementModelId)?.id ?? models[0]?.id;
+  const zoneElements = models.filter(({ id }) => id !== sourceModel);
+  const zoneRun = mode === "zones" ? buildZoneRun(sourceModel, zoneElements.map(({ id }) => id), zoneElementGlobs, zoneNames) : undefined;
   const [jobId, setJobId] = useState<number>();
   const [selected, setSelected] = useState<number>();
   const job = useJob(jobId).data;
@@ -155,16 +162,14 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const split = (v: string) => v.split(/[\s,]+/).filter(Boolean);
     const onSuccess = (r: { job_id: number }) => setJobId(r.job_id);
-    if (usesModelRoles) {
+    if (mode === "zones") {
+      if (zoneRun) start.mutate(zoneRun, { onSuccess });
+      return;
+    }
+    if (mode === "openings") {
       if (sourceModel == null || elementModel == null) return;
-      const globs = mode === "zones" ? split(zoneNames) : [];
-      start.mutate({
-        mode,
-        model_pairs: [[sourceModel, elementModel]],
-        ...(mode === "zones" && { zone_names: globs.length ? globs : null }),
-      }, { onSuccess });
+      start.mutate({ mode, model_pairs: [[sourceModel, elementModel]] }, { onSuccess });
       return;
     }
     // clearance runs omit the hidden hard-mode tolerance so the API default applies
@@ -174,7 +179,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
         checkedPairs, pairOverrides, mode, (mode === "hard" ? toleranceMm : DEFAULT_TOLERANCE_MM) / 1000,
       ) : undefined;
       const body = {
-        ...base, model_pairs: pairs, ignore_rules: rules, a_classes: split(aClasses), b_classes: split(bClasses),
+        ...base, model_pairs: pairs, ignore_rules: rules, a_classes: splitPatterns(aClasses), b_classes: splitPatterns(bClasses),
         ...(pairSettings && { pair_settings: pairSettings }),
       };
     start.mutate(body, { onSuccess });
@@ -182,7 +187,8 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
   const busy = start.isPending || jobId != null;
   const pct = job?.status === "running" ? Math.round(job.progress * 100) : 0; // G-32: per model pair
   const checkingLabel = pct > 0 ? t("Checking clashes… {n}%", { n: pct }) : t("Checking clashes…");
-  const noPairs = usesModelRoles ? sourceModel == null || elementModel == null
+  const noPairs = mode === "zones" ? !zoneRun
+    : mode === "openings" ? sourceModel == null || elementModel == null
       : scope === "models" && pairsOff.size > 0 && checkedPairs.length === 0;
 
   return (
@@ -240,14 +246,22 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
             <>
               <ZoneModelSelect
                 label={mode === "zones" ? t("Zones from") : t("Doors and windows from")}
-                models={models} value={sourceModel} onChange={setSourceModelId}
+                models={models} value={sourceModel} onChange={(id) => {
+                  setSourceModelId(id);
+                  setZoneElementGlobs({});
+                }}
               />
-              <ZoneModelSelect label={t("Elements from")} models={models} value={elementModel} onChange={setElementModelId} />
-              {mode === "zones" && (
-                <label className="flex flex-col gap-1 text-xs text-muted">
-                  {t("Zone name globs (comma or space separated, empty = all spaces)")}
-                  <input className={`${input} text-fg`} value={zoneNames} onChange={(e) => setZoneNames(e.target.value)} />
-                </label>
+              {mode === "zones" ? (
+                <>
+                  <label className="flex flex-col gap-1 text-xs text-muted">
+                    {t("Zone name globs (comma or space separated, empty = all spaces)")}
+                    <input className={`${input} text-fg`} value={zoneNames} onChange={(e) => setZoneNames(e.target.value)} />
+                  </label>
+                  <ZonePairPicker models={zoneElements} elementGlobs={zoneElementGlobs} runGlobs={zoneNames}
+                    onChange={(id, globs) => setZoneElementGlobs((current) => ({ ...current, [id]: globs }))} />
+                </>
+              ) : (
+                <ZoneModelSelect label={t("Elements from")} models={models} value={elementModel} onChange={setElementModelId} />
               )}
             </>
           )}
@@ -322,7 +336,11 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
                 </span>
                 <span>{fmt(run.duration_s, 2)} s</span>
                 <span>{t("Model pairs: {n}", { n: run.model_pairs.length })}</span>
-                {run.reason && <span className={run.reason.startsWith("site_far_apart") ? "text-sev-high" : ""} role={run.status === "done" ? "status" : undefined}>{clashReasonText(t, run.reason)}</span>}
+                {run.reason?.split("\n").map((reason) => (
+                  <span key={reason} className={reason.startsWith("site_far_apart") ? "text-sev-high" : ""} role={run.status === "done" ? "status" : undefined}>
+                    {clashReasonText(t, reason)}
+                  </span>
+                ))}
               </p>
               <PairSettingsSummary run={run} models={models} />
             </div>
