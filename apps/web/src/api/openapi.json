@@ -8957,13 +8957,14 @@
           "kind": {
             "enum": [
               "rooms",
-              "openings"
+              "openings",
+              "quantities"
             ],
             "title": "Kind",
             "type": "string"
           },
           "schedule_csv": {
-            "description": "Schedule CSV (max 256 KiB in UTF-8).",
+            "description": "Schedule CSV (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity.",
             "maxLength": 262144,
             "title": "Schedule Csv",
             "type": "string"
@@ -9016,7 +9017,10 @@
               "name_differs",
               "area_differs",
               "area_unknown",
-              "count_differs"
+              "count_differs",
+              "quantity_differs",
+              "quantity_partial",
+              "quantity_unknown"
             ],
             "title": "Issue",
             "type": "string"
@@ -17876,7 +17880,7 @@
     },
     "/api/v1/revisions/{revision_id}/schedule-check": {
       "post": {
-        "description": "Cross-check a documentation schedule (room list or door/window schedule) with the model (G-12).",
+        "description": "Cross-check rooms, door and window counts, or quantities against the model (G-12).",
         "operationId": "check_schedule_rows_api_v1_revisions__revision_id__schedule_check_post",
         "parameters": [
           {

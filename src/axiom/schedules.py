@@ -1,8 +1,9 @@
 """Cross-check the model against schedules from the project documentation (G-12, СП РК 1.02-117 п. 7.2.3).
 
-Two schedule kinds, exported from the drawings as CSV:
+Schedule kinds, exported from the project documentation as CSV:
 - rooms (экспликация помещений): number,name,area_m2 -> IfcSpace.Name / LongName / floor area
 - openings (ведомость заполнения проёмов): mark,count -> IfcDoor/IfcWindow type mark (Pset_*Common.Reference)
+- quantities (ведомость объёмов работ): ifc_class,type,unit,quantity -> element counts or declared quantities
 """
 
 from __future__ import annotations
@@ -10,28 +11,45 @@ from __future__ import annotations
 import csv
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from heapq import nsmallest
 from io import StringIO
 from math import isfinite
 from typing import Any, Literal
 
 import ifcopenshell
-from ifcopenshell.util.element import get_pset, get_type
-from ifcopenshell.util.unit import calculate_unit_scale
+from ifcopenshell.ifcopenshell_wrapper import schema_by_name
+from ifcopenshell.util.element import get_pset, get_psets, get_type
+from ifcopenshell.util.unit import calculate_unit_scale, get_property_unit, get_unit_scale
 
 from axiom.rooms import _floor_area
 
-ScheduleKind = Literal["rooms", "openings"]
+ScheduleKind = Literal["rooms", "openings", "quantities"]
 Issue = Literal[
     "match", "missing_in_model", "missing_in_schedule", "duplicate", "name_differs", "area_differs",
-    "area_unknown", "count_differs",
+    "area_unknown", "count_differs", "quantity_differs", "quantity_partial", "quantity_unknown",
 ]  # fmt: skip
-COLUMNS: dict[str, tuple[str, ...]] = {"rooms": ("number", "name", "area_m2"), "openings": ("mark", "count")}
+COLUMNS: dict[ScheduleKind, tuple[str, ...]] = {
+    "rooms": ("number", "name", "area_m2"),
+    "openings": ("mark", "count"),
+    "quantities": ("ifc_class", "type", "unit", "quantity"),
+}
 # shortcut: one absolute tolerance covering schedules rounded to 0.1 m²; make it a project setting on request
 AREA_TOLERANCE_M2 = 0.1
+# shortcut: one relative tolerance for measured quantities; make it a project setting on request
+QUANTITY_RELATIVE_TOLERANCE = 0.02
+MAX_QUANTITY_GLOBAL_IDS = 200
+# Use Length only, prefer net over gross and side over general, then fall back to any area or volume.
+_MEASURES = {
+    "m": ("IfcQuantityLength", ("Length",)),
+    "m2": ("IfcQuantityArea", ("NetSideArea", "NetArea", "GrossSideArea", "GrossArea")),
+    "m3": ("IfcQuantityVolume", ("NetVolume", "GrossVolume")),
+}
+QuantityKey = tuple[str, str, str]
 NO_MARK = "(no mark)"
 _STATUS: dict[str, Literal["pass", "fail", "not_evaluated"]] = {
     "match": "pass",
     "area_unknown": "not_evaluated",
+    "quantity_unknown": "not_evaluated",
 }
 
 
@@ -68,7 +86,7 @@ def _number(value: str, column: str, line: int, *, integer: bool = False) -> flo
 
 
 def parse_schedule(kind: ScheduleKind, text: str) -> list[dict]:
-    """Validated rows; the key column must be filled, other columns may be blank."""
+    """Validate CSV rows and retain line numbers for model-schema validation of quantities."""
     columns = COLUMNS[kind]
     reader = csv.reader(StringIO(text.removeprefix("﻿"), newline=""), strict=True)
     rows = []
@@ -86,12 +104,24 @@ def parse_schedule(kind: ScheduleKind, text: str) -> list[dict]:
                 raise ValueError(f"schedule line {reader.line_num}: {columns[0]} is empty")
             if kind == "rooms":
                 cells["area_m2"] = _number(cells["area_m2"], "area_m2", reader.line_num)
-            else:
+            elif kind == "openings":
                 cells["count"] = _number(cells["count"], "count", reader.line_num, integer=True)
+            else:
+                cells["quantity"] = _schedule_quantity(cells["unit"], cells["quantity"], reader.line_num)
+                cells["line"] = reader.line_num
             rows.append(cells)
     except csv.Error as exc:
         raise ValueError(f"schedule line {reader.line_num}: {exc}") from exc
     return rows
+
+
+def _schedule_quantity(unit: str, value: str, line: int) -> float:
+    if unit != "pcs" and unit not in _MEASURES:
+        raise ValueError(f"schedule line {line}: unit must be pcs, m, m2 or m3")
+    quantity = _number(value, "quantity", line)
+    if not quantity:
+        raise ValueError(f"schedule line {line}: quantity must be a positive number")
+    return quantity
 
 
 def _check_room(row: dict, space: ifcopenshell.entity_instance, scale: float) -> list[ScheduleResult]:
@@ -163,5 +193,102 @@ def _check_openings(model: ifcopenshell.file, rows: list[dict]) -> list[Schedule
     return out
 
 
+def _quantity_keys(model: ifcopenshell.file, rows: list[dict]) -> list[QuantityKey]:
+    schema = schema_by_name(model.schema_identifier)
+    keys = []
+    for row in rows:
+        name = row["ifc_class"]
+        error = f"schedule line {row['line']}: unknown IFC entity {name!r} in {model.schema_identifier}"
+        try:
+            declaration = schema.declaration_by_name(name).as_entity()
+        except RuntimeError as exc:
+            raise ValueError(error) from exc
+        if declaration is None:
+            raise ValueError(error)
+        keys.append((declaration.name(), row["type"], row["unit"]))
+    return keys
+
+
+def _quantity_groups(
+    model: ifcopenshell.file, keys: list[QuantityKey]
+) -> dict[tuple[str, str], list[ifcopenshell.entity_instance]]:
+    groups = defaultdict(list)
+    typed_classes = {ifc_class for ifc_class, type_name, _ in keys if type_name}
+    for ifc_class in {ifc_class for ifc_class, _, _ in keys}:
+        for element in model.by_type(ifc_class):
+            if not element.is_a("IfcProduct") or element.is_a("IfcOpeningElement"):
+                continue
+            groups[ifc_class, ""].append(element)
+            if ifc_class not in typed_classes:
+                continue
+            element_type = get_type(element)
+            type_name = (element_type.Name or "").strip() if element_type else ""
+            if type_name:
+                groups[ifc_class, type_name].append(element)
+    return groups
+
+
+def _element_quantity(element: ifcopenshell.entity_instance, unit: str) -> float | None:
+    measure_class, names = _MEASURES[unit]
+    values: dict[str, float] = {}
+    for qto in get_psets(element, qtos_only=True, verbose=True).values():
+        for name, measure in qto.items():
+            if name == "id" or measure["class"] != measure_class:
+                continue
+            value = measure["value"]
+            if value is not None and isfinite(value) and value >= 0:
+                quantity = element.file.by_id(measure["id"])
+                if declared_unit := get_property_unit(quantity, element.file):
+                    si_value = value * get_unit_scale(declared_unit)
+                    if isfinite(si_value):
+                        values.setdefault(name, si_value)
+    for name in names:
+        if name in values:
+            return values[name]
+    return next(iter(values.values()), None) if unit != "m" else None
+
+
+def _compare_quantity(
+    elements: list[ifcopenshell.entity_instance], unit: str, expected: float
+) -> tuple[Issue, float | str | None]:
+    if not elements:
+        return "missing_in_model", 0
+    count = len(elements)
+    if unit == "pcs":
+        return ("match" if count == expected else "quantity_differs"), count
+    values = [value for element in elements if (value := _element_quantity(element, unit)) is not None]
+    if not values:
+        return "quantity_unknown", None
+    actual = sum(values)
+    if missing := count - len(values):
+        return "quantity_partial", f"{actual:g} ({missing} of {count} elements missing quantity)"
+    tolerance = QUANTITY_RELATIVE_TOLERANCE
+    within_tolerance = expected * (1 - tolerance) <= actual <= expected * (1 + tolerance)
+    return ("match" if within_tolerance else "quantity_differs"), actual
+
+
+def _check_quantities(model: ifcopenshell.file, rows: list[dict]) -> list[ScheduleResult]:
+    keys = _quantity_keys(model, rows)
+    duplicates = Counter(keys)
+    groups = _quantity_groups(model, keys)
+    out = []
+    for row, (ifc_class, type_name, unit) in zip(rows, keys, strict=True):
+        elements = groups.get((ifc_class, type_name), [])
+        key = " · ".join(part for part in (ifc_class, type_name, unit) if part)
+        gids = nsmallest(
+            MAX_QUANTITY_GLOBAL_IDS, (element.GlobalId for element in elements if element.GlobalId)
+        )
+        expected = row["quantity"]
+        issue, actual = (
+            ("duplicate", None)
+            if duplicates[ifc_class, type_name, unit] > 1
+            else _compare_quantity(elements, unit, expected)
+        )
+        out.append(_result(key, issue, expected, actual, gids))
+    return out
+
+
 def check_schedule(model: ifcopenshell.file, kind: ScheduleKind, rows: list[dict]) -> list[ScheduleResult]:
+    if kind == "quantities":
+        return _check_quantities(model, rows)
     return _check_rooms(model, rows) if kind == "rooms" else _check_openings(model, rows)

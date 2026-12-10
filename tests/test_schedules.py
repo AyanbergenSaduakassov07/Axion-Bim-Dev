@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from axiom.api import create_app
 from axiom.config import Settings
-from axiom.schedules import check_schedule, parse_schedule
+from axiom.schedules import ScheduleResult, check_schedule, parse_schedule
 from axiom.services import projects, revisions
 from tests.test_rooms import _model
 
@@ -94,6 +94,121 @@ def test_parse_schedule_accepts_decimal_comma_and_bom() -> None:
     assert rows == [{"number": "101", "name": "Hall", "area_m2": 12.5}]
 
 
+@pytest.fixture
+def quantity_model() -> ifcopenshell.file:
+    model = ifcopenshell.api.project.create_file(version="IFC4")
+    ifcopenshell.api.root.create_entity(model, ifc_class="IfcProject")
+    ifcopenshell.api.unit.assign_unit(
+        model,
+        units=[
+            ifcopenshell.api.unit.add_si_unit(model, unit_type=unit, prefix="MILLI")
+            for unit in ("LENGTHUNIT", "AREAUNIT", "VOLUMEUNIT")
+        ],
+    )
+    wall_type = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWallType", name="Concrete")
+    first = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWall")
+    second = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWallStandardCase")
+    ifcopenshell.api.type.assign_type(model, related_objects=[first, second], relating_type=wall_type)
+    ifcopenshell.api.root.create_entity(model, ifc_class="IfcWall")
+    ifcopenshell.api.root.create_entity(model, ifc_class="IfcOpeningElement")
+    for wall, measures in (
+        (first, {"NetVolume": 2e9, "GrossVolume": 5e9, "Length": 2e3, "Width": 4e3}),
+        (second, {"GrossVolume": 3e9, "Length": 1e3}),
+    ):
+        qto = ifcopenshell.api.pset.add_qto(model, product=wall, name="Qto_WallBaseQuantities")
+        ifcopenshell.api.pset.edit_qto(model, qto=qto, properties=measures)
+    return model
+
+
+def _quantity_results(model: ifcopenshell.file, rows: str) -> list[ScheduleResult]:
+    return check_schedule(
+        model, "quantities", parse_schedule("quantities", "ifc_class,type,unit,quantity\n" + rows)
+    )
+
+
+def test_quantity_schedule_counts_occurrences_with_subtypes_and_type_filter(
+    quantity_model: ifcopenshell.file,
+) -> None:
+    results = _quantity_results(
+        quantity_model, "IfcElement,,pcs,3\nIfcWall,Concrete,pcs,2\nIfcWall,,pcs,3.01\nIfcWall,Other,pcs,1\n"
+    )
+    assert [(r.issue, r.status, r.actual) for r in results] == [
+        ("match", "pass", "3"),
+        ("match", "pass", "2"),
+        ("quantity_differs", "fail", "3"),
+        ("missing_in_model", "fail", "0"),
+    ]
+    assert set(results[0].global_ids) == {w.GlobalId for w in quantity_model.by_type("IfcWall")}
+    assert len(results[1].global_ids) == 2
+
+
+@pytest.mark.parametrize(("expected", "issue"), [(5.1, "match"), (5.11, "quantity_differs")])
+def test_quantity_schedule_converts_and_sums_one_volume_per_element(
+    quantity_model: ifcopenshell.file, expected: float, issue: str
+) -> None:
+    (result,) = _quantity_results(quantity_model, f"IfcWall,Concrete,m3,{expected}\n")
+    assert (result.issue, result.actual) == (issue, "5")
+
+
+def test_quantity_schedule_reports_partial_and_unknown_measures(quantity_model: ifcopenshell.file) -> None:
+    partial, unknown, length = _quantity_results(
+        quantity_model, "IfcWall,,m3,5\nIfcWall,,m2,7\nIfcWall,Concrete,m,3\n"
+    )
+    assert (partial.issue, partial.status) == ("quantity_partial", "fail")
+    assert partial.actual is not None and partial.actual.startswith("5") and "1 of 3" in partial.actual
+    assert (unknown.issue, unknown.status, unknown.actual) == ("quantity_unknown", "not_evaluated", None)
+    assert (length.issue, length.actual) == ("match", "3")
+    assert len(partial.global_ids) == len(unknown.global_ids) == 3
+
+
+def test_quantity_schedule_requires_units_to_compare_measurements(quantity_model: ifcopenshell.file) -> None:
+    quantity_model.by_type("IfcProject")[0].UnitsInContext = None
+    (result,) = _quantity_results(quantity_model, "IfcWall,Concrete,m3,5000000000\n")
+    assert (result.issue, result.status) == ("quantity_unknown", "not_evaluated")
+
+
+def test_quantity_schedule_prefers_named_areas_and_falls_back_by_ifc_measure(
+    quantity_model: ifcopenshell.file,
+) -> None:
+    first, second = quantity_model.by_type("IfcWallStandardCase"), quantity_model.by_type("IfcWall", False)
+    for wall, areas in (
+        (first[0], [("GrossArea", 12e6), ("NetArea", 8e6), ("NetSideArea", 3e6)]),
+        (second[0], [("Footprint", 4e6)]),
+    ):
+        qto = ifcopenshell.api.pset.add_qto(quantity_model, product=wall, name="Areas")
+        qto.Quantities = [
+            quantity_model.create_entity("IfcQuantityArea", Name=name, AreaValue=area) for name, area in areas
+        ]
+    (result,) = _quantity_results(quantity_model, "IfcWall,Concrete,m2,7\n")
+    assert (result.issue, result.actual) == ("match", "7")
+
+
+def test_quantity_schedule_flags_duplicate_class_type_and_unit(quantity_model: ifcopenshell.file) -> None:
+    results = _quantity_results(
+        quantity_model, "IfcWall,Concrete,pcs,1\nifcwall,Concrete,pcs,2\nIfcWall,Concrete,m3,5\n"
+    )
+    assert [(r.issue, r.status) for r in results] == [
+        ("duplicate", "fail"),
+        ("duplicate", "fail"),
+        ("match", "pass"),
+    ]
+
+
+def test_quantity_schedule_caps_global_ids_and_keeps_the_full_count(
+    quantity_model: ifcopenshell.file,
+) -> None:
+    for _ in range(200):
+        ifcopenshell.api.root.create_entity(quantity_model, ifc_class="IfcWall")
+    (result,) = _quantity_results(quantity_model, "IfcWall,,pcs,203\n")
+    assert (result.issue, result.actual, len(result.global_ids)) == ("match", "203", 200)
+
+
+@pytest.mark.parametrize("row", ["IfcWall,,kg,1", "IfcWall,,pcs,0", "IfcWall,,pcs,", "IfcWall,,m,NaN"])
+def test_quantity_schedule_rejects_invalid_input(row: str) -> None:
+    with pytest.raises(ValueError, match="schedule line 2"):
+        parse_schedule("quantities", f"ifc_class,type,unit,quantity\n{row}\n")
+
+
 def test_schedule_check_api(tmp_path: Path) -> None:
     settings = Settings(tmp_path, f"sqlite:///{tmp_path / 'test.db'}")
     app = create_app(settings, run_jobs=False)
@@ -112,3 +227,21 @@ def test_schedule_check_api(tmp_path: Path) -> None:
         }  # fmt: skip
         bad = client.post(url, json={"kind": "rooms", "schedule_csv": "mark,count\n"})
         assert bad.status_code == 422
+        header = "ifc_class,type,unit,quantity\n"
+        ok_quantity = client.post(
+            url, json={"kind": "quantities", "schedule_csv": header + "IfcSpace,,pcs,3\n"}
+        )
+        assert ok_quantity.status_code == 200, ok_quantity.text
+        assert ok_quantity.json()[0]["issue"] == "match"
+        for ifc_class in ("IfcUnknown", "IfcRail", "IfcLengthMeasure"):
+            bad_class = client.post(
+                url,
+                json={
+                    "kind": "quantities",
+                    "schedule_csv": f"{header}IfcSpace,,pcs,3\n\n{ifc_class},,pcs,1\n",
+                },
+            )
+            assert bad_class.status_code == 400, bad_class.text
+            message = bad_class.json()["error"]["message"]
+            assert "schedule line 4" in message
+            assert ifc_class in message

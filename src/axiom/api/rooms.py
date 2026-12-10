@@ -41,7 +41,8 @@ def check_rooms(request: Request, revision_id: int, body: RoomsIn) -> list[RoomR
 class ScheduleIn(BaseModel):
     kind: ScheduleKind
     schedule_csv: str = Field(
-        max_length=MAX_PROGRAMME_BYTES, description="Schedule CSV (max 256 KiB in UTF-8)."
+        max_length=MAX_PROGRAMME_BYTES,
+        description="Schedule CSV (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity.",
     )
 
     @field_validator("schedule_csv")
@@ -56,7 +57,7 @@ class ScheduleIn(BaseModel):
     "/revisions/{revision_id}/schedule-check", dependencies=[require("read", ("revision", "revision_id"))]
 )
 def check_schedule_rows(request: Request, revision_id: int, body: ScheduleIn) -> list[ScheduleResult]:
-    """Cross-check a documentation schedule (room list or door/window schedule) with the model (G-12)."""
+    """Cross-check rooms, door and window counts, or quantities against the model (G-12)."""
     try:
         rows = parse_schedule(body.kind, body.schedule_csv)
     except ValueError as exc:

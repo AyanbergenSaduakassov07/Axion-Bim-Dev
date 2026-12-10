@@ -1620,7 +1620,7 @@ export interface paths {
         put?: never;
         /**
          * Check Schedule Rows
-         * @description Cross-check a documentation schedule (room list or door/window schedule) with the model (G-12).
+         * @description Cross-check rooms, door and window counts, or quantities against the model (G-12).
          */
         post: operations["check_schedule_rows_api_v1_revisions__revision_id__schedule_check_post"];
         delete?: never;
@@ -4581,10 +4581,10 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "rooms" | "openings";
+            kind: "rooms" | "openings" | "quantities";
             /**
              * Schedule Csv
-             * @description Schedule CSV (max 256 KiB in UTF-8).
+             * @description Schedule CSV (max 256 KiB in UTF-8). Quantities use ifc_class,type,unit,quantity.
              */
             schedule_csv: string;
         };
@@ -4600,7 +4600,7 @@ export interface components {
              * Issue
              * @enum {string}
              */
-            issue: "match" | "missing_in_model" | "missing_in_schedule" | "duplicate" | "name_differs" | "area_differs" | "area_unknown" | "count_differs";
+            issue: "match" | "missing_in_model" | "missing_in_schedule" | "duplicate" | "name_differs" | "area_differs" | "area_unknown" | "count_differs" | "quantity_differs" | "quantity_partial" | "quantity_unknown";
             /** Key */
             key: string;
             /**
