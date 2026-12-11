@@ -7,9 +7,8 @@ import ifcopenshell.api
 import ifcopenshell.guid
 import pytest
 
-from axiom.rules import kz_fire
 from axiom.rules.engine import AuditOutput
-from axiom.rules.kz_fire import FIRE_RULE_IDS, run_fire
+from axiom.rules.kz_fire import FIRE_RULE_IDS, common, exits, run_fire, stairs
 from axiom.services.gate import ADVISORY_RULE_IDS
 from tests.test_kz_mgn import _element, _model, _pset
 
@@ -364,15 +363,15 @@ def test_stair_occupancy_is_counted_per_storey_once_per_model(
     _storey(model, "Level 3", 7000, (150,))
     _flight(model, 3000, 900, 10, 300)
     _flight(model, 3000, 1400, 10, 300)
-    read_occupancies = kz_fire._storey_occupancy
+    read_occupancies = stairs._storey_occupancy
     calls = 0
 
-    def count_reads(model: ifcopenshell.file) -> kz_fire._StoreyOccupancy | None:
+    def count_reads(model: ifcopenshell.file) -> stairs._StoreyOccupancy | None:
         nonlocal calls
         calls += 1
         return read_occupancies(model)
 
-    monkeypatch.setattr(kz_fire, "_storey_occupancy", count_reads)
+    monkeypatch.setattr(stairs, "_storey_occupancy", count_reads)
 
     assert _run(tmp_path, model).counts.get(FLIGHT_OCCUPANCY_WIDTH) == {"not_applicable": 2}
     assert calls == 1
@@ -859,8 +858,8 @@ def test_residential_corridor_section(
     assert out.counts.get(CORRIDOR_SECTION) == {status: 1}
     assert _keys(out, CORRIDOR_SECTION) == ({space.GlobalId: key} if key else {})
     if status == "pass":
-        result = kz_fire._residential_corridor_section(
-            space, read_buildings=lambda: kz_fire._building_fire_data(model)
+        result = exits._residential_corridor_section(
+            space, read_buildings=lambda: common._building_fire_data(model)
         )
         assert result.evidence["length_m"] == pytest.approx(length_m)
     elif key is not None:
