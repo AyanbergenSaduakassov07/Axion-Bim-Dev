@@ -202,7 +202,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 11)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 12)} == FIRE_RULE_IDS
     assert FIRE_RULE_IDS <= ADVISORY_RULE_IDS
 
 
@@ -678,3 +678,88 @@ def test_room_exit_spacing_with_a_footprint_curve(tmp_path: Path, closed: bool) 
     else:
         assert finding.status == "insufficient_data"
         assert finding.issue_key == "exit:perimeter_unknown"
+
+
+def _place_stair_part(
+    part: ifcopenshell.entity_instance,
+    origin: tuple[float, float, float],
+    direction: tuple[float, float, float],
+) -> None:
+    model = part.file
+    placement = model.createIfcAxis2Placement3D(
+        model.createIfcCartesianPoint(origin),
+        model.createIfcDirection((0.0, 0.0, 1.0)),
+        model.createIfcDirection(direction),
+    )
+    part.ObjectPlacement = model.createIfcLocalPlacement(None, placement)
+
+
+def _landing_stair(
+    model: ifcopenshell.file, length_mm: float, layout: str
+) -> tuple[ifcopenshell.entity_instance, ifcopenshell.entity_instance, ifcopenshell.entity_instance]:
+    stair = _element(model, "IfcStair")
+    lower = _flight(model, 3000, 1100, 10, 300)
+    upper = _flight(model, 3000, 1100, 10, 300)
+    landing = _element(model, "IfcSlab")
+    landing.PredefinedType = "FLOOR" if layout == "floor_slab" else "LANDING"
+    if layout != "no_landing_body":
+        body = lower.Representation.Representations[0].ContextOfItems
+        profile = model.createIfcRectangleProfileDef("AREA", None, None, length_mm, 2200.0)
+        rep = ifcopenshell.api.run(
+            "geometry.add_profile_representation", model, context=body, profile=profile, depth=0.2
+        )
+        ifcopenshell.api.run("geometry.assign_representation", model, product=landing, representation=rep)
+
+    # Rotate the whole straight run 90° in plan so the slab's longer side is transverse.
+    run = (0.0, 1.0, 0.0)
+    _place_stair_part(lower, (0.0, 0.0, 0.0), run)
+    _place_stair_part(landing, (0.0, 1500.0 + length_mm / 2, 800.0), run)
+    if layout == "dog_leg":
+        _place_stair_part(upper, (1100.0, 0.0, 1000.0), (0.0, -1.0, 0.0))
+    else:
+        _place_stair_part(upper, (0.0, 3000.0 + length_mm, 1000.0), run)
+    if layout == "no_flight_body":
+        upper.Representation = None
+
+    parts = [lower, landing]
+    if layout != "top":
+        parts.append(upper)
+    if layout == "detached":
+        parts.remove(landing)
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, stair, parts)
+    return landing, lower, upper
+
+
+@pytest.mark.parametrize(
+    ("length_mm", "layout", "status", "key"),
+    [
+        (800.0, "straight", "fail", "landing:length"),
+        (1200.0, "straight", "pass", None),
+        (995.0, "straight", "pass", None),
+        (800.0, "dog_leg", "not_applicable", None),
+        (800.0, "detached", "not_applicable", None),
+        (800.0, "no_landing_body", "insufficient_data", "landing:geometry_unknown"),
+        (800.0, "no_flight_body", "insufficient_data", "landing:geometry_unknown"),
+        (800.0, "top", "not_applicable", None),
+        (800.0, "floor_slab", "not_applicable", None),
+    ],
+)
+def test_intermediate_landing_length(
+    tmp_path: Path, length_mm: float, layout: str, status: str, key: str | None
+) -> None:
+    model = _model()
+    landing, lower, upper = _landing_stair(model, length_mm, layout)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get("KZ-FIRE-011") == {status: 1}
+    findings = [f for f in out.findings if f.rule_id == "KZ-FIRE-011"]
+    if key is None:
+        assert findings == []
+        return
+    (finding,) = findings
+    assert (finding.global_id, finding.status, finding.issue_key) == (landing.GlobalId, status, key)
+    assert finding.evidence["clause"] == "5.3.16"
+    if status == "fail":
+        assert finding.actual == "0.800 m"
+        assert all(text in finding.message for text in ("§5.3.16", lower.GlobalId, upper.GlobalId))

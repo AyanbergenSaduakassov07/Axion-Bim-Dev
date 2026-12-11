@@ -687,6 +687,148 @@ def _meta(id: str, name: str, clause: str, applies_to: tuple[str, ...], inputs: 
     )
 
 
+LANDING_MIN_LENGTH_M = 1.0
+LANDING_LENGTH_TOLERANCE_M = 0.005
+LANDING_LEVEL_TOLERANCE_M = 0.05
+LANDING_AXIS_COSINE = math.cos(math.radians(10))
+
+
+class _LandingFlight(NamedTuple):
+    guid: str
+    bottom: float
+    top: float
+    centroid: np.ndarray
+    axis: np.ndarray
+
+
+def _landing_mesh(element: entity_instance) -> tuple[np.ndarray, np.ndarray] | None:
+    shape = _plan_shape(element)
+    if shape is None:
+        return None
+    vertices = get_vertices(shape.geometry)  # World coordinates are already in metres.
+    if len(vertices) < 3 or not np.isfinite(vertices).all():
+        return None
+    return vertices, get_faces(shape.geometry)
+
+
+def _landing_flight(flight: entity_instance) -> _LandingFlight | None:
+    mesh = _landing_mesh(flight)
+    if mesh is None:
+        return None
+    vertices, faces = mesh
+    try:
+        triangles = polygons(vertices[faces, :2])
+        footprint = union_all(triangles[area(triangles) > 0])
+        if footprint.is_empty:
+            return None
+        rectangle = np.asarray(footprint.minimum_rotated_rectangle.exterior.coords)
+    except GEOSException as exc:
+        log.warning("Invalid stair flight footprint for #%s: %s", flight.id(), exc)
+        return None
+    edges = np.diff(rectangle, axis=0)
+    lengths = np.linalg.norm(edges, axis=1)
+    long_side = int(np.argmax(lengths))
+    z = vertices[:, 2]
+    return _LandingFlight(
+        flight.GlobalId,
+        float(z.min()),
+        float(z.max()),
+        np.asarray(footprint.centroid.coords[0]),
+        edges[long_side] / lengths[long_side],
+    )
+
+
+def _straight_landing_pair(flights: list[_LandingFlight], level: float) -> tuple[np.ndarray, str, str] | None:
+    # shortcut: geometry-based pairing, upgrade when flights and landings have IfcRelConnects links.
+    lower_flights = [
+        flight for flight in flights if not _greater(abs(flight.top - level), LANDING_LEVEL_TOLERANCE_M)
+    ]
+    upper_flights = [
+        flight for flight in flights if not _greater(abs(flight.bottom - level), LANDING_LEVEL_TOLERANCE_M)
+    ]
+    for lower in lower_flights:
+        for upper in upper_flights:
+            if lower is upper:
+                continue
+            offset = upper.centroid - lower.centroid
+            distance = float(np.linalg.norm(offset))
+            if distance == 0:
+                continue
+            direction = offset / distance
+            if all(
+                not _greater(LANDING_AXIS_COSINE, abs(float(flight.axis @ direction)))
+                for flight in (lower, upper)
+            ):
+                return direction, lower.guid, upper.guid
+    return None
+
+
+def _landing_stair_parts(landing: entity_instance) -> list[entity_instance] | None:
+    if landing.PredefinedType != "LANDING":
+        return None
+    stair = next(
+        (
+            rel.RelatingObject
+            for rel in landing.Decomposes
+            if rel.is_a("IfcRelAggregates") and rel.RelatingObject.is_a("IfcStair")
+        ),
+        None,
+    )
+    if stair is None:
+        return None
+    return [
+        part
+        for rel in stair.IsDecomposedBy
+        if rel.is_a("IfcRelAggregates")
+        for part in rel.RelatedObjects
+        if part.is_a("IfcStairFlight")
+    ]
+
+
+def _landing_length(landing: entity_instance) -> CheckResult:
+    parts = _landing_stair_parts(landing)
+    if parts is None:
+        return NOT_APPLICABLE
+    clause = "5.3.16"
+    expected = f"Intermediate landing length ≥ {LANDING_MIN_LENGTH_M:.2f} m"
+    missing = _result(
+        CheckStatus.INSUFFICIENT_DATA,
+        clause,
+        "landing:geometry_unknown",
+        expected,
+        "Provide evaluable landing and stair flight bodies and a valid project length unit.",
+    )
+    model = landing.file
+    unit = get_project_unit(model, "LENGTHUNIT", use_cache=True) if model.by_type("IfcProject") else None
+    mesh = _landing_mesh(landing) if _scaled(1, unit, "LENGTHUNIT") is not None else None
+    sides = _footprint_sides(mesh[0][:, :2]) if mesh is not None else None
+    if mesh is None or sides is None or min(sides) <= 0:
+        return missing
+    vertices, _ = mesh
+    flights: list[_LandingFlight] = []
+    for part in parts:
+        flight = _landing_flight(part)
+        if flight is None:
+            return missing
+        flights.append(flight)
+    pair = _straight_landing_pair(flights, float(vertices[:, 2].max()))
+    if pair is None:
+        return NOT_APPLICABLE
+    direction, lower, upper = pair
+    length = float(np.ptp(vertices[:, :2] @ direction))
+    if not _greater(LANDING_MIN_LENGTH_M - LANDING_LENGTH_TOLERANCE_M, length):
+        return PASS
+    return _result(
+        CheckStatus.FAIL,
+        clause,
+        "landing:length",
+        expected,
+        f"The landing between flights {lower} and {upper} is shorter than the minimum along the run.",
+        actual=f"{length:.3f} m",
+        source="world-coordinate landing and flight footprints",
+    )
+
+
 FIRE_RULES = (
     Rule(
         _meta(
@@ -828,6 +970,27 @@ FIRE_RULES = (
             ),
         ),
         _class_stair_width,
+    ),
+    Rule(
+        replace(
+            _meta(
+                "KZ-FIRE-011",
+                "Intermediate landing length in a straight stair",
+                "5.3.16",
+                ("IfcSlab",),
+                (
+                    "LANDING predefined type",
+                    "IfcStair aggregation",
+                    "Landing and flight body geometry",
+                    "Project length unit",
+                ),
+            ),
+            description=(
+                f"Advisory check against {STANDARD} §5.3.16 for intermediate landings in straight runs. "
+                "Dog-leg and quarter-turn stairs are not applicable."
+            ),
+        ),
+        _landing_length,
     ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
