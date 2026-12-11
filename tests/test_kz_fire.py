@@ -8,7 +8,7 @@ import ifcopenshell.guid
 import pytest
 
 from axiom.rules.engine import AuditOutput
-from axiom.rules.kz_fire import FIRE_RULE_IDS, common, exits, run_fire, stairs
+from axiom.rules.kz_fire import FIRE_RULE_IDS, FIRE_RULES, common, exits, run_fire, stairs
 from axiom.services.gate import ADVISORY_RULE_IDS
 from tests.test_kz_mgn import _element, _model, _pset
 
@@ -202,7 +202,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 13)} | {"KZ-FIRE-015"} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-{i:03d}" for i in (*range(1, 13), 15, 16)} == FIRE_RULE_IDS
     assert FIRE_RULE_IDS <= ADVISORY_RULE_IDS
 
 
@@ -1023,3 +1023,104 @@ def test_corridor_size_with_plan_only(tmp_path: Path, xy: tuple[tuple[int, int],
     assert (finding.status, finding.issue_key) == ("insufficient_data", expected)
     if len(xy) > 4:
         assert 1.195 <= finding.evidence["width_m"] <= 1.205
+
+
+def _railing_stair(model: ifcopenshell.file, rise: float | None, link: str) -> ifcopenshell.entity_instance:
+    stair = _element(model, "IfcStair")
+    flight = _flight(model, 1100, 3000, 10, 300)
+    body = flight.Representation
+    parts = [flight]
+    if rise is None:
+        flight.Representation = None
+    elif link == "body":
+        body.Representations[0].Items[0].Depth = rise * 1000
+        stair.Representation, stair.ObjectPlacement = body, flight.ObjectPlacement
+        flight.Representation = None
+    else:
+        body.Representations[0].Items[0].Depth = rise * 500
+        upper = _element(model, "IfcStairFlight")
+        upper.Representation = body
+        _place_stair_part(flight, (0.0, 0.0, 5000.0), (1.0, 0.0, 0.0))
+        _place_stair_part(upper, (0.0, 3000.0, 5000.0 + rise * 500), (1.0, 0.0, 0.0))
+        parts.append(upper)
+
+    if link in {"aggregate", "handrail", "property", "alternate_property", "connection", "assignment"}:
+        railing = _element(model, "IfcRailing")
+        railing.PredefinedType = "HANDRAIL" if link == "handrail" else "GUARDRAIL"
+        if link == "connection":
+            model.createIfcRelConnectsElements(
+                ifcopenshell.guid.new(), None, None, None, None, railing, flight
+            )
+        elif link == "assignment":
+            model.createIfcRelAssignsToProduct(
+                ifcopenshell.guid.new(), None, None, None, [railing], None, stair
+            )
+        else:
+            parts.append(railing)
+            if link in {"property", "alternate_property"}:
+                prop = "HasHandrail" if link == "property" else "Handrail"
+                _pset(railing, "Pset_RailingCommon", **{prop: True})
+    if link in {"nearby", "far", "other_storey"}:
+        railing = _element(model, "IfcRailing")
+        railing.Representation = body
+        _place_stair_part(railing, (3100.0 if link == "far" else 1200.0, 0.0, 5000.0), (1.0, 0.0, 0.0))
+        storey = _element(model, "IfcBuildingStorey")
+        if link == "other_storey":
+            other = _element(model, "IfcBuildingStorey")
+            model.createIfcRelContainedInSpatialStructure(
+                ifcopenshell.guid.new(), None, None, None, [stair], other
+            )
+        model.createIfcRelContainedInSpatialStructure(
+            ifcopenshell.guid.new(),
+            None,
+            None,
+            None,
+            [railing] if link == "other_storey" else [stair, railing],
+            storey,
+        )
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, stair, parts)
+    return stair
+
+
+@pytest.mark.parametrize(
+    ("rise", "link", "status", "key"),
+    [
+        (3.0, "aggregate", "pass", None),
+        (3.0, "handrail", "pass", None),
+        (3.0, "property", "pass", None),
+        (3.0, "alternate_property", "pass", None),
+        (3.0, "connection", "pass", None),
+        (3.0, "assignment", "pass", None),
+        (3.0, "none", "fail", "stair:guard"),
+        (3.0, "body", "fail", "stair:guard"),
+        (0.3, "none", "not_applicable", None),
+        (0.455, "none", "not_applicable", None),
+        (0.456, "none", "fail", "stair:guard"),
+        (3.0, "nearby", "pass", None),
+        (3.0, "far", "fail", "stair:guard"),
+        (3.0, "other_storey", "fail", "stair:guard"),
+        (None, "none", "insufficient_data", "stair:rise_unknown"),
+    ],
+)
+def test_stair_guard(tmp_path: Path, rise: float | None, link: str, status: str, key: str | None) -> None:
+    model = _model()
+    stair = _railing_stair(model, rise, link)
+    out = _run(tmp_path, model)
+
+    rule_id = "KZ-FIRE-016"
+    assert out.counts.get(rule_id) == {status: 1}
+    assert _keys(out, rule_id) == ({stair.GlobalId: key} if key else {})
+    (rule,) = [rule for rule in FIRE_RULES if rule.meta.id == rule_id]
+    assert rule.meta.source.clause == "5.3.7"
+    if key == "stair:guard":
+        (finding,) = [finding for finding in out.findings if finding.rule_id == rule_id]
+        assert finding.actual == "no IfcRailing"
+        assert all(text in finding.message for text in ("§5.3.7", "5.3.8", "linked model"))
+    if status == "pass":
+        result = rule.fn(stair)
+        assert result.evidence["rise_m"] == pytest.approx(rise)
+        if link in {"handrail", "property", "alternate_property"}:
+            assert result.evidence["handrail"] == "indicated"
+        else:
+            assert result.evidence["handrail"] == "not stated"
+            assert "not stated" in result.message
