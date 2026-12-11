@@ -202,7 +202,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 13)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 13)} | {"KZ-FIRE-014"} == FIRE_RULE_IDS
     assert FIRE_RULE_IDS <= ADVISORY_RULE_IDS
 
 
@@ -872,3 +872,84 @@ def test_residential_corridor_section(
             assert finding.actual == f"{length_m:g} m"
             assert "fire barriers must be ≤ 30 m" in finding.message
             assert "fire doors or partitions" in finding.message
+
+
+@pytest.mark.parametrize(
+    ("occupancy_type", "elevation", "occupancy", "count", "status", "threshold", "case"),
+    [
+        (None, 0.0, 60, 1, "fail", 50, "Rooms"),
+        (None, 0.0, 60, 2, "pass", 50, "Rooms"),
+        (None, 0.0, 50, 1, "not_applicable", 50, "Rooms"),
+        ("Ф1.1", 0.0, 12, 1, "fail", 10, "Ф1.1"),
+        ("Ф1.1", 0.0, 9, 1, "not_applicable", 10, "Ф1.1"),
+        ("Ф1.1 / Ф1.3", -3000.0, 12, 1, "fail", 10, "Ф1.1"),
+        (None, -3000.0, 20, 1, "fail", 15, "Basement"),
+        (None, -3000.0, 15, 1, "not_applicable", 15, "Basement"),
+        (None, -3000.0, None, 1, "not_applicable", 15, "Basement"),
+        (None, None, 20, 1, "not_applicable", 50, "Rooms"),
+    ],
+)
+def test_evacuation_exit_count_by_occupancy(
+    tmp_path: Path,
+    *,
+    occupancy_type: str | None,
+    elevation: float | None,
+    occupancy: int | None,
+    count: int,
+    status: str,
+    threshold: int,
+    case: str,
+) -> None:
+    model = _model()
+    storey = _building_storey(model, occupancy_type, (elevation,))
+    door = _exit(model, 1000, 2100)
+    space = _space_boundary(door, occupancy)
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, storey, [space])
+    model.createIfcRelSpaceBoundary(
+        ifcopenshell.guid.new(), None, None, None, space, door, None, "PHYSICAL", "EXTERNAL"
+    )
+    _spacing_exit(space, None, fire_exit=False)
+    if count == 2:
+        _spacing_exit(space, None)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get("KZ-FIRE-014") == {status: 1}
+    assert _keys(out, "KZ-FIRE-014") == ({space.GlobalId: "exit:count"} if status == "fail" else {})
+    evidence = {"clause": "5.2.4", "occupancy": occupancy, "threshold": threshold, "exits": count}
+    if status == "fail":
+        (finding,) = [f for f in out.findings if f.rule_id == "KZ-FIRE-014"]
+        assert finding.actual == "1 exit(s)"
+        assert case in finding.message and f"more than {threshold}" in finding.message
+        assert finding.evidence == evidence
+    elif status == "pass":
+        from axiom.rules.kz_fire.exit_count import _exit_count  # noqa: PLC0415 - keep test additions together
+
+        result = _exit_count(
+            space, read_buildings=lambda: common._building_fire_data(model), has_fire_exit_data=lambda: True
+        )
+        assert result.evidence == evidence
+
+
+@pytest.mark.parametrize(
+    ("elsewhere", "status", "key"),
+    [
+        (None, "insufficient_data", "exit:fire_exit_unknown"),
+        (False, "fail", "exit:count"),
+        (True, "fail", "exit:count"),
+    ],
+)
+def test_evacuation_exit_count_requires_fire_exit_data_in_model(
+    tmp_path: Path, elsewhere: bool | None, status: str, key: str
+) -> None:
+    model = _model()
+    space = _space_boundary(_element(model, "IfcDoor"), 60)
+    if elsewhere is not None:
+        _exit(model, 1000, 2100, fire_exit=elsewhere)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get("KZ-FIRE-014") == {status: 1}
+    assert _keys(out, "KZ-FIRE-014") == {space.GlobalId: key}
+    (finding,) = [f for f in out.findings if f.rule_id == "KZ-FIRE-014"]
+    assert finding.actual == ("0 exit(s)" if status == "fail" else None)

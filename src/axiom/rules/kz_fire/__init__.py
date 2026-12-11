@@ -30,6 +30,7 @@ from .common import (
     _result,
     log,
 )
+from .exit_count import _exit_count, _has_fire_exit_data
 from .exits import (
     _exit_height,
     _exit_spacing,
@@ -221,6 +222,25 @@ FIRE_RULES = (
         ),
         _residential_corridor_section,
     ),
+    Rule(
+        replace(
+            _meta(
+                "KZ-FIRE-014",
+                "Minimum evacuation exits per room",
+                "5.2.4",
+                ("IfcSpace",),
+                (
+                    f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",
+                    FUNCTIONAL_CLASS_PROPERTY,
+                    "IfcBuildingStorey.Elevation",
+                    "IfcRelSpaceBoundary",
+                    f"{DOOR_PSET}.FireExit",
+                ),
+            ),
+            description=f"Advisory room exit-count check against {STANDARD} §5.2.4.",
+        ),
+        _exit_count,
+    ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
 
@@ -231,12 +251,15 @@ def run_fire(ifc_path: Path, model_id: int) -> AuditOutput:
     counts: dict[str, dict[str, int]] = {}
     read_occupancy = cache(partial(stairs._storey_occupancy, model))
     read_buildings = cache(partial(_building_fire_data, model))
+    has_fire_exit_data = cache(partial(_has_fire_exit_data, model))
     for meta, rule_check in FIRE_RULES:
         check = rule_check
         if rule_check is _occupancy_stair_width:
             check = partial(rule_check, read_occupancy=read_occupancy)
         elif rule_check in (_class_stair_width, _residential_corridor_section):
             check = partial(rule_check, read_buildings=read_buildings)
+        elif rule_check is _exit_count:
+            check = partial(rule_check, read_buildings=read_buildings, has_fire_exit_data=has_fire_exit_data)
         tally: Counter = Counter()
         for ifc_class in meta.applies_to:
             for element in model.by_type(ifc_class):
