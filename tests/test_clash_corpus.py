@@ -32,6 +32,24 @@ def test_duplicate_hit_reports_overlap_depth_and_reason(name: str, depth_m: floa
     assert hit.reason == "coincident duplicate"
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "hard-distinct-l-mirror",
+        "hard-distinct-l-tee",
+        "hard-distinct-l-rotated",
+        "hard-round-16-vs-64",
+        "hard-round-nested-caps",
+        "hard-square-in-round",
+    ],
+)
+def test_distinct_overlapping_solids_are_not_reported_as_duplicates(name: str) -> None:
+    case = next(case for case in CASES if case.name == name)
+    (hit,) = evaluate(case).values()
+    assert isinstance(hit, Clash)
+    assert hit.reason != "coincident duplicate"
+
+
 def test_shifted_thin_solids_with_overlapping_bounds_can_be_disjoint() -> None:
     offset = 0.002 * DIAGONAL[0]
     left = Box(size=(0.001, 1.0, 1.0), x_axis=DIAGONAL)
@@ -68,7 +86,7 @@ def test_missing_insulation_is_unknown_even_without_a_hit() -> None:
 
 def test_corpus_precision_and_recall() -> None:
     overall = score((case.expected, set(evaluate(case))) for case in CASES)
-    assert overall.cases == 31
+    assert overall.cases == 38
     assert overall.precision == overall.recall == 1.0
 
 
