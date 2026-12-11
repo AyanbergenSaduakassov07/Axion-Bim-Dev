@@ -31,6 +31,7 @@ from .common import (
     log,
 )
 from .corridors import _corridor_size
+from .exit_count import _exit_count, _has_fire_exit_data
 from .exits import (
     _apartment_travel_distance,
     _exit_height,
@@ -268,6 +269,25 @@ FIRE_RULES = (
         ),
         _apartment_travel_distance,
     ),
+    Rule(
+        replace(
+            _meta(
+                "KZ-FIRE-014",
+                "Minimum evacuation exits per room",
+                "5.2.4",
+                ("IfcSpace",),
+                (
+                    f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",
+                    FUNCTIONAL_CLASS_PROPERTY,
+                    "IfcBuildingStorey.Elevation",
+                    "IfcRelSpaceBoundary",
+                    f"{DOOR_PSET}.FireExit",
+                ),
+            ),
+            description=f"Advisory room exit-count check against {STANDARD} §5.2.4.",
+        ),
+        _exit_count,
+    ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
 
@@ -279,6 +299,7 @@ def run_fire(ifc_path: Path, model_id: int) -> AuditOutput:
     read_occupancy = cache(partial(stairs._storey_occupancy, model))
     read_buildings = cache(partial(_building_fire_data, model))
     read_targets = cache(_travel_targets)
+    has_fire_exit_data = cache(partial(_has_fire_exit_data, model))
     for meta, rule_check in FIRE_RULES:
         check = rule_check
         if rule_check is _occupancy_stair_width:
@@ -287,6 +308,8 @@ def run_fire(ifc_path: Path, model_id: int) -> AuditOutput:
             check = partial(rule_check, read_buildings=read_buildings)
         elif rule_check is _apartment_travel_distance:
             check = partial(rule_check, read_buildings=read_buildings, read_targets=read_targets)
+        elif rule_check is _exit_count:
+            check = partial(rule_check, read_buildings=read_buildings, has_fire_exit_data=has_fire_exit_data)
         tally: Counter = Counter()
         for ifc_class in meta.applies_to:
             for element in model.by_type(ifc_class):
