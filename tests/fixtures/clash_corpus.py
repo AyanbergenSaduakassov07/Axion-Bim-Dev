@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Set
 from dataclasses import dataclass, replace
-from math import sqrt
+from math import cos, pi, sin, sqrt
 from typing import Literal
 
 import ifcopenshell
@@ -169,13 +169,41 @@ def _prism_cases() -> Iterable[Case]:
     tessellated = replace(left, representation="tessellation")
     yield _case("hard-duplicate-l-extrusion-tessellation", left, tessellated, hit=True)
     yield _case("hard-duplicate-l-shifted", left, replace(tessellated, origin=(0.0015, 0.0, 0.0)), hit=True)
-    # All profiles share bounds, perimeter and area. The mirror's centroid stays within 2 mm.
+    # All profiles share bounds, perimeter and area (the mirror's centroid stays within 2 mm), so they are
+    # not duplicates. They still share the stem with coplanar faces: a real overlap at least 13 mm deep.
     mirror = tuple((x, h - y) for x, y in reversed(points))
     rotated = tuple((w - x, h - y) for x, y in points)
     x1, x2 = (w - stem) / 2, (w + stem) / 2
     tee = ((0.0, 0.0), (w, 0.0), (w, arm), (x2, arm), (x2, h), (x1, h), (x1, arm), (0.0, arm))
     for label, other in (("mirror", mirror), ("tee", tee), ("rotated", rotated)):
-        yield _case(f"hard-distinct-l-{label}", left, Prism(other), hit=False)
+        yield _case(f"hard-distinct-l-{label}", left, Prism(other), hit=True)
+
+
+def _ngon(sides: int, radius: float, phase: float = 0.0) -> tuple[tuple[float, float], ...]:
+    return tuple(
+        (radius * cos(phase + 2 * pi * i / sides), radius * sin(phase + 2 * pi * i / sides))
+        for i in range(sides)
+    )
+
+
+def _curved_cases() -> Iterable[Case]:
+    """Faceted round members: different tessellations of one solid, and solids nested with shared caps."""
+
+    def round_(sides: int, radius: float = 0.2, phase: float = 0.0) -> Prism:
+        return Prism(_ngon(sides, radius, phase), 3.0, representation="tessellation")
+
+    yield _case("hard-round-16-vs-64", round_(16), round_(64), hit=True)
+    yield _case(
+        "hard-round-extrusion-vs-64", replace(round_(16), representation="extrusion"), round_(64), hit=True
+    )
+    yield _case("hard-round-phase-shifted", round_(16, phase=pi / 16), round_(64), hit=True)
+    yield _case("hard-round-nested-caps", round_(64, 0.20), round_(64, 0.21), hit=True)
+    yield _case("hard-pipe-12-vs-48", round_(12, 0.05), round_(48, 0.05), hit=True)
+    yield _case("hard-square-in-round", round_(4, 0.2, pi / 4), round_(64), hit=True)
+    corner = ((0.0, 0.0), (1.0, 0.0), (1.0, 0.2), (0.2, 0.2), (0.2, 1.0), (0.0, 1.0))
+    notch = ((0.4, 0.4), (0.8, 0.4), (0.8, 0.8), (0.4, 0.8))
+    # The block's bounds nest inside the L's bounds, but it sits in the empty corner.
+    yield _case("hard-block-in-l-notch", Prism(corner, 3.0), Prism(notch, 3.0), hit=False)
 
 
 def _hard_cases() -> Iterable[Case]:
@@ -200,6 +228,7 @@ def _hard_cases() -> Iterable[Case]:
     yield _case("hard-duplicate", base, base, hit=True, duplicate=True)
     yield _case("hard-duplicate-shifted", base, Box(origin=(0.002, 0.0, 0.0)), hit=True)
     yield from _prism_cases()
+    yield from _curved_cases()
     wall = Box(size=(0.20, 1.40, 1.0), ifc_class="IfcWall")
     yield _case("hard-pipe-through-wall", wall, Pipe((-0.45, 0.15, 0.55), 0.90), hit=True)
     # The wall ends at Y=0.70 and the nearest point on the cylinder is Y=0.705.

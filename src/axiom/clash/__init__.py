@@ -296,6 +296,84 @@ def _duplicate_hits(
             yield Clash(guid_a, guid_b, depth, (x, y, z), reason="coincident duplicate")
 
 
+# A generic direction keeps parity rays off mesh edges and the axis-aligned faces of typical members.
+_RAY = np.array([0.4367, 0.6239, 0.6481]) / np.linalg.norm([0.4367, 0.6239, 0.6481])
+_RAY_EPS = 1e-12
+
+
+def _inside(mesh: triangulation_element, point: NDArray[np.float64]) -> bool:
+    """Ray parity point-in-solid test (Moller-Trumbore against every triangle)."""
+    triangles = get_vertices(mesh.geometry)[get_faces(mesh.geometry)]
+    e1, e2 = triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]
+    p = np.cross(_RAY, e2)
+    det = np.einsum("ij,ij->i", e1, p)
+    usable = np.abs(det) > _RAY_EPS
+    inv = np.where(usable, 1.0 / np.where(usable, det, 1.0), 0.0)
+    s = point - triangles[:, 0]
+    u = np.einsum("ij,ij->i", s, p) * inv
+    q = np.cross(s, e1)
+    v = (q @ _RAY) * inv
+    t = np.einsum("ij,ij->i", e2, q) * inv
+    crossings = usable & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > _RAY_EPS)
+    return bool(np.count_nonzero(crossings) % 2)
+
+
+def _nested_pairs(outer: list[_Bounds], inner: list[_Bounds]) -> Iterator[tuple[_Bounds, _Bounds]]:
+    """Pairs whose inner bounds lie within the outer bounds (2 mm slack)."""
+    ordered = sorted(inner, key=lambda bounds: bounds[1][0])
+    starts = [lower[0] for _, lower, _ in ordered]
+    for big in outer:
+        _, lower, upper = big
+        start = bisect_left(starts, lower[0] - _DUPLICATE_OFFSET_M)
+        end = bisect_right(starts, upper[0] + _DUPLICATE_OFFSET_M)
+        for small in ordered[start:end]:
+            if np.all(small[1] >= lower - _DUPLICATE_OFFSET_M) and np.all(
+                small[2] <= upper + _DUPLICATE_OFFSET_M
+            ):
+                yield big, small
+
+
+def _nested_hits(
+    left: Meshes,
+    right: Meshes,
+    tolerance_m: float,
+    found: set[tuple[str, str]],
+    *,
+    same_model: bool,
+    preserve_sides: bool,
+) -> Iterator[Clash]:
+    """Solids nested with shared caps or faces have no crossing triangles, so the BVH misses them."""
+    left_bounds, right_bounds = list(_bounds(left)), list(_bounds(right))
+    candidates = (
+        *_nested_pairs(left_bounds, right_bounds),
+        *((a, b) for b, a in _nested_pairs(right_bounds, left_bounds)),
+    )
+    solid = cache(_solid)
+    for (a, lower, upper), (b, other_lower, other_upper) in candidates:
+        if same_model and a.id() == b.id():
+            continue
+        guid_a, guid_b = a.GlobalId, b.GlobalId
+        if not preserve_sides and guid_b < guid_a:
+            guid_a, guid_b = guid_b, guid_a
+        if (guid_a, guid_b) in found:
+            continue
+        overlap_lower, overlap_upper = np.maximum(lower, other_lower), np.minimum(upper, other_upper)
+        depth = float((overlap_upper - overlap_lower).min())
+        if not _over_tolerance(depth, tolerance_m):
+            continue
+        first, second = solid(left[a]), solid(right[b])
+        if first is None or second is None:
+            continue
+        # shortcut: a centroid outside its own solid (U-shapes) misses the pair;
+        # sample more interior points if that shows up.
+        centroids = (first.centroid + lower, second.centroid + other_lower)
+        if not any(_inside(left[a], c) and _inside(right[b], c) for c in centroids):
+            continue
+        found.add((guid_a, guid_b))
+        x, y, z = (overlap_lower + (overlap_upper - overlap_lower) / 2).tolist()
+        yield Clash(guid_a, guid_b, depth, (x, y, z), reason="nested solid")
+
+
 def clash_tree(
     a: ifcopenshell.file,
     b: ifcopenshell.file,
@@ -321,6 +399,10 @@ def clash_tree(
         x, y, z = hit.p1
         hits.append(Clash(first, second, hit.distance, (x, y, z)))
     hits.extend(_duplicate_hits(left, right, tolerance_m, same_model=a is b, preserve_sides=preserve_sides))
+    found = {(hit.a, hit.b) for hit in hits}
+    hits.extend(
+        _nested_hits(left, right, tolerance_m, found, same_model=a is b, preserve_sides=preserve_sides)
+    )
     return _unique_clashes(hits)
 
 
