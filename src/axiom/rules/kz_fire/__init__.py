@@ -30,6 +30,7 @@ from .common import (
     _result,
     log,
 )
+from .corridors import _corridor_size
 from .exits import (
     _exit_height,
     _exit_spacing,
@@ -221,6 +222,23 @@ FIRE_RULES = (
         ),
         _residential_corridor_section,
     ),
+    Rule(
+        _meta(
+            "KZ-FIRE-015",
+            "Corridor clear height and width",
+            "5.3.1, 5.3.2",
+            ("IfcSpace",),
+            (
+                "IfcSpace.Name, LongName or ObjectType",
+                "Space footprint and body geometry",
+                "Qto_SpaceBaseQuantities.FinishCeilingHeight or Height",
+                "Door space boundaries",
+                f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",
+                FUNCTIONAL_CLASS_PROPERTY,
+            ),
+        ),
+        _corridor_size,
+    ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
 
@@ -235,7 +253,7 @@ def run_fire(ifc_path: Path, model_id: int) -> AuditOutput:
         check = rule_check
         if rule_check is _occupancy_stair_width:
             check = partial(rule_check, read_occupancy=read_occupancy)
-        elif rule_check in (_class_stair_width, _residential_corridor_section):
+        elif rule_check in (_class_stair_width, _residential_corridor_section, _corridor_size):
             check = partial(rule_check, read_buildings=read_buildings)
         tally: Counter = Counter()
         for ifc_class in meta.applies_to:
