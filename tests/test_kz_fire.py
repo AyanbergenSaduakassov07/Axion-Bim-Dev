@@ -594,7 +594,7 @@ def test_room_exit_spacing_requires_perimeter_and_all_exit_placements(
 @pytest.mark.parametrize(
     ("field", "label"), [("Name", "КОРИДОР 1"), ("LongName", "ДӘЛІЗ"), ("ObjectType", "Corridor")]
 )
-def test_room_exit_spacing_skips_corridors(tmp_path: Path, field: str, label: str) -> None:
+def test_exit_spacing_uses_corridor_formula_for_label(tmp_path: Path, field: str, label: str) -> None:
     model = _model()
     space = _spacing_room(model)
     setattr(space, field, label)
@@ -603,7 +603,7 @@ def test_room_exit_spacing_skips_corridors(tmp_path: Path, field: str, label: st
 
     out = _run(tmp_path, model)
 
-    assert out.counts.get(EXIT_SPACING) == {"not_applicable": 1}
+    assert out.counts.get(EXIT_SPACING) == {"pass": 1}  # 4 m clears the 3.30 m corridor minimum.
     assert not _keys(out, EXIT_SPACING)
 
 
@@ -678,3 +678,53 @@ def test_room_exit_spacing_with_a_footprint_curve(tmp_path: Path, closed: bool) 
     else:
         assert finding.status == "insufficient_data"
         assert finding.issue_key == "exit:perimeter_unknown"
+
+
+@pytest.mark.parametrize(
+    ("positions", "status", "required", "key"),
+    [
+        ((0.0, 12_000.0), "pass", None, None),
+        ((0.0, 8000.0), "fail", "9.90", "exit:corridor_spacing"),
+        ((0.0, 5000.0, 2000.0), "pass", None, None),
+        ((0.0, 4800.0, 2000.0), "fail", "4.95", "exit:corridor_spacing"),
+        ((0.0, None), "insufficient_data", None, "exit:position_unknown"),
+        ((0.0,), "not_applicable", None, None),
+    ],
+)
+def test_corridor_exit_spacing(
+    tmp_path: Path,
+    positions: tuple[float | None, ...],
+    status: str,
+    required: str | None,
+    key: str | None,
+) -> None:
+    model = _model()
+    space = _spacing_room(model)
+    space.LongName = "Дәліз"
+    profile = space.Representation.Representations[0].Items[0].SweptArea
+    profile.XDim, profile.YDim = 30_000.0, 2000.0
+    for x in positions:
+        _spacing_exit(space, x)
+    _spacing_exit(space, 14_000.0, fire_exit=False)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(EXIT_SPACING) == {status: 1}
+    assert _keys(out, EXIT_SPACING) == ({space.GlobalId: key} if key else {})
+    if required is not None:
+        (finding,) = [f for f in out.findings if f.rule_id == EXIT_SPACING]
+        assert finding.expected == f"Exit separation ≥ {required} m"
+        assert all(value in finding.message for value in ("D=30.00 m", f"n={len(positions)}", "formula (2)"))
+
+
+def test_corridor_exit_spacing_requires_footprint(tmp_path: Path) -> None:
+    model = _model()
+    space = _spacing_room(model, footprint=False)
+    space.Name = "Corridor"
+    _spacing_exit(space, 0.0)
+    _spacing_exit(space, 12_000.0)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(EXIT_SPACING) == {"insufficient_data": 1}
+    assert _keys(out, EXIT_SPACING) == {space.GlobalId: "exit:corridor_length_unknown"}
