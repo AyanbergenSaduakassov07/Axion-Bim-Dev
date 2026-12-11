@@ -202,7 +202,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 13)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 13)} | {"KZ-FIRE-015"} == FIRE_RULE_IDS
     assert FIRE_RULE_IDS <= ADVISORY_RULE_IDS
 
 
@@ -872,3 +872,154 @@ def test_residential_corridor_section(
             assert finding.actual == f"{length_m:g} m"
             assert "fire barriers must be ≤ 30 m" in finding.message
             assert "fire doors or partitions" in finding.message
+
+
+def _size_corridor(
+    model: ifcopenshell.file, width_mm: float, height_mm: float
+) -> ifcopenshell.entity_instance:
+    space = _spacing_room(model)
+    space.Name = "Corridor"
+    solid = space.Representation.Representations[0].Items[0]
+    solid.SweptArea.XDim, solid.SweptArea.YDim = 20_000.0, width_mm
+    solid.Depth = height_mm
+    return space
+
+
+@pytest.mark.parametrize(
+    ("width_mm", "height_mm", "label", "status", "key"),
+    [
+        (1500.0, 2700.0, "Corridor", "pass", None),
+        (900.0, 2700.0, "Corridor", "fail", "corridor:width"),
+        (1500.0, 1900.0, "Corridor", "fail", "corridor:height"),
+        (900.0, 1700.0, "Corridor", "fail", "corridor:height"),
+        (995.0, 1995.0, "Corridor", "pass", None),
+        (900.0, 1900.0, "Office", "not_applicable", None),
+    ],
+)
+def test_corridor_clear_size(
+    tmp_path: Path, *, width_mm: float, height_mm: float, label: str, status: str, key: str | None
+) -> None:
+    model = _model()
+    space = _size_corridor(model, width_mm, height_mm)
+    space.Name = label
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get("KZ-FIRE-015") == {status: 1}
+    assert _keys(out, "KZ-FIRE-015") == ({space.GlobalId: key} if key else {})
+    if key:
+        (finding,) = [f for f in out.findings if f.rule_id == "KZ-FIRE-015"]
+        assert finding.evidence["width_m"] == pytest.approx(width_mm / 1000)
+        assert finding.evidence["height_m"] == pytest.approx(height_mm / 1000)
+        assert finding.evidence["required_width_m"] == 1.0
+        assert finding.evidence["required_height_m"] == 2.0
+
+
+@pytest.mark.parametrize(
+    ("building_class", "occupancies", "status", "key", "minimum"),
+    [
+        ("Ф4.3", (60,), "fail", "corridor:width", 1.2),
+        ("Ф4.3", (30,), "pass", None, 1.0),
+        ("Ф4.3", (50,), "pass", None, 1.0),
+        ("Ф4.3", (30, 30), "fail", "corridor:width", 1.2),
+        ("Ф4.3 / Ф1.3", (20,), "fail", "corridor:width", 1.2),
+        ("Ф1.3", (15,), "pass", None, 1.0),
+        ("Ф4.3", (30, None), "insufficient_data", "corridor:occupancy_unknown", 1.0),
+    ],
+)
+def test_corridor_width_by_served_occupancy(
+    tmp_path: Path,
+    *,
+    building_class: str,
+    occupancies: tuple[int | None, ...],
+    status: str,
+    key: str | None,
+    minimum: float,
+) -> None:
+    model = _model()
+    storey = _building_storey(model, building_class, (0.0,))
+    corridor = _size_corridor(model, 1100.0, 2700.0)
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, storey, [corridor])
+    door = _spacing_exit(corridor, 0.0, fire_exit=False)
+    rooms = [_space_boundary(door, count) for count in occupancies]
+    second_door = _spacing_exit(corridor, 2000.0, fire_exit=False)
+    model.createIfcRelSpaceBoundary(
+        ifcopenshell.guid.new(), None, None, None, rooms[0], second_door, None, "PHYSICAL", "INTERNAL"
+    )
+    other_corridor = _space_boundary(door, 100)
+    other_corridor.ObjectType = "Corridor"
+
+    out = _run(tmp_path, model)
+
+    expected_counts = {"not_applicable": len(rooms), "insufficient_data": 1}
+    expected_counts[status] = expected_counts.get(status, 0) + 1
+    assert out.counts.get("KZ-FIRE-015") == expected_counts
+    findings = [f for f in out.findings if f.rule_id == "KZ-FIRE-015" and f.global_id == corridor.GlobalId]
+    if key is None:
+        assert findings == []
+        return
+    (finding,) = findings
+    assert finding.issue_key == key
+    assert finding.evidence["required_width_m"] == minimum
+    if key == "corridor:occupancy_unknown":
+        assert "1.2 m case was not evaluated" in finding.message
+
+
+@pytest.mark.parametrize("quantity", ["FinishCeilingHeight", "Height"])
+def test_corridor_height_prefers_space_quantities(tmp_path: Path, quantity: str) -> None:
+    model = _model()
+    corridor = _size_corridor(model, 1500.0, 2700.0)
+    qto = ifcopenshell.api.run("pset.add_qto", model, product=corridor, name="Qto_SpaceBaseQuantities")
+    low = model.createIfcQuantityLength(quantity, None, None, 1900.0)
+    quantities = [low]
+    if quantity == "FinishCeilingHeight":
+        quantities.append(model.createIfcQuantityLength("Height", None, None, 2500.0))
+    qto.Quantities = quantities
+
+    (finding,) = [f for f in _run(tmp_path, model).findings if f.rule_id == "KZ-FIRE-015"]
+    assert finding.issue_key == "corridor:height"
+    assert finding.evidence["height_m"] == pytest.approx(1.9)
+    assert finding.evidence["height_source"] == f"Qto_SpaceBaseQuantities.{quantity}"
+
+
+@pytest.mark.parametrize(
+    ("xy", "expected"),
+    [
+        ((), "corridor:geometry_unknown"),
+        (((0, 0), (20_000, 0), (20_000, 1500), (0, 1500)), "corridor:height_unknown"),
+        (
+            ((0, 0), (20_000, 0), (20_000, 1200), (1200, 1200), (1200, 20_000), (0, 20_000)),
+            "corridor:height_unknown",
+        ),
+        (
+            (
+                (0, 0),
+                (20_000, 0),
+                (20_000, 1200),
+                (1500, 1200),
+                (1500, 20_000),
+                (300, 20_000),
+                (300, 1200),
+                (0, 1200),
+            ),
+            "corridor:height_unknown",
+        ),
+    ],
+)
+def test_corridor_size_with_plan_only(tmp_path: Path, xy: tuple[tuple[int, int], ...], expected: str) -> None:
+    model = _model()
+    corridor = _spacing_room(model, footprint=False)
+    corridor.Name = "Corridor"
+    if xy:
+        context = ifcopenshell.api.run("context.add_context", model, context_type="Plan")
+        points = [model.createIfcCartesianPoint((float(x), float(y))) for x, y in (*xy, xy[0])]
+        curve = model.createIfcPolyline(points)
+        rep = model.createIfcShapeRepresentation(
+            context, "FootPrint", "GeometricCurveSet", [model.createIfcGeometricCurveSet([curve])]
+        )
+        ifcopenshell.api.run("geometry.assign_representation", model, product=corridor, representation=rep)
+
+    (finding,) = [f for f in _run(tmp_path, model).findings if f.rule_id == "KZ-FIRE-015"]
+    assert (finding.status, finding.issue_key) == ("insufficient_data", expected)
+    if len(xy) > 4:
+        assert 1.195 <= finding.evidence["width_m"] <= 1.205
