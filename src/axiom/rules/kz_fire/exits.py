@@ -4,13 +4,17 @@ import math
 from collections.abc import Callable
 from dataclasses import replace
 from itertools import combinations
+from typing import NamedTuple
 
 import ifcopenshell
 import numpy as np
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_pset
+from ifcopenshell.util.element import get_decomposition, get_parent, get_pset
 from ifcopenshell.util.placement import get_local_placement
 from ifcopenshell.util.unit import get_project_unit
+from shapely import Point, area, polygons, union_all
+from shapely.errors import GEOSException
+from shapely.geometry.base import BaseGeometry
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
@@ -31,7 +35,7 @@ from .common import (
     _space_occupancies,
     log,
 )
-from .geometry import _corridor_length, _is_corridor, _space_perimeter
+from .geometry import _corridor_length, _is_corridor, _landing_mesh, _space_perimeter
 
 EXIT_MIN_WIDTH_M = 0.9  # §5.2.2, "во всех остальных случаях"
 OCCUPANCY_EXIT_MIN_WIDTH_M = 1.2
@@ -43,6 +47,9 @@ EXIT_SPACING_FACTOR = 1.5  # §5.2.9 formula (1)
 EXIT_SPACING_TOLERANCE_M = 0.01
 RESIDENTIAL_CORRIDOR_MAX_M = 30.0
 CORRIDOR_EXIT_SPACING_FACTOR = 0.33
+TRAVEL_MAX_M = 40.0
+TRAVEL_DISTANCE_TOLERANCE_M = 0.01
+TRAVEL_LEVEL_TOLERANCE_M = 0.5
 
 
 def _is_exit(door: entity_instance) -> bool:
@@ -195,27 +202,36 @@ def _exit_height(door: entity_instance) -> CheckResult:
     )
 
 
-def _exit_separation(exits: set[entity_instance], model: ifcopenshell.file) -> float | None:
+def _project_length_scale(model: ifcopenshell.file) -> float | None:
     unit = get_project_unit(model, "LENGTHUNIT", use_cache=True) if model.by_type("IfcProject") else None
-    scale = _scaled(1, unit, "LENGTHUNIT")
+    return _scaled(1, unit, "LENGTHUNIT")
+
+
+def _door_origin(door: entity_instance) -> np.ndarray | None:
+    placement = door.ObjectPlacement
+    # shortcut: local placements only, add grid and linear placements when transforms are supported.
+    if placement is None or not placement.is_a("IfcLocalPlacement"):
+        return None
+    try:
+        transform = get_local_placement(placement)
+    except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+        log.warning("Invalid exit placement for #%s: %s", door.id(), exc)
+        return None
+    return transform[:3, 3] if np.isfinite(transform).all() else None
+
+
+def _exit_separation(exits: set[entity_instance], model: ifcopenshell.file) -> float | None:
+    scale = _project_length_scale(model)
     if scale is None:
         return None
     centres = []
     for door in exits:
-        placement = door.ObjectPlacement
-        # shortcut: local placements only, add grid and linear placements when transforms are supported.
-        if placement is None or not placement.is_a("IfcLocalPlacement"):
-            return None
-        try:
-            transform = get_local_placement(placement)
-        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
-            log.warning("Invalid exit placement for #%s: %s", door.id(), exc)
-            return None
-        if not np.isfinite(transform).all():
+        origin = _door_origin(door)
+        if origin is None:
             return None
         # shortcut: placement origin stands in for the door centre (off by up to half a leaf),
         # use the body centroid when L sits near the limit.
-        centres.append(transform[:2, 3])
+        centres.append(origin[:2])
     separation = max(math.dist(a, b) for a, b in combinations(centres, 2)) * scale
     return separation if math.isfinite(separation) else None
 
@@ -332,4 +348,134 @@ def _residential_corridor_section(
         f"≤ {RESIDENTIAL_CORRIDOR_MAX_M:g} m. Split the space at the fire doors or partitions "
         "if the corridor is already divided.",
         {"clause": clause, "length_m": length},
+    )
+
+
+class _TravelTarget(NamedTuple):
+    element: entity_instance
+    footprint: BaseGeometry
+    levels: tuple[float, float] | None = None
+
+    def serves_level(self, level: float) -> bool:
+        return self.levels is None or any(
+            not _greater(abs(level - end), TRAVEL_LEVEL_TOLERANCE_M) for end in self.levels
+        )
+
+
+def _stair_travel_target(stair: entity_instance) -> _TravelTarget | None:
+    mesh = _landing_mesh(stair)
+    if mesh is None:
+        return None
+    vertices, faces = mesh
+    try:
+        triangles = polygons(vertices[faces, :2])
+        footprint = union_all(triangles[area(triangles) > 0])
+    except GEOSException as exc:
+        log.warning("Invalid stair footprint for #%s: %s", stair.id(), exc)
+        return None
+    if footprint.is_empty:
+        return None
+    levels = float(vertices[:, 2].min()), float(vertices[:, 2].max())
+    return _TravelTarget(stair, footprint, levels)
+
+
+def _travel_targets(storey: entity_instance) -> tuple[_TravelTarget, ...]:
+    scale = _project_length_scale(storey.file)
+    if scale is None:
+        return ()
+    targets = []
+    seen = {storey}
+    pending = [storey]
+    while pending:
+        element = pending.pop()
+        children = get_decomposition(element, is_recursive=False)
+        pending.extend(child for child in children - seen if not child.is_a("IfcBuildingStorey"))
+        seen.update(children)
+        is_flight = element.is_a("IfcStairFlight") or (
+            element.is_a("IfcStair") and not any(part.is_a("IfcStairFlight") for part in children)
+        )
+        if is_flight and (target := _stair_travel_target(element)) is not None:
+            targets.append(target)
+        elif (
+            element.is_a("IfcDoor")
+            and get_pset(element, DOOR_PSET, "IsExternal") is True
+            and (origin := _door_origin(element)) is not None
+        ):
+            targets.append(_TravelTarget(element, Point(origin[:2] * scale)))
+    return tuple(targets)
+
+
+def _apartment_travel_distance(
+    door: entity_instance,
+    *,
+    read_buildings: Callable[[], _BuildingFireData],
+    read_targets: Callable[[entity_instance], tuple[_TravelTarget, ...]],
+) -> CheckResult:
+    if {_is_corridor(space) for space in _served_spaces(door)} != {True, False}:
+        return NOT_APPLICABLE
+    building = _containing_building(door)
+    classes = read_buildings().get(building, ((), 0))[0] if building is not None else ()
+    if "Ф1.3" not in classes and "Ф1.2" not in classes:
+        return NOT_APPLICABLE
+
+    clause = "Д.6"
+    expected = "Walking distance to a stair enclosure or exit outside within the applicable table 1 limit"
+    origin = _door_origin(door)
+    scale = _project_length_scale(door.file)
+    if origin is None or scale is None:
+        return _result(
+            CheckStatus.INSUFFICIENT_DATA,
+            clause,
+            "travel:position_unknown",
+            expected,
+            "Provide the apartment door placement and project length unit.",
+        )
+    x, y, level = origin * scale
+    storey = get_parent(door, "IfcBuildingStorey")
+    targets = read_targets(storey) if storey is not None else ()
+    point = Point(x, y)
+    # shortcut: straight-line lower bound, upgrade with a corridor path graph from space boundaries.
+    distance = min(
+        (
+            point.distance(target.footprint)
+            for target in targets
+            if target.element != door and target.serves_level(level)
+        ),
+        default=math.inf,
+    )
+    if not math.isfinite(distance):
+        return _result(
+            CheckStatus.INSUFFICIENT_DATA,
+            clause,
+            "travel:target_unknown",
+            expected,
+            "Provide a measurable stair flight serving this level or an external door on this storey.",
+        )
+    return _travel_distance_result(distance, clause, expected)
+
+
+def _travel_distance_result(distance: float, clause: str, expected: str) -> CheckResult:
+    actual = f"{distance:g} m"
+    if _greater(distance, TRAVEL_MAX_M + TRAVEL_DISTANCE_TOLERANCE_M):
+        status, key = CheckStatus.FAIL, "travel:distance"
+        message = (
+            f"The {actual} straight-line lower bound exceeds the largest table 1 limit of {TRAVEL_MAX_M:g} m."
+        )
+    else:
+        status, key = CheckStatus.NOT_EVALUATED, "travel:path_not_measured"
+        message = (
+            f"The straight-line lower bound is {actual}. The reviewer must measure the walking path and "
+            "confirm the fire resistance degree, construction class and dead-end layout to apply the "
+            "10–40 m table 1 limit."
+        )
+    return CheckResult(
+        status,
+        key,
+        expected,
+        actual,
+        f"{STANDARD} §{clause}. {message}",
+        {
+            "clause": clause,
+            "distance_m": distance,
+        },
     )
