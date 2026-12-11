@@ -845,7 +845,7 @@ FIRE_RULES = (
     Rule(
         _meta(
             "KZ-FIRE-009",
-            "Evacuation exit spacing within a room",
+            "Evacuation exit spacing within a room or corridor",
             "5.2.9",
             ("IfcSpace",),
             (
