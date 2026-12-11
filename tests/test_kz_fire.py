@@ -17,6 +17,7 @@ FLIGHT_OCCUPANCY_WIDTH = "KZ-FIRE-008"
 EXIT_SPACING = "KZ-FIRE-009"
 FLIGHT_CLASS_WIDTH = "KZ-FIRE-010"
 CORRIDOR_SECTION = "KZ-FIRE-012"
+APARTMENT_TRAVEL = "KZ-FIRE-013"
 
 
 def _run(tmp_path: Path, model: ifcopenshell.file) -> AuditOutput:
@@ -202,7 +203,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-{i:03d}" for i in (*range(1, 13), 15, 16)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-{i:03d}" for i in (*range(1, 14), 15, 16)} == FIRE_RULE_IDS
     assert FIRE_RULE_IDS <= ADVISORY_RULE_IDS
 
 
@@ -1124,3 +1125,126 @@ def test_stair_guard(tmp_path: Path, rise: float | None, link: str, status: str,
         else:
             assert result.evidence["handrail"] == "not stated"
             assert "not stated" in result.message
+
+
+def _apartment_door(
+    storey: ifcopenshell.entity_instance, *, corridor: bool = True, x_mm: float | None = 0.0
+) -> ifcopenshell.entity_instance:
+    model = storey.file
+    outer_space = _element(model, "IfcSpace")
+    outer_space.Name = "Corridor" if corridor else "Room"
+    apartment = _element(model, "IfcSpace")
+    door = _spacing_exit(apartment, x_mm, fire_exit=False)
+    model.createIfcRelSpaceBoundary(
+        ifcopenshell.guid.new(), None, None, None, outer_space, door, None, "PHYSICAL", "INTERNAL"
+    )
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, storey, [outer_space, apartment])
+    model.createIfcRelContainedInSpatialStructure(ifcopenshell.guid.new(), None, None, None, [door], storey)
+    return door
+
+
+@pytest.mark.parametrize(
+    ("occupancy_type", "stair_distance", "stair_base", "external", "status", "key", "distance"),
+    [
+        ("Ф1.3", 45, 0, False, "fail", "travel:distance", 45),
+        ("Ф1.3", 18, 0, False, "not_evaluated", "travel:path_not_measured", 18),
+        ("Ф1.3", 45, 0, True, "not_evaluated", "travel:path_not_measured", 12),
+        ("Ф1.2", 18, -1.5, False, "not_evaluated", "travel:path_not_measured", 18),
+        ("Ф1.3", 18, -0.5, False, "not_evaluated", "travel:path_not_measured", 18),
+        ("Ф1.3", 40.01, 0, False, "not_evaluated", "travel:path_not_measured", 40.01),
+        ("Ф1.3", 40.011, 0, False, "fail", "travel:distance", 40.011),
+    ],
+)
+def test_apartment_travel_measures_to_the_nearest_target(
+    tmp_path: Path,
+    *,
+    occupancy_type: str,
+    stair_distance: float,
+    stair_base: float,
+    external: bool,
+    status: str,
+    key: str,
+    distance: float,
+) -> None:
+    model = _model()
+    storey = _building_storey(model, occupancy_type, (0.0,))
+    door_x = 5000.0
+    door = _apartment_door(storey, x_mm=door_x)
+    stair = _element(model, "IfcStair")
+    flight = _flight(model, 3000, 1100, 10, 300)
+    _place_stair_part(
+        flight, (door_x + stair_distance * 1000 + 1500, 0.0, stair_base * 1000), (1.0, 0.0, 0.0)
+    )
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, stair, [flight])
+    targets = [stair]
+    if external:
+        exterior = _element(model, "IfcDoor")
+        _place_stair_part(exterior, (door_x + 12_000.0, 0.0, 0.0), (1.0, 0.0, 0.0))
+        _pset(exterior, "Pset_DoorCommon", IsExternal=True)
+        targets.append(exterior)
+    model.createIfcRelContainedInSpatialStructure(ifcopenshell.guid.new(), None, None, None, targets, storey)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts[APARTMENT_TRAVEL] == ({status: 1, "not_applicable": 1} if external else {status: 1})
+    assert _keys(out, APARTMENT_TRAVEL) == {door.GlobalId: key}
+    (finding,) = [f for f in out.findings if f.rule_id == APARTMENT_TRAVEL]
+    assert finding.evidence["clause"] == "Д.6"
+    assert finding.evidence["distance_m"] == pytest.approx(distance)
+    assert finding.actual == f"{distance:g} m"
+    if status == "not_evaluated":
+        for part in (
+            finding.actual,
+            "walking path",
+            "fire resistance",
+            "construction class",
+            "dead-end",
+            "10–40 m",
+        ):
+            assert part in finding.message
+
+
+@pytest.mark.parametrize(("occupancy_type", "corridor"), [("Ф4.1", True), (None, True), ("Ф1.3", False)])
+def test_apartment_travel_requires_a_residential_door_serving_a_corridor(
+    tmp_path: Path, occupancy_type: str | None, corridor: bool
+) -> None:
+    model = _model()
+    storey = _building_storey(model, occupancy_type, (0.0,))
+    _apartment_door(storey, corridor=corridor)
+
+    out = _run(tmp_path, model)
+
+    assert out.counts[APARTMENT_TRAVEL] == {"not_applicable": 1}
+    assert _keys(out, APARTMENT_TRAVEL) == {}
+
+
+@pytest.mark.parametrize(
+    ("placed", "target", "key"),
+    [
+        (False, "none", "travel:position_unknown"),
+        (True, "none", "travel:target_unknown"),
+        (True, "other_storey", "travel:target_unknown"),
+        (True, "mid_flight", "travel:target_unknown"),
+    ],
+)
+def test_apartment_travel_requires_position_and_a_target_on_the_same_level(
+    tmp_path: Path, placed: bool, target: str, key: str
+) -> None:
+    model = _model()
+    storey = _building_storey(model, "Ф1.3", (0.0, 3000.0))
+    door = _apartment_door(storey, x_mm=0.0 if placed else None)
+    if target != "none":
+        flight = _flight(model, 3000, 1100, 10, 300)
+        if target == "other_storey":
+            storey = model.by_type("IfcBuildingStorey")[1]
+        else:
+            flight.Representation.Representations[0].Items[0].Depth = 2000.0
+            _place_stair_part(flight, (0.0, 0.0, -1000.0), (1.0, 0.0, 0.0))
+        model.createIfcRelContainedInSpatialStructure(
+            ifcopenshell.guid.new(), None, None, None, [flight], storey
+        )
+
+    out = _run(tmp_path, model)
+
+    assert out.counts[APARTMENT_TRAVEL] == {"insufficient_data": 1}
+    assert _keys(out, APARTMENT_TRAVEL) == {door.GlobalId: key}

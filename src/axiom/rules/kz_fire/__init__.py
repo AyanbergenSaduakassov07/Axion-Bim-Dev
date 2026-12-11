@@ -32,11 +32,13 @@ from .common import (
 )
 from .corridors import _corridor_size
 from .exits import (
+    _apartment_travel_distance,
     _exit_height,
     _exit_spacing,
     _exit_width,
     _occupancy_exit_width,
     _residential_corridor_section,
+    _travel_targets,
 )
 from .railings import _stair_guard
 from .stairs import (
@@ -250,6 +252,22 @@ FIRE_RULES = (
         ),
         _stair_guard,
     ),
+    Rule(
+        _meta(
+            "KZ-FIRE-013",
+            "Apartment or dormitory door travel distance screen",
+            "Д.6",
+            ("IfcDoor",),
+            (
+                FUNCTIONAL_CLASS_PROPERTY,
+                "Door space boundaries and corridor labels",
+                "Door placement and storey",
+                "Stair flight geometry or Pset_DoorCommon.IsExternal and exterior door placement",
+                "Project length unit",
+            ),
+        ),
+        _apartment_travel_distance,
+    ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
 
@@ -260,12 +278,15 @@ def run_fire(ifc_path: Path, model_id: int) -> AuditOutput:
     counts: dict[str, dict[str, int]] = {}
     read_occupancy = cache(partial(stairs._storey_occupancy, model))
     read_buildings = cache(partial(_building_fire_data, model))
+    read_targets = cache(_travel_targets)
     for meta, rule_check in FIRE_RULES:
         check = rule_check
         if rule_check is _occupancy_stair_width:
             check = partial(rule_check, read_occupancy=read_occupancy)
         elif rule_check in (_class_stair_width, _residential_corridor_section, _corridor_size):
             check = partial(rule_check, read_buildings=read_buildings)
+        elif rule_check is _apartment_travel_distance:
+            check = partial(rule_check, read_buildings=read_buildings, read_targets=read_targets)
         tally: Counter = Counter()
         for ifc_class in meta.applies_to:
             for element in model.by_type(ifc_class):
