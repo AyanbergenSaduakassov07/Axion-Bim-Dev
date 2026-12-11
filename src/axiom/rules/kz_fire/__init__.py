@@ -37,6 +37,7 @@ from .exits import (
     _occupancy_exit_width,
     _residential_corridor_section,
 )
+from .railings import _stair_guard
 from .stairs import (
     HEADROOM_MIN_M,
     RISER_MAX_M,
@@ -220,6 +221,16 @@ FIRE_RULES = (
             ("IfcSpace.Name, LongName or ObjectType", FUNCTIONAL_CLASS_PROPERTY, "Space footprint geometry"),
         ),
         _residential_corridor_section,
+    ),
+    Rule(
+        _meta(
+            "KZ-FIRE-016",
+            "Evacuation stair guard screening",
+            "5.3.7",
+            ("IfcStair",),
+            ("Stair or flight body geometry", "IfcRailing relationships or same-storey footprints"),
+        ),
+        _stair_guard,
     ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
