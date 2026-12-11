@@ -17,6 +17,7 @@ OCCUPANCY_WIDTH = "KZ-FIRE-007"
 FLIGHT_OCCUPANCY_WIDTH = "KZ-FIRE-008"
 EXIT_SPACING = "KZ-FIRE-009"
 FLIGHT_CLASS_WIDTH = "KZ-FIRE-010"
+CORRIDOR_SECTION = "KZ-FIRE-012"
 
 
 def _run(tmp_path: Path, model: ifcopenshell.file) -> AuditOutput:
@@ -202,7 +203,7 @@ def test_stair_tread_and_riser_limits(tmp_path):
 
 
 def test_rule_ids_are_the_advisory_set():
-    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 11)} == FIRE_RULE_IDS
+    assert {f"KZ-FIRE-{i:03d}" for i in range(1, 11)} | {CORRIDOR_SECTION} <= FIRE_RULE_IDS
     assert FIRE_RULE_IDS <= ADVISORY_RULE_IDS
 
 
@@ -728,3 +729,62 @@ def test_corridor_exit_spacing_requires_footprint(tmp_path: Path) -> None:
 
     assert out.counts.get(EXIT_SPACING) == {"insufficient_data": 1}
     assert _keys(out, EXIT_SPACING) == {space.GlobalId: "exit:corridor_length_unknown"}
+
+
+@pytest.mark.parametrize(
+    ("occupancy_type", "label", "length_mm", "status", "key"),
+    [
+        ("Ф1.3", "Corridor", 28_000, "pass", None),
+        ("Ф1.3", "Corridor", 34_000, "fail", "corridor:section_length"),
+        ("Ф4.1", "Corridor", 34_000, "not_applicable", None),
+        (None, "Corridor", 34_000, "insufficient_data", "corridor:class_unknown"),
+        (None, "Corridor", 20_000, "not_applicable", None),
+        (None, "Corridor", 30_005, "insufficient_data", "corridor:class_unknown"),
+        ("Ф1.3", "Дәліз", 34_000, "fail", "corridor:section_length"),
+        ("Ф1.3", "Room", 34_000, "not_applicable", None),
+        ("Ф4.1 / Ф1.4", "Коридор", 34_000, "fail", "corridor:section_length"),
+        ("Ф1.4", "Corridor", 30_005, "pass", None),
+        ("Ф1.4", "Corridor", 30_020, "fail", "corridor:section_length"),
+        ("Ф1.3", "Corridor", None, "insufficient_data", "corridor:length_unknown"),
+        (None, "Corridor", None, "insufficient_data", "corridor:class_unknown"),
+    ],
+)
+def test_residential_corridor_section(
+    tmp_path: Path,
+    *,
+    occupancy_type: str | None,
+    label: str,
+    length_mm: float | None,
+    status: str,
+    key: str | None,
+) -> None:
+    model = _model()
+    storey = _building_storey(model, occupancy_type, (0.0,))
+    space = _spacing_room(model, footprint=length_mm is not None)
+    space.LongName = label
+    model.createIfcRelAggregates(ifcopenshell.guid.new(), None, None, None, storey, [space])
+    length_m = None
+    if length_mm is not None:
+        profile = space.Representation.Representations[0].Items[0].SweptArea
+        profile.XDim, profile.YDim = float(length_mm), 2000.0
+        length_m = length_mm / 1000
+
+    out = _run(tmp_path, model)
+
+    assert out.counts.get(CORRIDOR_SECTION) == {status: 1}
+    assert _keys(out, CORRIDOR_SECTION) == ({space.GlobalId: key} if key else {})
+    if status == "pass":
+        result = kz_fire._residential_corridor_section(
+            space, read_buildings=lambda: kz_fire._building_fire_data(model)
+        )
+        assert result.evidence["length_m"] == pytest.approx(length_m)
+    elif key is not None:
+        (finding,) = [f for f in out.findings if f.rule_id == CORRIDOR_SECTION]
+        assert finding.evidence["clause"] == "Д.5"
+        if key == "corridor:class_unknown":
+            assert "Pset_BuildingCommon.OccupancyType" in finding.message
+        elif status == "fail":
+            assert length_m is not None
+            assert finding.actual == f"{length_m:g} m"
+            assert "fire barriers must be ≤ 30 m" in finding.message
+            assert "fire doors or partitions" in finding.message

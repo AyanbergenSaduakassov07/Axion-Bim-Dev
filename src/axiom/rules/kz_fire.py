@@ -51,6 +51,7 @@ EXIT_MIN_HEIGHT_M = 2.0  # §5.2.1, except exits to a technical floor (§5.2.3, 
 TECHNICAL_EXIT_MIN_HEIGHT_M = 1.8  # §5.2.3
 EXIT_SPACING_FACTOR = 1.5  # §5.2.9 formula (1)
 EXIT_SPACING_TOLERANCE_M = 0.01
+RESIDENTIAL_CORRIDOR_MAX_M = 30.0
 TREAD_MIN_M = 0.25  # §5.3.11, strictly "более 0,25 м"
 RISER_MAX_M = 0.22  # §5.3.12, "не более 0,22 м"
 STAIR_MIN_WIDTH_M = (
@@ -407,6 +408,13 @@ def _space_footprint(space: entity_instance) -> BaseGeometry | None:
         return None
 
 
+def _is_corridor(space: entity_instance) -> bool:
+    labels = (space.Name, space.LongName, space.ObjectType)
+    return any(
+        word in (label or "").casefold() for label in labels for word in ("коридор", "дәліз", "corridor")
+    )
+
+
 def _corridor_length(space: entity_instance) -> float | None:
     footprint = _space_footprint(space)
     if footprint is None or footprint.is_empty:
@@ -458,8 +466,7 @@ def _exit_spacing(space: entity_instance) -> CheckResult:
         return NOT_APPLICABLE
 
     clause = "5.2.9"
-    labels = (space.Name, space.LongName, space.ObjectType)
-    if any(word in (label or "").casefold() for label in labels for word in ("коридор", "дәліз", "corridor")):
+    if _is_corridor(space):
         length = _corridor_length(space)
         if length is None:
             return _result(
@@ -715,6 +722,51 @@ def _class_stair_width(
     return CheckResult(status, key, expected, actual, message, evidence)
 
 
+def _residential_corridor_section(
+    space: entity_instance, *, read_buildings: Callable[[], _BuildingFireData]
+) -> CheckResult:
+    if not _is_corridor(space):
+        return NOT_APPLICABLE
+    building = _containing_building(space)
+    classes = read_buildings().get(building, ((), 0))[0] if building is not None else ()
+    if classes and "Ф1.3" not in classes and "Ф1.4" not in classes:
+        return NOT_APPLICABLE
+
+    # shortcut: one space represents one section, refine when IFC fire barriers can be resolved.
+    length = _corridor_length(space)
+    clause = "Д.5"
+    tolerance = EXIT_SPACING_TOLERANCE_M if classes else 0.0
+    if length is not None and length <= RESIDENTIAL_CORRIDOR_MAX_M + tolerance:
+        return replace(PASS, evidence={"clause": clause, "length_m": length}) if classes else NOT_APPLICABLE
+    if not classes:
+        return _result(
+            CheckStatus.INSUFFICIENT_DATA,
+            clause,
+            "corridor:class_unknown",
+            FUNCTIONAL_CLASS_PROPERTY,
+            f"Record the building's functional fire class in {FUNCTIONAL_CLASS_PROPERTY}.",
+        )
+    if length is None:
+        return _result(
+            CheckStatus.INSUFFICIENT_DATA,
+            clause,
+            "corridor:length_unknown",
+            "Measurable corridor footprint",
+            "Provide corridor geometry to measure the section length.",
+        )
+
+    return CheckResult(
+        CheckStatus.FAIL,
+        "corridor:section_length",
+        f"Corridor section length ≤ {RESIDENTIAL_CORRIDOR_MAX_M:g} m",
+        f"{length:g} m",
+        f"{STANDARD} §{clause}. A residential corridor section between fire barriers must be "
+        f"≤ {RESIDENTIAL_CORRIDOR_MAX_M:g} m. Split the space at the fire doors or partitions "
+        "if the corridor is already divided.",
+        {"clause": clause, "length_m": length},
+    )
+
+
 def _meta(id: str, name: str, clause: str, applies_to: tuple[str, ...], inputs: tuple[str, ...]) -> RuleMeta:
     return RuleMeta(
         id,
@@ -873,6 +925,16 @@ FIRE_RULES = (
         ),
         _class_stair_width,
     ),
+    Rule(
+        _meta(
+            "KZ-FIRE-012",
+            "Residential corridor section length",
+            "Д.5",
+            ("IfcSpace",),
+            ("IfcSpace.Name, LongName or ObjectType", FUNCTIONAL_CLASS_PROPERTY, "Space footprint geometry"),
+        ),
+        _residential_corridor_section,
+    ),
 )
 FIRE_RULE_IDS = frozenset(r.meta.id for r in FIRE_RULES)
 
@@ -887,7 +949,7 @@ def run_fire(ifc_path: Path, model_id: int) -> AuditOutput:
         check = rule_check
         if rule_check is _occupancy_stair_width:
             check = partial(rule_check, read_occupancy=read_occupancy)
-        elif rule_check is _class_stair_width:
+        elif rule_check in (_class_stair_width, _residential_corridor_section):
             check = partial(rule_check, read_buildings=read_buildings)
         tally: Counter = Counter()
         for ifc_class in meta.applies_to:
