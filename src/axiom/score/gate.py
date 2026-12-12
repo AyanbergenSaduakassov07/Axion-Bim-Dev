@@ -13,10 +13,11 @@ so a score under the floor is a comment, never a rejection.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Set
 from dataclasses import dataclass
 
-from axiom.findings import Severity
+from axiom.findings import Finding, Severity
 
 DECISIONS = ("accepted", "accepted_with_comments", "rejected", "undecided")
 OPEN_STATUSES = ("fail", "warning")
@@ -28,6 +29,10 @@ SCHEMA_RELAXED_STAGES = ("concept", "design")  # owner decision P20/C2 (L2); uns
 ADVISORY_KINDS = ("project_rule", "heuristic")  # RuleSource.kind values that never reject
 WHERE_RULE_LAYER = "express_rules"
 ALWAYS_BLOCKING_SCHEMA = ("schema:IfcRoot.UR1",)  # duplicate GlobalIds break identity at any stage
+_LEGACY_EMPTY_AGGREGATE = re.compile(
+    r"With attribute:\n[^\n]*<(?:set|list|array|bag) \[[1-9]\d*:[^\]]+\][^\n]*\nValue:\n    \(\)\nNot valid\n"
+    r"|For instance:\n    FILE_[\s\S]*\n    Current value type: EMPTY LIST\n"
+)
 
 
 @dataclass(frozen=True)
@@ -35,6 +40,17 @@ class GatePolicy:
     min_score: float = 80.0
     block_severity: str = "critical"  # an open `fail` at this severity or above rejects the delivery
     require_ids: bool = True
+
+
+def blocking_keys(
+    findings: Iterable[tuple[str, str, str]], *, policy: GatePolicy, excluded: Set[str]
+) -> tuple[str, ...]:
+    limit = _RANK[policy.block_severity]
+    return tuple(
+        key
+        for sev, status, key in findings
+        if status == "fail" and _RANK[sev] <= limit and key not in excluded
+    )
 
 
 def decide(
@@ -56,13 +72,7 @@ def decide(
     project_rule / heuristic rules, see `advisory_keys`)."""
     raised = [f for f in findings if f[1] in OPEN_STATUSES]
     open_ = [f for f in raised if f[2] not in waived]
-    limit = _RANK[policy.block_severity]
-    non_blocking = report_only | advisory
-    blocking = sum(
-        1
-        for sev, status, key in open_
-        if status == "fail" and _RANK[sev] <= limit and key not in non_blocking
-    )
+    blocking = len(blocking_keys(raised, policy=policy, excluded=waived | report_only | advisory))
     report_only_keys = sorted(key for _, status, key in open_ if status == "fail" and key in report_only)
     below = score is not None and score < policy.min_score
     unchecked = policy.require_ids and not ids_checked
@@ -115,10 +125,30 @@ def schema_blocks(stage: str | None) -> bool:
     return stage not in SCHEMA_RELAXED_STAGES
 
 
-def is_report_only_schema(rule_id: str, issue_key: str, evidence: dict) -> bool:
-    """An IFC-SCHEMA where-rule violation that a relaxed stage reports without blocking."""
+def _empty_aggregate(evidence: dict) -> bool:
+    if "empty_aggregate" in evidence:
+        return evidence["empty_aggregate"] is True
+    # Older audits retained example messages only. They can establish the cause if none were omitted.
+    examples = evidence.get("examples") or ()
     return (
-        rule_id == "IFC-SCHEMA"
-        and evidence.get("layer") == WHERE_RULE_LAYER
-        and issue_key not in ALWAYS_BLOCKING_SCHEMA
+        evidence.get("layer") == "schema"
+        and bool(examples)
+        and (
+            len(examples) == evidence.get("instances")
+            and all(_LEGACY_EMPTY_AGGREGATE.fullmatch(m) for m in examples)
+        )
     )
+
+
+def is_report_only_schema(rule_id: str, issue_key: str, evidence: dict, stage: str | None) -> bool:
+    if rule_id != "IFC-SCHEMA" or issue_key in ALWAYS_BLOCKING_SCHEMA:
+        return False
+    return _empty_aggregate(evidence) or (
+        not schema_blocks(stage) and evidence.get("layer") == WHERE_RULE_LAYER
+    )
+
+
+def schema_report_only_keys(findings: Iterable[Finding], stage: str | None) -> set[str]:
+    return {
+        f.identity_key for f in findings if is_report_only_schema(f.rule_id, f.issue_key, f.evidence, stage)
+    }

@@ -137,6 +137,7 @@ def _results(r: ConformanceResult, *, budget_limited: bool = False) -> Iterable[
                 evidence={
                     "global_id": gid,
                     "layer": next((a.layer for a in found if a.layer == EXPRESS_ERROR_LAYER), found[0].layer),
+                    "empty_aggregate": all(a.empty_aggregate for a in found),
                     "instances": len(found),
                     "step_ids": [a.step_id for a in found[:MAX_EXAMPLES]],
                     "examples": [a.message for a in found[:MAX_EXAMPLES]],

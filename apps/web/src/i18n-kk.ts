@@ -1111,4 +1111,6 @@ export const kk: Record<string, string> = {
   "Unplanned container": "Жоспардан тыс контейнер",
   "The plan and project have no containers.": "Жоспарда да, жобада да контейнерлер жоқ.",
   "Could not check the delivery plan.": "Ақпаратты жеткізу жоспарын тексеру мүмкін болмады.",
+  // W44 T2
+  "{n} IFC schema findings are reported without blocking acceptance.": "IFC схемасының бұзушылықтары ({n}) тіркелді және қабылдауға кедергі келтірмейді.",
 };

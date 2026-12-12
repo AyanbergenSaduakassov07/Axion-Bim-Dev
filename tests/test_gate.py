@@ -1,7 +1,7 @@
 """Acceptance gate (D-36): one accept/reject decision per delivery, from blocking findings and a threshold."""
 
 from axiom.score.gate import MIN_COVERAGE, GatePolicy, decide, ids_evaluated
-from tests.test_api import IDS, V1, _model, _upload, client  # noqa: F401 - client is a fixture
+from tests.test_api import IDS, V1, _model, _upload, _wait, client  # noqa: F401 - client is a fixture
 
 COMPLETE = {"complete": True, "unresolved_rule_ids": []}
 POLICY = GatePolicy(min_score=80.0, block_severity="high", require_ids=True)
@@ -91,6 +91,33 @@ def test_gate_endpoint_follows_policy_and_waivers(client, ifc_path):  # noqa: F8
     assert c.get(f"{V1}/audits/999/gate").status_code == 404
     html = c.post(f"{V1}/audits/{aid}/reports", params={"format": "html"}).text
     assert "Delivery decision" in html and "Accepted with comments" in html
+
+
+def test_revision_blocked_follows_live_waivers_and_reaudit_snapshots_them(client, ifc_path):  # noqa: F811
+    mid = _model(client)
+    result = _upload(client, mid, ifc_path("duplicate_guid"))["result"]
+    aid, rid = result["audit_run_id"], result["revision_id"]
+    timeline = f"{V1}/models/{mid}/revisions"
+    [before] = client.get(timeline).json()
+    assert before["decision"] == "rejected" and before["blocked"] is True
+
+    blocking = client.get(f"{V1}/audits/{aid}").json()["mhi"]["blocking"]
+    assert blocking
+    assert (
+        client.put(
+            f"{V1}/models/{mid}/issues", json={"identity_keys": blocking, "state": "accepted"}
+        ).status_code
+        == 200
+    )
+    [after] = client.get(timeline).json()
+    assert after["decision"] == client.get(f"{V1}/audits/{aid}/gate").json()["decision"] == "undecided"
+    assert after["blocked"] is False
+
+    job = client.post(f"{V1}/revisions/{rid}/audits")
+    assert job.status_code == 202
+    rerun = _wait(client, job.json()["job_id"])["result"]["audit_run_id"]
+    mhi = client.get(f"{V1}/audits/{rerun}").json()["mhi"]
+    assert mhi["blocked"] is False and mhi["blocking"] == []
 
 
 def test_a_delivery_is_judged_by_its_stage_policy_and_falls_back_to_the_project_default(client, ifc_path):  # noqa: F811
