@@ -1,5 +1,7 @@
 # Working with Revit
 
+Archicad: see [archicad.md](archicad.md).
+
 Axiom does not write into Revit files. The hand-off is the BCF issue format: Axiom exports the issues, a
 Revit BCF add-in opens them, and each issue selects its element in Revit. The designer fixes the model,
 exports IFC again, and Axiom checks the new revision.
@@ -58,5 +60,7 @@ Qportal / epsd.kz has no published official submission format, so the manifest s
   ElementId (for example `997032` for *White Porcelain Plate:Fine China - Plate:997032*).
 - **Not checked yet:** importing into a running Revit with an add-in. Do that once before relying on it on a
   project.
-- Status changes made in the Revit add-in do not flow back into Axiom; there is no BCF import. Triage stays
-  in Axiom, and the next upload shows what was fixed.
+- Status changes made in the Revit add-in come back through **Import BCF** on the model's issues page
+  (`POST /api/v1/models/{model_id}/issues/bcf`). A topic Axiom exported updates its issue; a new topic becomes a new
+  issue; comments go to the issue history. Unmatched element GUIDs and unknown statuses are listed in the import
+  result, never dropped silently.
