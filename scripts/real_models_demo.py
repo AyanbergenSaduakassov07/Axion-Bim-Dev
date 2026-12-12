@@ -117,6 +117,17 @@ PROJECTS = {
             "Heating and plumbing": "09_BIMcollab_Example_Heating_Plumbing_optimized",
         }.items()
     },
+    # tib.eu/data/duraark/BuildingData/01_IFC/NBU_MedicalClinic_ifc.zip (DURAARK research set, IFC2x3).
+    # shortcut: licence unconfirmed; local demo only. Eng-HVAC skipped: Eng-MEP repeats its ducts.
+    "NBU Medical Clinic (Revit, IFC2x3, ARC + STR + MEP + ELE, 256 MB)": {
+        name: [str(PILOT / "nbu-clinic" / f"NBU_MedicalClinic_{file}.ifc")]
+        for name, file in {
+            "Architecture": "Arch",
+            "Structure": "Eng-CON",
+            "MEP (plumbing + HVAC)": "Eng-MEP",
+            "Electrical": "Eng-ELE",
+        }.items()
+    },
     # Autodesk Research, "published for unrestricted use" (210king.org); DURAARK mirror.
     "Autodesk 210 King Street, Toronto (Revit, 148 MB)": {
         "Architecture": [str(PILOT / "210king" / "Autodesk-Research_210-King.ifc")],
