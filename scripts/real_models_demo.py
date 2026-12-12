@@ -26,39 +26,9 @@ KZ = {"jurisdiction": "KZ", "object_type": "building"}
 LOG: list[dict] = []
 log = logging.getLogger(__name__)
 
+# Removed 2026-12-12 (owner: weak or duplicate demo projects): Schependomlaan, ERDC Clinic, bS Revit office,
+# European buildings, Chesapeake, IFC4.3 infra scene, "Heritage castle" (= Schependomlaan ARC).
 PROJECTS = {
-    "Schependomlaan, Nijmegen (real housing project, 4D + subcontractors)": {
-        "Design model (Synchro 4D, weekly as-planned)": [
-            "Sch_Week26.ifc",
-            "Sch_Week30.ifc",
-            "Sch_Week37.ifc",
-        ],
-        "Steel (BERNTS)": ["Sch_BERNTS_Steel.ifc"],
-        "Structural (V&L)": ["Sch_VL_Structural.ifc"],
-        "Utilities (HB)": ["Sch_HB_Utilities.ifc"],
-        "Precast high-rise (WILLEMSEN)": ["Sch_WILLEMSEN_Highrise.ifc"],
-        "Floor slabs (GEELEN)": ["Sch_GEELEN_Slab_V1.ifc", "Sch_GEELEN_Slab_V3.ifc"],
-    },
-    "Medical-Dental Clinic (US Army ERDC, multi-discipline)": {
-        "Architecture": ["../Clinic_Architectural.ifc", "../Clinic_Architectural_revB.ifc"],
-        "Structure": ["../Clinic_Structural.ifc"],
-        "HVAC": ["../Clinic_HVAC.ifc"],
-        # 126 MB Clinic MEP left out: ifc-bench mep.ifc (sha 72bdbfeb…) has 640 KiB of NUL bytes.
-    },
-    "buildingSMART Revit office (fire-rating revision)": {
-        "Architecture": ["../Ifc4_Revit_ARC.ifc", "../Ifc4_Revit_ARC_FireRatingAdded.ifc"],
-        "Structure": ["../Ifc4_Revit_STR.ifc"],
-        "MEP": [str(PILOT / "Ifc4_Revit_MEP.ifc")],
-    },
-    # "IFC_Schependomlaan.ifc" was byte-identical to Ifc2x3_SampleCastle.ifc (own projects exist for both).
-    "European real buildings": {
-        "Vienna permit building (TU Wien)": ["TUWien_Vienna_RealWorld.ifc"],
-        "KIT Institute (Karlsruhe)": ["KIT_Institute_Var2.ifc"],
-        "Esplanades (architecture v18)": ["Esplanades_AR_v18.ifc"],
-    },
-    "Chesapeake Bay Bridge-Tunnel (IFC4x3, 28 km)": {
-        "Bridge-tunnel": ["../chesapeake_bay_bridge_tunnel_4x3.ifc"],
-    },
     # "_std" selects a standards pack instead of the structural IDS.
     "Hospital R8, Norway (Revit 2022, 73 MB, KZ ITZ pack)": {
         "_std": KZ,
@@ -71,25 +41,8 @@ PROJECTS = {
     "Viadotto Acerno, Italy (IFC4X3 viaduct)": {
         "Viaduct": [str(PILOT / "Viadotto Acerno.ifc")],
     },
-    "buildingSMART IFC4.3 infrastructure scene (road, rail, bridge, utilities)": {
-        name: [str(PILOT / "infra43" / f"{file}.ifc")]
-        for name, file in {
-            "Road": "Infra-Road",
-            "Rail": "Infra-Rail",
-            "Bridge": "Infra-Bridge",
-            "Plumbing": "Infra-Plumbing",
-            "Electrical": "Infra-Electrical",
-            "Landscaping": "Infra-Landscaping",
-            "Building ARC": "Building-Architecture",
-            "Building STR": "Building-Structural",
-            "Building HVAC": "Building-Hvac",
-        }.items()
-    },
     "Industrial steel structure (Tekla, 2 revisions)": {
         "Steel": [str(PILOT / "ISSUE_102_M3D-CON.ifc"), str(PILOT / "ISSUE_102_M3D-CON-CD.ifc")],
-    },
-    "Heritage castle (Archicad, 49 MB)": {
-        "Architecture": [str(PILOT / "Ifc2x3_SampleCastle.ifc")],
     },
     "Archicad integrated office + FM Digital Hub (IFC4)": {
         "Office ARC": [str(PILOT / "S_Office_Integrated Design Archi.ifc")],
@@ -123,6 +76,45 @@ PROJECTS = {
             "Air": "Air",
             "Ducting": "Ducting",
             "Voids (provisions for services)": "VOIDS",
+        }.items()
+    },
+    # VolkerWessels Sixty5, Strijp-S Eindhoven, CC BY 4.0; ifc-bench (huggingface) projects/sixty5.
+    "Sixty5 residential tower, Eindhoven (105 apartments, 7 disciplines, 840 MB)": {
+        name: [str(PILOT / "sixty5" / f"{file}.ifc")]
+        for name, file in {
+            "Architecture": "arc",
+            "Structure": "str",
+            "Facade": "facade",
+            "Plumbing": "plumbing",
+            "Ventilation": "ventilation",
+            "Electrical": "electrical",
+            "Kitchens": "kitchen",
+        }.items()
+    },
+    # RWTH Aachen E3D DigitalHub (MIT); ifc-bench projects/digital_hub.
+    "RWTH DigitalHub, Aachen (university building, IFC4, ARC + HVAC + plumbing)": {
+        name: [str(PILOT / "digitalhub" / f"{file}.ifc")]
+        for name, file in {
+            "Architecture": "arc",
+            "Heating": "heating",
+            "Ventilation": "ventilation",
+            "Plumbing": "plumbing",
+        }.items()
+    },
+    # download.bimcollab.com/support/bc-example-project_2025.zip (KUBUS sample, free download).
+    # shortcut: no redistribution licence; local demo only, do not publish screenshots externally.
+    "BIMcollab example office (9 disciplines, design + construction)": {
+        name: [str(PILOT / "bimcollab" / f"{file}.ifc")]
+        for name, file in {
+            "Architecture": "01_BIMcollab_Example_ARC",
+            "Structure": "02_BIMcollab_Example_STR_optimized",
+            "MEP": "03_BIMcollab_Example_MEP_optimized",
+            "Elevator shaft": "04_BIMcollab_Example_Elevatorshaft_optimized",
+            "Hollow-core slabs": "05_BIMcollab_Example_Hollow_core_slabs_optimized",
+            "Limestone walls": "06_BIMcollab_Example_Limestone_walls_optimized",
+            "Structural steel": "07_BIMcollab_Example_Structural_Steel_optimized",
+            "Ventilation": "08_BIMcollab_Example_Ventilation_optimized",
+            "Heating and plumbing": "09_BIMcollab_Example_Heating_Plumbing_optimized",
         }.items()
     },
     # Autodesk Research, "published for unrestricted use" (210king.org); DURAARK mirror.
