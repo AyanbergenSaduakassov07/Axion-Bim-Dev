@@ -38,9 +38,9 @@ P25 runs inside P23 (standards-first). It does not replace S1–S5. It fixes wha
 | W45 | Performance fixes from the W44 diagnosis: viewer kept alive across tabs (no remount, no re-parse), fragments in memory per revision, IFC parsing off the main thread, virtualised long tables; perf spec with budgets in CI | Exit gate 5 |
 | W46 | Engineering UX list (workstream D); Revit and Archicad presets + docs; BCF round trip on real tools | Exit gates 3 and 7 |
 | W47 | Provenance pass: every KZ-FIRE, kz_mgn and pack rule carries document, edition, clause and reviewer status, shown in UI, report and certificate; draft packs labelled. Gosexpertiza pre-check card, ИТЗ builder, schedule check in the upload flow (§B) | Exit gate 6 |
-| W48 | Documentation reading (§G): G1 drawing reader, G2 drawing ↔ model, G7 ИТЗ builder, G8 Gosexpertiza card | G2 findings on a real drawing set |
-| W49 | G3 explanatory note and ТЭП, G4 DXF/DWG | ТЭП check on a real ПЗ |
-| W50 | G5 OCR of scanned sheets, G6 СПДС drawing rules from published texts | Exit gate 8 |
+| W48 | Full IFC review (§G): G1 model passport, G2 declared vs measured ТЭП, G3 ИТЗ builder, G4 Gosexpertiza card, G5 norm coverage register | Passport and ТЭП on the real corpus |
+| W49 | G6 norm checks (first wave-1 clauses), G7 expert conclusion | Expert conclusion on a real model set |
+| W50 | G6 remaining checkable clauses | Exit gate 8 |
 | Pilot | One institute, wave-1 projects, signed feedback (G-40); fixes go into W51+ | Signed feedback recorded |
 
 ## C. Revit and Archicad: chosen route
@@ -99,24 +99,25 @@ The rule is unchanged (owner decision 2026-11-30): a requirement is implemented 
 
 Every "verify" item is checked against the primary text before it is cited anywhere a customer can see.
 
-## G. Project documentation: read drawings fully, check them against the model, the ИТЗ and the norms
+## G. Full IFC review: read everything the model says and assess it like an expert
 
-Owner decision 2026-12-13: Axiom must read the whole drawing set and the explanatory note, not only schedules, and check them against the model, the project ИТЗ and every norm we hold the text of. This closes Gosexpertiza check 3 (model matches documentation, СП РК 1.02-117 п. 7.2.3, 8.1 (4)) and G-12.
+Owner decision 2026-12-13: Axiom must read the IFC completely, including the documentation the model carries about itself, compare it with the project ИТЗ and every norm we hold the text of, and give the assessment a professional expert would give. 2D drawing reading (PDF/DWG sheets, OCR) is deferred until after the pilot (see "Later" below).
 
-| # | Task | Input | Output | Wave |
+What we read today: elements, properties, quantities, materials, geometry (clash, quantities), spaces and boundaries, grids, storeys, classification references (rules), IDS/packs, bSI rules, KZ-FIRE, kz_mgn. What we do not read or check yet:
+
+| # | Task | What it reads | What it checks / outputs | Wave |
 |---|---|---|---|---|
-| G1 | Drawing reader | Vector PDF sheets (Revit, Archicad, AutoCAD exports) | Per sheet: title block (шифр, стадия, лист, наименование, масштаб), sheet kind (plan, section, elevation, schedule, cover, other) and storey, every text item with position, recognised tokens: room tags (number, name, area), door/window marks, grid axis bubbles, level marks (±0.000, +3.300), dimension strings | W48 |
-| G2 | Drawing ↔ model cross-check | G1 sheets + latest revisions | Rooms per storey (number, name, area), marks per storey, grid axis names and spacing vs IfcGrid, level marks vs IfcBuildingStorey elevations, sheet list vs model sections. Findings carry sheet + position and the element, open in the viewer | W48 |
-| G3 | Explanatory note (ПЗ) and ТЭП | PDF or DOCX text | ТЭП table (площадь застройки, общая площадь, строительный объём, этажность, вместимость) vs values computed from the model | W49 |
-| G4 | DXF / DWG | DXF via ezdxf (layers, blocks, attributes); DWG through a converter chosen by licence (ODA File Converter vs LibreDWG, owner decision) | Same sheet model as G1, exact instead of heuristic | W49 |
-| G5 | Scanned sheets | Raster PDF/PNG, rasterised with pypdfium2, OCR with Tesseract (rus + kaz) | Same sheet model, each token marked "OCR, confidence n" | W50 |
-| G6 | Drawing rules (СПДС) | Title-block and sheet composition rules from published texts: ГОСТ 21.101 (main requirements), ГОСТ 21.501 (architectural and structural drawings), composition per stage from the KZ norm on project documentation; ИТЗ sheet list | Advisory findings on the drawing set. Each rule cites document, edition, clause. `pending_source` until we hold the text | W50 |
-| G7 | ИТЗ builder | Прил. Д/Е of СП РК 1.02-114 (official text in `data/sprk/`) | Per project: stage, object type, required sections, required sheets and model content → a saved, editable project ИТЗ that generates IDS and the G6 sheet list | W48 |
-| G8 | Gosexpertiza pre-check card | Their four published checks | Gate page card, each line linked to evidence (schema gate, ИТЗ/IDS, G2/G3, clash); missing evidence = "not checked" | W48 |
+| G1 | Model passport | IfcProject, IfcSite (address, georef, land title), IfcBuilding (Pset_BuildingCommon: storeys, planned areas, occupancy), units, authoring tool and author org (IfcOwnerHistory/IfcApplication), IfcDocumentReference/IfcDocumentInformation and IfcApproval links, classification systems used, IfcZone/IfcSystem inventory | A passport page and report section: what the model declares about itself, with missing items flagged against the ИТЗ and 1.02-117 | W48 |
+| G2 | Declared vs measured (ТЭП) | Building and storey geometry, spaces | ТЭП computed from the model (площадь застройки, общая/полезная/расчётная площадь, строительный объём, этажность, высота) by the KZ calculation rules, compared with the values the model declares (Pset_BuildingCommon, Qto_BuildingBaseQuantities, space quantities, storey elevations). Area rules only from published text; `pending_source` until held | W48 |
+| G3 | ИТЗ builder | СП РК 1.02-114 Прил. Д/Е | Saved project ИТЗ → IDS; the review runs against the project's own ИТЗ (Codex task running) | W48 |
+| G4 | Gosexpertiza pre-check card | Their four published checks | Gate page card, each line linked to its evidence; check 3 (model ↔ documentation) is evidenced by G1 + G2 + the schedule check; missing evidence = "not checked" | W48 |
+| G5 | Norm coverage register | ЕГФНТД (free official texts) | For each object type in Order 114 waves 1–2, the SP RK / СН РК that apply, which clauses are checkable from an IFC, and their status (implemented / can check / process / pending_source). Lead research, owner review | W48 |
+| G6 | Norm checks from the register | Clause texts from G5 | Checks for the checkable clauses, by priority of wave-1 objects (schools, healthcare, public buildings): room areas and heights, corridor and door widths, stairs, evacuation, accessibility, natural light ratios, thermal envelope properties. Each cites document, edition, clause; advisory until G-10 | W49–W50 |
+| G7 | Expert conclusion | All findings | A report in the shape of an expert's remarks: per project section (АР, КЖ, ОВ, ВК, ЭО …), each remark with clause, element, evidence and what to fix; summary verdict. The form follows the published expertise rules (Order 299) when we hold the text | W49 |
 
-Exit gate 8 (added): on one real project with a full drawing set (PDF) and its models, Axiom reads every sheet, lists every room, mark, axis and level mismatch with sheet and element, and an engineer confirms ≥ 90 % of the mismatches are real.
+Exit gate 8 (added): on one real wave-1-type model set, an engineer compares Axiom's expert conclusion with their own review and confirms ≥ 90 % of the remarks are real and no blocking issue they found is missing.
 
-Real corpus: we need public drawing sets that match public IFC models (owner action 6). Synthetic sheets made with reportlab cover the unit tests only.
+Later (after the pilot, owner decision 2026-12-13): 2D documentation reading — vector PDF sheets (title block, room tags, marks, grid axes, level marks) against the model, explanatory note ТЭП, DXF/DWG, OCR of scanned sheets, СПДС drawing rules.
 
 ## Owner actions (blocking the exit gate)
 
@@ -125,6 +126,4 @@ Real corpus: we need public drawing sets that match public IFC models (owner act
 3. One design institute and two of their wave-1 models under NDA (G-40, G-42).
 4. Run the Revit and Archicad preset exports and the BCF round trip on a machine with both tools (W46). The lead prepares the scripts.
 5. Ask KazNIISA about licence terms for KZ-TIMSO, so IEC 81346 and KZ-EXT checks can be added.
-6. One real drawing set (PDF, ideally also DWG) with its IFC models: from the pilot institute under NDA, or a public set we find (G1/G2 exit gate 8).
-7. Choose the DWG route by licence: ODA File Converter (free, proprietary licence terms) or LibreDWG (GPL) (G4).
-8. Get the texts of ГОСТ 21.101 and ГОСТ 21.501 as adopted in KZ, and the KZ norm on the composition of project documentation (G6).
+6. Review the G5 norm register: which norms apply to the first pilot's object type (school, clinic, public building).
