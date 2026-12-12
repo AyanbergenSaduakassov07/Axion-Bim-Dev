@@ -47,6 +47,7 @@ from axiom.api.schemas import (
     ElementPage,
     FindingGroupOut,
     FindingOut,
+    FindingRuleGroupOut,
     GateOut,
     GatePolicyIO,
     IdentityKey,
@@ -727,6 +728,28 @@ def list_finding_groups(
 ) -> list[dict]:
     filters = {"status": status, "severity": severity, "category": category, "rule": rule}
     return browse.finding_groups(db, audit_id, filters, lang, global_id=global_id)
+
+
+@router.get(
+    "/audits/{audit_id}/findings/rules",
+    response_model=list[FindingRuleGroupOut],
+    dependencies=[require("read", ("audit", "audit_id"))],
+)
+def list_finding_rules(
+    db: Db,
+    audit_id: int,
+    *,
+    status: str | None = None,
+    severity: str | None = None,
+    category: str | None = None,
+    rule: str | None = None,
+    global_id: str | None = None,
+    lang: Lang = "en",
+) -> list[dict]:
+    """One summary per matching rule, with distinct affected elements and delivery-blocking status."""
+    values = {"status": status, "severity": severity, "category": category, "rule_id": rule}
+    filters = {key: value for key, value in values.items() if value}
+    return dashboard.finding_rule_groups(db, audit_id, filters, global_id, lang)
 
 
 @router.get(

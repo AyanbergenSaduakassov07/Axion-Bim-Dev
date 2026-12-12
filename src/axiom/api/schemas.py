@@ -361,6 +361,17 @@ class FindingGroupOut(BaseModel):
     source: FindingSource | None = None
 
 
+class FindingRuleGroupOut(BaseModel):
+    rule_id: str
+    title: str
+    severity: str
+    n: int
+    element_count: int
+    blocking: bool
+    export_settings: bool
+    source: FindingSource | None = None
+
+
 class AuditSummaryOut(BaseModel):
     counts: dict[str, dict[str, int]]
     rules: list[dict[str, Any]]

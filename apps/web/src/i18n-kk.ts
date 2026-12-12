@@ -1111,4 +1111,9 @@ export const kk: Record<string, string> = {
   "Unplanned container": "Жоспардан тыс контейнер",
   "The plan and project have no containers.": "Жоспарда да, жобада да контейнерлер жоқ.",
   "Could not check the delivery plan.": "Ақпаратты жеткізу жоспарын тексеру мүмкін болмады.",
+  // W44 T4
+  "Fix in the export settings ({n} findings, {m} rules)": "Экспорт баптауларында түзету ({n} ескертпе, {m} ереже)",
+  "These findings usually come from the IFC export settings in Revit or Archicad.": "Бұл ескертпелер әдетте Revit немесе Archicad бағдарламасындағы IFC экспорттау баптауларына байланысты.",
+  "Affected elements: {n}": "Қатысты элементтер: {n}",
+  "Blocks delivery": "Модельді қабылдауға кедергі",
 };

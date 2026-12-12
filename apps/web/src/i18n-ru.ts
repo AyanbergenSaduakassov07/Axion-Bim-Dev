@@ -1136,4 +1136,9 @@ export const ru: Record<string, string> = {
   "Unplanned container": "Контейнер вне плана",
   "The plan and project have no containers.": "В плане и проекте нет контейнеров.",
   "Could not check the delivery plan.": "Не удалось проверить план предоставления информации.",
+  // W44 T4
+  "Fix in the export settings ({n} findings, {m} rules)": "Исправить в настройках экспорта (замечаний: {n}, правил: {m})",
+  "These findings usually come from the IFC export settings in Revit or Archicad.": "Эти замечания обычно связаны с настройками экспорта IFC в Revit или Archicad.",
+  "Affected elements: {n}": "Затронуто элементов: {n}",
+  "Blocks delivery": "Блокирует приёмку модели",
 };
