@@ -128,7 +128,7 @@ def test_api_exposes_withdrawn_event_and_count(comparison_run: ComparisonRun) ->
 
 def test_api_schema_advertises_withdrawn() -> None:
     api = create_app(Settings(data_dir=Path("unused"), db_url="sqlite://"), run_jobs=False)
-    field = api.openapi()["components"]["schemas"]["FindingEvent"]["properties"]["event"]
+    field = api.openapi()["components"]["schemas"]["FindingEventOut"]["properties"]["event"]
     assert "withdrawn" in field.get("enum", [])
 
 

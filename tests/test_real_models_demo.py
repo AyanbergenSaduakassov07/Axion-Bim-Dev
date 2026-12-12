@@ -43,9 +43,8 @@ def test_no_file_is_listed_under_two_models(seed) -> None:
         for model, files in spec.items():
             if model == "_std":
                 continue
-            for f in files:
-                name = Path(f).name
-                assert owner.setdefault(name, f"{title} / {model}") == f"{title} / {model}", name
+            for f in files:  # full path: different projects each have their own arc.ifc
+                assert owner.setdefault(f, f"{title} / {model}") == f"{title} / {model}", f
 
 
 def test_missing_file_fails_its_step_without_raising(seed, tmp_path: Path) -> None:
