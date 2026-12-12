@@ -18,3 +18,8 @@ test("legacy rule sources remain explicitly unknown", () => {
 test("a missing source reference is shown without inventing one", () => {
   assert.equal(ruleSource(t, { source: { kind: "heuristic", reference: null } } as RuleMeta), "Heuristic · Source reference unavailable");
 });
+
+test("an unreviewed KZ rule says it is a draft", () => {
+  const kz = { source: { kind: "project_rule", reference: "СП РК 2.02-101-2022", edition: "2022", clause: "5.2.4", uri: null, review: "draft" } } as RuleMeta;
+  assert.equal(ruleSource(t, kz), "Project rule · СП РК 2.02-101-2022 · 2022 · 5.2.4 · Draft, not verified by a specialist");
+});

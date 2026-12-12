@@ -39,6 +39,7 @@ export const ru: Record<string, string> = {
     "Разрешить ассистенту отправить этот вопрос, недавнюю историю чата и относящиеся к вопросу данные проекта модели {model}.",
   "Rule source": "Источник правила",
   "Required inputs": "Требуемые входные данные",
+  "Draft, not verified by a specialist": "Черновик, не проверено специалистом",
   "Source not recorded for this audit": "Источник не записан для этой проверки",
   "Source reference unavailable": "Ссылка на источник недоступна",
   "IFC specification": "Спецификация IFC",

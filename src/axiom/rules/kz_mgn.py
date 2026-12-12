@@ -281,7 +281,14 @@ def _meta(id: str, name: str, clause: str, applies_to: tuple[str, ...], inputs: 
         Scope.ELEMENT,
         applies_to,
         f"Advisory dimensional check against {STANDARD} §{clause}.",
-        RuleSource(kind="project_rule", reference=STANDARD, edition="2012", clause=clause, uri=SOURCE_URL),
+        RuleSource(
+            kind="project_rule",
+            reference=STANDARD,
+            edition="2012",
+            clause=clause,
+            uri=SOURCE_URL,
+            review="draft",
+        ),
         inputs,
     )
 

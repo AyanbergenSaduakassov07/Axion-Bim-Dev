@@ -40,6 +40,7 @@ export const kk: Record<string, string> = {
     "Көмекшіге осы сұрақты, чаттың соңғы тарихын және сұраққа қатысты жоба деректерін {model} моделіне жіберуге рұқсат беру.",
   "Rule source": "Ереже дереккөзі",
   "Required inputs": "Қажетті кіріс деректер",
+  "Draft, not verified by a specialist": "Жоба нұсқасы, маман тексермеген",
   "Source not recorded for this audit": "Бұл тексеру үшін дереккөз жазылмаған",
   "Source reference unavailable": "Дереккөз сілтемесі қолжетімсіз",
   "IFC specification": "IFC спецификациясы",

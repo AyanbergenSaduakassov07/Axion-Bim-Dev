@@ -119,6 +119,7 @@ export type RuleMeta = {
   source?: {
     kind: "ifc_spec" | "ids" | "project_rule" | "heuristic" | "unknown";
     reference: string | null; edition?: string | null; clause?: string | null; uri?: string | null;
+    review?: "draft" | "specialist_reviewed" | null; // KZ design-code rules stay draft until a specialist checks them
   };
 };
 export type AuditSummary = {

@@ -119,3 +119,17 @@ def test_api_finding_rows_and_certificate_expose_sources(client, ifc_path):  # n
     cert = c.post(f"{V1}/audits/{aid}/certificates", json={"issued_by": "t"}).json()
     kinds = {s["kind"] for s in cert["payload"]["sources"]}
     assert "project_rule" in kinds and cert["payload"]["ids_files"] == [] and cert["valid"]
+
+
+def test_kz_design_code_rules_are_labelled_draft_until_a_specialist_reviews_them():
+    # P25 exit gate 6: a KZ rule nobody has verified must say so wherever its source is shown
+    from axiom.rules.kz_fire import common as fire  # noqa: PLC0415
+    from axiom.rules.kz_mgn import _meta as mgn_meta  # noqa: PLC0415
+
+    for meta in (fire._meta("KZ-FIRE-X", "n", "5.2.4", (), ()), mgn_meta("KZ-MGN-X", "n", "4.1", (), ())):
+        assert meta.source.review == "draft"
+    kz = {"kind": "project_rule", "reference": "СП РК 2.02-101-2022", "clause": "5.2.4", "review": "draft"}
+    view = source_view(kz)
+    assert view["label"].endswith("draft, not verified by a specialist")
+    assert view["review"] == "draft"
+    assert "draft" not in source_view({"kind": "ifc_spec", "reference": "ISO 16739"})["label"]

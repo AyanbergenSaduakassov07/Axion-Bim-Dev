@@ -12,6 +12,8 @@ class RuleSource:
     clause: str | None = None
     uri: str | None = None
     obligation: int | None = None  # k_r stated by the source (credibility plan §2.2); None = by kind
+    # design-code rules stay "draft" until a KZ specialist checks the clause mapping (P25 exit gate 6, G-10)
+    review: Literal["draft", "specialist_reviewed"] | None = None
 
 
 # These are Axiom's information requirements unless explicitly identified otherwise.

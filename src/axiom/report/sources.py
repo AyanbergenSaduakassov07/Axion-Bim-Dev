@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 AXIOM_GUIDANCE = "Axiom guidance"
+DRAFT = "draft, not verified by a specialist"
 _KIND_HEAD = {"ifc_spec": "IFC specification", "project_rule": AXIOM_GUIDANCE, "heuristic": AXIOM_GUIDANCE}
 
 
@@ -46,12 +47,14 @@ def source_view(
     parts += [
         source.get("edition") and f"edition {source['edition']}",
         source.get("clause") and f"clause {source['clause']}",
+        source.get("review") == "draft" and DRAFT,
     ]
     return {
         "kind": kind,
         "reference": ref,
         "edition": source.get("edition"),
         "clause": source.get("clause"),
+        "review": source.get("review"),
         "label": " · ".join(p for p in parts if p),
     }
 
