@@ -27,6 +27,19 @@ Q9) → wave 3 (Q7, Q8, S3 BCF import) → S2 → S3 → S4. S1 starts the day t
 S5 starts with a ministry pilot. Owner actions that unblock: buy СП РК texts, Gosexpertiza checklist + Qportal API,
 one pilot design institute, landing deploy.
 
+## 🚧 Pilot hardening (P25, from the 2026-12-12 pilot audit)
+
+The audit found that the engine is ready for a pilot, but an engineer cannot yet run a review on their own. P25 fixes the four blockers:
+
+- the clash 3D view highlights nothing;
+- findings are too noisy;
+- the gate verdict disagrees between pages;
+- uploading is hard to find.
+
+It also fixes the tab-switch freezes on big models, the engineering UX, the Revit/Archicad export presets and rule provenance.
+
+It runs inside P23, ahead of S2–S4. The exit gate (one verdict everywhere, performance budgets, an unaided engineer reaching a verdict in ten minutes, every KZ rule citing its clause) has to hold before the external pilot (G-40). Plan, waves W44–W47 and owner actions: [docs/p25/plan.md](p25/plan.md).
+
 ## Product rule
 
 Every result identifies its model revision, rule or calculation version, inputs, evidence, applicability, and evaluation state. Missing inputs yield `insufficient_data` or `not_evaluated`, never a pass. MHI remains an information-quality measure. Structural adequacy requires a supported and validated analysis workflow with stated assumptions and qualified human review.
