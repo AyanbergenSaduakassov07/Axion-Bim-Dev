@@ -336,6 +336,7 @@ export function ReportExport({ auditId, comparisonId }: { auditId: number | null
         {form("xlsx", t("Findings XLSX (Excel)"))}
         {form("bcf", t("BCF 3.0 issues (Revit, Solibri, BIMcollab)"))}
         {form("bcf21", t("BCF 2.1 for Revit add-ins and Autodesk Construction Cloud"))}
+        {form("bcf21-grouped", t("BCF 2.1, one issue per rule (large models, Archicad)"))}
         {form("json", "JSON")}
         <a
           className="block w-full cursor-pointer px-3 py-1.5 text-left hover:bg-raised"

@@ -315,6 +315,7 @@ export const ru: Record<string, string> = {
   "Findings CSV (Excel)": "Замечания CSV (Excel)",
   "Findings XLSX (Excel)": "Замечания XLSX (Excel)",
   "BCF 3.0 issues (Revit, Solibri, BIMcollab)": "Замечания BCF 3.0 (Revit, Solibri, BIMcollab)",
+  "BCF 2.1, one issue per rule (large models, Archicad)": "BCF 2.1, одно замечание на правило (большие модели, Archicad)",
   "BCF 2.1 for Revit add-ins and Autodesk Construction Cloud": "BCF 2.1 для надстроек Revit и Autodesk Construction Cloud",
   "Submission package": "Пакет для экспертизы",
 

@@ -5329,7 +5329,7 @@ export interface operations {
     audit_report_api_v1_audits__audit_id__reports_post: {
         parameters: {
             query?: {
-                format?: "json" | "csv" | "xlsx" | "html" | "bcf" | "bcf21";
+                format?: "json" | "csv" | "xlsx" | "html" | "bcf" | "bcf21" | "bcf21-grouped";
                 comparison_id?: number | null;
                 lang?: "en" | "ru" | "kk";
             };

@@ -96,6 +96,7 @@ def _revision(conn: Connection, revision_id: int) -> dict:
     meta = rev.metadata_json or {}
     return {
         "id": rev.id,
+        "model_id": rev.model_id,
         "seq": rev.seq,
         "file_sha256": rev.file_sha256,
         "schema_name": rev.schema_name,

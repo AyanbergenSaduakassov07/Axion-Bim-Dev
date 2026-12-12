@@ -66,7 +66,13 @@ def topic_guid(identity_key: str) -> str:
     return str(uuid.uuid5(NAMESPACE, identity_key))
 
 
-def to_bcf(report: dict, version: str = "3.0", *, created_at: datetime.datetime | str | None = None) -> bytes:
+def to_bcf(
+    report: dict,
+    version: str = "3.0",
+    *,
+    created_at: datetime.datetime | str | None = None,
+    grouped: bool = False,
+) -> bytes:
     api = APIS[version]
     revision = report["audit"]["revision"]
     name = revision.get("project_name") or "Axiom BIM"
@@ -78,10 +84,10 @@ def to_bcf(report: dict, version: str = "3.0", *, created_at: datetime.datetime 
         project_key = revision.get("file_sha256") or name
         bcf.project.project_id = str(uuid.uuid5(NAMESPACE, f"project:{project_key}"))
     now = XmlDateTime.from_datetime(_aware(created_at) if created_at else datetime.datetime.now(datetime.UTC))
-    for f in report["findings"]:
-        if f["status"] in OPEN:
-            handler = _topic(api, f, now, audit_id)
-            bcf.topics[handler.guid] = handler
+    open_findings = [f for f in report["findings"] if f["status"] in OPEN]
+    for f in _by_rule(open_findings, revision) if grouped else open_findings:
+        handler = _topic(api, f, now, audit_id)
+        bcf.topics[handler.guid] = handler
     for o in report.get("findings_omitted", []):  # one note topic per capped rule
         handler = _topic(api, _omitted_note(o, audit_id), now, audit_id)
         bcf.topics[handler.guid] = handler
@@ -97,6 +103,26 @@ def to_bcf(report: dict, version: str = "3.0", *, created_at: datetime.datetime 
             for entry in sorted(source.namelist()):
                 target.writestr(ZipInfo(entry), source.read(entry), compress_type=ZIP_DEFLATED)
         return output.getvalue()
+
+
+def _by_rule(findings: list[dict], revision: dict) -> list[dict]:
+    """One topic per rule selecting all its elements; GUID stable per model and rule across revisions."""
+    groups: dict[str, list[dict]] = {}
+    for f in findings:
+        groups.setdefault(f["rule_id"], []).append(f)
+    model_key = revision.get("model_id") or revision.get("project_name") or "model"
+    out = []
+    for rule_id, fs in groups.items():
+        first = next((f for f in fs if f["global_id"]), fs[0])
+        worst = "fail" if any(f["status"] == "fail" for f in fs) else "warning"
+        out.append({
+            **first, "status": worst, "issue": None, "history": None, "global_id": None,
+            "element_name": f"{len(fs)} findings", "identity_key": f"rule:{model_key}:{rule_id}",
+            "elements": list(dict.fromkeys(
+                (f["global_id"], f.get("authoring_tool_id")) for f in fs if f["global_id"]
+            )),
+        })  # fmt: skip
+    return out
 
 
 def _omitted_note(o: dict, audit_id: int) -> dict:
@@ -152,20 +178,22 @@ def _topic(api: _Api, f: dict, now: XmlDateTime, audit_id: int):
         handler.markup = m.Markup(topic=topic)
     else:
         handler.markup = m.Markup(topic=m.Topic(**common, labels=labels), comment=comments)
-    if f["global_id"]:
+    elements = f.get("elements") or ([(f["global_id"], f.get("authoring_tool_id"))] if f["global_id"] else [])
+    if elements:
         vi = m.VisualizationInfo(
             guid=str(uuid.uuid5(NAMESPACE, f"{guid}:viewpoint")),
-            components=_components(m, f["global_id"], f.get("authoring_tool_id")),
+            components=_components(m, elements),
             perspective_camera=_camera(api, f.get("origin_m")),
         )
         handler.add_visinfo_handler(api.visinfo.VisualizationInfoHandler(visualization_info=vi))
     return handler
 
 
-def _components(m: ModuleType, global_id: str, tag: str | None):
-    component = m.Component(ifc_guid=global_id, authoring_tool_id=tag)
+def _components(m: ModuleType, elements: list[tuple[str, str | None]]):
     return m.Components(
-        selection=m.ComponentSelection(component=[component]),
+        selection=m.ComponentSelection(
+            component=[m.Component(ifc_guid=g, authoring_tool_id=t) for g, t in elements]
+        ),
         visibility=m.ComponentVisibility(default_visibility=True),
     )
 

@@ -10848,7 +10848,8 @@
                 "xlsx",
                 "html",
                 "bcf",
-                "bcf21"
+                "bcf21",
+                "bcf21-grouped"
               ],
               "title": "Format",
               "type": "string"

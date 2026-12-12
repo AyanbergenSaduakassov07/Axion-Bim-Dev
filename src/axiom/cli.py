@@ -385,7 +385,8 @@ def report(
     fmt: str = typer.Option(
         "json",
         "--format",
-        help="json | csv | xlsx | html | bcf (3.0) | bcf21 (2.1); XLSX and BCF need --out.",
+        help="json | csv | xlsx | html | bcf (3.0) | bcf21 (2.1) | bcf21-grouped (2.1, one topic per rule); "
+        "XLSX and BCF need --out.",
     ),
     comparison: int | None = typer.Option(None, help="Comparison to include; default: the latest one."),
     out: Path | None = typer.Option(None, "--out", help="Write here instead of stdout."),
@@ -394,7 +395,7 @@ def report(
     engine = get_engine(load_settings().db_url)
     migrate(engine)
     try:
-        detail_cap = None if fmt in ("csv", "xlsx") else reports.DETAIL_CAP
+        detail_cap = None if fmt in ("csv", "xlsx", "bcf21-grouped") else reports.DETAIL_CAP
         body = reports.render(reports.build(engine, audit_id, comparison, detail_cap=detail_cap), fmt)
     except (LookupError, ValueError) as e:
         typer.echo(f"error: {e}", err=True)

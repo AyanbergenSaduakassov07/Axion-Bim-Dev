@@ -742,6 +742,9 @@ def health_index(db: Db, audit_id: int) -> dict[str, Any]:
     return browse.health_index(db, audit_id)
 
 
+ReportFormat = Literal["json", "csv", "xlsx", "html", "bcf", "bcf21", "bcf21-grouped"]
+
+
 @router.post(
     "/audits/{audit_id}/reports",
     response_class=Response,
@@ -753,14 +756,14 @@ def audit_report(
     db: Db,
     audit_id: int,
     *,
-    fmt: Annotated[Literal["json", "csv", "xlsx", "html", "bcf", "bcf21"], Query(alias="format")] = "json",
+    fmt: Annotated[ReportFormat, Query(alias="format")] = "json",
     comparison_id: int | None = None,
     lang: Lang = "en",
 ) -> Response:
     """Render the audit report (with the comparison headed by this audit, if any). HTML opens inline."""
     if comparison_id is not None:
         authorize(request, ("comparison", comparison_id))
-    detail_cap = None if fmt in ("csv", "xlsx") else reports.DETAIL_CAP
+    detail_cap = None if fmt in ("csv", "xlsx", "bcf21-grouped") else reports.DETAIL_CAP
     body = reports.render(reports.build(db, audit_id, comparison_id, detail_cap=detail_cap), fmt, lang)
     disposition = "inline" if fmt == "html" else "attachment"
     suffix = SUFFIX.get(fmt, f".{fmt}")

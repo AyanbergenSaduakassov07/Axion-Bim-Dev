@@ -293,6 +293,7 @@ export const kk: Record<string, string> = {
   "Findings CSV (Excel)": "Ескертпелер CSV (Excel)",
   "Findings XLSX (Excel)": "Ескертпелер XLSX (Excel)",
   "BCF 3.0 issues (Revit, Solibri, BIMcollab)": "BCF 3.0 мәселелері (Revit, Solibri, BIMcollab)",
+  "BCF 2.1, one issue per rule (large models, Archicad)": "BCF 2.1, әр ережеге бір ескерту (үлкен модельдер, Archicad)",
   "BCF 2.1 for Revit add-ins and Autodesk Construction Cloud": "Revit қондырмалары мен Autodesk Construction Cloud үшін BCF 2.1",
   "Submission package": "Сараптамаға арналған пакет",
   Copilot: "Көмекші",

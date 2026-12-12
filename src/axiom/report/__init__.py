@@ -26,10 +26,11 @@ FORMATS = {
     "html": "text/html",
     "bcf": "application/zip",
     "bcf21": "application/zip",  # BCF 2.1: Revit add-ins, Autodesk Construction Cloud
+    "bcf21-grouped": "application/zip",  # BCF 2.1, one topic per rule: large models in Revit / Archicad
 }
 DETAIL_CAP = 200  # findings listed per rule in JSON, HTML and BCF; CSV and XLSX carry all findings
 OPEN = ("fail", "warning")
-SUFFIX = {"bcf21": ".bcf"}  # file extension when it differs from the format name
+SUFFIX = {"bcf21": ".bcf", "bcf21-grouped": ".bcf"}  # file extension when it differs from the format name
 CSV_FIELDS = (
     "global_id", "element_name", "ifc_class", "rule_id", "rule_version", "status", "severity",
     "category", "dimension", "expected", "actual", "message", "identity_key",
@@ -78,10 +79,10 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
         return _env.get_template("report.html.j2").render(
             r=report, lang=lang, _=lambda text, **v: tr(lang, text, **v), tok=lambda v: token(lang, v)
         )
-    if fmt in ("bcf", "bcf21"):
+    if fmt in ("bcf", "bcf21", "bcf21-grouped"):
         from axiom.report.bcf import to_bcf  # noqa: PLC0415 - loads bcf-client/xsdata only when asked
 
-        return to_bcf(report, "2.1" if fmt == "bcf21" else "3.0")
+        return to_bcf(report, "3.0" if fmt == "bcf" else "2.1", grouped=fmt == "bcf21-grouped")
     raise ValueError(f"unknown report format {fmt!r}; use one of {', '.join(FORMATS)}")
 
 

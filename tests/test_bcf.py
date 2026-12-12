@@ -179,3 +179,19 @@ def test_api_serves_bcf21_as_a_bcf_file(client, ifc_path):  # noqa: F811
     aid = _upload(client, _model(client), ifc_path("rev1"))["result"]["audit_run_id"]
     r = client.post(f"{V1}/audits/{aid}/reports", params={"format": "bcf21"})
     assert r.content.startswith(b"PK") and r.headers["content-disposition"].endswith('.bcf"')
+
+
+def test_grouped_bcf21_has_one_topic_per_rule_selecting_every_element(tmp_path):
+    # a 38k-finding MEP model is unusable as 38k topics in a Revit add-in or the Archicad Issue Organizer
+    second = {**REPORT["findings"][0], "global_id": "1hOSvn6df7F8_7GcBWlRrM", "identity_key": "k-fail-2"}
+    report = {**REVIT, "findings": [*REVIT["findings"], second]}
+    bcf = _load21(tmp_path, render(report, "bcf21-grouped"))
+    assert len(bcf.topics) == 1  # both open findings share MAT-001; the passing one is left out
+    (handler,) = bcf.topics.values()
+    assert handler.topic.title.startswith("MAT-001 · 3 findings")
+    (vp,) = handler.viewpoints.values()
+    components = vp.visualization_info.components.selection.component
+    selected = [(c.ifc_guid, c.authoring_tool_id) for c in components]
+    assert selected == [("2O2Fr$t4X7Zf8NOew3FLOH", "348812"), ("1hOSvn6df7F8_7GcBWlRrM", None)]
+    again = _load21(tmp_path, render(report, "bcf21-grouped"))
+    assert set(again.topics) == set(bcf.topics)  # stable GUID: a re-export updates the same topic
