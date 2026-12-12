@@ -38,6 +38,8 @@ export type Viewer = {
   fitAll(): Promise<void>;
   /** Large models show a storey at a time; the callback gets elements shown and total until all are visible. */
   onReveal(cb: (shown: number, total: number) => void): () => void;
+  /** A kept-alive page that is hidden stops rendering; ThatOpen otherwise draws every frame. */
+  setPaused(paused: boolean): void;
   dispose(): void;
 };
 
@@ -540,6 +542,9 @@ export function createViewer(el: HTMLElement): Viewer {
       measuring = cb;
       clearMarks();
       void render();
+    },
+    setPaused(paused) {
+      world.renderer!.enabled = !paused;
     },
     dispose() {
       if (abort.signal.aborted) return;

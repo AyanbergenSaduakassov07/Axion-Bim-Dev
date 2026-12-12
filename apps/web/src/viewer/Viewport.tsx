@@ -1,10 +1,10 @@
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createViewer, type FocusResult, type Viewer } from "./viewer";
 import { useT } from "../i18n";
 import { handleViewKey, ViewControls } from "./ViewControls";
 import type { ElementRef, RevisionFile } from "./scene";
-import { registerViewer } from "../shell/activeViewer";
+import { IsActivePageContext, useRegisterViewer } from "../shell/activeViewer";
 
 export type { FocusResult, Viewer } from "./viewer";
 
@@ -65,7 +65,9 @@ export function Viewport({ fileUrl, sha, files, focus, onViewer, onFocus, classN
     };
   }, [fileUrl, sha, files, focus]);
 
-  useEffect(() => (viewer ? registerViewer(viewer) : undefined), [viewer]); // the command line drives the open view
+  useRegisterViewer(viewer); // the command line drives the visible view
+  const isActivePage = useContext(IsActivePageContext);
+  useEffect(() => viewer?.setPaused(!isActivePage), [viewer, isActivePage]);
 
   const extent = files && viewer?.sectionExtent();
   const { t } = useT();

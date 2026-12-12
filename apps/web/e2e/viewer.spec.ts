@@ -157,3 +157,24 @@ test("preserves single-model navigation", async ({ page }) => {
   await page.getByRole("button", { name: "Fit model" }).click();
   await expect.poll(() => distance(page)).toBeGreaterThan(local * 3);
 });
+
+// P25 W44-T5: switching workspace tabs must not rebuild the 3D view (the freeze the owner saw on big models).
+// The IndexedDB cache hides re-downloads, so the check is the canvas node itself surviving the round trip.
+test("Explorer → Quality → Explorer keeps the same viewer canvas", async ({ page }) => {
+  await viewerApi(page);
+  await page.goto(explorerUrl(11));
+  await page.waitForFunction(() => (window as any).__axiomViewer, null, { timeout: 60_000 });
+  await page.locator("#workspace-page canvas").first().evaluate((c) => c.setAttribute("data-kept", "1"));
+  const go = (url: string) => page.evaluate((u) => {
+    history.pushState({}, "", u);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, url);
+  for (let trip = 0; trip < 2; trip++) {
+    await go("/revisions/11/quality");
+    await page.waitForURL(/\/quality$/);
+    await expect(page.locator('#workspace-page canvas[data-kept="1"]')).toBeHidden();
+    await go(explorerUrl(11));
+    await page.waitForURL(/\/explorer$/);
+    await expect(page.locator('#workspace-page canvas[data-kept="1"]')).toBeVisible();
+  }
+});
