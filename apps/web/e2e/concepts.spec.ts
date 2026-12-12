@@ -4,7 +4,7 @@ const API = "/api/v1";
 
 test("P19: generate a concept model from a brief, see the label and its audit", async ({ page, request }) => {
   test.setTimeout(120_000);
-  const res = await request.post(`${API}/projects`, { data: { name: "Concept Pavilion" } });
+  const res = await request.post(`${API}/projects`, { data: { name: `Concept Pavilion ${crypto.randomUUID().slice(0, 8)}` } });
   expect(res.ok()).toBeTruthy();
   const project = (await res.json()) as { id: number };
 
@@ -27,7 +27,7 @@ test("P19: generate a concept model from a brief, see the label and its audit", 
   await page.getByRole("tab", { name: "Quality", exact: true }).click();
   await page.getByRole("tabpanel", { name: "Quality", exact: true }).getByRole("link", { name: "Audit report", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText("Concept only", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Concept only", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
   // replaying the same brief returns the same model; a changed brief under the same name is refused
   const brief = { name: "Pavilion", length_m: 8, width_m: 6, wall_height_m: 3, wall_thickness_m: 0.2, slab_thickness_m: 0.15 };
