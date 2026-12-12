@@ -1142,4 +1142,9 @@ export const ru: Record<string, string> = {
   "Could not check the delivery plan.": "Не удалось проверить план предоставления информации.",
   // W44 T2
   "{n} IFC schema findings are reported without blocking acceptance.": "Нарушения схемы IFC ({n}) зафиксированы и не препятствуют приёмке.",
+  // W44 T4
+  "Fix in the export settings ({n} findings, {m} rules)": "Исправить в настройках экспорта (замечаний: {n}, правил: {m})",
+  "These findings usually come from the IFC export settings in Revit or Archicad.": "Эти замечания обычно связаны с настройками экспорта IFC в Revit или Archicad.",
+  "Affected elements: {n}": "Затронуто элементов: {n}",
+  "Blocks delivery": "Блокирует приёмку модели",
 };

@@ -1,9 +1,12 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import type { Finding, FindingGroup, Issue } from "../api/client";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { api } from "../api/client";
+import type { Finding, Issue } from "../api/client";
 import { FINDINGS_PAGE, useFindingGroups, useFindings, type FindingQuery } from "../api/queries";
-import { tokenLabel, useT } from "../i18n";
-import { Empty, input, Q, Severity, Status } from "../ui";
+import { backendLang, tokenLabel, useT } from "../i18n";
+import { Empty, input, Q, SEVERITIES, Severity, Status } from "../ui";
+import { splitRuleGroups, toggleRule, type FindingRule } from "./findings/rule-groups";
 import { IssueCell } from "./IssueControls";
 import { ISSUE_STATES, isOverdue, stateOf, todayIso } from "./issues";
 
@@ -19,7 +22,8 @@ function matchesIssue(i: Issue | undefined, state: string, assignee: string, tod
   return !assignee || (i?.assignee ?? "") === assignee;
 }
 
-const groupKey = (g: FindingGroup) => `${g.rule_id}|${g.severity}|${g.status}|${g.category}`;
+const MAX_OPEN_RULES = Math.floor(200 / FINDINGS_PAGE);
+const EMPTY_ROWS: Finding[] = [];
 
 /** Findings grouped per rule; a group pages its findings (50 at a time) only when expanded. */
 export function FindingsTable({
@@ -37,29 +41,65 @@ export function FindingsTable({
   /** Triage state by identity_key; omit to hide the issue column. */
   issues?: Issues;
 }) {
-  const { t } = useT();
+  const { lang, t } = useT();
   const [globalId, setGlobalId] = useState("");
-  const groups = useFindingGroups(auditId, { global_id: globalId.trim() });
   const [filters, setFilters] = useState<Partial<Record<FilterKey, string>>>({});
   const [issueState, setIssueState] = useState("");
   const [assignee, setAssignee] = useState("");
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const [loaded, setLoaded] = useState<Readonly<Record<string, Finding[]>>>({});
-  const shown = useMemo(() => (groups.data ?? []).filter((g) => FILTERS.every((k) => !filters[k] || g[k] === filters[k])), [groups.data, filters]);
+  const [open, setOpen] = useState<string[]>([]);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [loaded, setLoaded] = useState<ReadonlyMap<string, Finding[]>>(new Map());
+  const scope: FindingQuery = { global_id: globalId.trim(), severity: filters.severity, status: filters.status, category: filters.category };
+  const facets = useFindingGroups(auditId, { global_id: scope.global_id });
+  const params = new URLSearchParams({ lang: backendLang(lang) });
+  for (const [key, value] of Object.entries({ ...scope, rule: filters.rule_id })) {
+    if (value) params.set(key, value);
+  }
+  const scopeKey = params.toString();
+  const groups = useQuery({
+    // Policy, stage, and waiver changes already invalidate the gate query family.
+    queryKey: ["gate", auditId, "finding-rules", scopeKey],
+    queryFn: () => api<FindingRule[]>(`/audits/${auditId}/findings/rules?${scopeKey}`),
+  });
+  const { design, exporter, exportCount } = useMemo(() => splitRuleGroups(groups.data ?? [], SEVERITIES), [groups.data]);
   const options = useMemo(
-    () => Object.fromEntries(FILTERS.map((k) => [k, [...new Set((groups.data ?? []).map((g) => g[k]))].sort()])) as Record<FilterKey, string[]>,
-    [groups.data],
+    () => Object.fromEntries(FILTERS.map((k) => [k, [...new Set((facets.data ?? []).map((g) => g[k]))].sort()])) as Record<FilterKey, string[]>,
+    [facets.data],
   );
   const assignees = useMemo(() => [...new Set([...(issues?.values() ?? [])].map((i) => i.assignee ?? ""))].filter(Boolean).sort(), [issues]);
-  const total = (groups.data ?? []).reduce((s, g) => s + g.n, 0);
-  const count = shown.reduce((s, g) => s + g.n, 0);
-  const toggle = (k: string) => setOpen((o) => new Set(o.has(k) ? [...o].filter((x) => x !== k) : [...o, k]));
-  const setRows = (k: string, rows: Finding[]) => setLoaded((l) => (l[k] === rows ? l : { ...l, [k]: rows }));
+  const total = (facets.data ?? groups.data ?? []).reduce((sum, group) => sum + group.n, 0);
+  const count = (groups.data ?? []).reduce((sum, group) => sum + group.n, 0);
+  const setRows = useCallback((ruleId: string, rows: Finding[]) => {
+    setLoaded((previous) => {
+      if (rows.length ? previous.get(ruleId) === rows : !previous.has(ruleId)) return previous;
+      const next = new Map(previous);
+      if (rows.length) next.set(ruleId, rows);
+      else next.delete(ruleId);
+      return next;
+    });
+  }, []);
   const keep = useCallback(
     (f: Finding) => !issues || matchesIssue(issues.get(f.identity_key), issueState, assignee, todayIso()),
     [issues, issueState, assignee],
   );
-  const rows = useMemo(() => shown.filter((g) => open.has(groupKey(g))).flatMap((g) => loaded[groupKey(g)] ?? []), [shown, open, loaded]);
+  const visible = exportOpen ? [...design, ...exporter] : design;
+  const rows = visible.filter((group) => open.includes(group.rule_id)).flatMap((group) => loaded.get(group.rule_id) ?? []);
+  const toggleExport = () => {
+    if (exportOpen) setOpen((previous) => previous.filter((id) => !exporter.some((group) => group.rule_id === id)));
+    setExportOpen(!exportOpen);
+  };
+  const renderRule = (group: FindingRule) => {
+    const ruleId = group.rule_id;
+    const expanded = open.includes(ruleId);
+    return (
+      <RuleRow key={ruleId} group={group} expanded={expanded} toggle={() => setOpen((previous) => toggleRule(previous, ruleId, MAX_OPEN_RULES))}>
+        {expanded && (
+          <GroupRows key={scopeKey} auditId={auditId} group={group} scope={scope}
+            selected={selected} onSelect={onSelect} onRows={setRows} issues={issues} keep={keep} />
+        )}
+      </RuleRow>
+    );
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -110,68 +150,89 @@ export function FindingsTable({
       </div>
       <div role="list" aria-label={t("Findings")} className="min-h-64 flex-1 overflow-y-auto text-[13px]">
         <Q q={groups} rows={4}>
-          {() =>
-            shown.length === 0 ? (
-              <Empty>{total === 0 ? t("No open issues: nothing failed, warned or errored in this audit.") : t("No findings match the filters.")}</Empty>
-            ) : (
-              shown.map((g) => {
-                const k = groupKey(g);
-                const on = open.has(k);
-                return (
-                  <div key={k} role="listitem" className="border-b border-line/60">
-                    <button
-                      aria-expanded={on}
-                      onClick={() => toggle(k)}
-                      className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-left hover:bg-raised"
-                    >
-                      {on ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
-                      <span className="w-24 shrink-0"><Severity value={g.severity} /></span>
-                      <span className="w-28 shrink-0"><Status value={g.status} /></span>
-                      <span className="w-40 shrink-0 truncate" title={g.source?.label}>{g.rule_id}</span>
-                      <span className="w-14 shrink-0 text-right tabular-nums">{g.n}</span>
-                      <span className="min-w-0 flex-1 truncate text-muted" title={g.message}>{g.message}</span>
-                    </button>
-                    {on && (
-                      <GroupRows
-                        auditId={auditId}
-                        group={g}
-                        globalId={globalId.trim()}
-                        selected={selected}
-                        onSelect={onSelect}
-                        onRows={(rs) => setRows(k, rs)}
-                        issues={issues}
-                        keep={keep}
-                      />
-                    )}
-                  </div>
-                );
-              })
-            )
-          }
+          {() => count === 0 ? (
+            <Empty>{Object.values(scope).some(Boolean) || filters.rule_id
+              ? t("No findings match the filters.")
+              : t("No open issues: nothing failed, warned or errored in this audit.")}</Empty>
+          ) : (
+            <>
+              {design.map(renderRule)}
+              {exporter.length > 0 && (
+                <div role="listitem" className="border-b border-line/60">
+                  <button aria-expanded={exportOpen} onClick={toggleExport}
+                    className="flex w-full cursor-pointer items-center gap-2 px-2 py-2 text-left font-medium hover:bg-raised">
+                    {exportOpen ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+                    {t("Fix in the export settings ({n} findings, {m} rules)", { n: exportCount, m: exporter.length })}
+                  </button>
+                  {exportOpen && (
+                    <div role="list" className="pl-4">
+                      <p className="px-2 pb-2 text-xs text-muted">{t("These findings usually come from the IFC export settings in Revit or Archicad.")}</p>
+                      {exporter.map(renderRule)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </Q>
       </div>
     </div>
   );
 }
 
+function RuleRow({
+  group, expanded, toggle, children,
+}: {
+  group: FindingRule;
+  expanded: boolean;
+  toggle: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useT();
+  const id = useId();
+  return (
+    <div role="listitem" className="border-b border-line/60">
+      <button aria-expanded={expanded} aria-controls={id} onClick={toggle}
+        className="flex w-full cursor-pointer items-center gap-2 px-2 py-2 text-left hover:bg-raised">
+        {expanded ? <ChevronDown size={14} className="shrink-0" aria-hidden /> : <ChevronRight size={14} className="shrink-0" aria-hidden />}
+        <span className="min-w-0 flex-1">
+          <span className="block break-words"><code className="mr-2 text-xs">{group.rule_id}</code>{t(group.title)}</span>
+          {group.source && <span className="block break-words text-xs text-muted">{t(group.source.label)}</span>}
+        </span>
+        <span className="shrink-0 text-right">
+          <Severity value={group.severity} />
+          {group.blocking && <span className="block text-xs text-sev-critical">{t("Blocks delivery")}</span>}
+        </span>
+        <span className="shrink-0 text-right text-xs tabular-nums text-muted">
+          <span className="block">{t("Affected elements: {n}", { n: group.element_count })}</span>
+          <span className="block">{t("{n} findings", { n: group.n })}</span>
+        </span>
+      </button>
+      <div id={id}>{children}</div>
+    </div>
+  );
+}
+
 function GroupRows({
-  auditId, group, globalId, selected, onSelect, onRows, issues, keep,
+  auditId, group, scope, selected, onSelect, onRows, issues, keep,
 }: {
   auditId: number;
-  group: FindingGroup;
-  globalId: string;
+  group: FindingRule;
+  scope: FindingQuery;
   selected: string | null;
   onSelect: (f: Finding | null) => void;
-  onRows: (rows: Finding[]) => void;
+  onRows: (ruleId: string, rows: Finding[]) => void;
   issues?: Issues;
   keep: (f: Finding) => boolean;
 }) {
   const { t } = useT();
   const [page, setPage] = useState(0);
-  const query: FindingQuery = { rule: group.rule_id, severity: group.severity, status: group.status, category: group.category, global_id: globalId };
-  const q = useFindings(auditId, query, { page });
+  const q = useFindings(auditId, { ...scope, rule: group.rule_id }, { page });
   const rows = useMemo(() => (q.data ?? []).filter(keep), [q.data, keep]);
-  useEffect(() => onRows(rows), [rows, onRows]);
+  useEffect(() => {
+    onRows(group.rule_id, rows);
+    return () => onRows(group.rule_id, EMPTY_ROWS);
+  }, [group.rule_id, rows, onRows]);
   const last = Math.ceil(group.n / FINDINGS_PAGE) - 1;
   const onKey = (f: Finding) => (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -181,7 +242,7 @@ function GroupRows({
   };
   return (
     <div className="pb-1 pl-6">
-      <Q q={q} rows={3}>
+      <Q q={q} rows={3} empty={() => rows.length === 0 && t("No findings match the filters.")}>
         {() =>
           rows.map((f) => (
             <div
@@ -195,8 +256,9 @@ function GroupRows({
             >
               <Cell w="w-28">{f.ifc_class ?? "—"}</Cell>
               <Cell w="w-28" title={f.element_name ?? undefined}>{f.element_name ?? "—"}</Cell>
-              <Cell w="w-52" mono>{f.global_id ?? t("model")}</Cell>
+              <Cell w="w-52" mono>{f.global_id ?? (f.step_id == null ? t("model") : `#${f.step_id}`)}</Cell>
               {issues && <Cell w="w-60"><IssueCell issue={issues.get(f.identity_key)} /></Cell>}
+              <Cell w="w-28"><Status value={f.status} /></Cell>
               <Cell w="flex-1" title={f.message}>{f.message}</Cell>
             </div>
           ))

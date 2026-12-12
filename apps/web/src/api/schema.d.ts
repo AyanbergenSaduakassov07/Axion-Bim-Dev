@@ -92,6 +92,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audits/{audit_id}/findings/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Finding Rules
+         * @description One summary per matching rule, with distinct affected elements and delivery-blocking status.
+         */
+        get: operations["list_finding_rules_api_v1_audits__audit_id__findings_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audits/{audit_id}/gate": {
         parameters: {
             query?: never;
@@ -3225,6 +3245,24 @@ export interface components {
             /** Step Id */
             step_id: number | null;
         };
+        /** FindingRuleGroupOut */
+        FindingRuleGroupOut: {
+            /** Blocking */
+            blocking: boolean;
+            /** Element Count */
+            element_count: number;
+            /** Export Settings */
+            export_settings: boolean;
+            /** N */
+            n: number;
+            /** Rule Id */
+            rule_id: string;
+            /** Severity */
+            severity: string;
+            source?: components["schemas"]["FindingSource"] | null;
+            /** Title */
+            title: string;
+        };
         /** FindingSource */
         FindingSource: {
             /** Clause */
@@ -5204,6 +5242,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindingGroupOut"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_finding_rules_api_v1_audits__audit_id__findings_rules_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                severity?: string | null;
+                category?: string | null;
+                rule?: string | null;
+                global_id?: string | null;
+                lang?: "en" | "ru" | "kk";
+            };
+            header?: never;
+            path: {
+                audit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingRuleGroupOut"][];
                 };
             };
             /** @description A valid bearer token is required. */

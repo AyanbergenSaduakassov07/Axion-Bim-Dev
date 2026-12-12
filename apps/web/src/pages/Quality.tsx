@@ -58,7 +58,7 @@ export function Quality() {
       <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
         <section className="flex min-h-0 min-w-0 flex-col rounded border border-line bg-panel">
           {auditId != null && (
-            <FindingsTable auditId={auditId} selected={selected} onSelect={setSelected} issues={issues}
+            <FindingsTable key={auditId} auditId={auditId} selected={selected} onSelect={setSelected} issues={issues}
               toolbar={(rows) => (
                 <>
                   <HighlightAll viewer={viewer} rows={rows} />

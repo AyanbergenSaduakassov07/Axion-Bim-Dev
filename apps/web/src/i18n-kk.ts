@@ -1117,4 +1117,9 @@ export const kk: Record<string, string> = {
   "Could not check the delivery plan.": "Ақпаратты жеткізу жоспарын тексеру мүмкін болмады.",
   // W44 T2
   "{n} IFC schema findings are reported without blocking acceptance.": "IFC схемасының бұзушылықтары ({n}) тіркелді және қабылдауға кедергі келтірмейді.",
+  // W44 T4
+  "Fix in the export settings ({n} findings, {m} rules)": "Экспорт баптауларында түзету ({n} ескертпе, {m} ереже)",
+  "These findings usually come from the IFC export settings in Revit or Archicad.": "Бұл ескертпелер әдетте Revit немесе Archicad бағдарламасындағы IFC экспорттау баптауларына байланысты.",
+  "Affected elements: {n}": "Қатысты элементтер: {n}",
+  "Blocks delivery": "Модельді қабылдауға кедергі",
 };
