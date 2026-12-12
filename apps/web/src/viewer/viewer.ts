@@ -3,6 +3,7 @@ import * as OBC from "@thatopen/components";
 import * as FRAGS from "@thatopen/fragments";
 import * as THREE from "three";
 import { getCached, putCached } from "./cache";
+import { renderOnDemand } from "./demand";
 import { authFetch } from "../api/client";
 import { wheelClassifier } from "./trackpad";
 import { boxCorners, elementKey, fitBounds, MIN_ORBIT_DISTANCE, navBounds, sectionBounds, sectionPlanes, walkStride } from "./scene";
@@ -78,13 +79,25 @@ function createWorld(el: HTMLElement) {
   components.get(OBC.Grids).create(world);
   const fragments = new FRAGS.FragmentsModels("/fragments-worker.mjs");
   fragments.settings.autoCoordinate = false; // apply the full IFC coordination matrices in revision order
+  world.renderer.mode = OBC.RendererMode.MANUAL;
+  const demand = renderOnDemand(world.renderer);
   const onCameraUpdate = () => {
-    fragments.update().catch(() => {});
+    demand.wake();
+    fragments.update().catch(() => {}).finally(demand.wake);
   };
   world.camera.controls.addEventListener("update", onCameraUpdate);
   world.camera.controls.dollyToCursor = true; // wheel and pinch move toward what is under the pointer
   const offWheel = trackpadNavigation(world.renderer.three.domElement, world.camera.controls);
-  return { components, world, fragments, onCameraUpdate, offWheel };
+  const inputs = ["pointerdown", "pointerup", "wheel", "keydown"] as const;
+  inputs.forEach((type) => el.addEventListener(type, demand.wake, { passive: true }));
+  const resized = new ResizeObserver(demand.wake);
+  resized.observe(el);
+  const offDemand = () => {
+    inputs.forEach((type) => el.removeEventListener(type, demand.wake));
+    resized.disconnect();
+    demand.stop();
+  };
+  return { components, world, fragments, onCameraUpdate, offWheel, wake: demand.wake, offDemand };
 }
 
 type Controls = OBC.OrthoPerspectiveCamera["controls"];
@@ -199,7 +212,7 @@ async function loadFiles(
 }
 
 export function createViewer(el: HTMLElement): Viewer {
-  const { components, world, fragments, onCameraUpdate, offWheel } = createWorld(el);
+  const { components, world, fragments, onCameraUpdate, offWheel, wake, offDemand } = createWorld(el);
   const abort = new AbortController();
   const models = new Map<number, LoadedModel>();
   const bounds = new THREE.Box3();
@@ -239,7 +252,10 @@ export function createViewer(el: HTMLElement): Viewer {
   };
   const ids = async (guids: string[]) =>
     (await need().model.getLocalIdsByGuids(guids)).filter((x): x is number => x != null);
-  const render = () => fragments.update(true).catch(() => {});
+  const render = () => {
+    wake();
+    return fragments.update(true).catch(() => {}).finally(wake);
+  };
 
   async function mountModels(loaded: Awaited<ReturnType<typeof loadFiles>>) {
     const first = loaded.length > 1 ? await loaded[0].model.getCoordinationMatrix() : null;
@@ -252,6 +268,7 @@ export function createViewer(el: HTMLElement): Viewer {
       }
       abort.signal.throwIfAborted();
       world.scene.three.add(model.object);
+      model.onViewUpdated.add(wake); // tiles stream in after an update resolves
       model.object.updateMatrixWorld(true);
       model.useClippingPlanes(clipping);
       const spaces = await hideSpaces(model);
@@ -554,6 +571,7 @@ export function createViewer(el: HTMLElement): Viewer {
     },
     setPaused(paused) {
       world.renderer!.enabled = !paused;
+      if (!paused) wake();
     },
     dispose() {
       if (abort.signal.aborted) return;
@@ -565,6 +583,7 @@ export function createViewer(el: HTMLElement): Viewer {
       markMaterial.dispose();
       lineMaterial.dispose();
       offWheel();
+      offDemand();
       world.camera.controls.removeEventListener("update", onCameraUpdate);
       listeners.clear();
       revealListeners.clear();
