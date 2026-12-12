@@ -76,6 +76,8 @@ Each step is measured before and after with the Playwright perf spec.
 
 **Status 2026-12-12 (later):** W44-T3 merged: the upload card shows the gate verdict and blocking count with "Open findings" / "Open in 3D", and the project overview offers it for an empty model. W46-T1 merged: findings, clash and comparison rows show element name and storey, with the GlobalId as a secondary copyable line (grid axes still open: not stored per element). Owners can delete a project (`DELETE /projects/{id}`, members page), which also removes stored files no other project uses. Open: the hard clash run on the 7-model Sixty5 tower (840 MB) hits the 900 s job limit after 1 of 7 model pairs, so clash speed on real projects is the next performance item.
 
+**Open 2026-12-12 (owner testing):** the owner still sees freezes and FPS drops across the app, not only on tab switch. Next performance item, before clash speed: a whole-app pass. Profile each workspace page (Overview, Explorer/3D, Quality, Clash, Comparison, Members) with the Chromium performance panel on the real demo DB. Record long tasks, re-renders and frame rate during orbit, selection and scrolling. Fix the top causes, then add budgets to `e2e/perf.spec.ts` for each page.
+
 ## B. Standards and law coverage
 
 The rule is unchanged (owner decision 2026-11-30): a requirement is implemented only from its published source text. An item with no source text stays `pending_source`. The inventory lives in [standards plan §5](../standards/plan.md) and the gap register in [credibility plan](../standards/credibility-plan.md). P25 adds the legal layer and the pilot-facing proof.
