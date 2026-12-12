@@ -19,13 +19,20 @@ type View = "none" | ClashGroupBy;
 type OpenClash = (result: ClashResult) => void;
 
 /** Individual elements link to their revision Explorer. */
-function ElementLink({ revisionId, model, globalId }: { revisionId: number; model: string; globalId: string }) {
+type ElementSide = { revisionId: number; model: string; globalId: string; ifcClass: string; storey: string | null };
+
+/** Engineers read class and storey; the GlobalId stays one hover away for tool round trips. */
+function ElementLink({ revisionId, model, globalId, ifcClass, storey }: ElementSide) {
+  const { t } = useT();
   return (
-    <Link className="font-mono text-xs hover:underline" to={`/revisions/${revisionId}/explorer?focus=${encodeURIComponent(globalId)}`}>
-      {model} · {globalId}
+    <Link className="text-xs hover:underline" title={`GlobalId ${globalId}`} to={`/revisions/${revisionId}/explorer?focus=${encodeURIComponent(globalId)}`}>
+      <span className="font-medium">{ifcClass}</span> · {storey ?? t("No storey")} · <span className="text-muted">{model}</span>
     </Link>
   );
 }
+
+const sideA = (r: ClashResult): ElementSide => ({ revisionId: r.a_revision_id, model: r.a_model, globalId: r.a_global_id, ifcClass: r.a_ifc_class, storey: r.a_storey });
+const sideB = (r: ClashResult): ElementSide => ({ revisionId: r.b_revision_id, model: r.b_model, globalId: r.b_global_id, ifcClass: r.b_ifc_class, storey: r.b_storey });
 
 // "New" alone already means the revision-diff column in ru, so clash statuses get their own keys
 const STATUS_LABEL: Record<ClashStatus, string> = { new: "First seen", active: "Still active", approved: "Approved clash" };
@@ -124,10 +131,10 @@ function ResultRow({ r, mode, projectId, runId, canWrite, onOpenClash }: {
       )}
       <td className="space-y-0.5 py-1 pr-3">
         <div>
-          <ElementLink revisionId={r.a_revision_id} model={r.a_model} globalId={r.a_global_id} />
+          <ElementLink {...sideA(r)} />
         </div>
         <div>
-          <ElementLink revisionId={r.b_revision_id} model={r.b_model} globalId={r.b_global_id} />
+          <ElementLink {...sideB(r)} />
         </div>
         <button type="button" className={btn} onClick={() => onOpenClash(r)} aria-label={`${t("View clash in 3D")}: ${r.a_global_id} / ${r.b_global_id}`}>{t("View clash in 3D")}</button>
       </td>

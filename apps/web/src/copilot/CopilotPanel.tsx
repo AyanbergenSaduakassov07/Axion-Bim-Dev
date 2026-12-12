@@ -22,10 +22,14 @@ export function CopilotOff({ egress }: { egress: boolean }) {
     <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
       <CopilotMark size={28} />
       <p className="text-sm font-medium text-fg">{t(egress ? "Copilot is not configured on this server." : EGRESS_OFF)}</p>
-      <p className="text-xs text-muted">{t("Set this on the server, then restart it:")}</p>
-      <code className="rounded-md bg-raised px-2 py-1 font-mono text-xs text-fg">
-        {egress ? "ANTHROPIC_API_KEY | OPENROUTER_API_KEY | GEMINI_API_KEY" : "AXIOM_COPILOT_EGRESS=on"}
-      </code>
+      <p className="text-xs text-muted">{t("Ask your administrator to turn it on.")}</p>
+      <details className="text-xs text-muted">
+        <summary className="cursor-pointer">{t("For the administrator")}</summary>
+        <p className="mt-1">{t("Set this on the server, then restart it:")}</p>
+        <code className="mt-1 block rounded-md bg-raised px-2 py-1 font-mono text-fg">
+          {egress ? "ANTHROPIC_API_KEY | OPENROUTER_API_KEY | GEMINI_API_KEY" : "AXIOM_COPILOT_EGRESS=on"}
+        </code>
+      </details>
     </div>
   );
 }

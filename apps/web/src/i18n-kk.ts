@@ -1057,6 +1057,8 @@ export const kk: Record<string, string> = {
   "No model provides an IfcGrid with tagged U and V axes.": "Ешбір модельде белгіленген U және V осьтері бар IfcGrid жоқ.",
   "Some storeys are missing elevations.": "Кейбір қабаттардың биіктік белгісі жоқ.",
   "Storey elevations differ between models.": "Модельдердегі қабаттардың биіктік белгілері әртүрлі.",
+  "Ask your administrator to turn it on.": "Оны қосуды әкімшіден сұраңыз.",
+  "For the administrator": "Әкімшіге арналған",
   "Set this on the server, then restart it:": "Мұны серверде орнатып, оны қайта іске қосыңыз:",
   "Drag to orbit · Right-drag to pan · Scroll to zoom · Double-click to set the pivot": "Сүйреу — айналдыру · Оң батырма — жылжыту · Дөңгелек — масштаб · Қос шерту — айналу орталығы",
   "Move with buttons": "Батырмалармен жылжу",

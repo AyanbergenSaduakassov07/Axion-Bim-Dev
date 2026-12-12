@@ -1082,6 +1082,8 @@ export const ru: Record<string, string> = {
   "No model provides an IfcGrid with tagged U and V axes.": "Ни в одной модели нет IfcGrid с обозначенными осями U и V.",
   "Some storeys are missing elevations.": "У некоторых этажей отсутствуют отметки.",
   "Storey elevations differ between models.": "Отметки этажей в моделях различаются.",
+  "Ask your administrator to turn it on.": "Попросите администратора включить его.",
+  "For the administrator": "Для администратора",
   "Set this on the server, then restart it:": "Задайте это на сервере и перезапустите его:",
   "Drag to orbit · Right-drag to pan · Scroll to zoom · Double-click to set the pivot": "Перетаскивание — вращение · Правая кнопка — сдвиг · Колесо — масштаб · Двойной щелчок — центр вращения",
   "Move with buttons": "Перемещение кнопками",
