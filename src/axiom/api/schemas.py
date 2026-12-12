@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal, get_args
 
@@ -17,8 +18,9 @@ from pydantic import (
 
 from axiom.auth import Role
 from axiom.concept import ConceptBriefV1
-from axiom.findings import Finding
 from axiom.quantities import QuantityDelta, QuantityRow
+from axiom.repo.audits import LocatedFinding
+from axiom.revision import FindingEvent
 from axiom.services.gate import DeliveryStage
 from axiom.vocab import FieldPath
 
@@ -335,7 +337,7 @@ class FindingSource(BaseModel):
     label: str  # "Axiom guidance · <reference>", "IDS <file> · specification <id>", ...
 
 
-class FindingOut(Finding):
+class FindingOut(LocatedFinding):
     source: FindingSource | None = None  # None: the audit did not record where the rule comes from
 
 
@@ -432,6 +434,12 @@ class IdentityMatchDecision(BaseModel):
     decision: Literal["confirm", "reject", "clear"]
 
 
+@dataclass(frozen=True)
+class FindingEventOut(FindingEvent):
+    ifc_class: str | None = None
+    storey_name: str | None = None
+
+
 class ChangeOut(BaseModel):
     kind: str
     global_id: str
@@ -439,6 +447,8 @@ class ChangeOut(BaseModel):
     path: str | None
     old: Any
     new: Any
+    element_name: str | None = None
+    storey_name: str | None = None
 
 
 class CopilotStatus(BaseModel):

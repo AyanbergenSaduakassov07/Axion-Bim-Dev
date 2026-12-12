@@ -4,6 +4,7 @@ import type { ClashGroupBy, ClashResult, ClashRun, ClashStatus } from "../../api
 import { useClashCompare, useClashGroups, useClashResults, useClashToIssue, useSetClashStatus, type ClashFilter } from "../../api/queries";
 import { useT } from "../../i18n";
 import { btn, ErrorState, fmt, input } from "../../ui";
+import { elementLabel, GlobalIdCopy } from "../element-label";
 import { zoneSettingsKey } from "./zonePairs";
 
 const PAGE = 100; // API caps limit at 500: page by offset, never grow the limit
@@ -19,20 +20,22 @@ type View = "none" | ClashGroupBy;
 type OpenClash = (result: ClashResult) => void;
 
 /** Individual elements link to their revision Explorer. */
-type ElementSide = { revisionId: number; model: string; globalId: string; ifcClass: string; storey: string | null };
+type ElementSide = { revisionId: number; model: string; globalId: string; ifcClass: string; storey: string | null; name?: string | null };
 
-/** Engineers read class and storey; the GlobalId stays one hover away for tool round trips. */
-function ElementLink({ revisionId, model, globalId, ifcClass, storey }: ElementSide) {
+function ElementLink({ revisionId, model, globalId, ifcClass, storey, name }: ElementSide) {
   const { t } = useT();
   return (
-    <Link className="text-xs hover:underline" title={`GlobalId ${globalId}`} to={`/revisions/${revisionId}/explorer?focus=${encodeURIComponent(globalId)}`}>
-      <span className="font-medium">{ifcClass}</span> · {storey ?? t("No storey")} · <span className="text-muted">{model}</span>
-    </Link>
+    <>
+      <Link className="text-xs hover:underline" to={`/revisions/${revisionId}/explorer?focus=${encodeURIComponent(globalId)}`}>
+        <span className="font-medium">{elementLabel(t, { name, ifcClass, storey })}</span> · <span className="text-muted">{model}</span>
+      </Link>
+      <GlobalIdCopy value={globalId} t={t} />
+    </>
   );
 }
 
-const sideA = (r: ClashResult): ElementSide => ({ revisionId: r.a_revision_id, model: r.a_model, globalId: r.a_global_id, ifcClass: r.a_ifc_class, storey: r.a_storey });
-const sideB = (r: ClashResult): ElementSide => ({ revisionId: r.b_revision_id, model: r.b_model, globalId: r.b_global_id, ifcClass: r.b_ifc_class, storey: r.b_storey });
+const sideA = (r: ClashResult): ElementSide => ({ revisionId: r.a_revision_id, model: r.a_model, globalId: r.a_global_id, ifcClass: r.a_ifc_class, storey: r.a_storey, name: r.a_element_name });
+const sideB = (r: ClashResult): ElementSide => ({ revisionId: r.b_revision_id, model: r.b_model, globalId: r.b_global_id, ifcClass: r.b_ifc_class, storey: r.b_storey, name: r.b_element_name });
 
 // "New" alone already means the revision-diff column in ru, so clash statuses get their own keys
 const STATUS_LABEL: Record<ClashStatus, string> = { new: "First seen", active: "Still active", approved: "Approved clash" };

@@ -1168,4 +1168,18 @@ export const ru: Record<string, string> = {
   "Blocking findings: {count}": "Блокирующие замечания: {count}",
   "Open findings": "Открыть замечания",
   "Open in 3D": "Открыть в 3D",
+  // W46 element-labels
+  "Copy GlobalId": "Копировать GlobalId",
+  "Could not copy GlobalId": "Не удалось скопировать GlobalId",
+  "axes {axes}": "оси {axes}",
+  Wall: "Стена",
+  "Wall Standard Case": "Стена типовой геометрии",
+  Beam: "Балка",
+  Column: "Колонна",
+  Slab: "Плита",
+  Door: "Дверь",
+  Window: "Окно",
+  Space: "Помещение",
+  "Pipe Segment": "Участок трубопровода",
+  "Duct Segment": "Участок воздуховода",
 };

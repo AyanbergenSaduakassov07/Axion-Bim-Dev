@@ -1143,4 +1143,18 @@ export const kk: Record<string, string> = {
   "Blocking findings: {count}": "Қабылдауға кедергі келтіретін ескертпелер: {count}",
   "Open findings": "Ескертпелерді ашу",
   "Open in 3D": "3D көрінісінде ашу",
+  // W46 element-labels
+  "Copy GlobalId": "GlobalId көшіру",
+  "Could not copy GlobalId": "GlobalId көшірілмеді",
+  "axes {axes}": "{axes} осьтері",
+  Wall: "Қабырға",
+  "Wall Standard Case": "Типтік геометриялы қабырға",
+  Beam: "Арқалық",
+  Column: "Бағана",
+  Slab: "Тақта",
+  Door: "Есік",
+  Window: "Терезе",
+  Space: "Үй-жай",
+  "Pipe Segment": "Құбыр желісінің бөлігі",
+  "Duct Segment": "Ауа өткізгіштің бөлігі",
 };

@@ -6,9 +6,10 @@ import { btn, ErrorState } from "../../ui";
 import { elementKey, type RevisionFile } from "../../viewer/scene";
 import { CLASH_COLORS, SOFT_COLOR, ZONE_LOOK, type FocusRef } from "../../viewer/viewer";
 import { Viewport, type FocusResult } from "../../viewer/Viewport";
+import { elementLabel, GlobalIdCopy } from "../element-label";
 
 type Delivery = { revisionId: number; name: string };
-type ClashSide = Delivery & FocusRef & { ifcClass: string; storey: string | null };
+type ClashSide = Delivery & FocusRef & { ifcClass: string; storey: string | null; elementName?: string | null };
 /** `georef` is the coordination verdict for the latest revisions; shown as a note, never blocking (P20 deferred 4). */
 export type SceneRequest = {
   revisions: Delivery[];
@@ -23,12 +24,12 @@ export function clashScene(result: ClashResult, georef?: SceneRequest["georef"])
   const sides: ClashSide[] = [
     {
       revisionId: result.a_revision_id, globalId: result.a_global_id, name: result.a_model,
-      ifcClass: result.a_ifc_class, storey: result.a_storey,
+      ifcClass: result.a_ifc_class, storey: result.a_storey, elementName: result.a_element_name,
       ...(zone && ZONE_LOOK),
     },
     {
       revisionId: result.b_revision_id, globalId: result.b_global_id, name: result.b_model,
-      ifcClass: result.b_ifc_class, storey: result.b_storey,
+      ifcClass: result.b_ifc_class, storey: result.b_storey, elementName: result.b_element_name,
       ...(zone === "soft" && { color: SOFT_COLOR }),
     },
   ];
@@ -110,14 +111,16 @@ function ClashLegend({ sides, zone, focused }: LegendProps) {
         const role = zone ? (index === 0 ? t("Zone") : t(zone === "soft" ? "Inside zone" : "Crosses boundary")) : index === 0 ? "A" : "B";
         const label = `${role} · ${side.name}`;
         return (
-          <li key={index} className="flex flex-wrap items-center gap-1" title={side.globalId}>
-            <span className="size-2 rounded-full" style={{ backgroundColor: side.color ?? CLASH_COLORS[index], opacity: side.opacity }} aria-hidden />
-            <span>{label}</span>
-            <span>· {side.ifcClass}</span>
-            {side.storey && <span>· {t("Storey")} {side.storey}</span>}
-            {status && status !== "ok" && (
-              <span role="status" className="text-sev-high">{t("{side} has no renderable geometry.", { side: label })}</span>
-            )}
+          <li key={index}>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="size-2 rounded-full" style={{ backgroundColor: side.color ?? CLASH_COLORS[index], opacity: side.opacity }} aria-hidden />
+              <span>{label}</span>
+              <span>· {elementLabel(t, { name: side.elementName, ifcClass: side.ifcClass, storey: side.storey })}</span>
+              {status && status !== "ok" && (
+                <span role="status" className="text-sev-high">{t("{side} has no renderable geometry.", { side: label })}</span>
+              )}
+            </div>
+            <GlobalIdCopy value={side.globalId} t={t} />
           </li>
         );
       })}

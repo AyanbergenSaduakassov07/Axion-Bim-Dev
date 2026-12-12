@@ -138,10 +138,12 @@ class ClashResultOut(ClashIdentity):
     a_model: str
     a_storey: str | None
     a_system: str | None
+    a_element_name: str | None = None
     b_revision_id: int
     b_model: str
     b_storey: str | None
     b_system: str | None
+    b_element_name: str | None = None
     status: clash.ClashStatus
     issue_key: str | None = None
     issue_state: IssueState | None = None

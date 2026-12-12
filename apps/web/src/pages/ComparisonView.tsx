@@ -7,6 +7,7 @@ import { useFocus, Viewport, type Viewer } from "../viewer/Viewport";
 import { Waterfall } from "./Waterfall";
 import { IdentityMatches } from "./IdentityMatches";
 import { backendLang, tokenLabel, useT } from "../i18n";
+import { elementLabel, GlobalIdCopy } from "./element-label";
 
 // recurring first: a finding that was fixed and came back is the regression reviewers miss
 const EVENT_ORDER = ["recurring", "new", "changed", "uncertain", "resolved", "withdrawn"] as const;
@@ -70,7 +71,7 @@ export function ComparisonView({ c, head, seqs, canWrite }: { c: Comparison; hea
       {!c.identity_unstable && (
         <>
           <Panel title={t("Why findings moved")}>
-            <Impact impact={s.impact} onPick={setTarget} />
+            <Impact impact={s.impact} changes={changes.data ?? []} onPick={setTarget} />
           </Panel>
           <Panel title={t("Property changes")}>
             <Q q={changes} rows={6}>
@@ -139,22 +140,30 @@ function Kpis({ c, seqs, resolvedByRemoval }: { c: Comparison; seqs: [number, nu
 function EventGroups({ events, selected, onPick }: { events: FindingEvent[]; selected: string | null; onPick: (g: string) => void }) {
   const persistent = events.filter((e) => e.event === "persistent");
   const { t } = useT();
-  const row = (e: FindingEvent) => (
-    <li key={`${e.event}-${e.identity_key}`}>
-      <button
-        className={`flex w-full items-center gap-3 rounded px-1 py-1 text-left text-sm hover:bg-raised disabled:cursor-default ${e.global_id && e.global_id === selected ? "bg-raised" : ""}`}
-        disabled={!e.global_id}
-        onClick={() => e.global_id && onPick(e.global_id)}
-        aria-label={`${t(e.event)} ${e.rule_id} ${e.element_name ?? e.global_id ?? t("model")}`}
-      >
-        <span className={`w-20 ${EVENT_TEXT[e.event] ?? ""}`}>{t(e.event)}</span>
-        <span className="w-28 truncate">{e.rule_id}</span>
-        <span className="flex-1 truncate">{e.element_name ?? (e.global_id ? "—" : t("model"))}</span>
-        <Severity value={e.severity} />
-      </button>
-      {e.note && <p className="pl-24 text-xs text-muted">{tokenLabel(t, e.note)}</p>}
-    </li>
-  );
+  const row = (e: FindingEvent) => {
+    const label = e.global_id || e.element_name
+      ? elementLabel(t, { name: e.element_name, ifcClass: e.ifc_class, storey: e.storey_name })
+      : t("model");
+    return (
+      <li key={`${e.event}-${e.identity_key}`}>
+        <button
+          className={`flex w-full items-center gap-3 rounded px-1 py-1 text-left text-sm hover:bg-raised disabled:cursor-default ${e.global_id && e.global_id === selected ? "bg-raised" : ""}`}
+          disabled={!e.global_id}
+          onClick={() => e.global_id && onPick(e.global_id)}
+          aria-label={`${t(e.event)} ${e.rule_id} ${label}`}
+        >
+          <span className={`w-20 ${EVENT_TEXT[e.event] ?? ""}`}>{t(e.event)}</span>
+          <span className="w-28 truncate">{e.rule_id}</span>
+          <span className="flex-1 truncate" title={label}>{label}</span>
+          <Severity value={e.severity} />
+        </button>
+        <div className="pl-1">
+          {e.global_id && <GlobalIdCopy value={e.global_id} t={t} />}
+          {e.note && <p className="text-xs text-muted">{tokenLabel(t, e.note)}</p>}
+        </div>
+      </li>
+    );
+  };
   if (events.length === persistent.length) return <p className="text-sm text-muted">{t("No new, resolved or recurring findings.")}</p>;
   return (
     <div className="space-y-3">
@@ -252,21 +261,27 @@ function ByClass({ byClass }: { byClass: Record<string, Record<string, number>> 
   );
 }
 
-function Impact({ impact, onPick }: { impact: Comparison["summary_json"]["impact"]; onPick: (g: string) => void }) {
+function Impact({ impact, changes, onPick }: { impact: Comparison["summary_json"]["impact"]; changes: Change[]; onPick: (g: string) => void }) {
   const { t } = useT();
   if (impact.length === 0) return <p className="text-sm text-muted">{t("No finding moved because of an element change.")}</p>;
+  const byId = new Map(changes.map((change) => [change.global_id, change] as const));
   return (
     <ul className="space-y-1 text-sm">
-      {impact.map((i) => (
-        <li key={`${i.global_id}-${i.rule_id}`}>
-          <button className="text-left hover:underline" onClick={() => onPick(i.global_id)}>
-            <span className="font-medium">{i.element_name ?? i.global_id}</span>: {i.paths.join(", ")} {t("changed")} →{" "}
-            <span className={EVENT_TEXT[i.event] ?? ""}>
-              {i.rule_id} {t(i.event)}
-            </span>
-          </button>
-        </li>
-      ))}
+      {impact.map((i) => {
+        const change = byId.get(i.global_id);
+        const label = elementLabel(t, { name: change?.element_name ?? i.element_name, ifcClass: change?.ifc_class, storey: change?.storey_name });
+        return (
+          <li key={`${i.global_id}-${i.rule_id}`}>
+            <button className="text-left hover:underline" onClick={() => onPick(i.global_id)}>
+              <span className="font-medium">{label}</span>: {i.paths.join(", ")} {t("changed")} →{" "}
+              <span className={EVENT_TEXT[i.event] ?? ""}>
+                {i.rule_id} {t(i.event)}
+              </span>
+            </button>
+            <GlobalIdCopy value={i.global_id} t={t} />
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -281,7 +296,7 @@ function PropertyChanges({ changes, onPick }: { changes: Change[]; onPick: (g: s
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-panel text-xs text-muted">
           <tr>
-            {["Change", "Class", "GlobalId", "Path", "Old", "New"].map((h) => (
+            {["Change", "Class", "Element", "Path", "Old", "New"].map((h) => (
               <th key={h} className="py-1 pr-3 text-left font-normal">
                 {t(h)}
               </th>
@@ -293,10 +308,11 @@ function PropertyChanges({ changes, onPick }: { changes: Change[]; onPick: (g: s
             <tr key={i} className="border-t border-line">
               <td className="py-1 pr-3">{t(x.kind)}</td>
               <td className="py-1 pr-3">{x.ifc_class}</td>
-              <td className="py-1 pr-3 font-mono text-xs">
-                <button className="hover:underline" onClick={() => onPick(x.global_id)} disabled={x.kind === "removed"}>
-                  {x.global_id}
+              <td className="py-1 pr-3">
+                <button className="text-left font-medium enabled:hover:underline" onClick={() => onPick(x.global_id)} disabled={x.kind === "removed"}>
+                  {elementLabel(t, { name: x.element_name, ifcClass: x.ifc_class, storey: x.storey_name })}
                 </button>
+                <GlobalIdCopy value={x.global_id} t={t} />
               </td>
               <td className="py-1 pr-3 font-mono text-xs">{x.path ?? "—"}</td>
               <td className="py-1 pr-3">{show(x.old)}</td>

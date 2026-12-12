@@ -5,7 +5,12 @@ from __future__ import annotations
 from sqlalchemy import Connection, Row, Select, String, case, cast, func, insert, literal, select
 
 from axiom.findings import Finding, Severity
+from axiom.repo.browse import join_label_element, spatial_name
 from axiom.repo.tables import audit_runs, findings, revisions
+
+
+class LocatedFinding(Finding):
+    storey_name: str | None = None
 
 
 def model_id_for_revision(conn: Connection, revision_id: int) -> int:
@@ -47,21 +52,51 @@ def load_findings(
     offset: int = 0,
     exclude_pass: bool = False,
 ) -> tuple[Finding, ...]:
-    q = (
-        select(findings)
-        .where(*_where(audit_run_id, filters, global_id, exclude_pass=exclude_pass))
-        .order_by(findings.c.id)
+    q = select(findings).where(*_where(audit_run_id, filters, global_id, exclude_pass=exclude_pass))
+    return _read_findings(conn, _page_findings(q, limit, offset))
+
+
+def load_located_findings(
+    conn: Connection,
+    audit_run_id: int,
+    revision_id: int,
+    filters: dict[str, str],
+    *,
+    global_id: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> tuple[LocatedFinding, ...]:
+    f = findings.c
+    q, e = join_label_element(select(findings), findings, revision_id, f.global_id, step_id=f.step_id)
+    q = q.add_columns(
+        e.name.label("stored_name"), spatial_name(e.revision_id, e.storey_global_id).label("storey_name")
     )
-    if limit is not None:
-        q = q.limit(limit).offset(offset)
-    return _read_findings(conn, q)
+    q = _page_findings(q.where(*_where(audit_run_id, filters, global_id)), limit, offset)
+    return tuple(
+        LocatedFinding(
+            **(
+                _finding_data(r)
+                | {
+                    "element_name": r["stored_name"] if r["stored_name"] is not None else r["element_name"],
+                    "storey_name": r["storey_name"],
+                }
+            )
+        )
+        for r in conn.execute(q).mappings()
+    )
+
+
+def _page_findings(q: Select, limit: int | None, offset: int) -> Select:
+    ordered = q.order_by(findings.c.id)
+    return ordered.limit(limit).offset(offset) if limit is not None else ordered
+
+
+def _finding_data(row) -> dict:
+    return {k: row["evidence_json" if k == "evidence" else k] for k in Finding.model_fields}
 
 
 def _read_findings(conn: Connection, q: Select) -> tuple[Finding, ...]:
-    return tuple(
-        Finding(evidence=r["evidence_json"], **{k: r[k] for k in Finding.model_fields if k != "evidence"})
-        for r in conn.execute(q).mappings()
-    )
+    return tuple(Finding(**_finding_data(r)) for r in conn.execute(q).mappings())
 
 
 def count_findings(

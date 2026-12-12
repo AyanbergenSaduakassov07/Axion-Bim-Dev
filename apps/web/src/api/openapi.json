@@ -1791,6 +1791,17 @@
       },
       "ChangeOut": {
         "properties": {
+          "element_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Element Name"
+          },
           "global_id": {
             "title": "Global Id",
             "type": "string"
@@ -1819,6 +1830,17 @@
               }
             ],
             "title": "Path"
+          },
+          "storey_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storey Name"
           }
         },
         "required": [
@@ -2226,6 +2248,17 @@
       },
       "ClashResultOut": {
         "properties": {
+          "a_element_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Element Name"
+          },
           "a_global_id": {
             "title": "A Global Id",
             "type": "string"
@@ -2263,6 +2296,17 @@
               }
             ],
             "title": "A System"
+          },
+          "b_element_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Element Name"
           },
           "b_global_id": {
             "title": "B Global Id",
@@ -4234,7 +4278,7 @@
         "title": "FieldPath",
         "type": "object"
       },
-      "FindingEvent": {
+      "FindingEventOut": {
         "properties": {
           "element_name": {
             "anyOf": [
@@ -4275,6 +4319,17 @@
             "title": "Identity Key",
             "type": "string"
           },
+          "ifc_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ifc Class"
+          },
           "note": {
             "anyOf": [
               {
@@ -4293,6 +4348,17 @@
           "severity": {
             "title": "Severity",
             "type": "string"
+          },
+          "storey_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storey Name"
           }
         },
         "required": [
@@ -4303,7 +4369,7 @@
           "element_name",
           "severity"
         ],
-        "title": "FindingEvent",
+        "title": "FindingEventOut",
         "type": "object"
       },
       "FindingGroupOut": {
@@ -4470,6 +4536,17 @@
               }
             ],
             "title": "Step Id"
+          },
+          "storey_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storey Name"
           }
         },
         "required": [
@@ -12124,7 +12201,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/FindingEvent"
+                    "$ref": "#/components/schemas/FindingEventOut"
                   },
                   "title": "Response List Events Api V1 Comparisons  Comparison Id  Events Get",
                   "type": "array"

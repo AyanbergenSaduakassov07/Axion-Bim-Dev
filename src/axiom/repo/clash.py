@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import Connection, Row, case, func, insert, select, true
 from sqlalchemy.dialects.sqlite import insert as upsert
 
+from axiom.repo.browse import join_label_element, spatial_name
 from axiom.repo.tables import clash_results, clash_runs, clash_statuses, models, revisions
 
 _RESULT_COUNT = (
@@ -69,6 +70,7 @@ def _result_status(run: dict, previous_id: int | None):
 def list_results(
     conn: Connection, run: dict, offset: int = 0, limit: int | None = None, status: str | None = None
 ) -> tuple[list[Row], int]:
+    r = clash_results.c
     a_rev, b_rev = revisions.alias("a_rev"), revisions.alias("b_rev")
     a_model, b_model = models.alias("a_model"), models.alias("b_model")
     state = _result_status(run, previous_run_id(conn, run))
@@ -93,6 +95,12 @@ def list_results(
         .order_by(clash_results.c.depth_m.desc(), clash_results.c.id)
         .offset(offset)
         .limit(limit)
+    )
+    query, a_element = join_label_element(query, clash_results, r.a_revision_id, r.a_global_id)
+    query, b_element = join_label_element(query, clash_results, r.b_revision_id, r.b_global_id)
+    query = query.add_columns(
+        func.coalesce(a_element.name, spatial_name(r.a_revision_id, r.a_global_id)).label("a_element_name"),
+        func.coalesce(b_element.name, spatial_name(r.b_revision_id, r.b_global_id)).label("b_element_name"),
     )
     return conn.execute(query).all(), total
 

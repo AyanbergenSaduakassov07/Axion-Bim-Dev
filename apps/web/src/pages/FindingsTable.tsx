@@ -9,6 +9,7 @@ import { Empty, input, Q, SEVERITIES, Severity, Status } from "../ui";
 import { splitRuleGroups, toggleRule, type FindingRule } from "./findings/rule-groups";
 import { IssueCell } from "./IssueControls";
 import { ISSUE_STATES, isOverdue, stateOf, todayIso } from "./issues";
+import { elementLabel, GlobalIdCopy } from "./element-label";
 
 const FILTERS = ["severity", "status", "category", "rule_id"] as const;
 type FilterKey = (typeof FILTERS)[number];
@@ -235,6 +236,7 @@ function GroupRows({
   }, [group.rule_id, rows, onRows]);
   const last = Math.ceil(group.n / FINDINGS_PAGE) - 1;
   const onKey = (f: Finding) => (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       onSelect(f);
@@ -252,11 +254,19 @@ function GroupRows({
               aria-selected={f.identity_key === selected}
               onClick={() => onSelect(f)}
               onKeyDown={onKey(f)}
-              className={`flex h-8 cursor-pointer items-center border-t border-line/40 ${f.identity_key === selected ? "bg-raised outline outline-1 -outline-offset-1 outline-accent" : "hover:bg-raised"}`}
+              className={`flex min-h-10 cursor-pointer items-center border-t border-line/40 ${f.identity_key === selected ? "bg-raised outline outline-1 -outline-offset-1 outline-accent" : "hover:bg-raised"}`}
             >
               <Cell w="w-28">{f.ifc_class ?? "—"}</Cell>
-              <Cell w="w-28" title={f.element_name ?? undefined}>{f.element_name ?? "—"}</Cell>
-              <Cell w="w-52" mono>{f.global_id ?? (f.step_id == null ? t("model") : `#${f.step_id}`)}</Cell>
+              <div role="presentation" className="w-80 shrink-0 py-0.5">
+                <Cell w="font-medium">
+                  {f.global_id || f.step_id != null || f.ifc_class || f.element_name
+                    ? elementLabel(t, { name: f.element_name, ifcClass: f.ifc_class, storey: f.storey_name })
+                    : t("model")}
+                </Cell>
+                <Cell w="text-xs text-muted">
+                  {f.global_id ? <GlobalIdCopy value={f.global_id} t={t} /> : f.step_id != null && <code>#{f.step_id}</code>}
+                </Cell>
+              </div>
               {issues && <Cell w="w-60"><IssueCell issue={issues.get(f.identity_key)} /></Cell>}
               <Cell w="w-28"><Status value={f.status} /></Cell>
               <Cell w="flex-1" title={f.message}>{f.message}</Cell>
@@ -275,9 +285,9 @@ function GroupRows({
   );
 }
 
-function Cell({ w, mono, title, children }: { w: string; mono?: boolean; title?: string; children: ReactNode }) {
+function Cell({ w, title, children }: { w: string; title?: string; children: ReactNode }) {
   return (
-    <div role="gridcell" title={title} className={`${w} min-w-0 shrink-0 truncate px-2 ${mono ? "font-mono" : ""}`}>
+    <div role="gridcell" title={title} className={`${w} min-w-0 shrink-0 truncate px-2`}>
       {children}
     </div>
   );
