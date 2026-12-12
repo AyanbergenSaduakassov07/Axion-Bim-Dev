@@ -74,6 +74,8 @@ Each step is measured before and after with the Playwright perf spec.
 
 **Status 2026-12-12:** steps 1–3 are done (keep-alive workspace pages, IndexedDB fragment cache, `convert.worker.ts`). The remaining freeze was continuous redraw: the renderer drew the whole model every frame even when idle. The viewer now renders on demand (`viewer/demand.ts`: frames only for 500 ms after a camera, input, resize or fragments change). `e2e/perf.spec.ts` on the hospital model with a GPU-backed Chromium: tab switch about 31 ms, no long task (was 869 ms, with back-to-back tasks of 290–370 ms). Step 4 is dropped: the findings and clash tables are already paged by the server.
 
+**Status 2026-12-12 (later):** W44-T3 merged: the upload card shows the gate verdict and blocking count with "Open findings" / "Open in 3D", and the project overview offers it for an empty model. W46-T1 merged: findings, clash and comparison rows show element name and storey, with the GlobalId as a secondary copyable line (grid axes still open: not stored per element). Owners can delete a project (`DELETE /projects/{id}`, members page), which also removes stored files no other project uses. Open: the hard clash run on the 7-model Sixty5 tower (840 MB) hits the 900 s job limit after 1 of 7 model pairs, so clash speed on real projects is the next performance item.
+
 ## B. Standards and law coverage
 
 The rule is unchanged (owner decision 2026-11-30): a requirement is implemented only from its published source text. An item with no source text stays `pending_source`. The inventory lives in [standards plan §5](../standards/plan.md) and the gap register in [credibility plan](../standards/credibility-plan.md). P25 adds the legal layer and the pilot-facing proof.
