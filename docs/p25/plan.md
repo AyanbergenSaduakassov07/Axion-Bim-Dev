@@ -38,7 +38,10 @@ P25 runs inside P23 (standards-first). It does not replace S1–S5. It fixes wha
 | W45 | Performance fixes from the W44 diagnosis: viewer kept alive across tabs (no remount, no re-parse), fragments in memory per revision, IFC parsing off the main thread, virtualised long tables; perf spec with budgets in CI | Exit gate 5 |
 | W46 | Engineering UX list (workstream D); Revit and Archicad presets + docs; BCF round trip on real tools | Exit gates 3 and 7 |
 | W47 | Provenance pass: every KZ-FIRE, kz_mgn and pack rule carries document, edition, clause and reviewer status, shown in UI, report and certificate; draft packs labelled. Gosexpertiza pre-check card, ИТЗ builder, schedule check in the upload flow (§B) | Exit gate 6 |
-| Pilot | One institute, wave-1 projects, signed feedback (G-40); fixes go into W48+ | Signed feedback recorded |
+| W48 | Documentation reading (§G): G1 drawing reader, G2 drawing ↔ model, G7 ИТЗ builder, G8 Gosexpertiza card | G2 findings on a real drawing set |
+| W49 | G3 explanatory note and ТЭП, G4 DXF/DWG | ТЭП check on a real ПЗ |
+| W50 | G5 OCR of scanned sheets, G6 СПДС drawing rules from published texts | Exit gate 8 |
+| Pilot | One institute, wave-1 projects, signed feedback (G-40); fixes go into W51+ | Signed feedback recorded |
 
 ## C. Revit and Archicad: chosen route
 
@@ -96,6 +99,25 @@ The rule is unchanged (owner decision 2026-11-30): a requirement is implemented 
 
 Every "verify" item is checked against the primary text before it is cited anywhere a customer can see.
 
+## G. Project documentation: read drawings fully, check them against the model, the ИТЗ and the norms
+
+Owner decision 2026-12-13: Axiom must read the whole drawing set and the explanatory note, not only schedules, and check them against the model, the project ИТЗ and every norm we hold the text of. This closes Gosexpertiza check 3 (model matches documentation, СП РК 1.02-117 п. 7.2.3, 8.1 (4)) and G-12.
+
+| # | Task | Input | Output | Wave |
+|---|---|---|---|---|
+| G1 | Drawing reader | Vector PDF sheets (Revit, Archicad, AutoCAD exports) | Per sheet: title block (шифр, стадия, лист, наименование, масштаб), sheet kind (plan, section, elevation, schedule, cover, other) and storey, every text item with position, recognised tokens: room tags (number, name, area), door/window marks, grid axis bubbles, level marks (±0.000, +3.300), dimension strings | W48 |
+| G2 | Drawing ↔ model cross-check | G1 sheets + latest revisions | Rooms per storey (number, name, area), marks per storey, grid axis names and spacing vs IfcGrid, level marks vs IfcBuildingStorey elevations, sheet list vs model sections. Findings carry sheet + position and the element, open in the viewer | W48 |
+| G3 | Explanatory note (ПЗ) and ТЭП | PDF or DOCX text | ТЭП table (площадь застройки, общая площадь, строительный объём, этажность, вместимость) vs values computed from the model | W49 |
+| G4 | DXF / DWG | DXF via ezdxf (layers, blocks, attributes); DWG through a converter chosen by licence (ODA File Converter vs LibreDWG, owner decision) | Same sheet model as G1, exact instead of heuristic | W49 |
+| G5 | Scanned sheets | Raster PDF/PNG, rasterised with pypdfium2, OCR with Tesseract (rus + kaz) | Same sheet model, each token marked "OCR, confidence n" | W50 |
+| G6 | Drawing rules (СПДС) | Title-block and sheet composition rules from published texts: ГОСТ 21.101 (main requirements), ГОСТ 21.501 (architectural and structural drawings), composition per stage from the KZ norm on project documentation; ИТЗ sheet list | Advisory findings on the drawing set. Each rule cites document, edition, clause. `pending_source` until we hold the text | W50 |
+| G7 | ИТЗ builder | Прил. Д/Е of СП РК 1.02-114 (official text in `data/sprk/`) | Per project: stage, object type, required sections, required sheets and model content → a saved, editable project ИТЗ that generates IDS and the G6 sheet list | W48 |
+| G8 | Gosexpertiza pre-check card | Their four published checks | Gate page card, each line linked to evidence (schema gate, ИТЗ/IDS, G2/G3, clash); missing evidence = "not checked" | W48 |
+
+Exit gate 8 (added): on one real project with a full drawing set (PDF) and its models, Axiom reads every sheet, lists every room, mark, axis and level mismatch with sheet and element, and an engineer confirms ≥ 90 % of the mismatches are real.
+
+Real corpus: we need public drawing sets that match public IFC models (owner action 6). Synthetic sheets made with reportlab cover the unit tests only.
+
 ## Owner actions (blocking the exit gate)
 
 1. A Kazakh BIM specialist reviews the Прил. Е → IFC mapping and the KZ-FIRE / kz_mgn clause table (G-10).
@@ -103,3 +125,6 @@ Every "verify" item is checked against the primary text before it is cited anywh
 3. One design institute and two of their wave-1 models under NDA (G-40, G-42).
 4. Run the Revit and Archicad preset exports and the BCF round trip on a machine with both tools (W46). The lead prepares the scripts.
 5. Ask KazNIISA about licence terms for KZ-TIMSO, so IEC 81346 and KZ-EXT checks can be added.
+6. One real drawing set (PDF, ideally also DWG) with its IFC models: from the pilot institute under NDA, or a public set we find (G1/G2 exit gate 8).
+7. Choose the DWG route by licence: ODA File Converter (free, proprietary licence terms) or LibreDWG (GPL) (G4).
+8. Get the texts of ГОСТ 21.101 and ГОСТ 21.501 as adopted in KZ, and the KZ norm on the composition of project documentation (G6).
