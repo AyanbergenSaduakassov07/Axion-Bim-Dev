@@ -1,10 +1,15 @@
 """Project and model management."""
 
+import logging
+from pathlib import Path
+
 from sqlalchemy import Engine
 
 from axiom.repo import browse as browse_repo
 from axiom.repo import projects as repo
 from axiom.services.browse import model_out
+
+log = logging.getLogger(__name__)
 
 
 def create_project(engine: Engine, name: str) -> int:
@@ -48,3 +53,18 @@ def ensure_model(engine: Engine, project_name: str, model_name: str) -> int:
             return model_id
         project_id = repo.find_project(conn, project_name) or repo.insert_project(conn, project_name)
         return repo.insert_model(conn, project_id, model_name)
+
+
+def delete_project(engine: Engine, files_dir: Path, project_id: int) -> None:
+    """Delete the project, then the stored files (IFC and sidecars) no other project's revision uses."""
+    with engine.begin() as conn:
+        shas = repo.project_file_shas(conn, project_id)
+        if not repo.delete_project(conn, project_id):
+            raise LookupError(f"project {project_id} not found")
+        orphans = shas - repo.shas_in_use(conn, shas)
+    for sha in orphans:
+        for path in files_dir.glob(f"{sha}.*"):
+            try:
+                path.unlink()
+            except OSError as e:  # the rows are gone; a leftover file only costs disk
+                log.warning("could not remove %s: %s", path, e)

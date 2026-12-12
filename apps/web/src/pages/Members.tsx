@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import type { InviteCreated, Member, ProjectAuditRow, Role } from "../api/client";
-import { useInvites, useMe, useMemberActions, useMembers, useProjectAuditLog, useProjects } from "../api/queries";
+import { useDeleteProject, useInvites, useMe, useMemberActions, useMembers, useProjectAuditLog, useProjects } from "../api/queries";
 import { useT } from "../i18n";
 import { inviteLink, memberError, ROLES, roleLabel } from "./team";
 import { btn, btnPrimary, date, Empty, input, PageHeader, Panel, Q } from "../ui";
@@ -195,6 +195,30 @@ function AuditLog({ projectId, names }: { projectId: number; names: Map<number, 
   );
 }
 
+/** Owner only: typing the project name arms the button, so a stray click cannot delete a project. */
+function DeleteProject({ projectId, name }: { projectId: number; name: string }) {
+  const { t } = useT();
+  const navigate = useNavigate();
+  const remove = useDeleteProject(projectId);
+  const [typed, setTyped] = useState("");
+  return (
+    <Panel title={t("Delete project")}>
+      <div className="space-y-2 p-3 text-sm">
+        <p>{t("Deletes every model, revision, audit, clash and issue in this project. This cannot be undone.")}</p>
+        <label className="block">
+          <span className="text-muted">{t("Type the project name to confirm")}</span>
+          <input className={`${input} mt-1 w-full`} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </label>
+        <button type="button" className={`${btn} border-red-500 text-red-600`} disabled={typed !== name || remove.isPending}
+          onClick={() => remove.mutate(undefined, { onSuccess: () => navigate("/") })}>
+          {t("Delete project")}
+        </button>
+        {remove.isError && <p role="alert" className="text-red-600">{t("Could not delete the project.")}</p>}
+      </div>
+    </Panel>
+  );
+}
+
 /** /projects/:projectId/members — everyone in the project reads the list; owners manage members, invites and the audit log. */
 export function Members() {
   const projectId = Number(useParams().projectId);
@@ -212,6 +236,7 @@ export function Members() {
       <MembersTable projectId={projectId} isOwner={isOwner} meId={me?.id ?? null} />
       {isOwner && <Invites key={projectId} projectId={projectId} />}
       {isOwner && <AuditLog projectId={projectId} names={names} />}
+      {isOwner && project && <DeleteProject projectId={projectId} name={project.name} />}
     </div>
   );
 }

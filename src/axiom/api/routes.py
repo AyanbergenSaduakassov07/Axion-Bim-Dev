@@ -136,6 +136,14 @@ def create_project(request: Request, body: NameIn, user: CurrentUser) -> dict:
     return create_project_for_user(request, body.name, user)
 
 
+@router.delete(
+    "/projects/{project_id}", status_code=204, dependencies=[require("admin", ("project", "project_id"))]
+)
+def delete_project(request: Request, db: Db, project_id: int) -> None:
+    """Owner only. Removes every model, revision, audit and issue of the project, and its unshared files."""
+    projects.delete_project(db, request.app.state.settings.files_dir, project_id)
+
+
 @router.get(
     "/projects/{project_id}/required-sections",
     response_model=RequiredSectionsOut,

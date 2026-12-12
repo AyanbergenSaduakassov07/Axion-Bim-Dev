@@ -1147,4 +1147,9 @@ export const ru: Record<string, string> = {
   "These findings usually come from the IFC export settings in Revit or Archicad.": "Эти замечания обычно связаны с настройками экспорта IFC в Revit или Archicad.",
   "Affected elements: {n}": "Затронуто элементов: {n}",
   "Blocks delivery": "Блокирует приёмку модели",
+  // W46 project delete
+  "Delete project": "Удалить проект",
+  "Deletes every model, revision, audit, clash and issue in this project. This cannot be undone.": "Удаляет все модели, ревизии, проверки, коллизии и замечания проекта. Отменить это нельзя.",
+  "Type the project name to confirm": "Введите название проекта для подтверждения",
+  "Could not delete the project.": "Не удалось удалить проект.",
 };

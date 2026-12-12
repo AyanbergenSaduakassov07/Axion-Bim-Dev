@@ -1,6 +1,6 @@
 """Project/model rows."""
 
-from sqlalchemy import Connection, Row, insert, select, update
+from sqlalchemy import Connection, Row, delete, insert, select, update
 from sqlalchemy.dialects.sqlite import insert as upsert
 
 from axiom.repo.tables import gate_policies, models, projects, revisions
@@ -136,3 +136,22 @@ def project_and_stage_for_revision(conn: Connection, revision_id: int) -> tuple[
     )
     row = conn.execute(q).one()
     return row.project_id, row.stage
+
+
+def project_file_shas(conn: Connection, project_id: int) -> set[str]:
+    rows = conn.execute(
+        select(revisions.c.file_sha256)
+        .join(models, models.c.id == revisions.c.model_id)
+        .where(models.c.project_id == project_id)
+    )
+    return set(rows.scalars())
+
+
+def shas_in_use(conn: Connection, shas: set[str]) -> set[str]:
+    rows = conn.execute(select(revisions.c.file_sha256).where(revisions.c.file_sha256.in_(shas)))
+    return set(rows.scalars())
+
+
+def delete_project(conn: Connection, project_id: int) -> bool:
+    """Models, revisions, audits, findings, clashes, issues and members go with it (ON DELETE CASCADE)."""
+    return conn.execute(delete(projects).where(projects.c.id == project_id)).rowcount > 0

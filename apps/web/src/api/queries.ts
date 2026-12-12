@@ -489,6 +489,14 @@ export function useMemberActions(projectId: number) {
   };
 }
 
+export function useDeleteProject(projectId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => del(`/projects/${projectId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+  });
+}
+
 // P24 calculation register (C1)
 export const useCalculations = (projectId: number) =>
   useQuery({ queryKey: ["calculations", projectId], queryFn: () => api<Calculation[]>(`/projects/${projectId}/calculations`) });

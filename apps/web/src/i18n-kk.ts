@@ -1122,4 +1122,9 @@ export const kk: Record<string, string> = {
   "These findings usually come from the IFC export settings in Revit or Archicad.": "Бұл ескертпелер әдетте Revit немесе Archicad бағдарламасындағы IFC экспорттау баптауларына байланысты.",
   "Affected elements: {n}": "Қатысты элементтер: {n}",
   "Blocks delivery": "Модельді қабылдауға кедергі",
+  // W46 project delete
+  "Delete project": "Жобаны жою",
+  "Deletes every model, revision, audit, clash and issue in this project. This cannot be undone.": "Жобаның барлық модельдерін, ревизияларын, тексерулерін, коллизияларын және ескертпелерін жояды. Мұны қайтару мүмкін емес.",
+  "Type the project name to confirm": "Растау үшін жоба атауын енгізіңіз",
+  "Could not delete the project.": "Жобаны жою мүмкін болмады.",
 };
