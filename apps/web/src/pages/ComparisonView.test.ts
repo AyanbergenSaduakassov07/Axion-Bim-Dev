@@ -26,17 +26,22 @@ test("the comparison shows withdrawn findings separately from the resolved KPI",
   };
   const events: FindingEvent[] = [{
     event: "withdrawn", rule_id: "MAT-001", global_id: "C2-id", element_name: "C2", severity: "high",
-    identity_key: "material-C2", note: "element_removed",
+    identity_key: "material-C2", note: "element_removed", storey_name: "Level 0",
   }];
   const client = new QueryClient();
   client.setQueryData(["events", c.id], events);
-  client.setQueryData(["changes", c.id], []);
+  client.setQueryData(["changes", c.id], [{
+    kind: "removed", global_id: "C2-id", ifc_class: "IfcColumn",
+    element_name: "C2", storey_name: "Level 0", path: null, old: null, new: null,
+  }]);
   const html = renderToStaticMarkup(createElement(QueryClientProvider, {
     client, children: createElement(ComparisonView, { c, head, seqs: [1, 2], canWrite: false }),
   }));
 
   assert.match(html, /aria-label="withdrawn findings"/);
-  assert.match(html, /aria-label="withdrawn MAT-001 C2"/);
+  assert.match(html, /aria-label="withdrawn MAT-001 C2, Level 0"/);
+  assert.match(html, /<button[^>]+disabled=""[^>]*>C2, Level 0<\/button>/);
+  assert.match(html, /aria-label="Copy GlobalId C2-id">C2-id/);
   assert.match(html, /New \/ resolved<\/dt><dd[^>]*>0 \/ 0<\/dd>/);
   assert.match(html, /1 withdrawn/);
   assert.match(html, /−1 removed/);

@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import asdict
 from datetime import datetime
 
-from sqlalchemy import Connection, Row, insert, or_, select, update
+from sqlalchemy import Connection, Row, func, insert, or_, select, update
 
+from axiom.repo.browse import join_label_element, spatial_name
 from axiom.repo.tables import (
     audit_runs,
     comparisons,
@@ -78,6 +79,23 @@ def load_events(conn: Connection, comparison_id: int) -> tuple[FindingEvent, ...
     cols = [finding_events.c[f] for f in FindingEvent.__dataclass_fields__]
     q = select(*cols).where(finding_events.c.comparison_id == comparison_id).order_by(finding_events.c.id)
     return tuple(FindingEvent(**r) for r in conn.execute(q).mappings())
+
+
+def list_located_events(conn: Connection, comparison_id: int) -> list[dict]:
+    f, c = finding_events.c, comparisons.c
+    cols = [f[k] for k in FindingEvent.__dataclass_fields__ if k != "element_name"]
+    q = select(*cols).join(comparisons, c.id == f.comparison_id)
+    q, e = join_label_element(
+        q, finding_events, c.head_revision_id, f.global_id, fallback_revision_id=c.base_revision_id
+    )
+    q = q.add_columns(
+        func.coalesce(e.name, f.element_name).label("element_name"),
+        e.ifc_class,
+        spatial_name(e.revision_id, e.storey_global_id).label("storey_name"),
+    )
+    return [
+        dict(r) for r in conn.execute(q.where(f.comparison_id == comparison_id).order_by(f.id)).mappings()
+    ]
 
 
 def match_decisions(conn: Connection, base_revision_id: int, head_revision_id: int) -> list[Row]:

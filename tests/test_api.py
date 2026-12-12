@@ -224,6 +224,7 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     ru_html = c.post(f"{V1}/audits/{audit_id}/reports", params={"format": "html", "lang": "ru"}).text
     assert 'lang="ru"' in ru_html and "Индекс качества модели" in ru_html
     en = c.get(f"{V1}/audits/{j1['result']['audit_run_id']}/findings").json()
+    _assert_element_labels(en, changes, events)
     ru = c.get(f"{V1}/audits/{j1['result']['audit_run_id']}/findings", params={"lang": "ru"}).json()
     assert [f["identity_key"] for f in ru] == [f["identity_key"] for f in en]
     assert any(a["message"] != b["message"] for a, b in zip(en, ru, strict=True))  # rule texts translated
@@ -234,6 +235,21 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     assert 'filename="axiom-audit-' in bcf.headers["content-disposition"]
     assert c.post(f"{V1}/audits/{audit_id}/reports", params={"format": "pdf"}).status_code == 422
     assert c.post(f"{V1}/audits/999/reports").status_code == 404
+
+
+def _assert_element_labels(findings, changes, events):
+    assert {(f["element_name"], f["storey_name"]) for f in findings if f["rule_id"] == "MAT-001"} >= {
+        ("C2", "Level 0"),
+    }
+    assert {(ch["kind"], ch["element_name"], ch["storey_name"]) for ch in changes} >= {
+        ("added", "B5", "Level 0"),
+        ("removed", "W6", "Level 1"),
+        ("modified", "W5", "Level 1"),
+    }
+    assert {(e["element_name"], e["ifc_class"], e["storey_name"]) for e in events} >= {
+        ("C2", "IfcColumn", "Level 0"),
+        ("C3", "IfcColumn", "Level 0"),
+    }
 
 
 def test_elements_paginated_filtered_and_by_global_id(client, ifc_path):

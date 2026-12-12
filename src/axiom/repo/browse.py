@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Connection, Row, func, or_, select
+from sqlalchemy import Connection, Row, Select, String, case, cast, func, literal, or_, select
+from sqlalchemy.sql import FromClause
 
 from axiom.repo.tables import (
     audit_runs,
@@ -147,8 +148,54 @@ def get_comparison(conn: Connection, comparison_id: int) -> Row | None:
     return conn.execute(select(comparisons).where(comparisons.c.id == comparison_id)).first()
 
 
+def join_label_element(
+    query: Select, source: FromClause, revision_id, global_id, *, step_id=None, fallback_revision_id=None
+):
+    """Attach at most one stored element, even when an IFC repeats a GlobalId."""
+    e = elements.c
+    by_id = e.global_id == global_id
+    if step_id is not None:
+        gid = func.coalesce(global_id, literal("#").concat(cast(step_id, String)))
+        by_id = (e.global_id == gid) & or_(step_id.is_(None), e.step_id == step_id)
+
+    def lookup(revision):
+        return (
+            select(e.id)
+            .where(e.revision_id == revision, by_id)
+            .order_by(e.id)
+            .limit(1)
+            .correlate_except(elements)
+            .scalar_subquery()
+        )
+
+    element_id = lookup(revision_id)
+    if fallback_revision_id is not None:
+        element_id = func.coalesce(element_id, lookup(fallback_revision_id))
+    label = elements.alias()
+    return query.join_from(source, label, label.c.id == element_id, isouter=True), label.c
+
+
+def spatial_name(revision_id, global_id):
+    n = spatial_nodes.c
+    return (
+        select(n.name)
+        .where(n.revision_id == revision_id, n.global_id == global_id)
+        .order_by(n.id)
+        .limit(1)
+        .correlate_except(spatial_nodes)
+        .scalar_subquery()
+    )
+
+
 def list_changes(conn: Connection, comparison_id: int) -> list[Row]:
-    q = select(revision_changes).where(revision_changes.c.comparison_id == comparison_id)
+    c, r = comparisons.c, revision_changes.c
+    revision = case((r.kind == "removed", c.base_revision_id), else_=c.head_revision_id)
+    q = select(revision_changes).join(comparisons, c.id == r.comparison_id)
+    q, e = join_label_element(q, revision_changes, revision, r.global_id)
+    q = q.add_columns(
+        e.name.label("element_name"), spatial_name(e.revision_id, e.storey_global_id).label("storey_name")
+    )
+    q = q.where(r.comparison_id == comparison_id)
     return conn.execute(q.order_by(revision_changes.c.id)).all()
 
 

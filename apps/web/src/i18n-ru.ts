@@ -1147,4 +1147,18 @@ export const ru: Record<string, string> = {
   "These findings usually come from the IFC export settings in Revit or Archicad.": "Эти замечания обычно связаны с настройками экспорта IFC в Revit или Archicad.",
   "Affected elements: {n}": "Затронуто элементов: {n}",
   "Blocks delivery": "Блокирует приёмку модели",
+  // W46 element-labels
+  "Copy GlobalId": "Копировать GlobalId",
+  "Could not copy GlobalId": "Не удалось скопировать GlobalId",
+  "axes {axes}": "оси {axes}",
+  Wall: "Стена",
+  "Wall Standard Case": "Стена типовой геометрии",
+  Beam: "Балка",
+  Column: "Колонна",
+  Slab: "Плита",
+  Door: "Дверь",
+  Window: "Окно",
+  Space: "Помещение",
+  "Pipe Segment": "Участок трубопровода",
+  "Duct Segment": "Участок воздуховода",
 };

@@ -8,7 +8,7 @@ from sqlalchemy import Engine, Row
 
 from axiom.delivery_plan import PlanResult, check_plan, parse_plan
 from axiom.extract.snapshot import Element
-from axiom.findings import Finding, Severity
+from axiom.findings import Severity
 from axiom.i18n import localize_finding
 from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
@@ -192,12 +192,18 @@ def findings(
     global_id: str | None = None,
     limit: int | None = None,
     offset: int = 0,
-) -> list[Finding]:
+) -> list[audit_repo.LocatedFinding]:
     """Filters match the stored (English) values; `lang` only changes the displayed texts."""
     with engine.connect() as conn:
-        _found(repo.get_audit(conn, audit_run_id), "audit", audit_run_id)
-        hits = audit_repo.load_findings(
-            conn, audit_run_id, _column_filters(filters), global_id=global_id, limit=limit, offset=offset
+        audit = _found(repo.get_audit(conn, audit_run_id), "audit", audit_run_id)
+        hits = audit_repo.load_located_findings(
+            conn,
+            audit_run_id,
+            audit.revision_id,
+            _column_filters(filters),
+            global_id=global_id,
+            limit=limit,
+            offset=offset,
         )
     if lang == "en":
         return list(hits)
@@ -261,3 +267,9 @@ def events(engine: Engine, comparison_id: int) -> tuple[FindingEvent, ...]:
     with engine.connect() as conn:
         _found(repo.get_comparison(conn, comparison_id), "comparison", comparison_id)
         return cmp_repo.load_events(conn, comparison_id)
+
+
+def located_events(engine: Engine, comparison_id: int) -> list[dict]:
+    with engine.connect() as conn:
+        _found(repo.get_comparison(conn, comparison_id), "comparison", comparison_id)
+        return cmp_repo.list_located_events(conn, comparison_id)

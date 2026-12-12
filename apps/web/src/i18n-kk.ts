@@ -1122,4 +1122,18 @@ export const kk: Record<string, string> = {
   "These findings usually come from the IFC export settings in Revit or Archicad.": "Бұл ескертпелер әдетте Revit немесе Archicad бағдарламасындағы IFC экспорттау баптауларына байланысты.",
   "Affected elements: {n}": "Қатысты элементтер: {n}",
   "Blocks delivery": "Модельді қабылдауға кедергі",
+  // W46 element-labels
+  "Copy GlobalId": "GlobalId көшіру",
+  "Could not copy GlobalId": "GlobalId көшірілмеді",
+  "axes {axes}": "{axes} осьтері",
+  Wall: "Қабырға",
+  "Wall Standard Case": "Типтік геометриялы қабырға",
+  Beam: "Арқалық",
+  Column: "Бағана",
+  Slab: "Тақта",
+  Door: "Есік",
+  Window: "Терезе",
+  Space: "Үй-жай",
+  "Pipe Segment": "Құбыр желісінің бөлігі",
+  "Duct Segment": "Ауа өткізгіштің бөлігі",
 };

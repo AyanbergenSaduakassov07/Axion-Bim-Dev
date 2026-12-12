@@ -2406,6 +2406,8 @@ export interface components {
         };
         /** ChangeOut */
         ChangeOut: {
+            /** Element Name */
+            element_name?: string | null;
             /** Global Id */
             global_id: string;
             /** Ifc Class */
@@ -2418,6 +2420,8 @@ export interface components {
             old: unknown;
             /** Path */
             path: string | null;
+            /** Storey Name */
+            storey_name?: string | null;
         };
         /**
          * CheckStatus
@@ -2545,6 +2549,8 @@ export interface components {
         };
         /** ClashResultOut */
         ClashResultOut: {
+            /** A Element Name */
+            a_element_name?: string | null;
             /** A Global Id */
             a_global_id: string;
             /** A Ifc Class */
@@ -2557,6 +2563,8 @@ export interface components {
             a_storey: string | null;
             /** A System */
             a_system: string | null;
+            /** B Element Name */
+            b_element_name?: string | null;
             /** B Global Id */
             b_global_id: string;
             /** B Ifc Class */
@@ -3174,8 +3182,8 @@ export interface components {
             /** System */
             system?: string | null;
         };
-        /** FindingEvent */
-        FindingEvent: {
+        /** FindingEventOut */
+        FindingEventOut: {
             /** Element Name */
             element_name: string | null;
             /**
@@ -3187,12 +3195,16 @@ export interface components {
             global_id: string | null;
             /** Identity Key */
             identity_key: string;
+            /** Ifc Class */
+            ifc_class?: string | null;
             /** Note */
             note?: string | null;
             /** Rule Id */
             rule_id: string;
             /** Severity */
             severity: string;
+            /** Storey Name */
+            storey_name?: string | null;
         };
         /** FindingGroupOut */
         FindingGroupOut: {
@@ -3244,6 +3256,8 @@ export interface components {
             status: components["schemas"]["CheckStatus"];
             /** Step Id */
             step_id: number | null;
+            /** Storey Name */
+            storey_name?: string | null;
         };
         /** FindingRuleGroupOut */
         FindingRuleGroupOut: {
@@ -6166,7 +6180,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FindingEvent"][];
+                    "application/json": components["schemas"]["FindingEventOut"][];
                 };
             };
             /** @description A valid bearer token is required. */

@@ -88,6 +88,8 @@ def test_run_stores_duplicate_reason_for_repeated_global_id(setup) -> None:
     engine, files, project_id, _, _, mep_id, tmp_path = setup
     structure_id = projects.ensure_model(engine, "Tower", "Structure")
     case = next(case for case in build_cases() if case.name == "hard-duplicate")
+    case.a.by_type("IfcBuildingElement")[0].Name = "Structure wall"
+    case.b.by_type("IfcBuildingElement")[0].Name = "Services wall"
     for model_id, model in ((structure_id, case.a), (mep_id, case.b)):
         revisions.ingest(engine, model_id, _write(model, tmp_path / f"copy-{model_id}.ifc"), files_dir=files)
 
@@ -95,6 +97,10 @@ def test_run_stores_duplicate_reason_for_repeated_global_id(setup) -> None:
     (result,) = clash.results(engine, run_id, offset=0, limit=100)["items"]
     assert result["a_global_id"] == result["b_global_id"]
     assert (result["kind"], result["reason"], result["depth_m"]) == ("hard", "coincident duplicate", 1.0)
+    with _triage_client(setup) as client:
+        page = client.get(f"{V1}/clash-runs/{run_id}/results").json()
+    (row,) = page["items"]
+    assert (row["a_element_name"], row["b_element_name"]) == ("Structure wall", "Services wall")
 
 
 def test_run_records_unexpected_pair_resolution_failure(setup, monkeypatch: pytest.MonkeyPatch) -> None:

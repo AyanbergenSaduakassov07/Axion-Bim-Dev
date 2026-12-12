@@ -45,6 +45,7 @@ from axiom.api.schemas import (
     Dashboard,
     DefaultIn,
     ElementPage,
+    FindingEventOut,
     FindingGroupOut,
     FindingOut,
     FindingRuleGroupOut,
@@ -90,7 +91,6 @@ from axiom.quantities import GROUPS, QuantityDelta, QuantityRow
 from axiom.quantities.export import to_csv, to_xlsx
 from axiom.query import QueryResult, ReadQuery
 from axiom.report import FORMATS, SUFFIX, XLSX_MEDIA_TYPE
-from axiom.revision import FindingEvent
 from axiom.score.gate import GatePolicy
 from axiom.services import (
     browse,
@@ -855,11 +855,11 @@ def list_changes(db: Db, comparison_id: int) -> list[dict]:
 
 @router.get(
     "/comparisons/{comparison_id}/events",
-    response_model=list[FindingEvent],
+    response_model=list[FindingEventOut],
     dependencies=[require("read", ("comparison", "comparison_id"))],
 )
-def list_events(db: Db, comparison_id: int) -> tuple[FindingEvent, ...]:
-    return browse.events(db, comparison_id)
+def list_events(db: Db, comparison_id: int) -> list[dict]:
+    return browse.located_events(db, comparison_id)
 
 
 @router.get(
