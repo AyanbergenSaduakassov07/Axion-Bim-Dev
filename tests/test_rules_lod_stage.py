@@ -1,5 +1,6 @@
 """G-13 known answers for the working-stage LOD checks."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import ifcopenshell
@@ -198,5 +199,7 @@ def test_lod_requires_working_stage_and_kz_building_pack(tmp_path: Path) -> None
     assert working.counts[SPACE_AREA] == {"fail": 1}
     assert working.counts[BUILD_UP_LAYERS] == {"fail": len(model.by_type("IfcSlab"))}
     assert {f.rule_id for f in working.findings} >= lod_ids
-    assert working.mhi == design.mhi
+    assert replace(working.mhi, blocked=design.mhi.blocked, blocking=design.mhi.blocking) == design.mhi
+    lod_keys = {f.identity_key for f in working.findings if f.rule_id in lod_ids}
+    assert lod_keys.isdisjoint(working.mhi.blocking)
     assert working.completeness == design.completeness

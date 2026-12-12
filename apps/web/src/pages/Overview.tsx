@@ -1,4 +1,5 @@
-import { ShieldAlert, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { FindingGroup, Model, Revision, RevisionSummary } from "../api/client";
 import { useAuditSummary, useFindingGroups, useModels, useProjects, useRequiredSections, useRevision, useRevisions } from "../api/queries";
@@ -13,7 +14,7 @@ import { Dashboard } from "./Dashboard";
 import { ClashPanel } from "./Clash";
 import { CoordinationPanel } from "./Coordination";
 import { DeliveryPlanCheck } from "./DeliveryPlanCheck";
-import { decisionLabel, GatePolicyPanel, TONE } from "./Gate";
+import { DecisionBadge, GatePolicyPanel } from "./Gate";
 import { IdsLibrary } from "./IdsLibrary";
 import { useT } from "../i18n";
 
@@ -109,7 +110,7 @@ function ModelOverview({ modelId }: { modelId: number }) {
       <Q q={revisions} empty={(d) => d.length === 0 && t("No revisions yet. Upload an IFC file to start.")}>
         {(revs: Revision[]) => (
           <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-            {latest && <LatestRevision revisionId={latest.id} />}
+            {latest && <LatestRevision revisionId={latest.id} decision={latest.decision} />}
             <Panel title={t("Revision timeline")}>
               <ol className="space-y-1">
                 {[...revs].reverse().map((r) => (
@@ -136,12 +137,7 @@ function TimelineRow({ r }: { r: Revision }) {
       <span className="w-14 text-right" title={t("Model Health Index")}>
         {fmt(r.score)}
       </span>
-      {r.decision && (
-        <span className={`rounded border px-1.5 text-xs ${TONE[r.decision]}`} data-testid="timeline-decision">
-          {decisionLabel(t, r.decision)}
-        </span>
-      )}
-      {r.blocked && !r.decision && <ShieldAlert size={14} className="text-sev-critical" aria-label={t("Score withheld")} />}
+      {r.decision && <DecisionBadge decision={r.decision} testId="timeline-decision" />}
       <Link className="text-accent hover:underline" to={`/revisions/${r.id}/quality`}>
         {t("Quality")}
       </Link>
@@ -149,19 +145,19 @@ function TimelineRow({ r }: { r: Revision }) {
   );
 }
 
-function LatestRevision({ revisionId }: { revisionId: number }) {
+function LatestRevision({ revisionId, decision }: { revisionId: number; decision: Revision["decision"] }) {
   const rev = useRevision(revisionId);
   const { t } = useT();
   return (
     <Panel title={t("Latest revision")}>
       <Q q={rev} rows={6}>
-        {(r: RevisionSummary) => <RevisionStats r={r} />}
+        {(r: RevisionSummary) => <RevisionStats r={r} decision={decision} />}
       </Q>
     </Panel>
   );
 }
 
-function RevisionStats({ r }: { r: RevisionSummary }) {
+function RevisionStats({ r, decision }: { r: RevisionSummary; decision: Revision["decision"] }) {
   const summary = useAuditSummary(r.latest_audit_id);
   const findings = useFindingGroups(r.latest_audit_id);
   const counts = Object.entries(r.class_counts as Record<string, number>).sort((a, b) => b[1] - a[1]);
@@ -173,7 +169,10 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label={t("Revision")} value={`r${r.seq}`} sub={`${r.schema_name} · ${bytes(r.file_size)}`} />
         <Stat label={t("Elements")} value={String(elements)} sub={t("{n} classes", { n: counts.length })} />
-        <Stat label={t("Health index")} value={fmt(mhi?.score)} sub={mhi?.blocked ? t("Score withheld") : t("{n}% of checks ran", { n: fmt(mhi?.coverage, 0) })} />
+        <Stat label={t("Health index")} value={fmt(mhi?.score)} sub={<>
+          {t("{n}% of checks ran", { n: fmt(mhi?.coverage, 0) })}
+          {decision && <div className="mt-1"><DecisionBadge decision={decision} /></div>}
+        </>} />
         <Stat label={t("Findings")} value={findings.data ? String(findings.data.reduce((s, g) => s + g.n, 0)) : "—"} sub={t("reported")} />
       </dl>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -220,7 +219,7 @@ function RevisionStats({ r }: { r: RevisionSummary }) {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
+function Stat({ label, value, sub }: { label: string; value: string; sub: ReactNode }) {
   return (
     <div className="rounded border border-line bg-raised px-3 py-2.5">
       <dt className="text-xs text-muted">{label}</dt>

@@ -46,7 +46,16 @@ def test_schema_blocks_by_stage(stage, blocks):
     ],
 )
 def test_only_exporter_where_rules_are_report_only(rule_id, issue_key, evidence, expected):
-    assert is_report_only_schema(rule_id, issue_key, evidence) is expected
+    assert is_report_only_schema(rule_id, issue_key, evidence, "design") is expected
+
+
+def test_legacy_empty_set_uses_examples_only_when_they_cover_the_whole_finding():
+    example = "With attribute:\n    <attribute Quantities: <set [1:?] of <entity IfcPhysicalQuantity>>>\n"
+    evidence = {"layer": "schema", "examples": [example + "Value:\n    ()\nNot valid\n"], "instances": 1}
+    rule, issue = "IFC-SCHEMA", "schema:Quantities"
+    assert is_report_only_schema(rule, issue, evidence, "working")
+    assert not is_report_only_schema(rule, issue, {**evidence, "instances": 2}, "working")
+    assert not is_report_only_schema(rule, issue, {**evidence, "empty_aggregate": False}, "working")
 
 
 def _audit(tmp_path, f, stage):
@@ -63,7 +72,7 @@ def _audit(tmp_path, f, stage):
     if stage:
         gate.set_stage(engine, rev, stage)
     run = audits.run_audit(engine, rev, files_dir=files)
-    return gate.audit_gate(engine, run.audit_run_id)
+    return run, gate.audit_gate(engine, run.audit_run_id)
 
 
 def _blocking(g):
@@ -79,17 +88,48 @@ def test_where_rule_violation_blocks_by_stage_end_to_end(tmp_path, ifc_path, sta
         f.createIfcQuantityLength("L", None, None, 1.0),
         f.createIfcQuantityLength("L", None, None, 2.0),
     ]
-    g = _audit(tmp_path, f, stage)
+    run, g = _audit(tmp_path, f, stage)
     assert g["schema_blocks"] is not relaxed
     assert ({"code": "schema_report_only", "n": 1} in g["reasons"]) is relaxed
     assert (_blocking(g) == 0) is relaxed
+    assert (g["decision"] != "rejected") is relaxed
+    assert run.mhi.blocked is not relaxed
+    assert len(run.mhi.blocking) == (0 if relaxed else 1)
+
+
+@pytest.mark.parametrize("stage", [None, "concept", "design", "working", "as_built"])
+def test_empty_quantity_set_is_report_only_at_every_stage(tmp_path, ifc_path, stage):
+    f = ifcopenshell.open(str(ifc_path("clean")))
+    q = ifcopenshell.api.run("pset.add_qto", f, product=f.by_type("IfcWall")[0], name="Qto_Test")
+    q.Quantities = ()
+
+    run, g = _audit(tmp_path, f, stage)
+
+    assert g["decision"] != "rejected"
+    assert not run.mhi.blocked and run.mhi.blocking == ()
+    [finding] = [f for f in run.findings if f.rule_id == "IFC-SCHEMA" and f.status == "fail"]
+    assert g["report_only_keys"] == [finding.identity_key]
+    assert finding.evidence["empty_aggregate"] is True
 
 
 def test_duplicate_globalid_still_rejects_at_concept(tmp_path, ifc_path):
     f = ifcopenshell.open(str(ifc_path("clean")))
     f.by_type("IfcWall")[0].GlobalId = f.by_type("IfcBuildingStorey")[0].GlobalId
-    g = _audit(tmp_path, f, "concept")
+    run, g = _audit(tmp_path, f, "concept")
     assert g["decision"] == "rejected" and _blocking(g) >= 1
+    assert run.mhi.blocked
+
+
+def test_empty_header_list_is_report_only_at_working_stage(tmp_path, ifc_path):
+    f = ifcopenshell.open(str(ifc_path("clean")))
+    f.header.file_name.author = ()
+
+    run, g = _audit(tmp_path, f, "working")
+
+    assert g["decision"] != "rejected" and not run.mhi.blocked
+    [finding] = [f for f in run.findings if f.rule_id == "IFC-SCHEMA" and f.status == "fail"]
+    assert finding.issue_key == "schema:FILE_NAME"
+    assert g["report_only_keys"] == [finding.identity_key]
 
 
 @pytest.mark.parametrize("unresolved", [["IFC-SCHEMA"], ["IFC-SCHEMA", "X"]])
@@ -119,6 +159,6 @@ def test_crashed_express_rule_is_never_report_only(monkeypatch, exc, layer):
         message = str(rule_executor.error("IfcWall.WR1", "a > 0", "boom"))
     found = conformance._assertion({"type": "entity_rule", "message": message})
     assert found["layer"] == layer
-    assert is_report_only_schema("IFC-SCHEMA", "schema:IfcWall.WR1", {"layer": found["layer"]}) is (
+    assert is_report_only_schema("IFC-SCHEMA", "schema:IfcWall.WR1", {"layer": found["layer"]}, "design") is (
         layer == "express_rules"
     )

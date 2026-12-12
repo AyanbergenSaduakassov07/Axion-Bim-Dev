@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Literal
 
 import ifcopenshell
+from ifcopenshell import ifcopenshell_wrapper as wrapper
 
 from axiom.config import Settings
 from axiom.extract import file_sha256
@@ -48,6 +49,7 @@ class Assertion:
     step_id: int | None
     global_id: str | None
     message: str
+    empty_aggregate: bool = False
 
 
 @dataclass(frozen=True)
@@ -190,6 +192,24 @@ def _layer(s: Mapping, message: str) -> str:
     return EXPRESS_ERROR_LAYER if _CRASH in message else EXPRESS_LAYER
 
 
+def _empty_aggregate(s: Mapping, message: str) -> bool:
+    inst, name = s.get("instance"), s.get("attribute")
+    if not isinstance(inst, ifcopenshell.entity_instance):
+        # IfcOpenShell's header diagnostics carry no instance or attribute in the logger state.
+        return message.startswith("For instance:\n    FILE_") and message.endswith(
+            "\n    Current value type: EMPTY LIST\n"
+        )
+    # The logger can retain an old attribute name on unrelated schema diagnostics.
+    if not name or not message.startswith("With attribute:\n") or getattr(inst, name, None) != ():
+        return False
+    schema = wrapper.schema_by_name(inst.is_a(True).split(".", 1)[0])
+    entity = schema.declaration_by_name(inst.is_a()).as_entity()
+    attr_type = entity.all_attributes()[inst.get_argument_index(name)].type_of_attribute()
+    while isinstance(attr_type, (wrapper.named_type, wrapper.type_declaration)):
+        attr_type = attr_type.declared_type()
+    return isinstance(attr_type, wrapper.aggregation_type) and attr_type.bound1() > 0
+
+
 def _assertion(s: Mapping) -> dict:
     inst = s.get("instance")
     is_inst = isinstance(inst, ifcopenshell.entity_instance)
@@ -201,12 +221,14 @@ def _assertion(s: Mapping) -> dict:
     rule_name = rule.group(1) if rule else str(s.get("attribute") or fallback)
     if message.startswith("On instance:\n") and "\nIfcGloballyUniqueId base64 validation:\n" in message:
         rule_name = "GlobalId"
+    layer = _layer(s, message)
     return {
         "rule": rule_name,
-        "layer": _layer(s, message),
+        "layer": layer,
         "step_id": inst.id() if is_inst else None,
         "global_id": gid if isinstance(gid, str) else None,  # a broken file can hold any value here
         "message": message[:MAX_MESSAGE],
+        "empty_aggregate": layer == SCHEMA_LAYER and _empty_aggregate(s, message),
         "owned": bool(is_inst and gid and not inst.is_a("IfcObjectDefinition")),
     }
 

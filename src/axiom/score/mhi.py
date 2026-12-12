@@ -6,7 +6,7 @@ model-level rule is 0 or 1. A dimension is the obligation-weighted mean of its r
 `score_low` / `score_high` count unevaluated checks as failed / passed, so missing evidence widens the
 interval instead of disappearing.
 not_evaluated / error count toward coverage only; not_applicable is neither scored nor a coverage gap.
-Null dimensions give their weight to the rest. Any critical fail of a non-advisory rule sets `blocked`.
+Null dimensions give their weight to the rest. `blocked` records the gate's blockers at audit time.
 Each dimension reports the elements its rules applied to; `entity_coverage` is the share of model elements
 class-specific checks reached, and below 50 % the result is labelled `partial`.
 shortcut: lower bound from per-rule counts (widest class-scoped rule, capped at model size); a
@@ -16,6 +16,7 @@ per-element applicability set needs engine.py.
 from __future__ import annotations
 
 import math
+from collections.abc import Set
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from importlib.resources import files
@@ -25,7 +26,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from axiom.findings import Finding
-from axiom.score.gate import ADVISORY_KINDS
+from axiom.score.gate import GatePolicy, advisory_keys, blocking_keys, schema_report_only_keys
 
 STATUSES = ("pass", "fail", "warning", "not_evaluated", "insufficient_data", "error")
 UNEVALUATED = ("not_evaluated", "insufficient_data", "error")  # coverage denominator only
@@ -105,7 +106,7 @@ class MhiResult:
     score: float | None
     coverage: float | None
     blocked: bool
-    blocking: tuple[str, ...]  # identity keys of critical fails
+    blocking: tuple[str, ...]  # identity keys of gate-blocking failures at audit time
     dimensions: dict[str, DimensionScore]
     notes: tuple[str, ...]
     config_version: str
@@ -148,6 +149,9 @@ def compute_mhi(
     *,
     rule_kinds: dict[str, str] | None = None,
     rule_obligations: dict[str, int] | None = None,
+    stage: str | None = None,
+    policy: GatePolicy | None = None,
+    waived: Set[str] = frozenset(),
 ) -> MhiResult:
     tallies = {d: dict.fromkeys(STATUSES, 0) for d in cfg.weights}
     reach = dict.fromkeys(cfg.weights, 0)
@@ -181,11 +185,10 @@ def compute_mhi(
     }
     cover = 100 * class_reach / model_elements if model_elements and class_reach is not None else None
     notes += [f"{d}: nothing evaluated, weight redistributed" for d, s in raw.items() if s is None]
-    # advisory rules (Axiom guidance) never block; an unknown kind still does
-    blocking = tuple(
-        f.identity_key
-        for f in findings
-        if f.severity == "critical" and f.status == "fail" and kinds.get(f.rule_id) not in ADVISORY_KINDS
+    blocking = blocking_keys(
+        ((f.severity, f.status, f.identity_key) for f in findings),
+        policy=policy or GatePolicy(),
+        excluded=waived | schema_report_only_keys(findings, stage) | advisory_keys(findings, kinds),
     )
     evaluated = sum(t["pass"] + t["fail"] + t["warning"] for t in tallies.values())
     total = evaluated + sum(t[s] for t in tallies.values() for s in UNEVALUATED)

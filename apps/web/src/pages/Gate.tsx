@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Gate, GatePolicy } from "../api/client";
 import { useAuthorName, useCertificates, useGate, useGatePolicy, useIssueCertificate, useSetGatePolicy, useSetStage } from "../api/queries";
@@ -26,7 +27,14 @@ export function decisionLabel(t: T, d: Gate["decision"]): string {
   return t("Not decided");
 }
 
-
+export function DecisionBadge({ decision, testId, size = "px-1.5 text-xs" }: {
+  decision: Gate["decision"]; testId?: string; size?: string;
+}) {
+  const { t } = useT();
+  return <span className={`inline-block rounded border ${size} ${TONE[decision]}`} data-testid={testId}>
+    {decisionLabel(t, decision)}
+  </span>;
+}
 
 /** Delivery decision (D-36). Computed by the backend from findings, waivers and the project's gate policy. */
 export function GateDecision({ auditId, revisionId }: { auditId: number; revisionId: number }) {
@@ -38,9 +46,7 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
     <div className="rounded border border-line bg-panel px-4 py-3" data-testid="gate">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-xs text-muted">{t("Delivery decision")}</span>
-        <span className={`rounded border px-2 py-0.5 text-sm font-semibold ${TONE[g.decision]}`} data-testid="gate-decision">
-          {decisionLabel(t, g.decision)}
-        </span>
+        <DecisionBadge decision={g.decision} testId="gate-decision" size="px-2 py-0.5 text-sm font-semibold" />
         <span className="text-xs text-muted">
           {t("Policy: MHI ≥ {minimum}, blocking from {severity}", { minimum: fmt(g.policy.min_score, 0), severity: tokenLabel(t, g.policy.block_severity) })}
         </span>
@@ -60,7 +66,9 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm">
           {g.reasons.map((r) => (
             <li key={String(r.code)}>
-              {reasonText(t, r, g.policy, fmt)}
+              {r.code === "schema_report_only"
+                ? t("{n} IFC schema findings are reported without blocking acceptance.", { n: r.n as number })
+                : reasonText(t, r, g.policy, fmt)}
               {decidableAfter(t, r).length > 0 && (
                 <div data-testid="decidable-after">
                   {t("Decidable after")}:
@@ -105,6 +113,7 @@ function Certificate({ auditId }: { auditId: number }) {
 /** Per-project acceptance thresholds; they belong in the BEP, so they are editable and printed in the report. */
 export function GatePolicyPanel({ projectId }: { projectId: number }) {
   const { t } = useT();
+  const queries = useQueryClient();
   const [stage, setStage] = useState("");
   const stored = useGatePolicy(projectId, stage).data;
   const save = useSetGatePolicy(projectId, stage);
@@ -118,7 +127,10 @@ export function GatePolicyPanel({ projectId }: { projectId: number }) {
         className="flex flex-wrap items-end gap-4 px-3 py-2 text-sm"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(p, { onSuccess: () => setDraft(null) });
+          save.mutate(p, { onSuccess: () => {
+            setDraft(null);
+            void queries.invalidateQueries({ queryKey: ["revisions"] });
+          } });
         }}
       >
         <label className="flex flex-col gap-1 text-xs text-muted">

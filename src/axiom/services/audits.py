@@ -33,6 +33,7 @@ from axiom.schema_check import not_evaluated, run_schema_check
 from axiom.score import MhiResult, ScoringConfig, compute_mhi, load_config
 from axiom.score.completeness import rule_completeness
 from axiom.score.mhi import class_scoped_rules
+from axiom.services import gate
 from axiom.services.quantities import volumes_for
 from axiom.services.revisions import load_snapshot, store_file
 from axiom.services.standards import (
@@ -87,7 +88,7 @@ def run_audit(
     status_out = None
     with engine.connect() as conn:
         naming_out = run_naming(packs, projects_repo.model_name(conn, model_id), model_id)
-        revision = browse_repo.get_revision(conn, revision_id) if naming_out or kz_building else None
+        revision = browse_repo.get_revision(conn, revision_id)
         if naming_out and revision:
             status_out = run_status(packs, revision.suitability, revision.revision_code, model_id)
     out = _merge(out, naming_out) if naming_out else out
@@ -97,16 +98,7 @@ def run_audit(
         out = _merge(out, run_bsi(ifc, model_id))
     if geometry:
         out = _merge(out, run_qto_002(snap, volumes_for(snap.meta.file_sha256, files_dir), model_id))
-    cfg = scoring_config or load_config()
-    mhi = compute_mhi(
-        out.counts,
-        out.findings,
-        cfg,
-        len(snap.elements),
-        class_scoped_rules(out.rules),
-        rule_kinds={m.id: m.source.kind for m in out.rules},
-        rule_obligations={m.id: m.source.obligation for m in out.rules if m.source.obligation},
-    )
+    scored = out
     completeness = rule_completeness(out.counts, [m.id for m in out.rules])
     if status_out:
         out = _merge(out, status_out)  # optional revision metadata is advisory
@@ -119,12 +111,27 @@ def run_audit(
         out = _merge(out, run_fire(ifc, model_id))  # G-19, advisory like МГН
         if revision and revision.stage == "working":
             out = _merge(out, run_lod_stage(ifc, model_id))
-    if files_dir and ifc and ifc.exists():  # G-33: advisory like МГН, so after the score
+    if files_dir and ifc and ifc.exists():  # G-33: these checks are outside scoring
         out = _merge(out, run_openings(ifc, model_id))
         # Settings.files_dir is under the configured data directory alongside the offline bSDD cache.
         out = _merge(out, run_classification_codes(ifc, model_id, cache_dir=files_dir.parent / "bsdd"))
         out = _merge(out, run_space_boundaries(ifc, model_id))  # G-33, advisory
         out = _merge(out, run_mvd(ifc, model_id))  # G-17, advisory
+    cfg = scoring_config or load_config()
+    with engine.connect() as conn:
+        policy, waived = gate.finding_policy(conn, revision)
+    mhi = compute_mhi(
+        scored.counts,
+        gate.delivery_findings(out.findings),
+        cfg,
+        len(snap.elements),
+        class_scoped_rules(scored.rules),
+        rule_kinds={m.id: m.source.kind for m in out.rules},
+        rule_obligations={m.id: m.source.obligation for m in scored.rules if m.source.obligation},
+        stage=revision.stage,
+        policy=policy,
+        waived=waived,
+    )
     pack_refs, pack_files = _pack_evidence(packs)
     repro = {
         "file_sha256": snap.meta.file_sha256,

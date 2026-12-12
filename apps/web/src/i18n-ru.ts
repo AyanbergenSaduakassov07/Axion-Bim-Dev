@@ -1139,4 +1139,6 @@ export const ru: Record<string, string> = {
   "Unplanned container": "Контейнер вне плана",
   "The plan and project have no containers.": "В плане и проекте нет контейнеров.",
   "Could not check the delivery plan.": "Не удалось проверить план предоставления информации.",
+  // W44 T2
+  "{n} IFC schema findings are reported without blocking acceptance.": "Нарушения схемы IFC ({n}) зафиксированы и не препятствуют приёмке.",
 };

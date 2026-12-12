@@ -336,7 +336,10 @@ def issue_history(db: Db, model_id: int, identity_key: IdentityKey) -> list[dict
     dependencies=[require("read", ("model", "model_id"))],
 )
 def list_revisions(db: Db, model_id: int) -> list[dict]:
-    return browse.list_revisions(db, model_id)
+    return [
+        {**r, "blocked": None if r["decision"] is None else r["decision"] == "rejected"}
+        for r in browse.list_revisions(db, model_id)
+    ]
 
 
 @router.post(
