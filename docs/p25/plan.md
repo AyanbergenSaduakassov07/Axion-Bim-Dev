@@ -37,7 +37,7 @@ P25 runs inside P23 (standards-first). It does not replace S1–S5. It fixes wha
 | **W44** (started 2026-12-12) | T1 clash 3D focus + ghosting; T2 single gate decision source, empty-set IFC-SCHEMA never blocks; T3 upload card with verdict; T4 findings grouped by rule, exporter findings collapsed; lead: tab-switch diagnosis | CI green, full Playwright green, exit gate items 1, 2 and 4 hold on the hospital model |
 | W45 | Performance fixes from the W44 diagnosis: viewer kept alive across tabs (no remount, no re-parse), fragments in memory per revision, IFC parsing off the main thread, virtualised long tables; perf spec with budgets in CI | Exit gate 5 |
 | W46 | Engineering UX list (workstream D); Revit and Archicad presets + docs; BCF round trip on real tools | Exit gates 3 and 7 |
-| W47 | Provenance pass: every KZ-FIRE, kz_mgn and pack rule carries document, edition, clause and reviewer status, shown in UI, report and certificate; draft packs labelled | Exit gate 6 |
+| W47 | Provenance pass: every KZ-FIRE, kz_mgn and pack rule carries document, edition, clause and reviewer status, shown in UI, report and certificate; draft packs labelled. Gosexpertiza pre-check card, ИТЗ builder, schedule check in the upload flow (§B) | Exit gate 6 |
 | Pilot | One institute, wave-1 projects, signed feedback (G-40); fixes go into W48+ | Signed feedback recorded |
 
 ## C. Revit and Archicad: chosen route
@@ -86,7 +86,9 @@ The rule is unchanged (owner decision 2026-11-30): a requirement is implemented 
 |---|---|---|---|
 | Construction law | Закон РК «Об архитектурной, градостроительной и строительной деятельности в РК» (verify current edition) | not cited | Cite it as the basis for expertise and BIM obligations in the report header. Text check only, no rules. |
 | BIM obligation | Order 114 and СП РК 1.02-114 / 1.02-117 | 1.02-117 mapped, 33 of 50 checked | Close the 6 "possible" items. Get a specialist sign-off (G-10) and the Gosexpertiza checklist (G-11). |
-| ИТЗ / EIR | Customer ИТЗ, СП РК 1.02-114 Прил. Д/Е | draft packs | Packs stay `draft` until G-10. ИТЗ builder in S1. |
+| ИТЗ / EIR | Customer ИТЗ, СП РК 1.02-114 Прил. Д/Е | draft packs | Packs stay `draft` until G-10. **W47: ИТЗ builder** (pick stage, object type and sections from Прил. Д/Е → project IDS, editable, saved per project), so check 2 below runs against the project's own ИТЗ, not only the generic pack. |
+| Gosexpertiza pre-check | [Gosexpertiza 2026-08-20](https://www.gosexpertiza.kz/node/316190): (1) IFC opens, (2) model matches ИТЗ, (3) model matches documentation, (4) no clashes | 1, 4 done; 2 partly; 3 partly (G-12) | **W47:** a "Gosexpertiza pre-check" card on the gate page with those four lines, each linked to its evidence; a line with no evidence shows "not checked", never pass. |
+| Model vs documentation | СП РК 1.02-117 п. 7.2.3, 8.1 (4) | G-12 partly: room, door/window and quantity schedules (CSV, XLSX, vector PDF tables) | **W47+:** run the schedule check from the upload flow; then drawing sheets: room numbers, marks and axes read from vector PDF plans against the model. Open after that: DWG (via PDF), OCR of scanned sheets, explanatory note (ПЗ) key figures (areas, storeys, capacity). |
 | Fire and access | СП РК 2.02-101-2022, СП РК 3.06-101-2012 | KZ-FIRE-001..016 and kz_mgn, advisory | Clause, edition and reviewer for each rule (W47). Advisory until reviewed. |
 | Electronic signature | Закон РК «Об электронном документе и электронной цифровой подписи» | none | ЭЦП through NCALayer (G-50). |
 | Personal data | Закон РК «О персональных данных и их защите» (data localisation; verify articles) | not assessed | A data-residency statement for the pilot. KZ hosting (G-52). |
