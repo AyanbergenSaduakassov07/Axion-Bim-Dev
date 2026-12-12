@@ -22,6 +22,7 @@ from axiom.rules.property_consistency import PROPERTY_CONSISTENCY_PREFIX
 from axiom.score.gate import (
     GatePolicy,
     advisory_keys,
+    blocking_keys,
     decide,
     ids_evaluated,
     schema_blocks,
@@ -81,6 +82,19 @@ def _missing_hints(completeness: dict | None, stored) -> list[dict]:
             hint["truncated_at"] = truncated["assertions_retained"]
         hints.append(hint)
     return hints
+
+
+def blocking_rule_ids(conn: Connection, audit) -> set[str]:
+    """Rules with a finding that blocks this audit's gate decision (same predicate as `for_audit`)."""
+    rev = repo.get_revision(conn, audit.revision_id)
+    policy, waived = finding_policy(conn, rev)
+    stored = delivery_findings(audit_repo.load_findings(conn, audit.id))
+    summary = audit_repo.load_audit_summary(conn, audit.id)
+    advisory = advisory_keys(stored, _rule_kinds(summary))
+    excluded = waived | schema_report_only_keys(stored, rev.stage) | advisory
+    triples = ((f.severity, f.status, f.identity_key) for f in stored)
+    keys = set(blocking_keys(triples, policy=policy, excluded=excluded))
+    return {f.rule_id for f in stored if f.identity_key in keys}
 
 
 def for_audit(conn: Connection, audit) -> dict:

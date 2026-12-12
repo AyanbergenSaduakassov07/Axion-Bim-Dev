@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Connection, Row, Select, String, and_, case, cast, func, insert, literal, select
+from sqlalchemy import Connection, Row, Select, String, case, cast, func, insert, literal, select
 
 from axiom.findings import Finding, Severity
-from axiom.repo.tables import audit_runs, findings, issues, revisions
-from axiom.score.gate import ALWAYS_BLOCKING_SCHEMA, WHERE_RULE_LAYER
+from axiom.repo.tables import audit_runs, findings, revisions
 
 
 def model_id_for_revision(conn: Connection, revision_id: int) -> int:
@@ -130,43 +129,13 @@ def finding_groups(
 def finding_rule_groups(
     conn: Connection,
     audit_run_id: int,
-    model_id: int,
     filters: dict[str, str],
     global_id: str | None,
-    *,
-    block_severity: str,
-    waived_state: str,
-    advisory_rules: set[str],
-    advisory_prefix: str,
-    schema_blocks: bool,
 ) -> list[dict]:
     f = findings.c
     rank = {severity.value: i for i, severity in enumerate(Severity)}
     severity_rank = case(rank, value=f.severity, else_=len(rank))
     element = func.coalesce(f.global_id, literal("#") + cast(f.step_id, String))
-    waived = (
-        select(issues.c.id)
-        .where(
-            issues.c.model_id == model_id,
-            issues.c.identity_key == f.identity_key,
-            issues.c.state == waived_state,
-        )
-        .exists()
-    )
-    # Match the gate's report-only exception for non-identity-breaking EXPRESS violations.
-    report_only = and_(
-        f.rule_id == "IFC-SCHEMA",
-        func.coalesce(f.evidence_json["layer"].as_string(), "") == WHERE_RULE_LAYER,
-        f.issue_key.not_in(ALWAYS_BLOCKING_SCHEMA),
-    )
-    blocking = and_(
-        f.status == "fail",
-        severity_rank <= rank[block_severity],
-        ~waived,
-        f.rule_id.not_in(advisory_rules),
-        ~f.rule_id.startswith(advisory_prefix, autoescape=True),
-        True if schema_blocks else ~report_only,
-    )
     q = (
         select(
             f.rule_id,
@@ -174,7 +143,6 @@ def finding_rule_groups(
             func.count(element.distinct()).label("element_count"),
             func.min(severity_rank).label("severity_rank"),
             func.min(f.message).label("message"),
-            func.max(case((blocking, 1), else_=0)).label("blocking"),
         )
         .where(*_where(audit_run_id, filters, global_id))
         .group_by(f.rule_id)

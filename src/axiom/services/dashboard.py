@@ -14,7 +14,6 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import issues as issue_repo
-from axiom.score.gate import ADVISORY_KINDS
 from axiom.score.mhi import NORMATIVE_PREFIXES
 from axiom.services import gate, provenance
 from axiom.services.issues import STATES
@@ -67,25 +66,11 @@ def finding_rule_groups(
         audit = repo.get_audit(conn, audit_id)
         if audit is None:
             raise LookupError(f"audit {audit_id} not found")
-        revision = repo.get_revision(conn, audit.revision_id)
-        model = repo.get_model(conn, revision.model_id)
-        policy = gate._effective(conn, repo.get_project(conn, model.project_id), revision.stage)
         summary = audit.summary_json
         titles = {rule["id"]: rule.get("name") for rule in summary.get("rules") or []}
-        advisory = {rid for rid, kind in gate._rule_kinds(summary).items() if kind in ADVISORY_KINDS}
         sources = provenance.finding_sources(conn, audit, summary)
-        rows = audit_repo.finding_rule_groups(
-            conn,
-            audit_id,
-            model.id,
-            filters,
-            global_id,
-            block_severity=policy.block_severity,
-            waived_state=gate.WAIVED_STATE,
-            advisory_rules=advisory | gate.ADVISORY_RULE_IDS,
-            advisory_prefix=gate.PROPERTY_CONSISTENCY_PREFIX,
-            schema_blocks=gate.schema_blocks(revision.stage),
-        )
+        blocking = gate.blocking_rule_ids(conn, audit)
+        rows = audit_repo.finding_rule_groups(conn, audit_id, filters, global_id)
     severities = [severity.value for severity in Severity] + [Severity.INFO.value]
     return [
         {
@@ -94,7 +79,7 @@ def finding_rule_groups(
             "severity": severities[row["severity_rank"]],
             "n": row["n"],
             "element_count": row["element_count"],
-            "blocking": bool(row["blocking"]),
+            "blocking": row["rule_id"] in blocking,
             "source": sources.get(row["rule_id"]),
             "export_settings": row["rule_id"].startswith(NORMATIVE_PREFIXES),
         }
