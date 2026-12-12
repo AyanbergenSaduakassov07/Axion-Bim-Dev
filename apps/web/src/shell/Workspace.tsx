@@ -3,19 +3,20 @@ import {
   NotebookText, PanelLeft, PanelRight, Search, ShieldCheck, Sigma, Terminal, Upload, Users, Waypoints, X,
 } from "lucide-react";
 import { CopilotMark, type IconProps } from "../copilot/CopilotMark";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ContextType, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
 type LucideIcon = ComponentType<IconProps>;
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { NavLink, UNSAFE_LocationContext, useLocation, useNavigate, useOutlet } from "react-router";
 import { useModel, useModels, usePages, useProjects, useRevision, useRevisions } from "../api/queries";
 import { useT, type T } from "../i18n";
 import { btn, fmt } from "../ui";
-import { selectElement, useActiveViewer } from "./activeViewer";
+import { IsActivePageContext, selectElement, setActivePickerPage, useActiveViewer } from "./activeViewer";
 import { SystemsPanel } from "./InspectorSystems";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { CopilotDock } from "./CopilotDock";
 import { copilotShortcutLabel, isCopilotShortcut, onMac } from "./copilotShortcut";
 import { carryContext, commandPath, parseCommand, routeContext, sectionCut, suggest, type RouteContext } from "./commands";
+import { rememberPage, revisionPageKey } from "./keepAlive";
 import { closeTab, readTabs, tabKey, TABS_STORAGE, visitTab } from "./tabs";
 
 // Fixed chrome heights so pages sized to the viewport (Explorer, Quality, Copilot) fit between ribbon and command line.
@@ -80,7 +81,7 @@ export function Workspace() {
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           <OpenPages route={route} revisionName={rev && `${rev.model_name} · r${rev.seq}`}>
-            <Outlet context={{ ...ctx, showModelTree: showLeft }} />
+            <WorkspaceOutlet context={{ ...ctx, showModelTree: showLeft }} />
           </OpenPages>
         </div>
         {right && route.revisionId != null && ( // project-level pages have no properties to show
@@ -92,6 +93,44 @@ export function Workspace() {
       </div>
       <CommandLine ctx={ctx} />
     </div>
+  );
+}
+
+type CachedPage = { key: string; outlet: ReactElement; location: ContextType<typeof UNSAFE_LocationContext> };
+
+function WorkspaceOutlet({ context }: { context: RouteContext & { showModelTree: boolean } }) {
+  const location = useContext(UNSAFE_LocationContext);
+  const outlet = useOutlet(context);
+  const key = outlet && revisionPageKey(location.location.pathname);
+  const [pages, setPages] = useState<CachedPage[]>([]);
+  const current = pages[0];
+  if (key && (current?.key !== key || current.outlet !== outlet || current.location !== location)) {
+    setPages(rememberPage(pages, { key, outlet, location }));
+  }
+
+  useLayoutEffect(() => {
+    setActivePickerPage(key);
+    return () => setActivePickerPage(null);
+  }, [key]);
+
+  // Keep the DOM order stable when a revisit changes the LRU order.
+  const slots = [...pages].sort((a, b) => a.key.localeCompare(b.key));
+  return (
+    <>
+      {slots.map((page) => {
+        const active = page.key === key;
+        return (
+          <div key={page.key} aria-hidden={active ? undefined : true} inert={!active}
+            className={active ? undefined : "invisible pointer-events-none absolute inset-4 overflow-clip"}>
+            <IsActivePageContext.Provider value={active}>
+              {/* A hidden outlet still reads location for deep links such as ?focus and ?finding. */}
+              <UNSAFE_LocationContext.Provider value={page.location}>{page.outlet}</UNSAFE_LocationContext.Provider>
+            </IsActivePageContext.Provider>
+          </div>
+        );
+      })}
+      {!key && outlet}
+    </>
   );
 }
 
@@ -178,7 +217,7 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
           );
         })}
       </div>
-      <div id="workspace-page" role={active ? "tabpanel" : undefined} aria-labelledby={active ? tabId(current) : undefined} className="min-h-0 flex-1 overflow-auto p-4">
+      <div id="workspace-page" role={active ? "tabpanel" : undefined} aria-labelledby={active ? tabId(current) : undefined} className="relative min-h-0 flex-1 overflow-auto p-4">
         {children}
       </div>
     </>
