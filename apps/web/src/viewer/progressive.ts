@@ -1,3 +1,5 @@
+import type { FragmentsModel, MaterialDefinition } from "@thatopen/fragments";
+
 // Large models appear a storey (or a slice of one) at a time so the page never stalls on one huge update.
 /** Geometry elements above which a model loads in parts. Measured: the 73 MB hospital has 11 124
  * elements and ~1.55 M triangles; the 57 MB school 4 766; every sample below ~3 500 elements is a single room-sized job. */
@@ -38,6 +40,21 @@ export function storeyGroups(tree: SpatialNode, geometry: ReadonlySet<number>): 
 /** Split groups so no step exceeds `max` elements; order is kept. */
 export function toChunks(groups: readonly number[][], max = REVEAL_CHUNK_ELEMENTS): number[][] {
   return groups.flatMap((ids) => Array.from({ length: Math.ceil(ids.length / max) }, (_, i) => ids.slice(i * max, (i + 1) * max)));
+}
+
+/** Reveal the focus independently of the chunks. An empty list ghosts an entire model, null clears ghosting. */
+export async function setRevealFocus(
+  model: Pick<FragmentsModel, "setVisible" | "highlight" | "setGhostItems" | "clearGhost">,
+  focused: readonly { id: number; style: MaterialDefinition }[] | null,
+): Promise<void> {
+  if (focused === null) {
+    model.clearGhost();
+    return;
+  }
+  const ids = focused.map(({ id }) => id);
+  if (ids.length) await model.setVisible(ids, true);
+  await model.setGhostItems(ids, true);
+  for (const { id, style } of focused) await model.highlight([id], style);
 }
 
 /** Show chunks one by one, handing control back between steps. Resolves with the elements shown. */

@@ -8,7 +8,7 @@ import { CLASH_COLORS, SOFT_COLOR, ZONE_LOOK, type FocusRef } from "../../viewer
 import { Viewport, type FocusResult } from "../../viewer/Viewport";
 
 type Delivery = { revisionId: number; name: string };
-type ClashSide = Delivery & FocusRef;
+type ClashSide = Delivery & FocusRef & { ifcClass: string; storey: string | null };
 /** `georef` is the coordination verdict for the latest revisions; shown as a note, never blocking (P20 deferred 4). */
 export type SceneRequest = {
   revisions: Delivery[];
@@ -21,9 +21,14 @@ export type SceneRequest = {
 export function clashScene(result: ClashResult, georef?: SceneRequest["georef"]): SceneRequest {
   const zone = result.reason != null ? result.kind : undefined; // only zones runs give a reason
   const sides: ClashSide[] = [
-    { revisionId: result.a_revision_id, globalId: result.a_global_id, name: result.a_model, ...(zone && ZONE_LOOK) },
+    {
+      revisionId: result.a_revision_id, globalId: result.a_global_id, name: result.a_model,
+      ifcClass: result.a_ifc_class, storey: result.a_storey,
+      ...(zone && ZONE_LOOK),
+    },
     {
       revisionId: result.b_revision_id, globalId: result.b_global_id, name: result.b_model,
+      ifcClass: result.b_ifc_class, storey: result.b_storey,
       ...(zone === "soft" && { color: SOFT_COLOR }),
     },
   ];
@@ -105,10 +110,11 @@ function ClashLegend({ sides, zone, focused }: LegendProps) {
         const role = zone ? (index === 0 ? t("Zone") : t(zone === "soft" ? "Inside zone" : "Crosses boundary")) : index === 0 ? "A" : "B";
         const label = `${role} · ${side.name}`;
         return (
-          <li key={index} className="flex flex-wrap items-center gap-1">
+          <li key={index} className="flex flex-wrap items-center gap-1" title={side.globalId}>
             <span className="size-2 rounded-full" style={{ backgroundColor: side.color ?? CLASH_COLORS[index], opacity: side.opacity }} aria-hidden />
             <span>{label}</span>
-            <code className="text-muted">{side.globalId}</code>
+            <span>· {side.ifcClass}</span>
+            {side.storey && <span>· {t("Storey")} {side.storey}</span>}
             {status && status !== "ok" && (
               <span role="status" className="text-sev-high">{t("{side} has no renderable geometry.", { side: label })}</span>
             )}

@@ -8,7 +8,7 @@ import { wheelClassifier } from "./trackpad";
 import { boxCorners, elementKey, fitBounds, MIN_ORBIT_DISTANCE, navBounds, sectionBounds, sectionPlanes, walkStride } from "./scene";
 import type { ElementRef, Extent, RevisionFile } from "./scene";
 import { measure, type Measurement } from "./measure";
-import { isLargeModel, nextFrame, revealInChunks, storeyGroups, toChunks } from "./progressive";
+import { isLargeModel, nextFrame, revealInChunks, setRevealFocus, storeyGroups, toChunks } from "./progressive";
 
 export type FocusResult = "ok" | "no_geometry" | "not_found";
 export type LoadStats = { ms: number; cached: boolean; bytes: number };
@@ -147,6 +147,7 @@ async function fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer
 type LoadedModel = {
   model: FRAGS.FragmentsModel;
   geometry: Set<number>;
+  spaces: Set<number>;
 };
 
 const EYE_HEIGHT = 1.6; // m (fragments geometry is in metres)
@@ -203,17 +204,18 @@ export function createViewer(el: HTMLElement): Viewer {
   const models = new Map<number, LoadedModel>();
   const bounds = new THREE.Box3();
   const focus = new THREE.Box3();
+  let clashHighlights: { m: LoadedModel; id: number }[] = [];
   // The target boundary alone let a pinch at the ground carry the camera below every model into a blank view:
   // keep it at eye height above the lowest building element.
   const camPos = new THREE.Vector3();
   world.camera.controls.addEventListener("update", () => {
+    if (clashHighlights.length) return; // the floor guard can pan a close clash out of frame
     const c = world.camera.controls;
     const dy = focus.isEmpty() ? 0 : focus.min.y + EYE_HEIGHT - c.getPosition(camPos).y;
     if (dy > 0) c.elevate(dy, false);
   });
   const painted = new Map<number, string>();
   let focused: { id: number; guid: string } | null = null;
-  let clashHighlights: { m: LoadedModel; id: number }[] = [];
   const listeners = new Set<(g: string | null) => void>();
   const clipping: THREE.Plane[] = [];
   const renderer = world.renderer!.three;
@@ -255,7 +257,7 @@ export function createViewer(el: HTMLElement): Viewer {
       const spaces = await hideSpaces(model);
       const geometry = new Set(await model.getItemsIdsWithGeometry());
       const box = geometry.size ? await model.getMergedBox([...geometry]) : new THREE.Box3();
-      models.set(file.revisionId, { model, geometry });
+      models.set(file.revisionId, { model, geometry, spaces });
       bounds.union(box);
       // Fit frames the building, not the terrain: a site surface with trees made the house a speck in the middle.
       // MEP and infrastructure models have no envelope classes and fall back to the whole model.
@@ -434,10 +436,8 @@ export function createViewer(el: HTMLElement): Viewer {
     load: (fileUrl, sha, onProgress) => load([{ revisionId: SINGLE_REVISION, fileUrl, sha }], onProgress),
     loadRevisions: load,
     async focusElements(elements) {
-      for (const { m, id } of clashHighlights) await m.model.resetHighlight([id]);
-      clashHighlights = [];
       const result = new Map<string, FocusResult>();
-      const box = new THREE.Box3();
+      const targets: { m: LoadedModel; id: number; style: FRAGS.MaterialDefinition }[] = [];
       for (const [i, ref] of elements.entries()) {
         const key = elementKey(ref);
         if (result.has(key)) continue;
@@ -446,13 +446,22 @@ export function createViewer(el: HTMLElement): Viewer {
           result.set(key, item ? "no_geometry" : "not_found");
           continue;
         }
-        const { m, id } = item;
-        await m.model.highlight([id], material(ref.color ?? CLASH_COLORS[i % CLASH_COLORS.length], ref.opacity));
-        clashHighlights.push(item);
-        box.union(await m.model.getMergedBox([id]));
+        targets.push({ ...item, style: material(ref.color ?? CLASH_COLORS[i % CLASH_COLORS.length], ref.opacity) });
         result.set(key, "ok");
       }
-      await fit(box);
+
+      for (const { m, id } of clashHighlights) {
+        await m.model.resetHighlight([id]);
+        if (m.spaces.has(id)) await m.model.setVisible([id], false);
+      }
+      clashHighlights = targets;
+      await Promise.all([...models.values()].map((m) =>
+        setRevealFocus(m.model, targets.length ? targets.filter((item) => item.m === m) : null),
+      ));
+
+      const box = new THREE.Box3();
+      for (const { m, id } of targets) box.union(await m.model.getMergedBox([id]));
+      await fit(box, false);
       await render();
       return result;
     },
