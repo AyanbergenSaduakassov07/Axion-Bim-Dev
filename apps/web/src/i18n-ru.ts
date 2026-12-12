@@ -1152,4 +1152,20 @@ export const ru: Record<string, string> = {
   "Deletes every model, revision, audit, clash and issue in this project. This cannot be undone.": "Удаляет все модели, ревизии, проверки, коллизии и замечания проекта. Отменить это нельзя.",
   "Type the project name to confirm": "Введите название проекта для подтверждения",
   "Could not delete the project.": "Не удалось удалить проект.",
+
+  // W44 T3
+  "Export your model to IFC using IFC4 Reference View in Revit or the IFC4 Reference View translator in Archicad, then drop the file here.": "Экспортируйте модель в IFC с настройкой IFC4 Reference View в Revit или через транслятор IFC4 Reference View в Archicad и перетащите файл сюда.",
+  "Drop an .ifc or .ifczip file here, or click to choose": "Перетащите сюда файл .ifc или .ifczip либо нажмите, чтобы выбрать файл",
+  "Choose an .ifc or .ifczip file.": "Выберите файл .ifc или .ifczip.",
+  "Could not read the IFCZIP file.": "Не удалось прочитать архив IFCZIP.",
+  "The IFCZIP must contain exactly one .ifc file.": "В архиве IFCZIP должен быть ровно один файл .ifc.",
+  "The IFCZIP or its IFC exceeds 500 MiB.": "Размер архива IFCZIP или вложенного файла IFC превышает 500 МиБ.",
+  "Audit progress": "Ход проверки",
+  "Loading audit verdict…": "Загрузка результата проверки…",
+  "Audit verdict unavailable.": "Результат проверки недоступен.",
+  "Pass with comments": "Принято с замечаниями",
+  "Undecided": "Решение не принято",
+  "Blocking findings: {count}": "Блокирующие замечания: {count}",
+  "Open findings": "Открыть замечания",
+  "Open in 3D": "Открыть в 3D",
 };

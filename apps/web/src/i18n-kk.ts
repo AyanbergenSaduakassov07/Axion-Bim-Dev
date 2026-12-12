@@ -1127,4 +1127,20 @@ export const kk: Record<string, string> = {
   "Deletes every model, revision, audit, clash and issue in this project. This cannot be undone.": "Жобаның барлық модельдерін, ревизияларын, тексерулерін, коллизияларын және ескертпелерін жояды. Мұны қайтару мүмкін емес.",
   "Type the project name to confirm": "Растау үшін жоба атауын енгізіңіз",
   "Could not delete the project.": "Жобаны жою мүмкін болмады.",
+
+  // W44 T3
+  "Export your model to IFC using IFC4 Reference View in Revit or the IFC4 Reference View translator in Archicad, then drop the file here.": "Модельді Revit бағдарламасында IFC4 Reference View баптауымен немесе Archicad бағдарламасында IFC4 Reference View трансляторы арқылы IFC пішіміне экспорттап, файлды осында сүйреп әкеліңіз.",
+  "Drop an .ifc or .ifczip file here, or click to choose": ".ifc немесе .ifczip файлын осында сүйреп әкеліңіз не таңдау үшін басыңыз",
+  "Choose an .ifc or .ifczip file.": ".ifc немесе .ifczip файлын таңдаңыз.",
+  "Could not read the IFCZIP file.": "IFCZIP архивін оқу мүмкін болмады.",
+  "The IFCZIP must contain exactly one .ifc file.": "IFCZIP архивінде тек бір .ifc файлы болуы керек.",
+  "The IFCZIP or its IFC exceeds 500 MiB.": "IFCZIP архивінің немесе оның ішіндегі IFC файлының көлемі 500 МиБ-тан асады.",
+  "Audit progress": "Тексеру барысы",
+  "Loading audit verdict…": "Тексеру нәтижесі жүктелуде…",
+  "Audit verdict unavailable.": "Тексеру нәтижесі қолжетімсіз.",
+  "Pass with comments": "Ескертпелермен қабылданды",
+  "Undecided": "Шешім қабылданбаған",
+  "Blocking findings: {count}": "Қабылдауға кедергі келтіретін ескертпелер: {count}",
+  "Open findings": "Ескертпелерді ашу",
+  "Open in 3D": "3D көрінісінде ашу",
 };

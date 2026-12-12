@@ -16,6 +16,7 @@ import { CoordinationPanel } from "./Coordination";
 import { DeliveryPlanCheck } from "./DeliveryPlanCheck";
 import { DecisionBadge, GatePolicyPanel } from "./Gate";
 import { IdsLibrary } from "./IdsLibrary";
+import { UploadCard } from "./UploadCard";
 import { useT } from "../i18n";
 
 export function Overview() {
@@ -67,6 +68,7 @@ export function Overview() {
           )}
         </Q>
       </Panel>
+      {canWrite && model && <UploadCard key={model.id} model={model} firstRevisionOnly />}
       {canWrite && model && sections.data && (
         <Panel title={t("Model settings")}>
           <div className="px-3 py-2">

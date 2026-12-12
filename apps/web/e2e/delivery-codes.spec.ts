@@ -22,7 +22,7 @@ test("upload stores suitability and revision codes; schedule check flags a room 
   await page.getByLabel(/Suitability code/).fill("S2");
   await page.getByLabel(/Revision code/).fill("P01");
   await page.getByRole("button", { name: "Upload and audit" }).click();
-  await expect(page.getByRole("link", { name: "Open Quality Center" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("link", { name: "Open findings" })).toBeVisible({ timeout: 60_000 });
 
   const [revision] = await json<{ id: number; stage: string; suitability: string; revision_code: string }[]>(
     request.get(`${API}/models/${model.id}/revisions`),

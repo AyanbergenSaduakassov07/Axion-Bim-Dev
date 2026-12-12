@@ -24,7 +24,7 @@ test("delivery plan check marks delivered, unmet, missing and unplanned containe
   await page.getByLabel(/Suitability code/).fill("S2");
   await page.getByLabel(/Revision code/).fill("P01");
   await page.getByRole("button", { name: "Upload and audit" }).click();
-  await expect(page.getByRole("link", { name: "Open Quality Center" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("link", { name: "Open findings" })).toBeVisible({ timeout: 60_000 });
 
   await page.goto(`/projects/${project.id}`);
   const form = page.locator("form").filter({ hasText: "TIDP/MIDP CSV" });

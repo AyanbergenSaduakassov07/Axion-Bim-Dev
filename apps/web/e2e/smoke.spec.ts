@@ -16,15 +16,20 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   await page.getByLabel("Model name").fill("Structure");
   await page.getByRole("button", { name: "Create model" }).click();
   await page.getByRole("link", { name: "Upload revision" }).click();
+  await page.waitForURL(/\/upload$/); // the overview has its own upload card for an empty model
 
-  await page.getByLabel("IFC file").setInputFiles(REV1);
+  // the card can remount while the page's first queries settle; pick again until the name shows
+  await expect(async () => {
+    await page.getByLabel("IFC file").setInputFiles(REV1);
+    await expect(page.getByText(/rev1\.ifc \(/)).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await page.getByLabel("IDS requirements (optional)").selectOption("new"); // new file joins the project library
   await page.getByLabel("IDS file").setInputFiles(IDS);
   const submit = page.getByRole("button", { name: "Upload and audit" });
   await expect(submit).toBeDisabled();
   await page.getByRole("combobox", { name: "Stage", exact: true }).selectOption({ label: "Unknown (strict)" });
   await submit.click();
-  await page.getByRole("link", { name: "Open Quality Center" }).click({ timeout: 45_000 });
+  await page.getByRole("link", { name: "Open findings" }).click({ timeout: 45_000 });
 
   // rev1 golden: MAT-001 on C2, C3 + IDS STR-COL material facet on C2, C3
   await expect(page.getByTestId("finding-count")).toHaveText("4 of 4 findings");
