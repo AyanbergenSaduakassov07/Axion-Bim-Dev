@@ -18,6 +18,7 @@ from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
 from axiom.rules.kz_fire import FIRE_RULE_IDS
 from axiom.rules.kz_mgn import MGN_RULE_IDS
+from axiom.rules.kz_norms import NORM_RULE_IDS
 from axiom.rules.passport import REVIEW_PREFIXES
 from axiom.rules.property_consistency import PROPERTY_CONSISTENCY_PREFIX
 from axiom.score.gate import (
@@ -34,7 +35,7 @@ WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this findin
 # Upload names; "working"/"as_built" are the gate-policy names for the same stages (pilot P7).
 DeliveryStage = Literal["concept", "design", "construction", "handover", "working", "as_built", "unknown"]
 _STORED_STAGES = {"construction": "working", "handover": "as_built", "unknown": None}
-ADVISORY_RULE_IDS = MGN_RULE_IDS | FIRE_RULE_IDS
+ADVISORY_RULE_IDS = MGN_RULE_IDS | FIRE_RULE_IDS | NORM_RULE_IDS
 ADVISORY_RULE_PREFIXES = (PROPERTY_CONSISTENCY_PREFIX, *REVIEW_PREFIXES)
 
 

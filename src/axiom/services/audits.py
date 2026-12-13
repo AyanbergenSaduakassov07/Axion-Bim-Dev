@@ -27,6 +27,7 @@ from axiom.rules.classification_codes import run_classification_codes
 from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_fire import run_fire
 from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
+from axiom.rules.kz_norms import run_norms
 from axiom.rules.lod_stage import run_lod_stage
 from axiom.rules.mvd import run_mvd
 from axiom.rules.openings import run_openings
@@ -113,6 +114,7 @@ def run_audit(
     if ifc and ifc.exists() and kz_building:
         out = _merge(out, run_mgn(ifc, model_id))
         out = _merge(out, run_fire(ifc, model_id))  # G-19, advisory like МГН
+        out = _merge(out, run_norms(ifc, model_id))
         if revision and revision.stage == "working":
             out = _merge(out, run_lod_stage(ifc, model_id))
     if files_dir and ifc and ifc.exists():  # G-33: these checks are outside scoring
