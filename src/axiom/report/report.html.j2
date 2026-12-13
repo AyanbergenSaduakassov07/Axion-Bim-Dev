@@ -80,6 +80,55 @@
 </section>
 
 <section>
+  <h2>{{ _("Model passport and ТЭП") }}</h2>
+  {% set review = r.get("model_review") %}
+  {% if review %}
+  {% set p = review.passport %}
+  <p>{{ p.schema }} · {% for unit in p.units.values() %}{{ unit }}{{ " · " if not loop.last }}{% else %}{{ _("No declared units") }}{% endfor %}</p>
+  {% for project in p.projects %}
+    <p><b>{{ project.attributes.Name or _("Unnamed project") }}</b>
+      {% if project.attributes.LongName %} · {{ project.attributes.LongName }}{% endif %}
+      {% if project.attributes.Phase %} · {{ project.attributes.Phase }}{% endif %}
+      {% if project.attributes.Description %}<br>{{ project.attributes.Description }}{% endif %}
+    </p>
+  {% endfor %}
+  <p>{{ _("Authoring applications") }} · {% for app in p.applications %}{{ app.attributes.ApplicationFullName }}{{ ", " if not loop.last }}{% else %}—{% endfor %}<br>
+    {{ _("Organisations") }} · {% for org in p.organisations %}{{ org.attributes.Name }}{{ ", " if not loop.last }}{% else %}—{% endfor %}<br>
+    {{ _("Project creation time") }} · {{ p.creation_time or "—" }}</p>
+  <details><summary>{{ _("IFC declarations and linked records") }}</summary>
+    {% for key, label in [
+      ("sites", "Sites"), ("map_conversions", "Map conversions"), ("projected_crs", "Coordinate systems"),
+      ("legacy_georeference", "Legacy georeference"), ("buildings", "Buildings and storeys"),
+      ("unassigned_storeys", "Unassigned storeys"), ("documents", "Documents"), ("approvals", "Approvals"),
+      ("constraints", "Constraints"), ("classifications", "Classifications"), ("zones", "Zones"),
+      ("systems", "Systems"), ("actors", "Actors"), ("organisations", "Organisations"),
+      ("owner_histories", "Owner history")] %}
+    <details><summary>{{ _(label) }} ({{ p[key] | length }})</summary>
+      <pre style="white-space: pre-wrap; overflow-wrap: anywhere">{{ p[key] | tojson(indent=2) }}</pre>
+    </details>
+    {% endfor %}
+  </details>
+  <p>{{ _("Axiom geometric method") }}</p>
+  <table>
+    <thead><tr><th>{{ _("Indicator") }}</th><th>{{ _("Measured") }}</th><th>{{ _("Declared") }}</th><th>{{ _("Status") }}</th><th>{{ _("Method") }}</th></tr></thead>
+    <tbody>
+    {% for item in review.tep %}
+      <tr><td>{{ item.label }}<br><span class="muted">{{ item.name or item.ifc_class }} · {{ item.global_id or "#" ~ item.step_id }}</span></td>
+      <td class="num">{{ "%.3f" | format(item.measured) ~ " " ~ item.unit if item.measured is not none else "—" }}</td>
+      <td>{% for d in item.declared %}{{ "%.3f" | format(d.value) }} {{ item.unit }} · {{ d.source }}<br>{% else %}—{% endfor %}</td>
+      <td>{{ _(item.status) }}</td><td>{{ item.method }}<br>± {{ item.tolerance }} {{ item.unit }}</td></tr>
+    {% else %}<tr><td colspan="5">{{ _("No building indicators in this model") }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h3>{{ _("TODO — published calculation rules") }} (pending_source)</h3>
+  <ul>{% for task in review.pending_source %}<li>{{ task }}</li>{% endfor %}</ul>
+  {% else %}
+  <p>{{ _("Model passport and indicators were not recorded for this audit. Rerun the audit to include them.") }}</p>
+  {% endif %}
+</section>
+
+<section>
   <h2>{{ _("Rule provenance") }}</h2>
   <table>
     <thead><tr><th>{{ _("Rule") }}</th><th>{{ _("Rule source") }}</th><th>{{ _("Required inputs") }}</th></tr></thead>

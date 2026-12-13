@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+import ifcopenshell
 from sqlalchemy import Engine
 
 from axiom import __version__
@@ -15,6 +16,7 @@ from axiom.audit_evidence import build_manifest, runtime_identity
 from axiom.extract import file_sha256
 from axiom.findings import Finding
 from axiom.ids import ids_version_mismatch, run_ids
+from axiom.passport import read_passport
 from axiom.quantities import run_qto_002
 from axiom.repo import audits as repo
 from axiom.repo import browse as browse_repo
@@ -28,6 +30,7 @@ from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
 from axiom.rules.lod_stage import run_lod_stage
 from axiom.rules.mvd import run_mvd
 from axiom.rules.openings import run_openings
+from axiom.rules.passport import run_passport_review
 from axiom.rules.space_boundaries import run_space_boundaries
 from axiom.schema_check import not_evaluated, run_schema_check
 from axiom.score import MhiResult, ScoringConfig, compute_mhi, load_config
@@ -45,6 +48,7 @@ from axiom.services.standards import (
 )
 from axiom.standards import Pack, PackRef
 from axiom.standards.resolver import pack_digest
+from axiom.tep import PENDING_SOURCE, measure_tep
 
 log = logging.getLogger(__name__)
 
@@ -117,6 +121,7 @@ def run_audit(
         out = _merge(out, run_classification_codes(ifc, model_id, cache_dir=files_dir.parent / "bsdd"))
         out = _merge(out, run_space_boundaries(ifc, model_id))  # G-33, advisory
         out = _merge(out, run_mvd(ifc, model_id))  # G-17, advisory
+    out, model_review = _with_model_review(out, ifc, model_id)
     cfg = scoring_config or load_config()
     with engine.connect() as conn:
         policy, waived = gate.finding_policy(conn, revision)
@@ -155,6 +160,7 @@ def run_audit(
         "conformance": conformance,
         "ids_version_mismatch": ids_version_mismatch(ifc, ids_path) if ifc and ids_path else None,
         "pack_files": pack_files,
+        "model_review": model_review,
     }
     row = {
         "ruleset_version": out.ruleset_version,
@@ -168,6 +174,19 @@ def run_audit(
         run = repo.insert_audit_run(conn, revision_id, row, out.findings)
     log.info("audit %s: %d findings on revision %s", run.id, len(out.findings), revision_id)
     return AuditResult(run.id, revision_id, out.findings, out.counts, repro, mhi, completeness)
+
+
+def _with_model_review(out: AuditOutput, ifc: Path | None, model_id: int) -> tuple[AuditOutput, dict | None]:
+    if ifc is None or not ifc.exists():
+        return out, None
+    model = ifcopenshell.open(ifc)
+    passport = read_passport(model)
+    tep = measure_tep(model)
+    return _merge(out, run_passport_review(model, passport, tep, model_id)), {
+        "passport": asdict(passport),
+        "tep": [asdict(item) for item in tep],
+        "pending_source": PENDING_SOURCE,
+    }
 
 
 def _pack_evidence(packs: list[Pack]) -> tuple[list[dict], dict[str, list[tuple[str, str]]]]:

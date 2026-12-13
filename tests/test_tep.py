@@ -1,0 +1,96 @@
+import ifcopenshell.api
+import numpy as np
+import pytest
+
+from axiom.passport import read_passport
+from axiom.rules.passport import run_passport_review
+from axiom.services.gate import delivery_findings
+from axiom.tep import measure_tep
+from tests.test_passport import add_set, build_passport_model
+
+ifc_fixture = pytest.fixture(name="passport_model")(build_passport_model)
+
+
+def test_measured_tep_uses_geometry_and_keeps_conflicting_declarations(passport_model):
+    items = measure_tep(passport_model)
+    building = {item.key: item for item in items if item.ifc_class == "IfcBuilding"}
+    assert {key: item.status for key, item in building.items()} == {
+        "storeys": "differ",
+        "height": "agree",
+        "footprint": "agree",
+        "gross_area": "agree",
+        "net_area": "agree",
+        "volume": "agree",
+    }
+    assert [building[key].measured for key in building] == pytest.approx([2, 3.28, 100, 200, 32, 328])
+    assert sorted(decl.value for decl in building["gross_area"].declared) == [200, 200]
+
+    def by_key(key):
+        return [item for item in items if item.key == key]
+
+    assert [item.status for item in by_key("elevation")] == ["agree", "differ"]
+    assert [item.measured for item in by_key("elevation")] == pytest.approx([0, 3.28])
+    assert [item.status for item in by_key("space_net_area")] == ["agree", "differ"]
+    assert [item.status for item in by_key("storey_gross_area")] == ["agree", "agree"]
+    assert all("Axiom" in item.method for item in items)
+
+
+def test_missing_declaration_and_unmeasurable_geometry(passport_model):
+    space = passport_model.by_type("IfcSpace")[0]
+    for assignment in space.IsDefinedBy:
+        passport_model.remove(assignment)
+    empty_space = passport_model.by_type("IfcSpace")[1]
+    empty_space.Representation = None
+    items = measure_tep(passport_model)
+    assert [item.status for item in items if item.key == "space_net_area"] == [
+        "not declared",
+        "not measurable",
+    ]
+    assert next(item for item in items if item.key == "net_area").measured is None
+
+
+def test_findings_are_advisory_even_when_declaration_or_measurement_is_missing(passport_model):
+    building = passport_model.by_type("IfcBuilding")[0]
+    add_set(passport_model, building, "Qto_BuildingBaseQuantities", GrossFloorArea=400.0)
+    items = measure_tep(passport_model)
+    gross = next(item for item in items if item.key == "gross_area")
+    assert gross.status == "differ"
+    assert {decl.value for decl in gross.declared} >= {200.0, 400.0}
+    output = run_passport_review(passport_model, read_passport(passport_model), items, model_id=1)
+    advisory = {f.rule_id: f for f in output.findings}
+    assert advisory["AX-TEP-GROSS-AREA"].status == "warning"
+    assert advisory["AX-TEP-SPACE-NET-AREA"].global_id == passport_model.by_type("IfcSpace")[1].GlobalId
+    assert "AX-PASS-UNITS" not in advisory
+    assert delivery_findings(output.findings) == ()
+
+
+def test_storey_without_elevation_uses_placement_for_above_ground_count(passport_model):
+    storey = passport_model.by_type("IfcBuildingStorey")[0]
+    storey.Elevation = None
+    matrix = np.eye(4)
+    ifcopenshell.api.geometry.edit_object_placement(passport_model, product=storey, matrix=matrix)
+    items = measure_tep(passport_model)
+    assert next(i for i in items if i.key == "storeys").measured == 2
+    elevation = next(i for i in items if i.key == "elevation" and i.step_id == storey.id())
+    assert elevation.status == "not declared"
+
+
+def test_space_footprint_with_a_shaft_deducts_the_inner_ring(passport_model):
+    from ifcopenshell.api.context import add_context  # noqa: PLC0415
+
+    space = passport_model.by_type("IfcSpace")[0]
+    context = add_context(passport_model, context_type="Plan")
+
+    def rectangle(low, high):
+        points = [(low, low), (high, low), (high, high), (low, high), (low, low)]
+        return passport_model.createIfcPolyline(
+            [passport_model.createIfcCartesianPoint(point) for point in points]
+        )
+
+    curves = passport_model.createIfcGeometricCurveSet([rectangle(0.0, 4000.0), rectangle(1000.0, 3000.0)])
+    rep = passport_model.createIfcShapeRepresentation(context, "FootPrint", "GeometricCurveSet", [curves])
+    ifcopenshell.api.geometry.assign_representation(passport_model, product=space, representation=rep)
+
+    item = next(i for i in measure_tep(passport_model) if i.key == "space_net_area")
+    assert item.measured == pytest.approx(12.0)
+    assert item.status == "differ"

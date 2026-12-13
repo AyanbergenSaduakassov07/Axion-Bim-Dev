@@ -57,6 +57,7 @@ def build(
             "counts": summary["counts"],
             "rules": summary["rules"],
             "ids_version_mismatch": summary.get("ids_version_mismatch"),
+            "model_review": summary.get("model_review"),
             "findings": _findings(
                 conn, audit.revision_id, provenance.finding_sources(conn, audit, summary), items
             ),

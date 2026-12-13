@@ -25,6 +25,7 @@ from axiom.digest import to_markdown
 from axiom.extract import extract, profile
 from axiom.findings import CheckStatus
 from axiom.ids import ids_version_mismatch
+from axiom.passport import read_passport
 from axiom.repo.db import get_engine, migrate
 from axiom.repo.tables import audit_log
 from axiom.rooms import check_programme, read_programme
@@ -44,6 +45,7 @@ from axiom.services import auth as auth_service
 from axiom.services import gate as gate_service
 from axiom.services.comparisons import ComparisonResult
 from axiom.services.store_check import check_store
+from axiom.tep import PENDING_SOURCE, measure_tep
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 user_app = typer.Typer(no_args_is_help=True, help="Manage users, API tokens and project access.")
@@ -461,6 +463,22 @@ def cobie(
     for sheet, counts in summary.items():
         empty = "  empty, COBie requires a row" if counts["required_sheet_empty"] else ""
         typer.echo(f"{sheet:<12} {counts['rows']:>8}  {counts['missing_required_cells']:>22}{empty}")
+
+
+@app.command()
+def passport(path: Path = ExistingFile) -> None:
+    """Print the IFC model passport and Axiom's geometric ТЭП as JSON."""
+    try:
+        model = ifcopenshell.open(path, format=".ifc")
+        data = {
+            "passport": asdict(read_passport(model)),
+            "tep": [asdict(item) for item in measure_tep(model)],
+            "pending_source": PENDING_SOURCE,
+        }
+        typer.echo(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False))
+    except (OSError, RuntimeError, ValueError, OverflowError, ifcopenshell.Error) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(2) from error
 
 
 @app.command()

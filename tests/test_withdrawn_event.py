@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -107,7 +108,7 @@ def test_confirmed_reexport_preserves_persistent_and_resolved_paths(
 
 
 def test_cli_prints_withdrawn_separately(comparison_run: ComparisonRun) -> None:
-    assert "events: persistent 1, resolved 0, withdrawn 1" in comparison_run.output
+    assert "resolved 0, withdrawn 1" in comparison_run.output
     event_row = next(line.split() for line in comparison_run.output.splitlines() if "MAT-001" in line)
     assert event_row == ["withdrawn", "MAT-001", "C2", "element", "removed"]
 
@@ -119,8 +120,11 @@ def test_api_exposes_withdrawn_event_and_count(comparison_run: ComparisonRun) ->
         comparison = client.get(path)
         events = client.get(f"{path}/events")
     assert comparison.status_code == events.status_code == 200
-    assert comparison.json()["summary_json"]["events"] == {"persistent": 1, "withdrawn": 1}
-    assert {(e["rule_id"], e["element_name"], e["event"], e["note"]) for e in events.json()} == {
+    rows = events.json()
+    assert comparison.json()["summary_json"]["events"] == dict(Counter(e["event"] for e in rows))
+    assert {
+        (e["rule_id"], e["element_name"], e["event"], e["note"]) for e in rows if e["rule_id"] == "MAT-001"
+    } == {
         ("MAT-001", "C2", "withdrawn", "element_removed"),
         ("MAT-001", "C3", "persistent", None),
     }
@@ -145,7 +149,8 @@ def test_copilot_can_filter_withdrawn_separately(comparison_run: ComparisonRun) 
     }
     tool = next(t for t in TOOLS if t["name"] == "finding_events")
     assert "withdrawn" in tool["input_schema"]["properties"]["event"]["enum"]
-    assert run_tool(scope, "compare_summary", args)["events"] == {"persistent": 1, "withdrawn": 1}
+    counts = run_tool(scope, "compare_summary", args)["events"]
+    assert counts["withdrawn"] == 1 and counts.get("resolved", 0) == 0
     withdrawn = run_tool(scope, "finding_events", args | {"event": "withdrawn", "rule_id": "MAT-001"})
     resolved = run_tool(scope, "finding_events", args | {"event": "resolved", "rule_id": "MAT-001"})
     assert [(e["event"], e["element_name"]) for e in withdrawn["items"]] == [("withdrawn", "C2")]

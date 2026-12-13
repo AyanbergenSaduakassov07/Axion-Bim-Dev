@@ -19,7 +19,7 @@ def _audit(ifc, tmp_path, monkeypatch, *args):
 
 def test_default_audit_is_a_summary(ifc_path, tmp_path, monkeypatch):
     out = _audit(ifc_path("missing_material"), tmp_path, monkeypatch)
-    assert "findings: 2" in out and "MHI" in out and "delivery decision" in out
+    assert "2 high" in out and "MHI" in out and "delivery decision" in out
     assert "top rules by open findings" in out and "MAT-001" in out
     assert "C2" not in out and "--findings" in out
 

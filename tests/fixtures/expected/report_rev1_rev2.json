@@ -83,6 +83,132 @@
     ],
     "events": [
       {
+        "element_name": "Axiom Fixture Project",
+        "event": "persistent",
+        "global_id": "3NOHdW46THHv557DqaHNtk",
+        "identity_key": "ea8ed8a7a9073328dc09390b8096d8d57dfc359b",
+        "note": null,
+        "rule_id": "AX-PASS-PROJECT-PHASE",
+        "severity": "low"
+      },
+      {
+        "element_name": "Axiom Fixture Project",
+        "event": "persistent",
+        "global_id": "3NOHdW46THHv557DqaHNtk",
+        "identity_key": "4b5c3733672c7fbea92f5edd07153f564cff9e1b",
+        "note": null,
+        "rule_id": "AX-PASS-PROJECT-DESCRIPTION",
+        "severity": "low"
+      },
+      {
+        "element_name": "Site",
+        "event": "persistent",
+        "global_id": "1nBvFuM7fV9wbYhFRZKzMk",
+        "identity_key": "d8180a507f1ff8c9b99f5ffad3175e20f829da85",
+        "note": null,
+        "rule_id": "AX-PASS-LAND-TITLE",
+        "severity": "low"
+      },
+      {
+        "element_name": null,
+        "event": "persistent",
+        "global_id": null,
+        "identity_key": "f56f12765204e64bc8a16aabb4e0ba2a7230e1b7",
+        "note": null,
+        "rule_id": "AX-PASS-CREATION-TIME",
+        "severity": "low"
+      },
+      {
+        "element_name": "Site",
+        "event": "persistent",
+        "global_id": "1nBvFuM7fV9wbYhFRZKzMk",
+        "identity_key": "1bdbf2283eabbbc94e6741a3be3f4797c8836635",
+        "note": null,
+        "rule_id": "AX-PASS-SITE-ADDRESS",
+        "severity": "low"
+      },
+      {
+        "element_name": null,
+        "event": "persistent",
+        "global_id": null,
+        "identity_key": "90a191c234c1a3f2a7a10adca8f15d7aad343d2e",
+        "note": null,
+        "rule_id": "AX-PASS-AUTHORING",
+        "severity": "low"
+      },
+      {
+        "element_name": "Building A",
+        "event": "persistent",
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "identity_key": "d454b6a5eab85ae4e0c86387327fb19aba779e37",
+        "note": null,
+        "rule_id": "AX-TEP-STOREYS",
+        "severity": "low"
+      },
+      {
+        "element_name": "Building A",
+        "event": "persistent",
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "identity_key": "7f57aefc87e482f662f8860cbcbd90b1e3f9c45f",
+        "note": null,
+        "rule_id": "AX-TEP-HEIGHT",
+        "severity": "low"
+      },
+      {
+        "element_name": "Building A",
+        "event": "persistent",
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "identity_key": "ff242aa85733a068a3a72037a584dd67f086a152",
+        "note": null,
+        "rule_id": "AX-TEP-FOOTPRINT",
+        "severity": "low"
+      },
+      {
+        "element_name": "Building A",
+        "event": "persistent",
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "identity_key": "b93ca4397ddbca3c193a53a75633e462c51a26b1",
+        "note": null,
+        "rule_id": "AX-TEP-GROSS-AREA",
+        "severity": "low"
+      },
+      {
+        "element_name": "Building A",
+        "event": "persistent",
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "identity_key": "f62e0db793bca4b6afdc1df223db08a5f0654825",
+        "note": null,
+        "rule_id": "AX-TEP-NET-AREA",
+        "severity": "low"
+      },
+      {
+        "element_name": "Building A",
+        "event": "persistent",
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "identity_key": "16def607633318df074eed83d57d4cc7e23a4771",
+        "note": null,
+        "rule_id": "AX-TEP-VOLUME",
+        "severity": "low"
+      },
+      {
+        "element_name": "Level 0",
+        "event": "persistent",
+        "global_id": "0m6S94Fl5Qj9SsVzUwc35m",
+        "identity_key": "709290064cce792f9733345c97d3e68d81669f2d",
+        "note": null,
+        "rule_id": "AX-TEP-STOREY-GROSS-AREA",
+        "severity": "low"
+      },
+      {
+        "element_name": "Level 1",
+        "event": "persistent",
+        "global_id": "35KUBibjXT4B7rNfUAg3Qq",
+        "identity_key": "8ac6ef18f2e8807572b5635b8a1179d798474c5b",
+        "note": null,
+        "rule_id": "AX-TEP-STOREY-GROSS-AREA",
+        "severity": "low"
+      },
+      {
         "element_name": "C2",
         "event": "resolved",
         "global_id": "2JvLAyfPPIwOgM7zzGhTGm",
@@ -149,6 +275,7 @@
         }
       },
       "events": {
+        "persistent": 14,
         "resolved": 4
       },
       "identity": {
@@ -473,6 +600,60 @@
     "unresolved_rule_ids": []
   },
   "counts": {
+    "AX-PASS-AUTHORING": {
+      "warning": 1
+    },
+    "AX-PASS-BUILDING": {
+      "pass": 1
+    },
+    "AX-PASS-CREATION-TIME": {
+      "warning": 1
+    },
+    "AX-PASS-GEOREFERENCE": {
+      "pass": 1
+    },
+    "AX-PASS-LAND-TITLE": {
+      "warning": 1
+    },
+    "AX-PASS-PROJECT": {
+      "pass": 1
+    },
+    "AX-PASS-PROJECT-DESCRIPTION": {
+      "warning": 1
+    },
+    "AX-PASS-PROJECT-PHASE": {
+      "warning": 1
+    },
+    "AX-PASS-SITE-ADDRESS": {
+      "warning": 1
+    },
+    "AX-PASS-UNITS": {
+      "pass": 1
+    },
+    "AX-TEP-ELEVATION": {
+      "pass": 2
+    },
+    "AX-TEP-FOOTPRINT": {
+      "warning": 1
+    },
+    "AX-TEP-GROSS-AREA": {
+      "warning": 1
+    },
+    "AX-TEP-HEIGHT": {
+      "warning": 1
+    },
+    "AX-TEP-NET-AREA": {
+      "warning": 1
+    },
+    "AX-TEP-STOREY-GROSS-AREA": {
+      "warning": 2
+    },
+    "AX-TEP-STOREYS": {
+      "warning": 1
+    },
+    "AX-TEP-VOLUME": {
+      "warning": 1
+    },
     "CLS-001": {
       "pass": 16
     },
@@ -682,7 +863,532 @@
     }
   },
   "evidence_manifest_sha256": "<volatile>",
-  "findings": [],
+  "findings": [
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Axiom Fixture Project",
+      "evidence": {},
+      "expected": "IfcProject.Phase",
+      "global_id": "3NOHdW46THHv557DqaHNtk",
+      "history": [],
+      "identity_key": "ea8ed8a7a9073328dc09390b8096d8d57dfc359b",
+      "ifc_class": "IfcProject",
+      "issue": null,
+      "issue_key": "project-phase",
+      "message": "Axiom passport advisory. Model declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-PASS-PROJECT-PHASE",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom model passport advisory",
+        "reference": "Axiom model passport advisory",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 1
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Axiom Fixture Project",
+      "evidence": {},
+      "expected": "IfcProject.Description",
+      "global_id": "3NOHdW46THHv557DqaHNtk",
+      "history": [],
+      "identity_key": "4b5c3733672c7fbea92f5edd07153f564cff9e1b",
+      "ifc_class": "IfcProject",
+      "issue": null,
+      "issue_key": "project-description",
+      "message": "Axiom passport advisory. Model declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-PASS-PROJECT-DESCRIPTION",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom model passport advisory",
+        "reference": "Axiom model passport advisory",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 1
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Site",
+      "evidence": {},
+      "expected": "IfcSite.LandTitleNumber",
+      "global_id": "1nBvFuM7fV9wbYhFRZKzMk",
+      "history": [],
+      "identity_key": "d8180a507f1ff8c9b99f5ffad3175e20f829da85",
+      "ifc_class": "IfcSite",
+      "issue": null,
+      "issue_key": "land-title",
+      "message": "Axiom passport advisory. Model declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-PASS-LAND-TITLE",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom model passport advisory",
+        "reference": "Axiom model passport advisory",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 14
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": null,
+      "evidence": {},
+      "expected": "Project owner history creation time",
+      "global_id": null,
+      "history": [],
+      "identity_key": "f56f12765204e64bc8a16aabb4e0ba2a7230e1b7",
+      "ifc_class": null,
+      "issue": null,
+      "issue_key": "creation-time",
+      "message": "Axiom passport advisory. Model declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-PASS-CREATION-TIME",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom model passport advisory",
+        "reference": "Axiom model passport advisory",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": null
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Site",
+      "evidence": {},
+      "expected": "IfcSite.SiteAddress",
+      "global_id": "1nBvFuM7fV9wbYhFRZKzMk",
+      "history": [],
+      "identity_key": "1bdbf2283eabbbc94e6741a3be3f4797c8836635",
+      "ifc_class": "IfcSite",
+      "issue": null,
+      "issue_key": "site-address",
+      "message": "Axiom passport advisory. Model declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-PASS-SITE-ADDRESS",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom model passport advisory",
+        "reference": "Axiom model passport advisory",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 14
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": null,
+      "evidence": {},
+      "expected": "Authoring application and organisation",
+      "global_id": null,
+      "history": [],
+      "identity_key": "90a191c234c1a3f2a7a10adca8f15d7aad343d2e",
+      "ifc_class": null,
+      "issue": null,
+      "issue_key": "authoring",
+      "message": "Axiom passport advisory. Model declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-PASS-AUTHORING",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom model passport advisory",
+        "reference": "Axiom model passport advisory",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": null
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Building A",
+      "evidence": {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "storeys",
+        "label": "\u041d\u0430\u0434\u0437\u0435\u043c\u043d\u044b\u0435 \u044d\u0442\u0430\u0436\u0438",
+        "measured": 2,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0427\u0438\u0441\u043b\u043e \u044d\u0442\u0430\u0436\u0435\u0439 \u0441 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u0430\u043c\u0438 \u043d\u0430 \u043e\u0442\u043c\u0435\u0442\u043a\u0435 \u2265 0 \u043c (Elevation \u0438\u043b\u0438 Z \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u043e\u0433\u043e \u0440\u0430\u0437\u043c\u0435\u0449\u0435\u043d\u0438\u044f).",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 0,
+        "unit": "1"
+      },
+      "expected": "An IFC declaration for \u041d\u0430\u0434\u0437\u0435\u043c\u043d\u044b\u0435 \u044d\u0442\u0430\u0436\u0438",
+      "global_id": "2OENaOH$fIreJJ4_zZJurO",
+      "history": [],
+      "identity_key": "d454b6a5eab85ae4e0c86387327fb19aba779e37",
+      "ifc_class": "IfcBuilding",
+      "issue": null,
+      "issue_key": "storeys",
+      "message": "Axiom geometric advisory. The IFC declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-TEP-STOREYS",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom geometric method",
+        "reference": "Axiom geometric method",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 15
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Building A",
+      "evidence": {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "height",
+        "label": "\u0412\u044b\u0441\u043e\u0442\u0430 \u0437\u0434\u0430\u043d\u0438\u044f",
+        "measured": 6.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0412\u0435\u0440\u0445\u043d\u044f\u044f \u0442\u043e\u0447\u043a\u0430 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432 \u043c\u0438\u043d\u0443\u0441 \u043e\u0442\u043c\u0435\u0442\u043a\u0430 \u043d\u0438\u0436\u043d\u0435\u0433\u043e \u043d\u0430\u0434\u0437\u0435\u043c\u043d\u043e\u0433\u043e \u044d\u0442\u0430\u0436\u0430 \u0441 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u0430\u043c\u0438.",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 0.1,
+        "unit": "m"
+      },
+      "expected": "An IFC declaration for \u0412\u044b\u0441\u043e\u0442\u0430 \u0437\u0434\u0430\u043d\u0438\u044f",
+      "global_id": "2OENaOH$fIreJJ4_zZJurO",
+      "history": [],
+      "identity_key": "7f57aefc87e482f662f8860cbcbd90b1e3f9c45f",
+      "ifc_class": "IfcBuilding",
+      "issue": null,
+      "issue_key": "height",
+      "message": "Axiom geometric advisory. The IFC declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-TEP-HEIGHT",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom geometric method",
+        "reference": "Axiom geometric method",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 15
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Building A",
+      "evidence": {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "footprint",
+        "label": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u0437\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438",
+        "measured": 40.29000000000001,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u041e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432 \u043d\u0430\u0434\u0437\u0435\u043c\u043d\u044b\u0445 \u044d\u0442\u0430\u0436\u0435\u0439: \u043a\u043e\u043d\u0442\u0443\u0440\u044b \u043f\u043b\u0438\u0442 \u0438 \u0433\u0430\u0431\u0430\u0440\u0438\u0442\u043d\u044b\u0435 \u043f\u0440\u044f\u043c\u043e\u0443\u0433\u043e\u043b\u044c\u043d\u0438\u043a\u0438 \u043e\u0441\u0442\u0430\u043b\u044c\u043d\u044b\u0445 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432.",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      "expected": "An IFC declaration for \u041f\u043b\u043e\u0449\u0430\u0434\u044c \u0437\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438",
+      "global_id": "2OENaOH$fIreJJ4_zZJurO",
+      "history": [],
+      "identity_key": "ff242aa85733a068a3a72037a584dd67f086a152",
+      "ifc_class": "IfcBuilding",
+      "issue": null,
+      "issue_key": "footprint",
+      "message": "Axiom geometric advisory. The IFC declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-TEP-FOOTPRINT",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom geometric method",
+        "reference": "Axiom geometric method",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 15
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Building A",
+      "evidence": {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "gross_area",
+        "label": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0435\u0439, \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0430\u044f",
+        "measured": 72.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0421\u0443\u043c\u043c\u0430 \u043f\u043b\u043e\u0449\u0430\u0434\u0435\u0439 \u044d\u0442\u0430\u0436\u0435\u0439 \u0441 \u043f\u043b\u0438\u0442\u0430\u043c\u0438 \u043f\u0435\u0440\u0435\u043a\u0440\u044b\u0442\u0438\u044f \u0438\u043b\u0438 \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u044f\u043c\u0438.",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      "expected": "An IFC declaration for \u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0435\u0439, \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0430\u044f",
+      "global_id": "2OENaOH$fIreJJ4_zZJurO",
+      "history": [],
+      "identity_key": "b93ca4397ddbca3c193a53a75633e462c51a26b1",
+      "ifc_class": "IfcBuilding",
+      "issue": null,
+      "issue_key": "gross_area",
+      "message": "Axiom geometric advisory. The IFC declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-TEP-GROSS-AREA",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom geometric method",
+        "reference": "Axiom geometric method",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 15
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Building A",
+      "evidence": {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "net_area",
+        "label": "\u0427\u0438\u0441\u0442\u0430\u044f \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439, \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0430\u044f",
+        "measured": null,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0421\u0443\u043c\u043c\u0430 \u0447\u0438\u0441\u0442\u044b\u0445 \u043f\u043b\u043e\u0449\u0430\u0434\u0435\u0439 \u0432\u0441\u0435\u0445 IfcSpace \u0437\u0434\u0430\u043d\u0438\u044f.",
+        "name": "Building A",
+        "status": "not measurable",
+        "step_id": 15,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      "expected": "An IFC declaration for \u0427\u0438\u0441\u0442\u0430\u044f \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439, \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0430\u044f",
+      "global_id": "2OENaOH$fIreJJ4_zZJurO",
+      "history": [],
+      "identity_key": "f62e0db793bca4b6afdc1df223db08a5f0654825",
+      "ifc_class": "IfcBuilding",
+      "issue": null,
+      "issue_key": "net_area",
+      "message": "Axiom geometric advisory. The IFC declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-TEP-NET-AREA",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom geometric method",
+        "reference": "Axiom geometric method",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 15
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Building A",
+      "evidence": {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "volume",
+        "label": "\u0421\u0442\u0440\u043e\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0439 \u043e\u0431\u044a\u0451\u043c",
+        "measured": 234.27000000000004,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0421\u0443\u043c\u043c\u0430 \u043f\u0440\u043e\u0438\u0437\u0432\u0435\u0434\u0435\u043d\u0438\u0439 \u043f\u043b\u043e\u0449\u0430\u0434\u0438 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432 \u044d\u0442\u0430\u0436\u0430 \u043d\u0430 \u0432\u044b\u0441\u043e\u0442\u0443 \u0434\u043e \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0435\u0433\u043e \u044d\u0442\u0430\u0436\u0430; \u0434\u043b\u044f \u0432\u0435\u0440\u0445\u043d\u0435\u0433\u043e \u2014 \u0434\u043e \u0432\u0435\u0440\u0445\u043d\u0435\u0439 \u0442\u043e\u0447\u043a\u0438 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432.",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 5.0,
+        "unit": "m\u00b3"
+      },
+      "expected": "An IFC declaration for \u0421\u0442\u0440\u043e\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0439 \u043e\u0431\u044a\u0451\u043c",
+      "global_id": "2OENaOH$fIreJJ4_zZJurO",
+      "history": [],
+      "identity_key": "16def607633318df074eed83d57d4cc7e23a4771",
+      "ifc_class": "IfcBuilding",
+      "issue": null,
+      "issue_key": "volume",
+      "message": "Axiom geometric advisory. The IFC declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-TEP-VOLUME",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom geometric method",
+        "reference": "Axiom geometric method",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 15
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Level 0",
+      "evidence": {
+        "declared": [],
+        "global_id": "0m6S94Fl5Qj9SsVzUwc35m",
+        "ifc_class": "IfcBuildingStorey",
+        "key": "storey_gross_area",
+        "label": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0430",
+        "measured": 36.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u041e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u043f\u043b\u0438\u0442 \u043f\u0435\u0440\u0435\u043a\u0440\u044b\u0442\u0438\u044f. \u041d\u0430 \u044d\u0442\u0430\u0436\u0435 \u0431\u0435\u0437 \u0442\u0430\u043a\u0438\u0445 \u043f\u043b\u0438\u0442 \u2014 \u043e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439. \u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f \u2014 \u043f\u043b\u0438\u0442\u044b.",
+        "name": "Level 0",
+        "status": "not declared",
+        "step_id": 16,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      "expected": "An IFC declaration for \u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0430",
+      "global_id": "0m6S94Fl5Qj9SsVzUwc35m",
+      "history": [],
+      "identity_key": "709290064cce792f9733345c97d3e68d81669f2d",
+      "ifc_class": "IfcBuildingStorey",
+      "issue": null,
+      "issue_key": "storey_gross_area",
+      "message": "Axiom geometric advisory. The IFC declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-TEP-STOREY-GROSS-AREA",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom geometric method",
+        "reference": "Axiom geometric method",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 16
+    },
+    {
+      "actual": "No declaration",
+      "authoring_tool_id": null,
+      "category": "information",
+      "dimension": "model_consistency",
+      "element_name": "Level 1",
+      "evidence": {
+        "declared": [],
+        "global_id": "35KUBibjXT4B7rNfUAg3Qq",
+        "ifc_class": "IfcBuildingStorey",
+        "key": "storey_gross_area",
+        "label": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0430",
+        "measured": 36.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u041e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u043f\u043b\u0438\u0442 \u043f\u0435\u0440\u0435\u043a\u0440\u044b\u0442\u0438\u044f. \u041d\u0430 \u044d\u0442\u0430\u0436\u0435 \u0431\u0435\u0437 \u0442\u0430\u043a\u0438\u0445 \u043f\u043b\u0438\u0442 \u2014 \u043e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439. \u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f \u2014 \u043f\u043b\u0438\u0442\u044b.",
+        "name": "Level 1",
+        "status": "not declared",
+        "step_id": 17,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      "expected": "An IFC declaration for \u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0430",
+      "global_id": "35KUBibjXT4B7rNfUAg3Qq",
+      "history": [],
+      "identity_key": "8ac6ef18f2e8807572b5635b8a1179d798474c5b",
+      "ifc_class": "IfcBuildingStorey",
+      "issue": null,
+      "issue_key": "storey_gross_area",
+      "message": "Axiom geometric advisory. The IFC declaration is missing.",
+      "origin_m": null,
+      "rule_id": "AX-TEP-STOREY-GROSS-AREA",
+      "rule_version": "1",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "label": "Axiom guidance \u00b7 Axiom geometric method",
+        "reference": "Axiom geometric method",
+        "review": null
+      },
+      "status": "warning",
+      "step_id": 17
+    }
+  ],
   "format": "axiom-report/1",
   "gate": {
     "decision": "accepted",
@@ -808,6 +1514,365 @@
     "score": 100.0,
     "score_high": 100.0,
     "score_low": 100.0
+  },
+  "model_review": {
+    "passport": {
+      "actors": [],
+      "applications": [],
+      "approvals": [],
+      "buildings": [
+        {
+          "addresses": [],
+          "attributes": {
+            "BuildingAddress": null,
+            "CompositionType": null,
+            "Description": null,
+            "ElevationOfRefHeight": null,
+            "ElevationOfTerrain": null,
+            "GlobalId": "2OENaOH$fIreJJ4_zZJurO",
+            "LongName": null,
+            "Name": "Building A",
+            "ObjectPlacement": null,
+            "ObjectType": null,
+            "OwnerHistory": null,
+            "Representation": null
+          },
+          "class": "IfcBuilding",
+          "global_id": "2OENaOH$fIreJJ4_zZJurO",
+          "property_sets": [],
+          "quantity_sets": [],
+          "step_id": 15,
+          "storeys": [
+            {
+              "addresses": [],
+              "attributes": {
+                "CompositionType": null,
+                "Description": null,
+                "Elevation": 0.0,
+                "GlobalId": "0m6S94Fl5Qj9SsVzUwc35m",
+                "LongName": null,
+                "Name": "Level 0",
+                "ObjectPlacement": {
+                  "class": "IfcLocalPlacement",
+                  "step_id": 25
+                },
+                "ObjectType": null,
+                "OwnerHistory": null,
+                "Representation": null
+              },
+              "class": "IfcBuildingStorey",
+              "global_id": "0m6S94Fl5Qj9SsVzUwc35m",
+              "property_sets": [],
+              "quantity_sets": [],
+              "step_id": 16
+            },
+            {
+              "addresses": [],
+              "attributes": {
+                "CompositionType": null,
+                "Description": null,
+                "Elevation": 3.0,
+                "GlobalId": "35KUBibjXT4B7rNfUAg3Qq",
+                "LongName": null,
+                "Name": "Level 1",
+                "ObjectPlacement": {
+                  "class": "IfcLocalPlacement",
+                  "step_id": 30
+                },
+                "ObjectType": null,
+                "OwnerHistory": null,
+                "Representation": null
+              },
+              "class": "IfcBuildingStorey",
+              "global_id": "35KUBibjXT4B7rNfUAg3Qq",
+              "property_sets": [],
+              "quantity_sets": [],
+              "step_id": 17
+            }
+          ]
+        }
+      ],
+      "classifications": [
+        {
+          "attributes": {
+            "Description": null,
+            "Edition": null,
+            "EditionDate": null,
+            "Location": null,
+            "Name": "Uniclass 2015",
+            "ReferenceTokens": null,
+            "Source": null
+          },
+          "class": "IfcClassification",
+          "reference_count": 4,
+          "step_id": 31
+        }
+      ],
+      "constraints": [],
+      "creation_time": null,
+      "documents": [],
+      "export_time": "2026-01-01T00:00:00",
+      "legacy_georeference": {},
+      "map_conversions": [
+        {
+          "attributes": {
+            "Eastings": 0.0,
+            "Northings": 0.0,
+            "OrthogonalHeight": 0.0,
+            "Scale": null,
+            "SourceCRS": {
+              "class": "IfcGeometricRepresentationContext",
+              "step_id": 10
+            },
+            "TargetCRS": {
+              "class": "IfcProjectedCRS",
+              "step_id": 12
+            },
+            "XAxisAbscissa": null,
+            "XAxisOrdinate": null
+          },
+          "class": "IfcMapConversion",
+          "step_id": 13
+        }
+      ],
+      "organisations": [],
+      "owner_histories": [],
+      "projected_crs": [
+        {
+          "attributes": {
+            "Description": null,
+            "GeodeticDatum": null,
+            "MapProjection": null,
+            "MapUnit": null,
+            "MapZone": null,
+            "Name": "EPSG:32642",
+            "VerticalDatum": null
+          },
+          "class": "IfcProjectedCRS",
+          "step_id": 12
+        }
+      ],
+      "projects": [
+        {
+          "attributes": {
+            "Description": null,
+            "GlobalId": "3NOHdW46THHv557DqaHNtk",
+            "LongName": null,
+            "Name": "Axiom Fixture Project",
+            "ObjectType": null,
+            "OwnerHistory": null,
+            "Phase": null,
+            "RepresentationContexts": [
+              {
+                "class": "IfcGeometricRepresentationContext",
+                "step_id": 10
+              }
+            ],
+            "UnitsInContext": {
+              "class": "IfcUnitAssignment",
+              "step_id": 5
+            }
+          },
+          "class": "IfcProject",
+          "global_id": "3NOHdW46THHv557DqaHNtk",
+          "step_id": 1
+        }
+      ],
+      "schema": "IFC4",
+      "sites": [
+        {
+          "addresses": [],
+          "attributes": {
+            "CompositionType": null,
+            "Description": null,
+            "GlobalId": "1nBvFuM7fV9wbYhFRZKzMk",
+            "LandTitleNumber": null,
+            "LongName": null,
+            "Name": "Site",
+            "ObjectPlacement": null,
+            "ObjectType": null,
+            "OwnerHistory": null,
+            "RefElevation": null,
+            "RefLatitude": null,
+            "RefLongitude": null,
+            "Representation": null,
+            "SiteAddress": null
+          },
+          "class": "IfcSite",
+          "global_id": "1nBvFuM7fV9wbYhFRZKzMk",
+          "property_sets": [],
+          "quantity_sets": [],
+          "step_id": 14
+        }
+      ],
+      "systems": [],
+      "unassigned_storeys": [],
+      "units": {
+        "area": "SQUARE_METRE",
+        "length": "METRE",
+        "volume": "CUBIC_METRE"
+      },
+      "zones": []
+    },
+    "pending_source": [
+      "\u0421\u041f \u0420\u041a \u0434\u043b\u044f \u0436\u0438\u043b\u044b\u0445 \u0437\u0434\u0430\u043d\u0438\u0439 \u2014 \u043e\u0431\u0449\u0430\u044f \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u0437\u0434\u0430\u043d\u0438\u044f \u0438 \u044d\u0442\u0430\u0436\u0435\u0439: \u0433\u0440\u0430\u043d\u0438\u0446\u044b \u043e\u0431\u043c\u0435\u0440\u0430, \u0432\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435 \u0442\u0435\u0445\u043d\u0438\u0447\u0435\u0441\u043a\u0438\u0445 \u044d\u0442\u0430\u0436\u0435\u0439, \u0431\u0430\u043b\u043a\u043e\u043d\u043e\u0432 \u0438 \u043b\u043e\u0434\u0436\u0438\u0439 \u0438\u0437\u043c\u0435\u043d\u044f\u0442 \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0435\u0439 \u0438 \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0443\u044e \u043f\u043b\u043e\u0449\u0430\u0434\u044c.",
+      "\u0421\u041f \u0420\u041a \u0434\u043b\u044f \u043e\u0431\u0449\u0435\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0445 \u0437\u0434\u0430\u043d\u0438\u0439 \u2014 \u043e\u0431\u0449\u0430\u044f, \u043f\u043e\u043b\u0435\u0437\u043d\u0430\u044f \u0438 \u0440\u0430\u0441\u0447\u0451\u0442\u043d\u0430\u044f \u043f\u043b\u043e\u0449\u0430\u0434\u044c: \u0441\u043e\u0441\u0442\u0430\u0432 \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439, \u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f \u0438 \u043a\u043e\u044d\u0444\u0444\u0438\u0446\u0438\u0435\u043d\u0442\u044b \u0438\u0437\u043c\u0435\u043d\u044f\u0442 \u043f\u043b\u043e\u0449\u0430\u0434\u0438 \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439 \u0438 \u0438\u0445 \u0441\u0443\u043c\u043c\u044b \u043f\u043e \u0437\u0434\u0430\u043d\u0438\u044e.",
+      "\u0421\u041f \u0420\u041a \u0434\u043b\u044f \u0436\u0438\u043b\u044b\u0445 \u0438 \u043e\u0431\u0449\u0435\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0445 \u0437\u0434\u0430\u043d\u0438\u0439 \u2014 \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u0437\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438: \u043a\u043e\u043d\u0442\u0443\u0440, \u0432\u044b\u0441\u0442\u0443\u043f\u044b \u0438 \u0447\u0430\u0441\u0442\u0438 \u043d\u0430 \u043e\u043f\u043e\u0440\u0430\u0445 \u0438\u0437\u043c\u0435\u043d\u044f\u0442 \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u0437\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438.",
+      "\u0421\u041f \u0420\u041a \u0434\u043b\u044f \u0436\u0438\u043b\u044b\u0445 \u0438 \u043e\u0431\u0449\u0435\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0445 \u0437\u0434\u0430\u043d\u0438\u0439 \u2014 \u0441\u0442\u0440\u043e\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0439 \u043e\u0431\u044a\u0451\u043c: \u0433\u0440\u0430\u043d\u0438\u0446\u044b \u043d\u0430\u0440\u0443\u0436\u043d\u043e\u0433\u043e \u043e\u0431\u043c\u0435\u0440\u0430 \u0438 \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u044b\u0439 \u0443\u0447\u0451\u0442 \u043d\u0430\u0434\u0437\u0435\u043c\u043d\u043e\u0439 \u0438 \u043f\u043e\u0434\u0437\u0435\u043c\u043d\u043e\u0439 \u0447\u0430\u0441\u0442\u0435\u0439 \u0438\u0437\u043c\u0435\u043d\u044f\u0442 \u043e\u0446\u0435\u043d\u043a\u0443 \u043e\u0431\u044a\u0451\u043c\u0430.",
+      "\u0421\u041f \u0420\u041a \u0434\u043b\u044f \u0436\u0438\u043b\u044b\u0445 \u0438 \u043e\u0431\u0449\u0435\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0445 \u0437\u0434\u0430\u043d\u0438\u0439 \u2014 \u044d\u0442\u0430\u0436\u043d\u043e\u0441\u0442\u044c \u0438 \u0432\u044b\u0441\u043e\u0442\u0430: \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u0435\u043d\u0438\u044f \u0443\u0440\u043e\u0432\u043d\u044f \u0437\u0435\u043c\u043b\u0438, \u0443\u0447\u0438\u0442\u044b\u0432\u0430\u0435\u043c\u044b\u0445 \u044d\u0442\u0430\u0436\u0435\u0439 \u0438 \u0432\u0435\u0440\u0445\u043d\u0435\u0439 \u0442\u043e\u0447\u043a\u0438 \u0438\u0437\u043c\u0435\u043d\u044f\u0442 \u044d\u0442\u0430\u0436\u043d\u043e\u0441\u0442\u044c \u0438 \u0432\u044b\u0441\u043e\u0442\u0443."
+    ],
+    "tep": [
+      {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "storeys",
+        "label": "\u041d\u0430\u0434\u0437\u0435\u043c\u043d\u044b\u0435 \u044d\u0442\u0430\u0436\u0438",
+        "measured": 2,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0427\u0438\u0441\u043b\u043e \u044d\u0442\u0430\u0436\u0435\u0439 \u0441 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u0430\u043c\u0438 \u043d\u0430 \u043e\u0442\u043c\u0435\u0442\u043a\u0435 \u2265 0 \u043c (Elevation \u0438\u043b\u0438 Z \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u043e\u0433\u043e \u0440\u0430\u0437\u043c\u0435\u0449\u0435\u043d\u0438\u044f).",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 0,
+        "unit": "1"
+      },
+      {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "height",
+        "label": "\u0412\u044b\u0441\u043e\u0442\u0430 \u0437\u0434\u0430\u043d\u0438\u044f",
+        "measured": 6.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0412\u0435\u0440\u0445\u043d\u044f\u044f \u0442\u043e\u0447\u043a\u0430 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432 \u043c\u0438\u043d\u0443\u0441 \u043e\u0442\u043c\u0435\u0442\u043a\u0430 \u043d\u0438\u0436\u043d\u0435\u0433\u043e \u043d\u0430\u0434\u0437\u0435\u043c\u043d\u043e\u0433\u043e \u044d\u0442\u0430\u0436\u0430 \u0441 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u0430\u043c\u0438.",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 0.1,
+        "unit": "m"
+      },
+      {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "footprint",
+        "label": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u0437\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438",
+        "measured": 40.29000000000001,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u041e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432 \u043d\u0430\u0434\u0437\u0435\u043c\u043d\u044b\u0445 \u044d\u0442\u0430\u0436\u0435\u0439: \u043a\u043e\u043d\u0442\u0443\u0440\u044b \u043f\u043b\u0438\u0442 \u0438 \u0433\u0430\u0431\u0430\u0440\u0438\u0442\u043d\u044b\u0435 \u043f\u0440\u044f\u043c\u043e\u0443\u0433\u043e\u043b\u044c\u043d\u0438\u043a\u0438 \u043e\u0441\u0442\u0430\u043b\u044c\u043d\u044b\u0445 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432.",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "gross_area",
+        "label": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0435\u0439, \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0430\u044f",
+        "measured": 72.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0421\u0443\u043c\u043c\u0430 \u043f\u043b\u043e\u0449\u0430\u0434\u0435\u0439 \u044d\u0442\u0430\u0436\u0435\u0439 \u0441 \u043f\u043b\u0438\u0442\u0430\u043c\u0438 \u043f\u0435\u0440\u0435\u043a\u0440\u044b\u0442\u0438\u044f \u0438\u043b\u0438 \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u044f\u043c\u0438.",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "net_area",
+        "label": "\u0427\u0438\u0441\u0442\u0430\u044f \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439, \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0430\u044f",
+        "measured": null,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0421\u0443\u043c\u043c\u0430 \u0447\u0438\u0441\u0442\u044b\u0445 \u043f\u043b\u043e\u0449\u0430\u0434\u0435\u0439 \u0432\u0441\u0435\u0445 IfcSpace \u0437\u0434\u0430\u043d\u0438\u044f.",
+        "name": "Building A",
+        "status": "not measurable",
+        "step_id": 15,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      {
+        "declared": [],
+        "global_id": "2OENaOH$fIreJJ4_zZJurO",
+        "ifc_class": "IfcBuilding",
+        "key": "volume",
+        "label": "\u0421\u0442\u0440\u043e\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0439 \u043e\u0431\u044a\u0451\u043c",
+        "measured": 234.27000000000004,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0421\u0443\u043c\u043c\u0430 \u043f\u0440\u043e\u0438\u0437\u0432\u0435\u0434\u0435\u043d\u0438\u0439 \u043f\u043b\u043e\u0449\u0430\u0434\u0438 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432 \u044d\u0442\u0430\u0436\u0430 \u043d\u0430 \u0432\u044b\u0441\u043e\u0442\u0443 \u0434\u043e \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0435\u0433\u043e \u044d\u0442\u0430\u0436\u0430; \u0434\u043b\u044f \u0432\u0435\u0440\u0445\u043d\u0435\u0433\u043e \u2014 \u0434\u043e \u0432\u0435\u0440\u0445\u043d\u0435\u0439 \u0442\u043e\u0447\u043a\u0438 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432.",
+        "name": "Building A",
+        "status": "not declared",
+        "step_id": 15,
+        "tolerance": 5.0,
+        "unit": "m\u00b3"
+      },
+      {
+        "declared": [],
+        "global_id": "0m6S94Fl5Qj9SsVzUwc35m",
+        "ifc_class": "IfcBuildingStorey",
+        "key": "storey_gross_area",
+        "label": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0430",
+        "measured": 36.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u041e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u043f\u043b\u0438\u0442 \u043f\u0435\u0440\u0435\u043a\u0440\u044b\u0442\u0438\u044f. \u041d\u0430 \u044d\u0442\u0430\u0436\u0435 \u0431\u0435\u0437 \u0442\u0430\u043a\u0438\u0445 \u043f\u043b\u0438\u0442 \u2014 \u043e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439. \u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f \u2014 \u043f\u043b\u0438\u0442\u044b.",
+        "name": "Level 0",
+        "status": "not declared",
+        "step_id": 16,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      {
+        "declared": [
+          {
+            "source": "IfcBuildingStorey.Elevation",
+            "value": 0.0
+          }
+        ],
+        "global_id": "0m6S94Fl5Qj9SsVzUwc35m",
+        "ifc_class": "IfcBuildingStorey",
+        "key": "elevation",
+        "label": "\u041e\u0442\u043c\u0435\u0442\u043a\u0430 \u044d\u0442\u0430\u0436\u0430",
+        "measured": 0.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0421\u0430\u043c\u0430\u044f \u043d\u0438\u0437\u043a\u0430\u044f \u0438\u0437 \u0432\u0435\u0440\u0445\u043d\u0438\u0445 \u0442\u043e\u0447\u0435\u043a \u043f\u043b\u0438\u0442 \u044d\u0442\u0430\u0436\u0430.",
+        "name": "Level 0",
+        "status": "agree",
+        "step_id": 16,
+        "tolerance": 0.02,
+        "unit": "m"
+      },
+      {
+        "declared": [],
+        "global_id": "35KUBibjXT4B7rNfUAg3Qq",
+        "ifc_class": "IfcBuildingStorey",
+        "key": "storey_gross_area",
+        "label": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0430",
+        "measured": 36.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u041e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u043f\u043b\u0438\u0442 \u043f\u0435\u0440\u0435\u043a\u0440\u044b\u0442\u0438\u044f. \u041d\u0430 \u044d\u0442\u0430\u0436\u0435 \u0431\u0435\u0437 \u0442\u0430\u043a\u0438\u0445 \u043f\u043b\u0438\u0442 \u2014 \u043e\u0431\u044a\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0435\u043a\u0446\u0438\u0439 \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439. \u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f \u2014 \u043f\u043b\u0438\u0442\u044b.",
+        "name": "Level 1",
+        "status": "not declared",
+        "step_id": 17,
+        "tolerance": 1.0,
+        "unit": "m\u00b2"
+      },
+      {
+        "declared": [
+          {
+            "source": "IfcBuildingStorey.Elevation",
+            "value": 3.0
+          }
+        ],
+        "global_id": "35KUBibjXT4B7rNfUAg3Qq",
+        "ifc_class": "IfcBuildingStorey",
+        "key": "elevation",
+        "label": "\u041e\u0442\u043c\u0435\u0442\u043a\u0430 \u044d\u0442\u0430\u0436\u0430",
+        "measured": 3.0,
+        "method": "\u0413\u0435\u043e\u043c\u0435\u0442\u0440\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043c\u0435\u0442\u043e\u0434 Axiom. \u0421\u0430\u043c\u0430\u044f \u043d\u0438\u0437\u043a\u0430\u044f \u0438\u0437 \u0432\u0435\u0440\u0445\u043d\u0438\u0445 \u0442\u043e\u0447\u0435\u043a \u043f\u043b\u0438\u0442 \u044d\u0442\u0430\u0436\u0430.",
+        "name": "Level 1",
+        "status": "agree",
+        "step_id": 17,
+        "tolerance": 0.02,
+        "unit": "m"
+      }
+    ]
   },
   "reproducibility": {
     "created_at": "<volatile>",
@@ -2468,6 +3533,420 @@
         "reference": "IFC4 ADD2 TC1 Reference View 1.2, Annex B alphabetical listing of entities (412)",
         "review": null,
         "uri": "https://standards.buildingsmart.org/MVD/RELEASE/IFC4/ADD2_TC1/RV1_2/HTML/annex/annex-b/alphabeticalorder_entities.htm"
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-PROJECT",
+      "name": "IfcProject.Name",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-PROJECT-PHASE",
+      "name": "IfcProject.Phase",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-PROJECT-DESCRIPTION",
+      "name": "IfcProject.Description",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-LAND-TITLE",
+      "name": "IfcSite.LandTitleNumber",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-CREATION-TIME",
+      "name": "Project owner history creation time",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-SITE-ADDRESS",
+      "name": "IfcSite.SiteAddress",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-BUILDING",
+      "name": "IfcBuilding.Name",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-UNITS",
+      "name": "Length, area and volume project units",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-AUTHORING",
+      "name": "Authoring application and organisation",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom model passport advisory",
+      "dimension": "model_consistency",
+      "id": "AX-PASS-GEOREFERENCE",
+      "name": "Site coordinates or a map conversion",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom model passport advisory",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom geometric method",
+      "dimension": "model_consistency",
+      "id": "AX-TEP-STOREYS",
+      "name": "\u041d\u0430\u0434\u0437\u0435\u043c\u043d\u044b\u0435 \u044d\u0442\u0430\u0436\u0438",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom geometric method",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom geometric method",
+      "dimension": "model_consistency",
+      "id": "AX-TEP-HEIGHT",
+      "name": "\u0412\u044b\u0441\u043e\u0442\u0430 \u0437\u0434\u0430\u043d\u0438\u044f",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom geometric method",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom geometric method",
+      "dimension": "model_consistency",
+      "id": "AX-TEP-FOOTPRINT",
+      "name": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u0437\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom geometric method",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom geometric method",
+      "dimension": "model_consistency",
+      "id": "AX-TEP-GROSS-AREA",
+      "name": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0435\u0439, \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0430\u044f",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom geometric method",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom geometric method",
+      "dimension": "model_consistency",
+      "id": "AX-TEP-NET-AREA",
+      "name": "\u0427\u0438\u0441\u0442\u0430\u044f \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u043f\u043e\u043c\u0435\u0449\u0435\u043d\u0438\u0439, \u0441\u0443\u043c\u043c\u0430\u0440\u043d\u0430\u044f",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom geometric method",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom geometric method",
+      "dimension": "model_consistency",
+      "id": "AX-TEP-VOLUME",
+      "name": "\u0421\u0442\u0440\u043e\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0439 \u043e\u0431\u044a\u0451\u043c",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom geometric method",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom geometric method",
+      "dimension": "model_consistency",
+      "id": "AX-TEP-STOREY-GROSS-AREA",
+      "name": "\u041f\u043b\u043e\u0449\u0430\u0434\u044c \u044d\u0442\u0430\u0436\u0430",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom geometric method",
+        "review": null,
+        "uri": null
+      },
+      "version": "1"
+    },
+    {
+      "applies_to": [],
+      "category": "information",
+      "description": "Axiom geometric method",
+      "dimension": "model_consistency",
+      "id": "AX-TEP-ELEVATION",
+      "name": "\u041e\u0442\u043c\u0435\u0442\u043a\u0430 \u044d\u0442\u0430\u0436\u0430",
+      "required_inputs": [
+        "Stored IFC"
+      ],
+      "scope": "model",
+      "severity": "low",
+      "source": {
+        "clause": null,
+        "edition": null,
+        "kind": "heuristic",
+        "obligation": null,
+        "reference": "Axiom geometric method",
+        "review": null,
+        "uri": null
       },
       "version": "1"
     }

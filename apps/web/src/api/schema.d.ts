@@ -1589,6 +1589,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/passport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revision Passport
+         * @description Read the declarations in the revision's IFC.
+         */
+        get: operations["revision_passport_api_v1_revisions__revision_id__passport_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/quantities": {
         parameters: {
             query?: never;
@@ -1766,6 +1786,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/revisions/{revision_id}/tep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revision Tep
+         * @description Compare the revision's declarations with Axiom's geometric measurements.
+         */
+        get: operations["revision_tep_api_v1_revisions__revision_id__tep_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revisions/{revision_id}/tree": {
         parameters: {
             query?: never;
@@ -1867,6 +1907,21 @@ export interface components {
             /** Step Id */
             step_id: number;
             target: components["schemas"]["EntityRef"] | null;
+        };
+        /** Actor */
+        Actor: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Roles */
+            roles: components["schemas"]["EntityData"][];
+            /** Step Id */
+            step_id: number;
         };
         /** Aggregate */
         Aggregate: {
@@ -2001,6 +2056,30 @@ export interface components {
             assignee: string;
             /** Overdue */
             overdue: number;
+        };
+        /** Association */
+        Association: {
+            /** Attachments */
+            attachments: {
+                [key: string]: components["schemas"]["AttachmentCount"];
+            };
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Step Id */
+            step_id: number;
+        };
+        /** AttachmentCount */
+        AttachmentCount: {
+            /** Count */
+            count: number;
+            /** Global Ids */
+            global_ids: string[];
         };
         /** AuditOut */
         AuditOut: {
@@ -2267,6 +2346,27 @@ export interface components {
             strata: components["schemas"]["GeotechnicalItem"][];
             /** Top Level */
             top_level: number | null;
+        };
+        /** Building */
+        Building: {
+            /** Addresses */
+            addresses: components["schemas"]["EntityData"][];
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Property Sets */
+            property_sets: components["schemas"]["PropertySet"][];
+            /** Quantity Sets */
+            quantity_sets: components["schemas"]["PropertySet"][];
+            /** Step Id */
+            step_id: number;
+            /** Storeys */
+            storeys: components["schemas"]["Spatial"][];
         };
         /** CalculationFileOut */
         CalculationFileOut: {
@@ -2785,6 +2885,21 @@ export interface components {
             clash_key: string;
             /** Status */
             status: "approved" | null;
+        };
+        /** Classification */
+        Classification: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Reference Count */
+            reference_count: number;
+            /** Step Id */
+            step_id: number;
         };
         /** CompareIn */
         CompareIn: {
@@ -3482,6 +3597,25 @@ export interface components {
             step_id: number;
             /** Top Level */
             top_level: number | null;
+        };
+        /** Group */
+        Group: {
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Member Count */
+            member_count: number;
+            /** Name */
+            name: string | null;
+            /** Step Id */
+            step_id: number;
+            /** Type */
+            type: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -4217,6 +4351,55 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** Passport */
+        Passport: {
+            /** Actors */
+            actors: components["schemas"]["Actor"][];
+            /** Applications */
+            applications: components["schemas"]["EntityData"][];
+            /** Approvals */
+            approvals: components["schemas"]["Association"][];
+            /** Buildings */
+            buildings: components["schemas"]["Building"][];
+            /** Classifications */
+            classifications: components["schemas"]["Classification"][];
+            /** Constraints */
+            constraints: components["schemas"]["Association"][];
+            /** Creation Time */
+            creation_time: string | null;
+            /** Documents */
+            documents: components["schemas"]["Association"][];
+            /** Export Time */
+            export_time: string | null;
+            /** Legacy Georeference */
+            legacy_georeference: {
+                [key: string]: string | number | boolean | null;
+            };
+            /** Map Conversions */
+            map_conversions: components["schemas"]["EntityData"][];
+            /** Organisations */
+            organisations: components["schemas"]["Actor"][];
+            /** Owner Histories */
+            owner_histories: components["schemas"]["EntityData"][];
+            /** Projected Crs */
+            projected_crs: components["schemas"]["EntityData"][];
+            /** Projects */
+            projects: components["schemas"]["EntityData"][];
+            /** Schema */
+            schema: string;
+            /** Sites */
+            sites: components["schemas"]["Spatial"][];
+            /** Systems */
+            systems: components["schemas"]["Group"][];
+            /** Unassigned Storeys */
+            unassigned_storeys: components["schemas"]["Spatial"][];
+            /** Units */
+            units: {
+                [key: string]: string;
+            };
+            /** Zones */
+            zones: components["schemas"]["Group"][];
+        };
         /** PasswordChangeIn */
         PasswordChangeIn: {
             /** Current */
@@ -4838,6 +5021,25 @@ export interface components {
             /** Revision Id */
             revision_id: number;
         };
+        /** Spatial */
+        Spatial: {
+            /** Addresses */
+            addresses: components["schemas"]["EntityData"][];
+            /** Attributes */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Class */
+            class: string;
+            /** Global Id */
+            global_id?: string;
+            /** Property Sets */
+            property_sets: components["schemas"]["PropertySet"][];
+            /** Quantity Sets */
+            quantity_sets: components["schemas"]["PropertySet"][];
+            /** Step Id */
+            step_id: number;
+        };
         /** SpatialNodeOut */
         SpatialNodeOut: {
             /** Elevation M */
@@ -4924,6 +5126,43 @@ export interface components {
             predefined_type: string | null;
             /** Step Id */
             step_id: number;
+        };
+        /** TepDeclaration */
+        TepDeclaration: {
+            /** Source */
+            source: string;
+            /** Value */
+            value: number;
+        };
+        /** TepItem */
+        TepItem: {
+            /** Declared */
+            declared: components["schemas"]["TepDeclaration"][];
+            /** Global Id */
+            global_id: string | null;
+            /** Ifc Class */
+            ifc_class: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Measured */
+            measured: number | null;
+            /** Method */
+            method: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "agree" | "differ" | "not declared" | "not measurable";
+            /** Step Id */
+            step_id: number;
+            /** Tolerance */
+            tolerance: number;
+            /** Unit */
+            unit: string;
         };
         /** ToolCallOut */
         ToolCallOut: {
@@ -10410,6 +10649,52 @@ export interface operations {
             };
         };
     };
+    revision_passport_api_v1_revisions__revision_id__passport_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Passport"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_quantities_api_v1_revisions__revision_id__quantities_get: {
         parameters: {
             query?: {
@@ -10889,6 +11174,52 @@ export interface operations {
             };
             /** @description Revision or IFC element not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revision_tep_api_v1_revisions__revision_id__tep_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TepItem"][];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

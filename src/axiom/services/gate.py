@@ -18,6 +18,7 @@ from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
 from axiom.rules.kz_fire import FIRE_RULE_IDS
 from axiom.rules.kz_mgn import MGN_RULE_IDS
+from axiom.rules.passport import REVIEW_PREFIXES
 from axiom.rules.property_consistency import PROPERTY_CONSISTENCY_PREFIX
 from axiom.score.gate import (
     GatePolicy,
@@ -34,6 +35,7 @@ WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this findin
 DeliveryStage = Literal["concept", "design", "construction", "handover", "working", "as_built", "unknown"]
 _STORED_STAGES = {"construction": "working", "handover": "as_built", "unknown": None}
 ADVISORY_RULE_IDS = MGN_RULE_IDS | FIRE_RULE_IDS
+ADVISORY_RULE_PREFIXES = (PROPERTY_CONSISTENCY_PREFIX, *REVIEW_PREFIXES)
 
 
 def _policy(project) -> GatePolicy:
@@ -53,11 +55,11 @@ def finding_policy(conn: Connection, revision: Row) -> tuple[GatePolicy, set[str
 
 
 def delivery_findings(findings: Iterable[Finding]) -> tuple[Finding, ...]:
-    """Pair rules, МГН and fire dimensions do not contribute even to the comment count."""
+    """Exclude informational checks from the delivery decision and its comment count."""
     return tuple(
         f
         for f in findings
-        if not f.rule_id.startswith(PROPERTY_CONSISTENCY_PREFIX) and f.rule_id not in ADVISORY_RULE_IDS
+        if not f.rule_id.startswith(ADVISORY_RULE_PREFIXES) and f.rule_id not in ADVISORY_RULE_IDS
     )
 
 
