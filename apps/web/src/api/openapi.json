@@ -5895,6 +5895,162 @@
         "title": "IssuesUpdated",
         "type": "object"
       },
+      "ItzCatalogueOut": {
+        "properties": {
+          "object_types": {
+            "items": {
+              "$ref": "#/components/schemas/ItzOption"
+            },
+            "title": "Object Types",
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ItzOption"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/ItzOption"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages",
+          "sections",
+          "object_types"
+        ],
+        "title": "ItzCatalogueOut",
+        "type": "object"
+      },
+      "ItzIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "object_type": {
+            "maxLength": 32,
+            "title": "Object Type",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "maxLength": 16,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
+          },
+          "stage": {
+            "maxLength": 16,
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "sections",
+          "object_type"
+        ],
+        "title": "ItzIn",
+        "type": "object"
+      },
+      "ItzLabels": {
+        "properties": {
+          "kk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kk"
+          },
+          "ru": {
+            "title": "Ru",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ru"
+        ],
+        "title": "ItzLabels",
+        "type": "object"
+      },
+      "ItzOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/ItzLabels"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ItzOption",
+        "type": "object"
+      },
+      "ItzOut": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/IdsEntry"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ItzSummary"
+          }
+        },
+        "required": [
+          "entry",
+          "summary"
+        ],
+        "title": "ItzOut",
+        "type": "object"
+      },
+      "ItzSummary": {
+        "properties": {
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "spec_count_by_section": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Spec Count By Section",
+            "type": "object"
+          }
+        },
+        "required": [
+          "spec_count_by_section",
+          "sources"
+        ],
+        "title": "ItzSummary",
+        "type": "object"
+      },
       "JobOut": {
         "properties": {
           "created_at": {
@@ -12985,6 +13141,43 @@
         "summary": "Accept Invite"
       }
     },
+    "/api/v1/itz/catalogue": {
+      "get": {
+        "operationId": "get_itz_catalogue_api_v1_itz_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItzCatalogueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Itz Catalogue"
+      }
+    },
     "/api/v1/jobs/{job_id}": {
       "get": {
         "operationId": "get_job_api_v1_jobs__job_id__get",
@@ -16246,6 +16439,74 @@
           }
         ],
         "summary": "Diff Project Ids"
+      }
+    },
+    "/api/v1/projects/{project_id}/itz": {
+      "post": {
+        "operationId": "create_project_itz_api_v1_projects__project_id__itz_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItzIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItzOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Project Itz"
       }
     },
     "/api/v1/projects/{project_id}/models": {
