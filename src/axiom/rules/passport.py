@@ -124,7 +124,7 @@ def run_passport_review(model: file, passport: Passport, tep: list[TepItem], mod
         meta = _meta(PASS_PREFIX + key.upper(), _PASSPORT_CHECKS[key], "Axiom model passport advisory")
         record(meta, step, result)
     for item in tep:
-        meta = _meta(TEP_PREFIX + item.key.upper().replace("_", "-"), item.label, "Axiom geometric method")
+        meta = _meta(TEP_PREFIX + item.key.upper().replace("_", "-"), item.label, item.method)
         record(meta, item.step_id, _tep_result(item))
     return AuditOutput(
         tuple(findings), {k: dict(v) for k, v in counts.items()}, "passport@1", tuple(metas.values())
