@@ -638,6 +638,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/itz/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Itz Catalogue */
+        get: operations["get_itz_catalogue_api_v1_itz_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -1274,6 +1291,23 @@ export interface paths {
         get: operations["diff_project_ids_api_v1_projects__project_id__ids__entry_id__diff_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/itz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Project Itz */
+        post: operations["create_project_itz_api_v1_projects__project_id__itz_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3723,6 +3757,53 @@ export interface components {
         IssuesUpdated: {
             /** Updated */
             updated: number;
+        };
+        /** ItzCatalogueOut */
+        ItzCatalogueOut: {
+            /** Object Types */
+            object_types: components["schemas"]["ItzOption"][];
+            /** Sections */
+            sections: components["schemas"]["ItzOption"][];
+            /** Stages */
+            stages: components["schemas"]["ItzOption"][];
+        };
+        /** ItzIn */
+        ItzIn: {
+            /** Name */
+            name?: string | null;
+            /** Object Type */
+            object_type: string;
+            /** Sections */
+            sections: string[];
+            /** Stage */
+            stage: string;
+        };
+        /** ItzLabels */
+        ItzLabels: {
+            /** Kk */
+            kk?: string | null;
+            /** Ru */
+            ru: string;
+        };
+        /** ItzOption */
+        ItzOption: {
+            /** Id */
+            id: string;
+            label: components["schemas"]["ItzLabels"];
+        };
+        /** ItzOut */
+        ItzOut: {
+            entry: components["schemas"]["IdsEntry"];
+            summary: components["schemas"]["ItzSummary"];
+        };
+        /** ItzSummary */
+        ItzSummary: {
+            /** Sources */
+            sources: string[];
+            /** Spec Count By Section */
+            spec_count_by_section: {
+                [key: string]: number;
+            };
         };
         /** JobOut */
         JobOut: {
@@ -6815,6 +6896,41 @@ export interface operations {
             };
         };
     };
+    get_itz_catalogue_api_v1_itz_catalogue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItzCatalogueOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_job_api_v1_jobs__job_id__get: {
         parameters: {
             query?: never;
@@ -9158,6 +9274,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdsDiff"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_project_itz_api_v1_projects__project_id__itz_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItzIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItzOut"];
                 };
             };
             /** @description A valid bearer token is required. */
