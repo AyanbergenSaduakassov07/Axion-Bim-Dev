@@ -55,6 +55,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audits/{audit_id}/conclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit Conclusion
+         * @description Pre-check report in the shape of an expert conclusion. Advisory; the gate ignores it.
+         */
+        get: operations["audit_conclusion_api_v1_audits__audit_id__conclusion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audits/{audit_id}/conclusion/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Conclusion
+         * @description Download the conclusion as Russian Markdown or HTML.
+         */
+        get: operations["export_conclusion_api_v1_audits__audit_id__conclusion_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audits/{audit_id}/findings": {
         parameters: {
             query?: never;
@@ -2207,6 +2247,20 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** BasicField */
+        BasicField: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "declared" | "not in model";
+            /** Values */
+            values: string[];
+        };
         /** BcfImported */
         BcfImported: {
             /** Comments Added */
@@ -3067,6 +3121,18 @@ export interface components {
             /** Width M */
             width_m: number;
         };
+        /** Conclusion */
+        Conclusion: {
+            /** Audit Id */
+            audit_id: number;
+            /** Basic Data */
+            basic_data: components["schemas"]["BasicField"][];
+            /** Disclaimer */
+            disclaimer: string;
+            /** Sections */
+            sections: components["schemas"]["SectionBlock"][];
+            summary: components["schemas"]["Summary"];
+        };
         /** Coordination */
         Coordination: {
             /** Checks */
@@ -3180,6 +3246,16 @@ export interface components {
             name: string;
             /** Project Id */
             project_id: number;
+        };
+        /** Declared */
+        Declared: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "declared" | "needs_input";
+            /** Value */
+            value: string | null;
         };
         /** DefaultIn */
         DefaultIn: {
@@ -4916,6 +4992,38 @@ export interface components {
             /** Where */
             where?: components["schemas"]["Predicate"][];
         };
+        /** Remark */
+        Remark: {
+            /** Clause */
+            clause: string | null;
+            /** Document */
+            document: string | null;
+            /** Edition */
+            edition: string | null;
+            /** Element Count */
+            element_count: number;
+            /** Fix */
+            fix: string;
+            /** Global Ids */
+            global_ids: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "remark" | "needs_input";
+            /** Measured */
+            measured: string | null;
+            /** Message */
+            message: string;
+            /** Quote */
+            quote: string | null;
+            /** Register Status */
+            register_status: string | null;
+            /** Required */
+            required: string | null;
+            /** Rule Id */
+            rule_id: string;
+        };
         /** RequiredSectionsIn */
         RequiredSectionsIn: {
             /** Required Sections */
@@ -5086,6 +5194,37 @@ export interface components {
              */
             status: "pass" | "fail" | "not_evaluated";
         };
+        /** SectionBlock */
+        SectionBlock: {
+            /** Code */
+            code: string;
+            /**
+             * Expert Certificate
+             * @default
+             */
+            expert_certificate: string;
+            /**
+             * Expert Name
+             * @default
+             */
+            expert_name: string;
+            /**
+             * Itz
+             * @enum {string}
+             */
+            itz: "ok" | "missing" | "not_required";
+            /** Needs Input */
+            needs_input: components["schemas"]["Remark"][];
+            /** Remarks */
+            remarks: components["schemas"]["Remark"][];
+            /** Title */
+            title: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "conforms" | "remarks" | "cannot_assess";
+        };
         /** @enum {string} */
         SectionCode: "ПЗУ" | "АР" | "КР" | "КР1" | "КР2" | "КР3" | "КРР" | "ИОС1.1" | "ИОС1.2" | "ИОС1.3" | "ИОС2.1" | "ИОС2.2" | "ИОС3.1" | "ИОС3.2" | "ИОС4.1" | "ИОС4.2" | "ИОС4.3" | "ИОС5.1" | "ИОС5.2" | "ИОС5.3" | "ИОС5.4" | "ИОС5.5" | "ИОС5.6" | "ИОС5.7" | "ИОС6.1" | "ИОС6.2" | "ИОС7.1" | "ИОС7.2" | "ИОС7.3" | "ИОС7.4" | "ИОС7.5" | "ИОС7.6" | "ИОС7.7" | "Г" | "ТР" | "АС" | "АИ" | "КЖ" | "КЖ0" | "КМ" | "КМД" | "КД" | "ГР" | "ЭС" | "ЭЛ" | "ЭМ" | "ЭО" | "ЭН" | "ЭИС" | "НВ" | "ВК" | "ОВ" | "ОВиК" | "ТС" | "ТМ" | "РТ" | "СС" | "СКС" | "АИС" | "АТП" | "АК" | "ВН" | "ОС" | "СКУД" | "ГСН" | "ГСВ" | "ТХ" | "ТК" | "ВС" | "ХС" | "ПС" | "ПУ" | "АУПС" | "СОУЭ" | "АППЗ" | "ПТ" | "АЗ" | "ТИ";
         /** SelfWeightOut */
@@ -5252,6 +5391,24 @@ export interface components {
             systems: components["schemas"]["EntityRef"][];
             type: components["schemas"]["EntityRef"] | null;
         };
+        /** Summary */
+        Summary: {
+            /** Checks */
+            checks: components["schemas"]["PreCheckLine"][];
+            /** Needs Input Count */
+            needs_input_count: number;
+            /** Remark Count */
+            remark_count: number;
+            responsibility_level: components["schemas"]["Declared"];
+            szz: components["schemas"]["Declared"];
+            /** Tep */
+            tep: components["schemas"]["TepRow"][];
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "no_blocking_remarks" | "remarks_to_fix" | "cannot_assess";
+        };
         /** System */
         System: {
             /** Class */
@@ -5301,6 +5458,25 @@ export interface components {
             step_id: number;
             /** Tolerance */
             tolerance: number;
+            /** Unit */
+            unit: string;
+        };
+        /** TepRow */
+        TepRow: {
+            /** Clause */
+            clause: string;
+            /** Declared */
+            declared: string[];
+            /** Global Id */
+            global_id: string | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Measured */
+            measured: number | null;
+            /** Status */
+            status: string;
             /** Unit */
             unit: string;
         };
@@ -5545,6 +5721,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditSummaryOut"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_conclusion_api_v1_audits__audit_id__conclusion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                audit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conclusion"];
+                };
+            };
+            /** @description A valid bearer token is required. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The project role does not allow this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_conclusion_api_v1_audits__audit_id__conclusion_export_get: {
+        parameters: {
+            query?: {
+                format?: "md" | "html";
+            };
+            header?: never;
+            path: {
+                audit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": unknown;
+                    "text/markdown": unknown;
                 };
             };
             /** @description A valid bearer token is required. */

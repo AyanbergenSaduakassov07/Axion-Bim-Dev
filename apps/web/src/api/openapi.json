@@ -837,6 +837,41 @@
         "title": "AuditSummaryOut",
         "type": "object"
       },
+      "BasicField": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "declared",
+              "not in model"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "values",
+          "status"
+        ],
+        "title": "BasicField",
+        "type": "object"
+      },
       "BcfImported": {
         "properties": {
           "comments_added": {
@@ -3427,6 +3462,44 @@
         "title": "ConceptBriefIn",
         "type": "object"
       },
+      "Conclusion": {
+        "properties": {
+          "audit_id": {
+            "title": "Audit Id",
+            "type": "integer"
+          },
+          "basic_data": {
+            "items": {
+              "$ref": "#/components/schemas/BasicField"
+            },
+            "title": "Basic Data",
+            "type": "array"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionBlock"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          }
+        },
+        "required": [
+          "disclaimer",
+          "audit_id",
+          "basic_data",
+          "sections",
+          "summary"
+        ],
+        "title": "Conclusion",
+        "type": "object"
+      },
       "Coordination": {
         "properties": {
           "checks": {
@@ -3796,6 +3869,35 @@
           "issues"
         ],
         "title": "Dashboard",
+        "type": "object"
+      },
+      "Declared": {
+        "properties": {
+          "status": {
+            "enum": [
+              "declared",
+              "needs_input"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "status",
+          "value"
+        ],
+        "title": "Declared",
         "type": "object"
       },
       "DefaultIn": {
@@ -9412,6 +9514,135 @@
         "title": "ReadQuery",
         "type": "object"
       },
+      "Remark": {
+        "properties": {
+          "clause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clause"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "element_count": {
+            "title": "Element Count",
+            "type": "integer"
+          },
+          "fix": {
+            "title": "Fix",
+            "type": "string"
+          },
+          "global_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Global Ids",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "remark",
+              "needs_input"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "register_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Register Status"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "rule_id",
+          "document",
+          "edition",
+          "clause",
+          "quote",
+          "register_status",
+          "global_ids",
+          "element_count",
+          "measured",
+          "required",
+          "message",
+          "fix"
+        ],
+        "title": "Remark",
+        "type": "object"
+      },
       "RequiredSectionsIn": {
         "properties": {
           "required_sections": {
@@ -9961,6 +10192,70 @@
           "global_ids"
         ],
         "title": "ScheduleResult",
+        "type": "object"
+      },
+      "SectionBlock": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expert_certificate": {
+            "default": "",
+            "title": "Expert Certificate",
+            "type": "string"
+          },
+          "expert_name": {
+            "default": "",
+            "title": "Expert Name",
+            "type": "string"
+          },
+          "itz": {
+            "enum": [
+              "ok",
+              "missing",
+              "not_required"
+            ],
+            "title": "Itz",
+            "type": "string"
+          },
+          "needs_input": {
+            "items": {
+              "$ref": "#/components/schemas/Remark"
+            },
+            "title": "Needs Input",
+            "type": "array"
+          },
+          "remarks": {
+            "items": {
+              "$ref": "#/components/schemas/Remark"
+            },
+            "title": "Remarks",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "conforms",
+              "remarks",
+              "cannot_assess"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "verdict",
+          "itz",
+          "remarks",
+          "needs_input"
+        ],
+        "title": "SectionBlock",
         "type": "object"
       },
       "SectionCode": {
@@ -10599,6 +10894,58 @@
         "title": "StructuralInspection",
         "type": "object"
       },
+      "Summary": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/PreCheckLine"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "needs_input_count": {
+            "title": "Needs Input Count",
+            "type": "integer"
+          },
+          "remark_count": {
+            "title": "Remark Count",
+            "type": "integer"
+          },
+          "responsibility_level": {
+            "$ref": "#/components/schemas/Declared"
+          },
+          "szz": {
+            "$ref": "#/components/schemas/Declared"
+          },
+          "tep": {
+            "items": {
+              "$ref": "#/components/schemas/TepRow"
+            },
+            "title": "Tep",
+            "type": "array"
+          },
+          "verdict": {
+            "enum": [
+              "no_blocking_remarks",
+              "remarks_to_fix",
+              "cannot_assess"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "remark_count",
+          "needs_input_count",
+          "checks",
+          "tep",
+          "responsibility_level",
+          "szz"
+        ],
+        "title": "Summary",
+        "type": "object"
+      },
       "System": {
         "properties": {
           "class": {
@@ -10767,6 +11114,71 @@
           "name"
         ],
         "title": "TepItem",
+        "type": "object"
+      },
+      "TepRow": {
+        "properties": {
+          "clause": {
+            "title": "Clause",
+            "type": "string"
+          },
+          "declared": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Declared",
+            "type": "array"
+          },
+          "global_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Id"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "measured",
+          "unit",
+          "declared",
+          "status",
+          "clause",
+          "global_id"
+        ],
+        "title": "TepRow",
         "type": "object"
       },
       "ToolCallOut": {
@@ -11333,6 +11745,135 @@
           }
         ],
         "summary": "Audit Summary"
+      }
+    },
+    "/api/v1/audits/{audit_id}/conclusion": {
+      "get": {
+        "description": "Pre-check report in the shape of an expert conclusion. Advisory; the gate ignores it.",
+        "operationId": "audit_conclusion_api_v1_audits__audit_id__conclusion_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audit_id",
+            "required": true,
+            "schema": {
+              "title": "Audit Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conclusion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit Conclusion"
+      }
+    },
+    "/api/v1/audits/{audit_id}/conclusion/export": {
+      "get": {
+        "description": "Download the conclusion as Russian Markdown or HTML.",
+        "operationId": "export_conclusion_api_v1_audits__audit_id__conclusion_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audit_id",
+            "required": true,
+            "schema": {
+              "title": "Audit Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "md",
+              "enum": [
+                "md",
+                "html"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {},
+              "text/markdown": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Conclusion"
       }
     },
     "/api/v1/audits/{audit_id}/findings": {
