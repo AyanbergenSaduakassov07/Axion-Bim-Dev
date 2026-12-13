@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+import os
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import cache
+from itertools import chain
 from math import isclose
 from typing import NamedTuple
 
@@ -55,14 +57,16 @@ _mesh_cache: ContextVar[dict[int, _CacheEntry] | None] = ContextVar("clash_mesh_
 
 
 @contextmanager
-def mesh_cache() -> Iterator[None]:
-    """Tessellate each model once for every check inside the block (a 7-model run re-meshed it per pair)."""
-    if _mesh_cache.get() is not None:
-        yield
+def mesh_cache() -> Iterator[dict[int, _CacheEntry]]:
+    """Reuse each model's tessellation while it remains in the cache."""
+    entries = _mesh_cache.get()
+    if entries is not None:
+        yield entries
         return
-    token = _mesh_cache.set({})
+    entries = {}
+    token = _mesh_cache.set(entries)
     try:
-        yield
+        yield entries
     finally:
         _mesh_cache.reset(token)
 
@@ -83,10 +87,9 @@ def _meshes(model: ifcopenshell.file, on_skip: OnSkip | None = None) -> Iterator
     yield from entry[1]
 
 
-def _tessellate(model: ifcopenshell.file, on_skip: OnSkip | None) -> Iterator[Mesh]:
-    settings = ifcopenshell.geom.settings()
-    settings.set("use-world-coords", True)
-    kernel = ifcopenshell.geom.kernel(settings, model)
+def _body_representations(
+    model: ifcopenshell.file,
+) -> Iterator[tuple[ifcopenshell.entity_instance, ifcopenshell.entity_instance]]:
     for element in model.by_type("IfcElement"):
         if element.is_a("IfcOpeningElement"):
             continue
@@ -99,8 +102,52 @@ def _tessellate(model: ifcopenshell.file, on_skip: OnSkip | None) -> Iterator[Me
             ),
             None,
         )
-        if body is None:
+        if body is not None:
+            yield element, body
+
+
+def _iterated_bodies(
+    model: ifcopenshell.file,
+    bodies: dict[int, tuple[ifcopenshell.entity_instance, ifcopenshell.entity_instance]],
+) -> dict[int, triangulation_element]:
+    candidates = [
+        (element, context.id()) for element, body in bodies.values() if (context := body.ContextOfItems)
+    ]
+    if not candidates:
+        return {}
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    settings.set("context-ids", sorted({context_id for _, context_id in candidates}))
+    shapes = {}
+    try:
+        iterator = ifcopenshell.geom.iterator(
+            settings, model, min(6, os.cpu_count() or 1), include=[element for element, _ in candidates]
+        )
+        for shape in iterator:
+            if shape.id not in bodies:
+                continue
+            geometry = shape.geometry
+            # A context can contain several representations. Only accept the selected Body.
+            if geometry.id.partition("-")[0] == str(bodies[shape.id][1].id()) and geometry.faces_buffer:
+                shapes.setdefault(shape.id, shape)
+    except RuntimeError as e:
+        log.warning("clash: geometry iterator failed: %s", e)
+    return shapes
+
+
+def _tessellate(model: ifcopenshell.file, on_skip: OnSkip | None) -> Iterator[Mesh]:
+    bodies = {element.id(): (element, body) for element, body in _body_representations(model)}
+    if not bodies:
+        return
+    shapes = _iterated_bodies(model, bodies)
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    kernel = ifcopenshell.geom.kernel(settings, model)
+    for element_id, (element, body) in bodies.items():
+        if (shape := shapes.get(element_id)) is not None:
+            yield element, shape
             continue
+        # Reproduce the kernel's result and diagnostic when the iterator omits a Body.
         try:
             shape = kernel.create_shape(element, repr=body)
         except (
@@ -320,17 +367,21 @@ def _inside(mesh: triangulation_element, point: NDArray[np.float64]) -> bool:
 
 def _nested_pairs(outer: list[_Bounds], inner: list[_Bounds]) -> Iterator[tuple[_Bounds, _Bounds]]:
     """Pairs whose inner bounds lie within the outer bounds (2 mm slack)."""
+    if not inner:
+        return
     ordered = sorted(inner, key=lambda bounds: bounds[1][0])
     starts = [lower[0] for _, lower, _ in ordered]
+    lowers = np.asarray([lower for _, lower, _ in ordered])
+    uppers = np.asarray([upper for _, _, upper in ordered])
     for big in outer:
         _, lower, upper = big
-        start = bisect_left(starts, lower[0] - _DUPLICATE_OFFSET_M)
-        end = bisect_right(starts, upper[0] + _DUPLICATE_OFFSET_M)
-        for small in ordered[start:end]:
-            if np.all(small[1] >= lower - _DUPLICATE_OFFSET_M) and np.all(
-                small[2] <= upper + _DUPLICATE_OFFSET_M
-            ):
-                yield big, small
+        lower = lower - _DUPLICATE_OFFSET_M
+        upper = upper + _DUPLICATE_OFFSET_M
+        start = bisect_left(starts, lower[0])
+        end = bisect_right(starts, upper[0])
+        contained = (lowers[start:end] >= lower).all(axis=1) & (uppers[start:end] <= upper).all(axis=1)
+        for index in np.flatnonzero(contained):
+            yield big, ordered[start + index]
 
 
 def _nested_hits(
@@ -344,9 +395,9 @@ def _nested_hits(
 ) -> Iterator[Clash]:
     """Solids nested with shared caps or faces have no crossing triangles, so the BVH misses them."""
     left_bounds, right_bounds = list(_bounds(left)), list(_bounds(right))
-    candidates = (
-        *_nested_pairs(left_bounds, right_bounds),
-        *((a, b) for b, a in _nested_pairs(right_bounds, left_bounds)),
+    candidates = chain(
+        _nested_pairs(left_bounds, right_bounds),
+        ((a, b) for b, a in _nested_pairs(right_bounds, left_bounds)),
     )
     solid = cache(_solid)
     for (a, lower, upper), (b, other_lower, other_upper) in candidates:
