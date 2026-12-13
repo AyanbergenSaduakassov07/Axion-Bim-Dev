@@ -13,6 +13,7 @@ from axiom.repo.tables import (
     issue_events,
     issues,
     revisions,
+    spatial_nodes,
 )
 
 COLUMNS = (
@@ -97,12 +98,13 @@ def clash_pairs(conn: Connection, model_id: int) -> list[Row]:
 def known_global_ids(conn: Connection, model_id: int, ids: list[str]) -> set[str]:
     found: set[str] = set()
     for i in range(0, len(ids), 500):
-        q = (
-            select(elements.c.global_id)
-            .join(revisions, revisions.c.id == elements.c.revision_id)
-            .where(revisions.c.model_id == model_id, elements.c.global_id.in_(ids[i : i + 500]))
-        )
-        found.update(conn.scalars(q))
+        for table in (elements, spatial_nodes):  # spatial: project, site, building, storey findings
+            q = (
+                select(table.c.global_id)
+                .join(revisions, revisions.c.id == table.c.revision_id)
+                .where(revisions.c.model_id == model_id, table.c.global_id.in_(ids[i : i + 500]))
+            )
+            found.update(conn.scalars(q))
     return found
 
 

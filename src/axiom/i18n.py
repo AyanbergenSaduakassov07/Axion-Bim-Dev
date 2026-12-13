@@ -121,6 +121,22 @@ RU: dict[str, str] = {
     "safety assessment.": "MHI оценивает полноту и согласованность информации в файле модели. Это не оценка "
     "конструкций и не оценка безопасности.",
     "Findings": "Замечания",
+    "Model passport and ТЭП": "Паспорт модели и ТЭП",
+    "No declared units": "Единицы измерения не заданы",
+    "Authoring applications": "Программы-источники",
+    "Organisations": "Организации",
+    "Project creation time": "Дата создания проекта",
+    "IFC declarations and linked records": "Объявления IFC и связанные записи",
+    "Axiom geometric method": "Геометрический метод Axiom",
+    "Indicator": "Показатель",
+    "Measured": "Измерено",
+    "Declared": "Заявлено",
+    "Method": "Метод",
+    "No building indicators in this model": "В модели нет показателей здания",
+    "TODO — published calculation rules": "TODO — опубликованные правила подсчёта",
+    "Model passport and indicators were not recorded for this audit. Rerun the audit to include them.": (
+        "Паспорт модели и показатели не записаны для этой проверки. Повторите проверку, чтобы их получить."
+    ),
     "No findings: every evaluated check passed or did not apply.":
         "Замечаний нет: все выполненные проверки пройдены или неприменимы.",
     "{n} more of rule {rule} not listed; see the app":

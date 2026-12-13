@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 from axiom.cli import app
 from axiom.digest import to_markdown
 from axiom.repo.db import get_engine, migrate
+from axiom.rules.passport import REVIEW_PREFIXES
 from axiom.services import browse, digest, issues, projects
 from axiom.services.audits import run_audit
 from axiom.services.revisions import ingest
@@ -55,7 +56,9 @@ def test_digest_takes_the_latest_audit_skips_done_issues_and_sorts_overdue_first
     migrate(engine)
     mid = projects.ensure_model(engine, "Demo", "STR")
     rev = ingest(engine, mid, ifc_path("rev1"), files_dir=tmp_path).revision_id  # 2 findings
-    later, late = [f.identity_key for f in run_audit(engine, rev, files_dir=tmp_path).findings]
+    found = run_audit(engine, rev, files_dir=tmp_path).findings
+    later, late = [f.identity_key for f in found if not f.rule_id.startswith(REVIEW_PREFIXES)]
+    advisory = sum(f.rule_id.startswith(REVIEW_PREFIXES) for f in found)
     issues.update(engine, mid, [later], {"assignee": "Dana", "due_date": date(2026, 12, 1)})
     issues.update(engine, mid, [late], {"assignee": "Dana", "due_date": date(2026, 11, 1)})
     pid = next(p["id"] for p in browse.list_projects(engine) if p["name"] == "Demo")
@@ -66,7 +69,7 @@ def test_digest_takes_the_latest_audit_skips_done_issues_and_sorts_overdue_first
 
     issues.update(engine, mid, [late], {"state": "closed"})
     d = digest.project_digest(engine, pid, TODAY)
-    assert [len(a["items"]) for a in d["assignees"]] == [1] and d["unassigned"] == 0
+    assert [len(a["items"]) for a in d["assignees"]] == [1] and d["unassigned"] == advisory
 
 
 def test_digest_command_prints_markdown_and_rejects_an_unknown_project(ifc_path, tmp_path, monkeypatch):
