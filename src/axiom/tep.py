@@ -8,7 +8,7 @@ from typing import Literal
 import ifcopenshell.geom
 import numpy as np
 from ifcopenshell import entity_instance, file
-from ifcopenshell.util.element import get_parent, get_predefined_type
+from ifcopenshell.util.element import get_parent, get_predefined_type, get_pset
 from ifcopenshell.util.placement import get_local_placement
 from ifcopenshell.util.shape import get_vertices
 from ifcopenshell.util.unit import calculate_unit_scale, get_property_unit, get_unit_scale
@@ -20,6 +20,19 @@ from axiom.extract.extractor import EXCLUDED_CLASSES
 from axiom.inspect import _property_definitions
 from axiom.passport import containing_building
 from axiom.quantities.geometry import plan_projection, plan_shape, space_footprint
+from axiom.tep_kz import (
+    KZ_METHOD,
+    RULE_SETS,
+    RuleSet,
+    SpaceMeasure,
+    classify_space,
+    detect_rule_set,
+    is_projecting_slab,
+    is_technical_storey,
+    public_areas,
+    residential_areas,
+    space_text,
+)
 
 TepStatus = Literal["agree", "differ", "not declared", "not measurable"]
 PENDING_SOURCE = (
@@ -130,6 +143,11 @@ _METRICS = {
         "этажа на высоту до следующего этажа; для верхнего — до верхней точки элементов.",
         (("Qto_BuildingBaseQuantities", "GrossVolume"),),
     ),
+    "useful_area": _Metric("Полезная площадь", "m²", 1.0, "Сумма площадей помещений по классам IfcSpace."),
+    "design_area": _Metric("Расчётная площадь", "m²", 1.0, "Сумма площадей помещений по классам IfcSpace."),
+    "open_area": _Metric("Площадь открытых помещений с коэффициентами", "m²", 1.0, "Сумма по IfcSpace."),
+    "volume_above": _Metric("Строительный объём, надземная часть", "m³", 5.0, "Объём выше ±0.000."),
+    "volume_below": _Metric("Строительный объём, подземная часть", "m³", 5.0, "Объём ниже ±0.000."),
     "elevation": _Metric("Отметка этажа", "m", 0.02, "Самая низкая из верхних точек плит этажа."),
 }
 _UNIT_TYPE = {"m": "LENGTHUNIT", "m²": "AREAUNIT", "m³": "VOLUMEUNIT"}
@@ -178,6 +196,8 @@ def _item(
     value: float | None,
     scales: dict[str, float],
     method_detail: str = "",
+    *,
+    head: str | None = None,
 ) -> TepItem:
     metric = _METRICS[key]
     declared = _values(entity, key, metric, scales)
@@ -194,7 +214,7 @@ def _item(
         metric.label,
         value,
         metric.unit,
-        f"Геометрический метод Axiom. {metric.method}{method_detail}",
+        f"{head or 'Геометрический метод Axiom. ' + metric.method}{method_detail}",
         declared,
         status,
         metric.tolerance,
@@ -245,6 +265,25 @@ class _Storey:
     space_plans: list[BaseGeometry] = field(default_factory=list)
     space_count: int = 0
     slab_top: float | None = None
+    name: str = ""
+    projecting: list[BaseGeometry] = field(default_factory=list)  # balcony, porch and similar slabs
+    ext_walls: list[BaseGeometry] = field(default_factory=list)  # IsExternal wall plans
+
+    def inner_gross(self) -> tuple[float | None, str]:
+        """СП РК 3.02-107 Б.1: slab outline inside external walls, projecting slabs out (Б.4)."""
+        keep = [plan for plan in self.floors if not any(plan is skipped for skipped in self.projecting)]
+        if not self.floor_count or len(self.floors) != self.floor_count or not keep:
+            return None, " Не определена: на этаже нет плит перекрытия."
+        if not self.ext_walls:
+            return None, " Не определена: наружные стены (Pset_WallCommon.IsExternal) на этаже не заданы."
+        try:
+            plan = union_all(keep)
+            value = plan.area - plan.intersection(union_all(self.ext_walls)).area
+        except GEOSException:
+            return None, ""
+        return (
+            value if isfinite(value) and value > 0 else None
+        ), " Источник измерения — плиты и наружные стены."
 
     def gross(self) -> tuple[float | None, str]:
         if self.floor_count:
@@ -279,7 +318,17 @@ def _slab_projection(
         return None
     if floor:
         storey.floors.append(plan)
+        if is_projecting_slab(slab):
+            storey.projecting.append(plan)
     return plan
+
+
+def _is_external_wall(entity: entity_instance) -> bool:
+    return (
+        entity.is_a("IfcWall")
+        and get_pset(entity, "Pset_WallCommon", "IsExternal") is True
+        or entity.is_a("IfcCurtainWall")
+    )
 
 
 def _element_geometry(
@@ -287,6 +336,8 @@ def _element_geometry(
     storey: _Storey | None,
     slab_settings: ifcopenshell.geom.settings,
     bounds_settings: ifcopenshell.geom.settings,
+    *,
+    collect_walls: bool = False,
 ) -> float | None:
     slab = storey is not None and entity.is_a("IfcSlab")
     floor = slab and get_predefined_type(entity) not in {"ROOF", "LANDING"}
@@ -301,6 +352,10 @@ def _element_geometry(
         return None
     minimum, maximum = vertices.min(axis=0), vertices.max(axis=0)
     if storey is not None:
+        if collect_walls and _is_external_wall(entity):
+            wall_plan = plan_projection(entity, shape, vertices[:, :2])
+            if wall_plan is not None and not wall_plan.is_empty:
+                storey.ext_walls.append(wall_plan)
         if slab:
             projection = _slab_projection(entity, shape, vertices, storey, floor=floor)
         elif (maximum[:2] > minimum[:2]).all():
@@ -333,34 +388,83 @@ def _above_ground(occupied: list[_Storey], top: float | None) -> list[_Storey]:
     ]
 
 
-def _outline(level: _Storey) -> list[BaseGeometry]:
+def _outline(level: _Storey, *, drop_projecting: bool = False) -> list[BaseGeometry]:
     # Element bounding boxes overshoot on diagonal or long elements; floor slab outlines are the enclosure.
+    if drop_projecting and level.floors:
+        return [plan for plan in level.floors if not any(plan is skipped for skipped in level.projecting)]
     return level.floors or level.projections
 
 
-def _envelope(
-    levels: list[_Storey],
-    top: float | None,
-) -> tuple[int | None, float | None, float | None, float | None]:
+@dataclass(frozen=True)
+class _Envelope:
+    storeys: int | None = None
+    height: float | None = None
+    footprint: float | None = None
+    volume: float | None = None
+    above: float | None = None
+    below: float | None = None
+    notes: str = ""
+
+
+def _volume_bands(
+    bands: dict[float, list[BaseGeometry]], top: float | None
+) -> list[tuple[float, float | None, float | None]]:
+    elevations = sorted(bands)
+    ceilings = [*elevations[1:], top] if elevations else []
+    result = []
+    for bottom, ceiling in zip(elevations, ceilings, strict=True):
+        area = _area(bands[bottom])
+        usable = area is not None and ceiling is not None and ceiling >= bottom
+        result.append((bottom, ceiling, area * (ceiling - bottom) if usable else None))
+    return result
+
+
+def _split_volume(
+    bands: dict[float, list[BaseGeometry]], top: float | None
+) -> tuple[float | None, float | None]:
+    """Volume above and below ±0.000, each from the finished floor of its storeys (А.6, Б.6)."""
+    above, below = [], []
+    for bottom, ceiling, volume in _volume_bands(bands, top):
+        if volume is None or ceiling is None:
+            above.append(None)
+            below.append(None)
+            continue
+        thickness = ceiling - bottom
+        share_above = max(ceiling - max(bottom, 0.0), 0.0) / thickness if thickness > 0 else 0.0
+        above.append(volume * share_above)
+        below.append(volume * (1 - share_above))
+    return _sum(above), _sum(below)
+
+
+def _envelope(levels: list[_Storey], top: float | None, rule_set: RuleSet = "axiom") -> _Envelope:
     populated = [level for level in levels if level.element_count]
     if not levels or any(level.datum is None for level in populated):
-        return None, None, None, None
+        return _Envelope()
     occupied = sorted(populated, key=lambda level: level.datum)
     above = _above_ground(occupied, top)
+    notes = ""
+    if rule_set == "kz_public" and above and is_technical_storey(above[-1].name):
+        # Б.8: a technical storey above the top storey is not counted.
+        notes = f" Технический этаж над верхним не учтён: {above[-1].name}."
+        above = above[:-1]
     height = top - above[0].datum if above and top is not None and top >= above[0].datum else None
     footprint = _area([plan for level in above for plan in _outline(level)])
     # Merge levels with the same datum before multiplying. This avoids double counting split spatial records.
+    kz = rule_set != "axiom"
     bands = defaultdict(list)
     for level in occupied:
-        bands[level.datum].extend(_outline(level))
-    elevations = sorted(bands)
-    volumes = []
-    ceilings = [*elevations[1:], top] if elevations else []
-    for bottom, ceiling in zip(elevations, ceilings, strict=True):
-        area = _area(bands[bottom])
-        volume = None if area is None or ceiling is None or ceiling < bottom else area * (ceiling - bottom)
-        volumes.append(volume)
-    return len(above), height, footprint, _sum(volumes)
+        bands[level.datum].extend(_outline(level, drop_projecting=kz))
+    volume = _sum([v for _, _, v in _volume_bands(bands, top)])
+    above_volume, below_volume = _split_volume(bands, top) if kz else (None, None)
+    return _Envelope(len(above), height, footprint, volume, above_volume, below_volume, notes)
+
+
+def _clear_height(space: entity_instance) -> float | None:
+    shape = plan_shape(space)
+    vertices = get_vertices(shape.geometry) if shape is not None else ()
+    if not len(vertices) or not np.isfinite(vertices).all():
+        return None
+    return float(vertices[:, 2].max() - vertices[:, 2].min())
 
 
 def _space_items(
@@ -369,9 +473,14 @@ def _space_items(
     building_by_storey: dict[entity_instance, entity_instance | None],
     buildings: dict[entity_instance, list[_Storey]],
     scales: dict[str, float],
-) -> tuple[list[TepItem], dict[entity_instance, list[float | None]]]:
+    *,
+    kz_buildings: set[entity_instance],
+) -> tuple[
+    list[TepItem], dict[entity_instance, list[float | None]], dict[entity_instance, list[SpaceMeasure]]
+]:
     items = []
     net = defaultdict(list)
+    rows = defaultdict(list)
     for space in model.by_type("IfcSpace"):
         storey = _parent_of(space, storeys)
         building = building_by_storey[storey] if storey is not None else _parent_of(space, buildings)
@@ -383,25 +492,89 @@ def _space_items(
                 storeys[storey].space_plans.append(plan)
         if building is not None:
             net[building].append(measured)
+            if building in kz_buildings:
+                kind = classify_space(space)
+                height = _clear_height(space) if kind == "attic" else None
+                rows[building].append(SpaceMeasure(kind, measured, " ".join(space_text(space)), height))
         items.append(_item(space, "space_net_area", measured, scales))
-    return items, net
+    return items, net, rows
 
 
-def measure_tep(model: file) -> list[TepItem]:
-    """Measure in SI, keeping only 2D projections and extrema between element tessellations."""
+def _resolve_rule_sets(
+    buildings: dict[entity_instance, list[_Storey]], rule_set: str | None
+) -> dict[entity_instance, tuple[RuleSet, str]]:
+    if rule_set is not None and rule_set not in RULE_SETS:
+        raise ValueError(f"unknown rule_set {rule_set!r}; expected one of {', '.join(RULE_SETS)}")
+    return {b: (rule_set, "") if rule_set else detect_rule_set(b) for b in buildings}
+
+
+def _kz_items(
+    building: entity_instance,
+    rule_set: RuleSet,
+    envelope: _Envelope,
+    levels: list[_Storey],
+    rows: list[SpaceMeasure],
+) -> list[tuple[str, float | None, str]]:
+    """Clause-specific values with their method details: (key, value, detail)."""
+    areas = residential_areas(rows) if rule_set == "kz_residential" else public_areas(rows)
+    ground = (
+        " Допущение: средняя планировочная отметка земли = ±0.000; IfcSite.RefElevation и рельеф её "
+        "не задают (нужен ввод), цокольный этаж проверяется по верху следующей отметки."
+    )
+    values = [
+        ("storeys", envelope.storeys, ground + envelope.notes),
+        ("footprint", envelope.footprint, ""),
+        (
+            "volume",
+            envelope.volume,
+            " Выступающие плиты определяются по названию (балкон, терраса, портик, крыльцо).",
+        ),
+        ("volume_above", envelope.above, " Отметка ±0.000 — нулевая отметка модели."),
+        ("volume_below", envelope.below, " Отметка ±0.000 — нулевая отметка модели."),
+        *((key, value, detail) for key, (value, detail) in areas.items()),
+    ]
+    if rule_set == "kz_public":
+        populated = [level for level in levels if level.floor_count or level.space_count]
+        parts = [level.inner_gross() for level in populated]
+        reasons = sorted({note.strip() for value, note in parts if value is None and note})
+        values.append(
+            (
+                "gross_area",
+                _sum([value for value, _ in parts]),
+                f" Этажей: {len(populated)}. {' '.join(reasons)}",
+            )
+        )
+    return values
+
+
+def measure_tep(model: file, rule_set: str | None = None) -> list[TepItem]:
+    """Measure in SI, keeping only 2D projections and extrema between element tessellations.
+
+    rule_set: "axiom" (own method), "kz_residential" (СП РК 3.02-101-2012 Прил. А) or "kz_public"
+    (СП РК 3.02-107-2014* Прил. Б). None picks one per building from its declared use.
+    """
     scales = {unit: calculate_unit_scale(model, kind) for unit, kind in _UNIT_TYPE.items()}
-    storeys = {entity: _Storey(_datum(entity, scales["m"])) for entity in model.by_type("IfcBuildingStorey")}
+    storeys = {
+        entity: _Storey(_datum(entity, scales["m"]), name=entity.Name or "")
+        for entity in model.by_type("IfcBuildingStorey")
+    }
     buildings = {entity: [] for entity in model.by_type("IfcBuilding")}
     building_by_storey = {entity: containing_building(entity) for entity in storeys}
     for entity, building in building_by_storey.items():
         if building is not None:
             buildings[building].append(storeys[entity])
-    tops = _building_tops(model, buildings, storeys, building_by_storey)
-    space_items, net = _space_items(model, storeys, building_by_storey, buildings, scales)
+    resolved = _resolve_rule_sets(buildings, rule_set)
+    kz_buildings = {b for b, (chosen, _) in resolved.items() if chosen != "axiom"}
+    wall_buildings = {b for b, (chosen, _) in resolved.items() if chosen == "kz_public"}
+    tops = _building_tops(model, buildings, storeys, building_by_storey, wall_buildings)
+    space_items, net, rows = _space_items(
+        model, storeys, building_by_storey, buildings, scales, kz_buildings=kz_buildings
+    )
     areas = {entity: level.gross() for entity, level in storeys.items()}
     items = []
     for building, levels in buildings.items():
-        count, height, footprint, volume = _envelope(levels, tops.get(building))
+        chosen, note = resolved[building]
+        envelope = _envelope(levels, tops.get(building), chosen)
         gross = _sum(
             [
                 areas[entity][0]
@@ -409,18 +582,31 @@ def measure_tep(model: file) -> list[TepItem]:
                 if building_by_storey[entity] == building and (storey.floor_count or storey.space_count)
             ]
         )
-        for key, value in (
-            ("storeys", count),
-            ("height", height),
-            ("footprint", footprint),
-            ("gross_area", gross),
-            ("net_area", _sum(net[building])),
-            ("volume", volume),
-        ):
-            items.append(_item(building, key, value, scales))
+        values = {
+            "storeys": (envelope.storeys, note),
+            "height": (envelope.height, note),
+            "footprint": (envelope.footprint, note),
+            "gross_area": (gross, note),
+            "net_area": (_sum(net[building]), note),
+            "volume": (envelope.volume, note),
+        }
+        if chosen != "axiom":
+            values |= {
+                key: (value, detail)
+                for key, value, detail in _kz_items(building, chosen, envelope, levels, rows[building])
+            }
+        for key, (value, detail) in values.items():
+            ref = KZ_METHOD.get(chosen, {}).get(key)
+            head = f"Геометрический метод Axiom по {ref[0]}. {ref[1]}" if ref else None
+            items.append(_item(building, key, value, scales, detail, head=head))
     for entity, storey in storeys.items():
         gross, detail = areas[entity]
-        items.append(_item(entity, "storey_gross_area", gross, scales, detail))
+        head = None
+        if resolved.get(building_by_storey[entity], ("axiom",))[0] == "kz_public":
+            gross, detail = storey.inner_gross()
+            head = "Геометрический метод Axiom по " + " ".join(KZ_METHOD["kz_public"]["storey_gross_area"])
+            head += ". "
+        items.append(_item(entity, "storey_gross_area", gross, scales, detail, head=head))
         items.append(_item(entity, "elevation", storey.slab_top, scales))
     return [*items, *space_items]
 
@@ -430,6 +616,7 @@ def _building_tops(
     buildings: dict[entity_instance, list[_Storey]],
     storeys: dict[entity_instance, _Storey],
     building_by_storey: dict[entity_instance, entity_instance | None],
+    wall_buildings: set[entity_instance],
 ) -> dict[entity_instance, float]:
     slab_settings = ifcopenshell.geom.settings()
     slab_settings.set("use-world-coords", True)
@@ -445,7 +632,13 @@ def _building_tops(
         building = building_by_storey[storey] if storey is not None else _parent_of(entity, buildings)
         if storey is None and building is None:
             continue
-        top = _element_geometry(entity, storeys.get(storey), slab_settings, bounds_settings)
+        top = _element_geometry(
+            entity,
+            storeys.get(storey),
+            slab_settings,
+            bounds_settings,
+            collect_walls=building in wall_buildings,
+        )
         if building is not None and top is not None:
             tops[building] = max(tops.get(building, top), top)
     return tops

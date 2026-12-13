@@ -12,7 +12,7 @@ ifc_fixture = pytest.fixture(name="passport_model")(build_passport_model)
 
 
 def test_measured_tep_uses_geometry_and_keeps_conflicting_declarations(passport_model):
-    items = measure_tep(passport_model)
+    items = measure_tep(passport_model, rule_set="axiom")
     building = {item.key: item for item in items if item.ifc_class == "IfcBuilding"}
     assert {key: item.status for key, item in building.items()} == {
         "storeys": "differ",
@@ -52,7 +52,7 @@ def test_missing_declaration_and_unmeasurable_geometry(passport_model):
 def test_findings_are_advisory_even_when_declaration_or_measurement_is_missing(passport_model):
     building = passport_model.by_type("IfcBuilding")[0]
     add_set(passport_model, building, "Qto_BuildingBaseQuantities", GrossFloorArea=400.0)
-    items = measure_tep(passport_model)
+    items = measure_tep(passport_model, rule_set="axiom")
     gross = next(item for item in items if item.key == "gross_area")
     assert gross.status == "differ"
     assert {decl.value for decl in gross.declared} >= {200.0, 400.0}
