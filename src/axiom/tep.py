@@ -316,6 +316,28 @@ def _sum(values: list[float | None]) -> float | None:
     return fsum(values) if values and all(v is not None for v in values) else None
 
 
+# СП РК 3.02-101-2012 Прил. А А.5: a plinth storey counts as above ground when the top of its
+# overlying slab is at least 2 m above the mean ground mark. shortcut: ±0.000 stands in for the
+# ground mark (IFC has none); upgrade when the site ground elevation is captured.
+PLINTH_SLAB_ABOVE_GROUND_M = 2.0
+
+
+def _above_ground(occupied: list[_Storey], top: float | None) -> list[_Storey]:
+    datums = sorted({level.datum for level in occupied})
+    ceiling = dict(zip(datums, [*datums[1:], top], strict=True))
+    return [
+        level
+        for level in occupied
+        if level.datum >= -1e-9
+        or (ceiling[level.datum] is not None and ceiling[level.datum] >= PLINTH_SLAB_ABOVE_GROUND_M - 1e-9)
+    ]
+
+
+def _outline(level: _Storey) -> list[BaseGeometry]:
+    # Element bounding boxes overshoot on diagonal or long elements; floor slab outlines are the enclosure.
+    return level.floors or level.projections
+
+
 def _envelope(
     levels: list[_Storey],
     top: float | None,
@@ -324,13 +346,13 @@ def _envelope(
     if not levels or any(level.datum is None for level in populated):
         return None, None, None, None
     occupied = sorted(populated, key=lambda level: level.datum)
-    above = [level for level in occupied if level.datum >= -1e-9]
+    above = _above_ground(occupied, top)
     height = top - above[0].datum if above and top is not None and top >= above[0].datum else None
-    footprint = _area([plan for level in above for plan in level.projections])
+    footprint = _area([plan for level in above for plan in _outline(level)])
     # Merge levels with the same datum before multiplying. This avoids double counting split spatial records.
     bands = defaultdict(list)
     for level in occupied:
-        bands[level.datum].extend(level.projections)
+        bands[level.datum].extend(_outline(level))
     elevations = sorted(bands)
     volumes = []
     ceilings = [*elevations[1:], top] if elevations else []

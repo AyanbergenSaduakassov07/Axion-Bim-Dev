@@ -5,7 +5,7 @@ import pytest
 from axiom.passport import read_passport
 from axiom.rules.passport import run_passport_review
 from axiom.services.gate import delivery_findings
-from axiom.tep import measure_tep
+from axiom.tep import _above_ground, _Storey, measure_tep
 from tests.test_passport import add_set, build_passport_model
 
 ifc_fixture = pytest.fixture(name="passport_model")(build_passport_model)
@@ -94,3 +94,10 @@ def test_space_footprint_with_a_shaft_deducts_the_inner_ring(passport_model):
     item = next(i for i in measure_tep(passport_model) if i.key == "space_net_area")
     assert item.measured == pytest.approx(12.0)
     assert item.status == "differ"
+
+
+def test_plinth_storey_counts_above_ground_when_its_ceiling_is_2m_up():
+    """СП РК 3.02-101 Прил. А А.5, DigitalHub case: ground floor at -0.20 is above ground."""
+    levels = [_Storey(-3.67), _Storey(-0.20), _Storey(3.75)]
+    assert [level.datum for level in _above_ground(levels, top=9.95)] == [-0.20, 3.75]
+    assert [level.datum for level in _above_ground([_Storey(-1.5), _Storey(0.4)], top=3.0)] == [0.4]
