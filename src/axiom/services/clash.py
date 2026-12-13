@@ -21,8 +21,10 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
 from functools import partial
-from itertools import combinations
+from itertools import chain, combinations
 from pathlib import Path
+from tempfile import TemporaryFile
+from threading import Lock
 from typing import Literal, NotRequired, TypedDict
 
 import ifcopenshell
@@ -66,8 +68,8 @@ ClashStatus = Literal["new", "active", "approved"]
 ClashMode = Literal["hard", "clearance", "zones", "openings"]
 _DIRECTED_MODES = ("zones", "openings")
 # shortcut: on-disk size as a memory proxy. In-process runs peak near 9 MiB RSS per IFC MiB
-# (benchmarks/RESULTS-clash-scale.md), so 700 MiB stays under the 8 GiB job cap; isolation re-meshes each
-# model per pair, so it is used only above that. Measure RSS instead if it misfires.
+# (benchmarks/RESULTS-clash-scale.md), so 700 MiB stays under the 8 GiB job cap.
+# Isolated workers use the same budget when deciding how many models to retain.
 # AXIOM_CLASH_ISOLATE_MB overrides it (0 isolates every run).
 ISOLATE_ABOVE_MB = 700
 
@@ -415,6 +417,8 @@ class PairJob:
 
 PairResult = tuple[list[dict], int, list[dict]]  # rows, ignored count, skipped elements
 PairOutcome = PairResult | str  # an unevaluated zone pair carries its reason
+PairResponse = tuple[PairOutcome, tuple[str | None, str | None]]
+WorkerRequest = tuple[tuple[int, ...], list[tuple[int | None, list[PairJob]]], dict[int, str], dict[int, int]]
 
 
 def _clash(
@@ -504,21 +508,68 @@ def _shared_pairs(
     return outcomes
 
 
+def _worker_batches(
+    jobs: list[PairJob], paths: dict[int, Path]
+) -> list[tuple[tuple[int, ...], dict[int | None, list[tuple[int, PairJob]]]]]:
+    """Keep up to two large models open and visit one partner at a time."""
+    sizes = {model: path.stat().st_size for model, path in paths.items()}
+    remaining = list(enumerate(jobs))
+    batches = []
+    while remaining:
+        models = {model for _, job in remaining for model in (job.a_model, job.b_model)}
+        largest = sorted(models, key=lambda m: (-sizes[m], m))[:3]
+        # Fall back to one anchor when the three largest files exceed the shared mesh budget.
+        anchor_count = 2 if sum(sizes[m] for m in largest) <= ISOLATE_ABOVE_MB * 1024**2 else 1
+        anchors = tuple(largest[:anchor_count])
+        groups: dict[int | None, list[tuple[int, PairJob]]] = {}
+        deferred = []
+        for index, job in remaining:
+            if job.a_model not in anchors and job.b_model not in anchors:
+                deferred.append((index, job))
+                continue
+            partner = next((m for m in (job.a_model, job.b_model) if m not in anchors), None)
+            groups.setdefault(partner, []).append((index, job))
+        batches.append((anchors, groups))
+        remaining = deferred
+    return batches
+
+
 def _isolated_pairs(
     jobs: list[PairJob], paths: dict[int, Path], revision_ids: dict[int, int], on_progress: Progress
 ) -> list[PairOutcome]:
-    """One worker process per pair opens only its two models, so peak memory is one pair, not the federation.
-    Each model is tessellated again for every pair it is in: slower, bounded."""
-    requests = [(str(paths[j.a_model]), str(paths[j.b_model]), j, revision_ids) for j in jobs]
+    """Run batches in isolated processes and return results in the original pair order."""
+    batches = _worker_batches(jobs, paths)
+    worker_paths = {model: str(path) for model, path in paths.items()}
+    requests = [
+        (
+            anchors,
+            [(partner, [job for _, job in group]) for partner, group in groups.items()],
+            worker_paths,
+            revision_ids,
+        )
+        for anchors, groups in batches
+    ]
     done = 0
-    outcomes, reasons = [], []
-    with ThreadPoolExecutor(max_workers=_env_int("AXIOM_CLASH_WORKERS", 1, 1)) as pool:
-        for result, pair_reasons in pool.map(_run_worker, requests):  # map keeps pair order
-            outcomes.append(result)
-            reasons.append(pair_reasons)
-            done += 1
-            if on_progress is not None:
+    progress_lock = Lock()
+
+    def pair_finished() -> None:
+        nonlocal done
+        if on_progress is not None:
+            with progress_lock:
+                done += 1
                 on_progress(done, len(jobs))
+
+    indexed = {}
+    with ThreadPoolExecutor(max_workers=_env_int("AXIOM_CLASH_WORKERS", 1, 1)) as pool:
+        responses = pool.map(partial(_run_worker, pair_finished=pair_finished), requests)
+        for (_, groups), batch in zip(batches, responses, strict=True):
+            for (index, _), response in zip(chain.from_iterable(groups.values()), batch, strict=True):
+                indexed[index] = response
+    outcomes, reasons = [], []
+    for index in range(len(jobs)):
+        result, pair_reasons = indexed[index]
+        outcomes.append(result)
+        reasons.append(pair_reasons)
     if jobs and jobs[0].mode not in _DIRECTED_MODES and all(a or b for a, b in reasons):
         raise NotEvaluated(next(r for pair in reasons for r in pair if r))
     return outcomes
@@ -532,25 +583,36 @@ def _env_int(name: str, default: int, minimum: int) -> int:
         return default
 
 
-def _run_worker(request: tuple) -> tuple[PairOutcome, tuple[str | None, str | None]]:
-    proc = subprocess.run(
-        [sys.executable, "-m", "axiom.services.clash_worker"],
-        input=pickle.dumps(request),
-        capture_output=True,
-        check=False,
-    )
-    stderr = proc.stderr[-2000:].decode(errors="replace")
-    if proc.returncode != 0:
-        raise RuntimeError(f"clash worker exited with {proc.returncode}: {stderr}")
-    try:
-        status, value = pickle.loads(proc.stdout)  # noqa: S301 - our own child process wrote it
-    except (pickle.UnpicklingError, EOFError, ValueError, TypeError) as e:
-        raise RuntimeError(f"clash worker returned no result: {stderr}") from e
-    if status == "not_evaluated":
-        raise NotEvaluated(value)
-    if status != "ok":
-        raise RuntimeError(f"clash worker failed: {value}")
-    return value
+def _run_worker(request: WorkerRequest, *, pair_finished: Callable[[], None]) -> list[PairResponse]:
+    responses = []
+    with (
+        TemporaryFile() as stderr,
+        subprocess.Popen(
+            [sys.executable, "-m", "axiom.services.clash_worker"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=stderr,
+        ) as proc,
+    ):
+        assert proc.stdin is not None and proc.stdout is not None
+        pickle.dump(request, proc.stdin)
+        proc.stdin.close()
+        for _ in range(sum(len(jobs) for _, jobs in request[1])):
+            try:
+                status, value = pickle.load(proc.stdout)  # noqa: S301 - our own child process wrote it
+            except (pickle.UnpicklingError, EOFError, ValueError, TypeError) as e:
+                stderr.seek(max(0, stderr.seek(0, os.SEEK_END) - 2000))
+                tail = stderr.read(2000).decode(errors="replace")
+                raise RuntimeError(f"clash worker returned no result: {tail}") from e
+            if status == "not_evaluated":
+                raise NotEvaluated(value)
+            if status != "ok":
+                raise RuntimeError(f"clash worker failed: {value}")
+            responses.append(value)
+            pair_finished()
+        if proc.wait() != 0:
+            raise RuntimeError(f"clash worker exited with {proc.returncode}")
+    return responses
 
 
 def pair_rows(

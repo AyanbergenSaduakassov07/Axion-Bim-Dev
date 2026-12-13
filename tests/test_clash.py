@@ -7,7 +7,7 @@ from ifcopenshell.util.unit import calculate_unit_scale
 
 from axiom import clash
 from axiom.clash import ENGINES, clash_tree
-from tests.fixtures.clash_factory import build_corpus, build_grid, load_labels
+from tests.fixtures.clash_factory import add_curve_body, build_corpus, build_grid, load_labels
 from tests.fixtures.factory import stable_guid
 
 TOLERANCE_M = 0.010
@@ -86,6 +86,36 @@ def test_body_context_supplies_an_omitted_representation_identifier(engine_name:
     pipe.Representation.Representations[0].RepresentationIdentifier = None
     hits = ENGINES[engine_name](structure, mep, TOLERANCE_M)
     assert load_labels()["deep"].pair in {(hit.a, hit.b) for hit in hits}
+
+
+def test_iterator_keeps_first_body_and_reports_kernel_skip_reason(monkeypatch) -> None:
+    model = build_grid(1)
+    first, second = model.by_type("IfcBeam")
+    (body,) = first.Representation.Representations
+    (alternate,) = second.Representation.Representations
+    first.Representation.Representations = (body, alternate)
+    skipped = model.by_guid(add_curve_body(model))
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    kernel = ifcopenshell.geom.kernel(settings, model)
+    expected = kernel.create_shape(first, repr=body)
+    with pytest.raises(RuntimeError) as error:
+        kernel.create_shape(skipped, repr=skipped.Representation.Representations[0])
+
+    iterator = ifcopenshell.geom.iterator
+    included = []
+
+    def record_iterator(*args, include, **kwargs):
+        included.extend(include)
+        return iterator(*args, include=include, **kwargs)
+
+    monkeypatch.setattr(ifcopenshell.geom, "iterator", record_iterator)
+    skips = []
+    shapes = dict(clash._tessellate(model, lambda element, reason: skips.append((element, reason))))
+    assert second in included
+    assert shapes[first].geometry.verts == expected.geometry.verts
+    assert shapes[first].geometry.faces == expected.geometry.faces
+    assert skips == [(skipped, str(error.value)[:200])]
 
 
 def test_tree_locates_contained_clash_on_the_small_element() -> None:
