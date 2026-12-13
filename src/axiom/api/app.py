@@ -20,6 +20,7 @@ from axiom.api.auth import current_user
 from axiom.api.bcf import router as bcf_router
 from axiom.api.clash import router as clash_router
 from axiom.api.cobie import router as cobie_router
+from axiom.api.conclusion import router as conclusion_router
 from axiom.api.delivery_plan import router as delivery_plan_router
 from axiom.api.edits import router as edits_router
 from axiom.api.itz import router as itz_router
@@ -94,6 +95,7 @@ def create_app(
     _install_audit_log(app)
     app.include_router(router, prefix="/api/v1")
     app.include_router(precheck_router, prefix="/api/v1")
+    app.include_router(conclusion_router, prefix="/api/v1")
     app.include_router(edits_router, prefix="/api/v1")
     app.include_router(bcf_router, prefix="/api/v1")
     app.include_router(clash_router, prefix="/api/v1")
