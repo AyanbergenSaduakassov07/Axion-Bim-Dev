@@ -1,19 +1,14 @@
 from __future__ import annotations
 
 import math
-from typing import cast
 
-import ifcopenshell.geom
 import numpy as np
 from ifcopenshell import entity_instance
-from ifcopenshell.ifcopenshell_wrapper import CURVES_SURFACES_AND_SOLIDS, triangulation_element
-from ifcopenshell.util.representation import get_representations_iter
-from ifcopenshell.util.shape import get_edges, get_faces, get_vertices
-from shapely import area, get_coordinates, get_parts, linestrings, polygonize, polygons, union_all
-from shapely.errors import GEOSException
-from shapely.geometry.base import BaseGeometry
+from ifcopenshell.util.shape import get_faces, get_vertices
+from shapely import get_coordinates, get_parts
 
-from .common import log
+from axiom.quantities.geometry import plan_shape as _plan_shape
+from axiom.quantities.geometry import space_footprint as _space_footprint
 
 
 def _hull(points: np.ndarray) -> np.ndarray:
@@ -57,22 +52,6 @@ def _footprint_sides(points: np.ndarray) -> tuple[float, float] | None:
     return best
 
 
-def _plan_shape(
-    element: entity_instance, *, footprint: entity_instance | None = None
-) -> triangulation_element | None:
-    if element.Representation is None:
-        return None
-    settings = ifcopenshell.geom.settings()
-    settings.set("use-world-coords", True)
-    if footprint is not None:
-        settings.set("dimensionality", CURVES_SURFACES_AND_SOLIDS)
-    try:
-        return cast(triangulation_element, ifcopenshell.geom.create_shape(settings, element, footprint))
-    except RuntimeError as e:  # no evaluable body: report missing data, not an error
-        log.warning("No %s geometry for #%s: %s", element.is_a(), element.id(), e)
-        return None
-
-
 def _plan_points(flight: entity_instance) -> np.ndarray | None:
     shape = _plan_shape(flight)
     if shape is None:
@@ -87,27 +66,6 @@ def _space_perimeter(space: entity_instance) -> float | None:
         return None
     perimeter = sum(polygon.exterior.length for polygon in get_parts(footprint))
     return perimeter if perimeter > 0 and math.isfinite(perimeter) else None
-
-
-def _space_footprint(space: entity_instance) -> BaseGeometry | None:
-    representation = next(
-        (rep for rep in get_representations_iter(space) if rep.RepresentationIdentifier == "FootPrint"), None
-    )
-    shape = _plan_shape(space, footprint=representation)
-    if shape is None:
-        return None
-    vertices = get_vertices(shape.geometry, is_2d=True)  # Geometry is already in metres.
-    if not np.isfinite(vertices).all():
-        return None
-    try:
-        triangles = polygons(vertices[get_faces(shape.geometry)])
-        surfaces = triangles[area(triangles) > 0]
-        if not len(surfaces) and representation is not None:
-            surfaces = get_parts(polygonize(linestrings(vertices[get_edges(shape.geometry)])))
-        return union_all(surfaces)
-    except GEOSException as exc:
-        log.warning("Invalid space footprint for #%s: %s", space.id(), exc)
-        return None
 
 
 def _is_corridor(space: entity_instance) -> bool:

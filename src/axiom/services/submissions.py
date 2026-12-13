@@ -36,7 +36,9 @@ def build(engine: Engine, files_dir: Path, audit_id: int, lang: Lang = "en") -> 
         latest = issued[-1]
         certificate = {key: latest[key] for key in ("id", "payload", "sha256", "valid")}
         certificate["created_at"] = latest["created_at"].isoformat()
-    return build_submission(reports.build(engine, audit_id), model, requirements, certificate, lang=lang)
+    return build_submission(
+        reports.build(engine, audit_id, precheck_lang=lang), model, requirements, certificate, lang=lang
+    )
 
 
 def _stored_file(files_dir: Path, sha256: str, suffix: str, label: str) -> bytes:

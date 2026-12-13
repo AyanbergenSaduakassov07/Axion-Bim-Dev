@@ -283,6 +283,42 @@ def test_serves_stored_ifc_and_spatial_tree(client, ifc_path):
     assert c.get(f"{V1}/revisions/999/tree").status_code == 404
 
 
+def test_revision_passport_tep_and_audit_report(client, ifc_path):
+    job = _upload(client, _model(client), ifc_path("clean"))
+    assert job["status"] == "done", job
+    result = job["result"]
+    rev = f"{V1}/revisions/{result['revision_id']}"
+    passport = client.get(f"{rev}/passport")
+    assert passport.status_code == 200, passport.text
+    assert passport.json()["schema"] == "IFC4"
+    assert [s["attributes"]["Name"] for s in passport.json()["buildings"][0]["storeys"]] == [
+        "Level 0",
+        "Level 1",
+    ]
+    tep = client.get(f"{rev}/tep")
+    assert tep.status_code == 200, tep.text
+    assert next(i for i in tep.json() if i["key"] == "storeys")["measured"] == 2
+    assert client.get(f"{V1}/revisions/999/passport").status_code == 404
+    assert client.get(f"{V1}/revisions/999/tep").status_code == 404
+    url = f"{V1}/audits/{result['audit_run_id']}/reports"
+    report = client.post(url).json()
+    assert report["model_review"]["passport"] == passport.json()
+    assert report["model_review"]["tep"] == tep.json()
+    advisory_ids = {
+        f["rule_id"] for f in report["findings"] if f["rule_id"].startswith(("AX-TEP-", "AX-PASS-"))
+    }
+    assert "AX-TEP-STOREYS" in advisory_ids
+    assert "AX-PASS-PROJECT-PHASE" in advisory_ids
+    assert not advisory_ids.intersection(report["completeness"]["unresolved_rule_ids"])
+    assert report["mhi"]["score"] == 100
+    assert not report["mhi"]["blocked"]
+    assert not any(r["code"] in {"open_findings", "blocking_findings"} for r in report["gate"]["reasons"])
+    html = client.post(url, params={"format": "html"})
+    assert html.status_code == 200
+    assert "Model passport and ТЭП" in html.text
+    assert "pending_source" in html.text
+
+
 def test_duplicate_project_name_is_a_conflict_not_a_server_error(client):
     assert client.post(f"{V1}/projects", json={"name": "Tower"}).status_code in (200, 201)
     r = client.post(f"{V1}/projects", json={"name": "Tower"})

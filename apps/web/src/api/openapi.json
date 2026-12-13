@@ -100,6 +100,42 @@
         "title": "Activity",
         "type": "object"
       },
+      "Actor": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": true,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/EntityData"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "attributes",
+          "roles"
+        ],
+        "title": "Actor",
+        "type": "object"
+      },
       "Aggregate": {
         "additionalProperties": false,
         "properties": {
@@ -518,6 +554,63 @@
           "overdue"
         ],
         "title": "AssigneeLoad",
+        "type": "object"
+      },
+      "Association": {
+        "properties": {
+          "attachments": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AttachmentCount"
+            },
+            "title": "Attachments",
+            "type": "object"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "attributes",
+          "attachments"
+        ],
+        "title": "Association",
+        "type": "object"
+      },
+      "AttachmentCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "global_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Global Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "global_ids"
+        ],
+        "title": "AttachmentCount",
         "type": "object"
       },
       "AuditOut": {
@@ -1300,6 +1393,66 @@
           "strata"
         ],
         "title": "Borehole",
+        "type": "object"
+      },
+      "Building": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/EntityData"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "property_sets": {
+            "items": {
+              "$ref": "#/components/schemas/PropertySet"
+            },
+            "title": "Property Sets",
+            "type": "array"
+          },
+          "quantity_sets": {
+            "items": {
+              "$ref": "#/components/schemas/PropertySet"
+            },
+            "title": "Quantity Sets",
+            "type": "array"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "storeys": {
+            "items": {
+              "$ref": "#/components/schemas/Spatial"
+            },
+            "title": "Storeys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "attributes",
+          "addresses",
+          "property_sets",
+          "quantity_sets",
+          "storeys"
+        ],
+        "title": "Building",
         "type": "object"
       },
       "CalculationFileOut": {
@@ -2909,6 +3062,39 @@
           "status"
         ],
         "title": "ClashStatusIn",
+        "type": "object"
+      },
+      "Classification": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": true,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "reference_count": {
+            "title": "Reference Count",
+            "type": "integer"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "attributes",
+          "reference_count"
+        ],
+        "title": "Classification",
         "type": "object"
       },
       "CompareIn": {
@@ -5206,6 +5392,56 @@
         "title": "GeotechnicalItem",
         "type": "object"
       },
+      "Group": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": true,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "member_count": {
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "attributes",
+          "name",
+          "type",
+          "member_count"
+        ],
+        "title": "Group",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5893,6 +6129,162 @@
           "updated"
         ],
         "title": "IssuesUpdated",
+        "type": "object"
+      },
+      "ItzCatalogueOut": {
+        "properties": {
+          "object_types": {
+            "items": {
+              "$ref": "#/components/schemas/ItzOption"
+            },
+            "title": "Object Types",
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ItzOption"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/ItzOption"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages",
+          "sections",
+          "object_types"
+        ],
+        "title": "ItzCatalogueOut",
+        "type": "object"
+      },
+      "ItzIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "object_type": {
+            "maxLength": 32,
+            "title": "Object Type",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "maxLength": 16,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
+          },
+          "stage": {
+            "maxLength": 16,
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "sections",
+          "object_type"
+        ],
+        "title": "ItzIn",
+        "type": "object"
+      },
+      "ItzLabels": {
+        "properties": {
+          "kk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kk"
+          },
+          "ru": {
+            "title": "Ru",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ru"
+        ],
+        "title": "ItzLabels",
+        "type": "object"
+      },
+      "ItzOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/ItzLabels"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ItzOption",
+        "type": "object"
+      },
+      "ItzOut": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/IdsEntry"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ItzSummary"
+          }
+        },
+        "required": [
+          "entry",
+          "summary"
+        ],
+        "title": "ItzOut",
+        "type": "object"
+      },
+      "ItzSummary": {
+        "properties": {
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "spec_count_by_section": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Spec Count By Section",
+            "type": "object"
+          }
+        },
+        "required": [
+          "spec_count_by_section",
+          "sources"
+        ],
+        "title": "ItzSummary",
         "type": "object"
       },
       "JobOut": {
@@ -7564,6 +7956,203 @@
         "title": "PagePatch",
         "type": "object"
       },
+      "Passport": {
+        "properties": {
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/Actor"
+            },
+            "title": "Actors",
+            "type": "array"
+          },
+          "applications": {
+            "items": {
+              "$ref": "#/components/schemas/EntityData"
+            },
+            "title": "Applications",
+            "type": "array"
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/Association"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "buildings": {
+            "items": {
+              "$ref": "#/components/schemas/Building"
+            },
+            "title": "Buildings",
+            "type": "array"
+          },
+          "classifications": {
+            "items": {
+              "$ref": "#/components/schemas/Classification"
+            },
+            "title": "Classifications",
+            "type": "array"
+          },
+          "constraints": {
+            "items": {
+              "$ref": "#/components/schemas/Association"
+            },
+            "title": "Constraints",
+            "type": "array"
+          },
+          "creation_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creation Time"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/Association"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "export_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Time"
+          },
+          "legacy_georeference": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Legacy Georeference",
+            "type": "object"
+          },
+          "map_conversions": {
+            "items": {
+              "$ref": "#/components/schemas/EntityData"
+            },
+            "title": "Map Conversions",
+            "type": "array"
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/Actor"
+            },
+            "title": "Organisations",
+            "type": "array"
+          },
+          "owner_histories": {
+            "items": {
+              "$ref": "#/components/schemas/EntityData"
+            },
+            "title": "Owner Histories",
+            "type": "array"
+          },
+          "projected_crs": {
+            "items": {
+              "$ref": "#/components/schemas/EntityData"
+            },
+            "title": "Projected Crs",
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/EntityData"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "schema": {
+            "title": "Schema",
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/Spatial"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "title": "Systems",
+            "type": "array"
+          },
+          "unassigned_storeys": {
+            "items": {
+              "$ref": "#/components/schemas/Spatial"
+            },
+            "title": "Unassigned Storeys",
+            "type": "array"
+          },
+          "units": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Units",
+            "type": "object"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "title": "Zones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema",
+          "projects",
+          "units",
+          "applications",
+          "organisations",
+          "owner_histories",
+          "creation_time",
+          "export_time",
+          "sites",
+          "map_conversions",
+          "projected_crs",
+          "legacy_georeference",
+          "buildings",
+          "unassigned_storeys",
+          "documents",
+          "approvals",
+          "constraints",
+          "classifications",
+          "zones",
+          "systems",
+          "actors"
+        ],
+        "title": "Passport",
+        "type": "object"
+      },
       "PasswordChangeIn": {
         "properties": {
           "current": {
@@ -7873,6 +8462,118 @@
           "connected_elements"
         ],
         "title": "Port",
+        "type": "object"
+      },
+      "PreCheck": {
+        "properties": {
+          "lines": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/PreCheckLine"
+              },
+              {
+                "$ref": "#/components/schemas/PreCheckLine"
+              },
+              {
+                "$ref": "#/components/schemas/PreCheckLine"
+              },
+              {
+                "$ref": "#/components/schemas/PreCheckLine"
+              }
+            ],
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "PreCheck",
+        "type": "object"
+      },
+      "PreCheckLine": {
+        "properties": {
+          "clauses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Clauses",
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "file",
+              "itz",
+              "documentation",
+              "clashes"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "run_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Date"
+          },
+          "sections_href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections Href"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "issues",
+              "not_checked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "status",
+          "counts",
+          "clauses",
+          "evidence",
+          "href"
+        ],
+        "title": "PreCheckLine",
         "type": "object"
       },
       "Predicate": {
@@ -9544,6 +10245,58 @@
         "title": "SkippedClashShape",
         "type": "object"
       },
+      "Spatial": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/EntityData"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "global_id": {
+            "title": "Global Id",
+            "type": "string"
+          },
+          "property_sets": {
+            "items": {
+              "$ref": "#/components/schemas/PropertySet"
+            },
+            "title": "Property Sets",
+            "type": "array"
+          },
+          "quantity_sets": {
+            "items": {
+              "$ref": "#/components/schemas/PropertySet"
+            },
+            "title": "Quantity Sets",
+            "type": "array"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "step_id",
+          "attributes",
+          "addresses",
+          "property_sets",
+          "quantity_sets"
+        ],
+        "title": "Spatial",
+        "type": "object"
+      },
       "SpatialNodeOut": {
         "properties": {
           "elevation_m": {
@@ -9898,6 +10651,122 @@
           "member_global_ids"
         ],
         "title": "System",
+        "type": "object"
+      },
+      "TepDeclaration": {
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "TepDeclaration",
+        "type": "object"
+      },
+      "TepItem": {
+        "properties": {
+          "declared": {
+            "items": {
+              "$ref": "#/components/schemas/TepDeclaration"
+            },
+            "title": "Declared",
+            "type": "array"
+          },
+          "global_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Id"
+          },
+          "ifc_class": {
+            "title": "Ifc Class",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "enum": [
+              "agree",
+              "differ",
+              "not declared",
+              "not measurable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          },
+          "tolerance": {
+            "title": "Tolerance",
+            "type": "number"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "measured",
+          "unit",
+          "method",
+          "declared",
+          "status",
+          "tolerance",
+          "ifc_class",
+          "step_id",
+          "global_id",
+          "name"
+        ],
+        "title": "TepItem",
         "type": "object"
       },
       "ToolCallOut": {
@@ -11108,6 +11977,80 @@
           }
         ],
         "summary": "Health Index"
+      }
+    },
+    "/api/v1/audits/{audit_id}/precheck": {
+      "get": {
+        "description": "Four advisory checks for Gosexpertiza pre-submission review.",
+        "operationId": "audit_precheck_api_v1_audits__audit_id__precheck_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audit_id",
+            "required": true,
+            "schema": {
+              "title": "Audit Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": [
+                "en",
+                "ru",
+                "kk"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit Precheck"
       }
     },
     "/api/v1/audits/{audit_id}/reports": {
@@ -12983,6 +13926,43 @@
           }
         },
         "summary": "Accept Invite"
+      }
+    },
+    "/api/v1/itz/catalogue": {
+      "get": {
+        "operationId": "get_itz_catalogue_api_v1_itz_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItzCatalogueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Itz Catalogue"
       }
     },
     "/api/v1/jobs/{job_id}": {
@@ -16248,6 +17228,74 @@
         "summary": "Diff Project Ids"
       }
     },
+    "/api/v1/projects/{project_id}/itz": {
+      "post": {
+        "operationId": "create_project_itz_api_v1_projects__project_id__itz_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItzIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItzOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Project Itz"
+      }
+    },
     "/api/v1/projects/{project_id}/models": {
       "get": {
         "operationId": "list_models_api_v1_projects__project_id__models_get",
@@ -17947,6 +18995,65 @@
         "summary": "List Geotechnics"
       }
     },
+    "/api/v1/revisions/{revision_id}/passport": {
+      "get": {
+        "description": "Read the declarations in the revision's IFC.",
+        "operationId": "revision_passport_api_v1_revisions__revision_id__passport_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Passport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revision Passport"
+      }
+    },
     "/api/v1/revisions/{revision_id}/quantities": {
       "get": {
         "description": "Qto totals (method=qto), plus geometry volumes cached by a geometry audit (method=geometry).",
@@ -18729,6 +19836,69 @@
           }
         ],
         "summary": "List Systems"
+      }
+    },
+    "/api/v1/revisions/{revision_id}/tep": {
+      "get": {
+        "description": "Compare the revision's declarations with Axiom's geometric measurements.",
+        "operationId": "revision_tep_api_v1_revisions__revision_id__tep_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TepItem"
+                  },
+                  "title": "Response Revision Tep Api V1 Revisions  Revision Id  Tep Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revision Tep"
       }
     },
     "/api/v1/revisions/{revision_id}/tree": {

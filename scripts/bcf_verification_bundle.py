@@ -16,6 +16,7 @@ from sqlalchemy import Engine
 from axiom import __version__
 from axiom.repo.db import get_engine, migrate
 from axiom.report.bcf import topic_guid
+from axiom.rules.passport import REVIEW_PREFIXES
 from axiom.services import audits, issues, projects, reports, revisions
 from tests.fixtures.factory import CLEAN, build
 
@@ -93,6 +94,8 @@ def _revision(engine: Engine, model_id: int, name: str, output: Path, work: Path
         author="Synthetic reviewer",
     )
     report = reports.build(engine, audit.audit_run_id)
+    # The interoperability fixture exercises topics with element selections and camera positions.
+    report["findings"] = [f for f in report["findings"] if not f["rule_id"].startswith(REVIEW_PREFIXES)]
     topics = _topics(report, name)
     _json(output / f"{name}-report.json", report)
     for fmt, suffix in (("bcf21", "21"), ("bcf", "30")):

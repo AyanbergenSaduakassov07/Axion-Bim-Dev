@@ -32,6 +32,20 @@ def get_run(conn: Connection, run_id: int) -> Row | None:
     return conn.execute(select(clash_runs, _RESULT_COUNT).where(clash_runs.c.id == run_id)).first()
 
 
+def hard_results_for_revision(conn: Connection, run_id: int, revision_id: int) -> list[Row]:
+    r = clash_results.c
+    q = (
+        select(r.clash_key, revisions.c.model_id)
+        .join(revisions, revisions.c.id == r.a_revision_id)
+        .where(
+            r.run_id == run_id,
+            r.kind == "hard",
+            (r.a_revision_id == revision_id) | (r.b_revision_id == revision_id),
+        )
+    )
+    return conn.execute(q).all()
+
+
 def model_ids_with_revisions(conn: Connection, project_id: int) -> list[int]:
     query = select(models.c.id).join(revisions).where(models.c.project_id == project_id).distinct()
     return list(conn.scalars(query))

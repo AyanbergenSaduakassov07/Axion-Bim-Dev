@@ -21,10 +21,11 @@ def build_submission(
 ) -> bytes:
     """Package the stored revision, reports, open issues and recorded requirements."""
     created_at = report["reproducibility"].get("created_at") or "1980-01-01T00:00:00Z"
+    canonical = {key: value for key, value in report.items() if key != "precheck"}
     entries = {
         "model/revision.ifc": (model, "application/x-step", "ifc_revision"),
         "report/audit.html": (_report_bytes(report, "html", lang), FORMATS["html"], "audit_report"),
-        "report/audit.json": (_report_bytes(report, "json", lang), FORMATS["json"], "audit_report"),
+        "report/audit.json": (_report_bytes(canonical, "json", lang), FORMATS["json"], "audit_report"),
         "issues/audit.bcf": (to_bcf(report, created_at=created_at), FORMATS["bcf"], "bcf_3_0_issues"),
     }
     for name, data in requirements.items():

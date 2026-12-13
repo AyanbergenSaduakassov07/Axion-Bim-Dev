@@ -22,6 +22,9 @@ from axiom.api.clash import router as clash_router
 from axiom.api.cobie import router as cobie_router
 from axiom.api.delivery_plan import router as delivery_plan_router
 from axiom.api.edits import router as edits_router
+from axiom.api.itz import router as itz_router
+from axiom.api.passport import router as passport_router
+from axiom.api.precheck import router as precheck_router
 from axiom.api.rooms import router as rooms_router
 from axiom.api.routes import router
 from axiom.api.routes_calculations import router as calculations_router
@@ -90,10 +93,12 @@ def create_app(
     _install_origin_guard(app, frozenset(settings.allowed_hosts))
     _install_audit_log(app)
     app.include_router(router, prefix="/api/v1")
+    app.include_router(precheck_router, prefix="/api/v1")
     app.include_router(edits_router, prefix="/api/v1")
     app.include_router(bcf_router, prefix="/api/v1")
     app.include_router(clash_router, prefix="/api/v1")
     app.include_router(cobie_router, prefix="/api/v1")
+    app.include_router(passport_router, prefix="/api/v1")
     app.include_router(rooms_router, prefix="/api/v1")
     app.include_router(delivery_plan_router, prefix="/api/v1")
     app.include_router(analysis_router, prefix="/api/v1")
@@ -101,6 +106,7 @@ def create_app(
     app.include_router(calculations_router, prefix="/api/v1")
     app.include_router(inspect_router, prefix="/api/v1")
     app.include_router(pages_router, prefix="/api/v1")
+    app.include_router(itz_router, prefix="/api/v1")
     return app
 
 

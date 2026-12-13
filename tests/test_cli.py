@@ -3,6 +3,7 @@ import json
 from typer.testing import CliRunner
 
 from axiom.cli import app
+from axiom.rules.passport import REVIEW_PREFIXES
 
 runner = CliRunner()
 
@@ -38,7 +39,10 @@ def test_audit_writes_json_report_with_reproducibility(ifc_path, tmp_path, monke
     assert "MAT-001" in result.output and "C2" in result.output
     report = json.loads(out.read_text())
     assert report["reproducibility"]["ruleset_version"]
-    assert sorted(f["element_name"] for f in report["findings"]) == ["C2", "C3"]
+    assert sorted(
+        f["element_name"] for f in report["findings"] if not f["rule_id"].startswith(REVIEW_PREFIXES)
+    ) == ["C2", "C3"]
+    assert any(f["rule_id"] == "AX-TEP-STOREYS" and f["status"] == "warning" for f in report["findings"])
     assert report["counts"]["MAT-001"] == {"pass": 8, "fail": 2}
     assert (tmp_path / "data" / "axiom.db").exists()
 

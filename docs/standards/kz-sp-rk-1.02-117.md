@@ -22,7 +22,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 3.17 | Electronic documents are signed with ЭЦП (электронная цифровая подпись) | `process` |
 | 3.18 Примечание, 3.20 Примечание 2 | Model detail matches the life-cycle stage and the task (степень детализации, соответствующая стадии ЖЦ) | `can check` (M): stage-specific IDS packs. Today the KZ ИТЗ pack v0.2 is one pack for stages `design, working` because СП РК 1.02-114 Прил. Е is one table for П/РП/РД; the stage split needs a source |
 | 7.1 | Upload of documents and models through the КВЭ Portal, or via the customer's system integrated with it (Портал, Order 670) | `process` — Axiom has no Portal/Qportal connector (owner action 2 in plan.md) |
-| 7.2 (first) | Completeness and composition of ИМКВЭ per the КВЭ rules, Order 299 (комплектность и состав) | `process` |
+| 7.2 (first) | Completeness and composition of ИМКВЭ per the КВЭ rules, Order 299 (комплектность и состав; from 1 Jul 2026 Order 240) | `process` |
 | 7.2 (second) | At acceptance, models are checked for correctness against ТИМСО requirements (проверка корректности ЭМ СО) | `checks today` (umbrella): the audit + gate pipeline; detailed rows below |
 | 7.2.1 | Models submitted in IFC per СТ РК ISO 16739 / ISO 16739:2013 (формат IFC) | `checks today`: schema gate in `src/axiom/services/uploads.py` (accepts IFC2X3, IFC4, IFC4X3; rejects drafts IFC4X1/X2); EXPRESS/schema conformance in `src/axiom/conformance.py` (ifcopenshell.validate); 54 ported buildingSMART rules in `src/axiom/rules/bsi*.py` |
 | 7.2.1 | Native format allowed only as extra reference material (дополнительный справочный материал) | `process` |
@@ -38,7 +38,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 8.1 (4) | Drawings match the models (соответствие графической части проекта представленным ЭМ СО) | `can check` (L): Axiom does not ingest drawings (PDF/DWG) |
 | 8.1 (5) | Other necessary checks (иные необходимые проверки) | `process` |
 | 8.2, 8.2.1 | Experts issue motivated remarks; customer fixes them within the КВЭ deadlines (мотивированные замечания) | `process`; supported: BCF 3.0/2.1 export `src/axiom/report/bcf.py`, BCF import `src/axiom/report/bcf_import.py` |
-| 8.3, 8.4 | Duration and the form of the expert conclusion follow Orders 299 and 305 | `process` |
+| 8.3, 8.4 | Duration and the form of the expert conclusion follow Orders 299 and 305 (from 1 Jul 2026: Orders 240 and 225, see [kz-expert-conclusion-form.md](kz-expert-conclusion-form.md)) | `process` |
 | 8.5 | The ИМКВЭ version the conclusion was issued on goes back with the conclusion; a corrected model after a negative conclusion is a new expertise (версия ИМКВЭ) | `checks today` (supporting): file SHA-256 per revision (`axiom.extract.file_sha256`), revision diff `src/axiom/revision/diff.py` (`axiom compare`). Delivery is `process` |
 | Annex А2, Примечание | BCF recommended for two-way remarks (формат BCF … двустороннего комментирования) | `checks today`: BCF export and import as above. Annex А3 describes BCF 1.0–2.1 file structure; Axiom writes 3.0 and 2.1 |
 

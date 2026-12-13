@@ -7,6 +7,7 @@ from dataclasses import asdict
 from sqlalchemy import Connection, Engine
 
 from axiom.findings import Finding
+from axiom.i18n import Lang
 from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
@@ -14,14 +15,19 @@ from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
 from axiom.report import DETAIL_CAP, FORMAT_VERSION, OPEN, render  # noqa: F401  (report entry points re-exported)
 from axiom.score.requirement_set import requirement_set
-from axiom.services import gate, provenance
+from axiom.services import gate, precheck, provenance
 from axiom.services.issues import EDITABLE
 
 REVISION_META = ("project_name", "authoring_app")
 
 
 def build(
-    engine: Engine, audit_run_id: int, comparison_id: int | None = None, *, detail_cap: int | None = None
+    engine: Engine,
+    audit_run_id: int,
+    comparison_id: int | None = None,
+    *,
+    detail_cap: int | None = None,
+    precheck_lang: Lang | None = None,
 ) -> dict:
     """Audit report with optional per-rule finding detail cap and the comparison headed by this audit."""
     with engine.connect() as conn:
@@ -40,6 +46,11 @@ def build(
             items, omitted = audit_repo.load_findings(conn, audit_run_id), []
         else:
             items, omitted = audit_repo.load_capped_findings(conn, audit_run_id, detail_cap, OPEN)
+        card = (
+            precheck.localized(precheck.gosexpertiza_precheck(conn, audit_run_id), precheck_lang)
+            if precheck_lang
+            else None
+        )
         return {
             "format": FORMAT_VERSION,
             "audit": {
@@ -54,9 +65,11 @@ def build(
             "completeness": summary["completeness"],
             "evidence_manifest_sha256": (summary["evidence_manifest"] or {}).get("sha256"),
             "gate": gate.for_audit(conn, audit),
+            **({"precheck": card.model_dump(mode="json")} if card is not None else {}),
             "counts": summary["counts"],
             "rules": summary["rules"],
             "ids_version_mismatch": summary.get("ids_version_mismatch"),
+            "model_review": summary.get("model_review"),
             "findings": _findings(
                 conn, audit.revision_id, provenance.finding_sources(conn, audit, summary), items
             ),

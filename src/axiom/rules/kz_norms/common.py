@@ -1,0 +1,207 @@
+"""Shared IFC evidence and provenance for the advisory register checks."""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Callable
+from typing import NamedTuple
+
+from ifcopenshell import entity_instance
+from ifcopenshell.util.element import get_pset
+from ifcopenshell.util.unit import get_project_unit
+from shapely import get_coordinates
+from shapely.geometry import Polygon
+
+from axiom.findings import Category, CheckStatus, Severity
+from axiom.rules.engine import CheckResult, RuleMeta, Scope
+from axiom.rules.kz_fire.common import PASS, _greater, _scaled
+from axiom.rules.kz_fire.geometry import _footprint_sides, _space_footprint
+from axiom.rules.kz_mgn import _width
+from axiom.rules.provenance import RuleSource
+
+PUBLIC_TYPES = ("public", "school", "healthcare", "preschool", "administrative")
+PUBLIC_STANDARD = ("СП РК 3.02-107-2014", "Астана 2026, официальное издание")
+PRESCHOOL_STANDARD = ("СП РК 3.02-110-2012", "Астана 2025, официальное издание")
+HEALTHCARE_STANDARD = ("СП РК 3.02-113-2014", "Астана 2026, официальное издание")
+ACCESS_STANDARD = ("СП РК 3.06-101-2012", "Нұр-Сұлтан 2019, официальное издание")
+
+SPACE_QTO = "Qto_SpaceBaseQuantities"
+UNMATCHED = CheckResult(CheckStatus.NOT_EVALUATED, "room_use:unknown")
+DRAFT = "черновик, не проверено"
+Measurement = tuple[float | None, str]
+
+BUILDING_USES = {
+    "school": ("school", "secondary education", "школа", "общеобразовательная школа", "мектеп"),
+    "preschool": ("preschool", "kindergarten", "детский сад", "одво", "балабақша", "мектепке дейінгі"),
+    "healthcare": (
+        "healthcare",
+        "clinic",
+        "hospital",
+        "medical center",
+        "medical centre",
+        "больница",
+        "клиника",
+        "поликлиника",
+        "медицинский центр",
+        "аурухана",
+        "емхана",
+    ),
+    "residential": ("residential", "apartment building", "жилой дом", "жилое здание", "тұрғын үй"),
+    "public": ("public building", "public", "общественное здание", "қоғамдық ғимарат"),
+    "administrative": ("administrative", "office building", "административное здание", "әкімшілік ғимарат"),
+}
+
+CLASSROOM = (
+    "classroom",
+    "учебный кабинет",
+    "классная комната",
+    "учебный класс",
+    "оқу кабинеті",
+    "сынып бөлмесі",
+)
+GROUP_ROOM = ("group room", "group unit", "групповая", "групповая ячейка", "топ бөлмесі", "топтық ұяшық")
+KITCHEN = ("kitchen", "кухня", "ас үй", "асүй")
+BEDROOM = ("bedroom", "sleeping room", "спальня", "жатын бөлме")
+PLAYROOM = ("playroom", "игровая", "ойын бөлмесі")
+EGRESS_CORRIDOR = (
+    "egress corridor",
+    "escape corridor",
+    "egress gallery",
+    "эвакуационный коридор",
+    "эвакуационная галерея",
+    "эвакуациялық дәліз",
+    "эвакуация дәлізі",
+)
+ACCESSIBLE = ("accessible", "wheelchair accessible", "доступный", "доступная", "мгн", "қолжетімді")
+CORRIDOR = ("corridor", "коридор", "дәліз")
+
+
+class NormRule(NamedTuple):
+    meta: RuleMeta
+    object_types: tuple[str, ...]
+    check: Callable[[entity_instance], CheckResult]
+
+
+def rule(  # noqa: PLR0917 - positional table of register columns
+    standard: tuple[str, str],
+    clause: str,
+    name: str,
+    object_types: tuple[str, ...],
+    ifc_class: str,
+    inputs: tuple[str, ...],
+    check: Callable[[entity_instance], CheckResult],
+) -> NormRule:
+    document, edition = standard
+    slug = {"Таблица 1": "table-1", "Таблица 2": "table-2"}.get(clause, clause)
+    meta = RuleMeta(
+        f"KZ-NORM-{document.split()[-1]}-{slug}",
+        "1",
+        name,
+        Category.GEOMETRY,
+        Severity.MEDIUM,
+        Category.GEOMETRY,
+        Scope.ELEMENT,
+        (ifc_class,),
+        f"{document}, {edition}, {clause}. Рекомендательная проверка ({DRAFT}).",
+        RuleSource(kind="project_rule", reference=document, edition=edition, clause=clause, review="draft"),
+        ("IfcBuilding usage", *inputs),
+    )
+    return NormRule(meta, object_types, check)
+
+
+def normalize(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    return " " + re.sub(r"[\W_]+", " ", value.casefold().replace("ё", "е")).strip() + " "
+
+
+def labels(element: entity_instance) -> tuple[str, ...]:
+    return normalize(element.LongName), normalize(element.Name)
+
+
+def matches(texts: tuple[str, ...], keywords: tuple[str, ...]) -> bool:
+    return any(f" {word} " in text for word in keywords for text in texts)
+
+
+def object_type(building: entity_instance) -> str | None:
+    occupancy = get_pset(building, "Pset_BuildingCommon", "OccupancyType")
+    for texts in ((normalize(occupancy),), (normalize(building.ObjectType), normalize(building.Description))):
+        found = [kind for kind, keywords in BUILDING_USES.items() if matches(texts, keywords)]
+        if found:
+            return found[0] if len(found) == 1 else None
+    return None
+
+
+def missing(key: str, input_name: str) -> CheckResult:
+    return CheckResult(
+        CheckStatus.INSUFFICIENT_DATA,
+        key,
+        expected=input_name,
+        message=f"Не проверено. Требуется указать {input_name}.",
+    )
+
+
+def dimension(
+    measurement: Measurement, units: str, *, minimum: float | None = None, maximum: float | None = None
+) -> CheckResult:
+    value, source = measurement
+    expected = " … ".join(
+        part
+        for part in (
+            f"≥ {minimum:g} {units}".rstrip() if minimum is not None else "",
+            f"≤ {maximum:g} {units}".rstrip() if maximum is not None else "",
+        )
+        if part
+    )
+    if value is None:
+        return missing("measurement:unknown", source)
+    if minimum is not None and _greater(minimum, value) or maximum is not None and _greater(value, maximum):
+        return CheckResult(
+            CheckStatus.FAIL,
+            "dimension:limit",
+            expected,
+            f"{value:g} {units}".rstrip(),
+            "Измеренное значение выходит за пределы, указанные в норме.",
+            {"measurement_source": source, "measured": value, "minimum": minimum, "maximum": maximum},
+        )
+    return PASS
+
+
+def quantity_area(element: entity_instance, set_name: str, key: str) -> Measurement:
+    data = get_pset(element, set_name, key, verbose=True)
+    source = f"{set_name}.{key}"
+    if not data or data["class"] != "IfcQuantityArea":
+        return None, source
+    model = element.file
+    unit = model.by_id(data["id"]).Unit or get_project_unit(model, "AREAUNIT", use_cache=True)
+    value = _scaled(data["value"], unit, "AREAUNIT")
+    return (value if value is not None and value > 0 else None), source
+
+
+def floor_area(space: entity_instance) -> Measurement:
+    value, source = quantity_area(space, SPACE_QTO, "NetFloorArea")
+    if value is not None:
+        return value, source
+    footprint = _space_footprint(space)
+    if footprint is not None and math.isfinite(footprint.area) and footprint.area > 0:
+        return footprint.area, "площадь контура IfcSpace"
+    return None, source
+
+
+def space_width(space: entity_instance) -> Measurement:
+    width, source = _width(space, "ClearWidth", "Pset_SpaceCommon", SPACE_QTO)
+    if width is not None:
+        return width, source
+    # shortcut: measure straight rectangular spaces; other layouts need a declared minimum clear width.
+    footprint = _space_footprint(space)
+    if isinstance(footprint, Polygon) and not footprint.is_empty and not footprint.interiors:
+        sides = _footprint_sides(get_coordinates(footprint))
+        if sides and min(sides) > 0 and math.isclose(footprint.area, math.prod(sides), rel_tol=1e-6):
+            return min(sides), "меньшая сторона прямоугольного контура IfcSpace"
+    return None, "минимальную ширину в свету (ClearWidth) или прямоугольный контур IfcSpace"
+
+
+def room_height(space: entity_instance) -> Measurement:
+    height, source = _width(space, "FinishCeilingHeight", SPACE_QTO)
+    return height, source or f"{SPACE_QTO}.FinishCeilingHeight"

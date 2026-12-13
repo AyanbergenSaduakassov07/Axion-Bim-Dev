@@ -1,0 +1,112 @@
+"""Draft Kazakhstan norm checks for geometry and explicit IFC applicability data."""
+
+from __future__ import annotations
+
+import logging
+from collections import Counter
+from dataclasses import replace
+from functools import cache
+from pathlib import Path
+
+import ifcopenshell
+from ifcopenshell import entity_instance
+from shapely.errors import GEOSException
+
+from axiom.findings import CheckStatus, Finding
+from axiom.rules.bsi import _finding
+from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, Rule, RuleMeta, ruleset_version
+from axiom.rules.kz_fire.common import _containing_building
+
+from . import accessibility, healthcare, preschool, public, school
+from .common import DRAFT, UNMATCHED, NormRule, object_type
+
+log = logging.getLogger(__name__)
+
+NORM_RULES = school.RULES + preschool.RULES + healthcare.RULES + public.RULES + accessibility.RULES
+NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
+VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
+
+
+def _reported(model_id: int, meta: RuleMeta, element: entity_instance | None, result: CheckResult) -> Finding:
+    source = meta.source
+    citation = f"{source.reference}, {source.edition}, {source.clause}"
+    result = replace(
+        result,
+        message=f"{citation}. Рекомендательная проверка ({DRAFT}). {result.message}",
+        evidence={
+            **result.evidence,
+            "register_row_id": f"{source.reference} {source.clause}",
+            "document": source.reference,
+            "edition": source.edition,
+            "clause": source.clause,
+            "review": source.review,
+        },
+    )
+    return _finding(model_id, meta, element, result)
+
+
+def _run_rule(
+    rule: NormRule,
+    model_id: int,
+    elements: tuple[entity_instance, ...],
+    types: dict[entity_instance, str | None],
+    parents: dict[entity_instance, entity_instance | None],
+) -> tuple[dict[str, int], list[Finding]]:
+    meta, object_types, check = rule
+    findings: list[Finding] = []
+    counts: Counter[str] = Counter()
+    if not types or None in types.values() or any(parents[element] is None for element in elements):
+        result = CheckResult(
+            CheckStatus.INSUFFICIENT_DATA,
+            "object_type:unknown",
+            expected="Pset_BuildingCommon.OccupancyType или IfcBuilding.ObjectType/Description",
+            message="Не проверено для объектов без установленного назначения (needs input: object type).",
+        )
+        counts[result.status] += 1
+        findings.append(_reported(model_id, meta, None, result))
+    for element in elements:
+        if types.get(parents[element]) not in object_types:
+            continue
+        try:
+            result = check(element)
+        except (
+            RuntimeError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            KeyError,
+            IndexError,
+            GEOSException,
+        ) as exc:
+            log.warning("Rule %s could not read IFC #%s: %s", meta.id, element.id(), exc)
+            result = CheckResult(CheckStatus.ERROR, "rule:error", message="Не удалось прочитать данные IFC.")
+        counts[result.status] += 1
+        if result.status in REPORTED and result is not UNMATCHED:
+            findings.append(_reported(model_id, meta, element, result))
+    if unmatched := counts[CheckStatus.NOT_EVALUATED]:
+        result = replace(
+            UNMATCHED,
+            actual=str(unmatched),
+            message="Не проверены элементы без подходящего тега помещения или связи с таким помещением.",
+            evidence={"unmatched_elements": unmatched},
+        )
+        findings.append(_reported(model_id, meta, None, result))
+    return {status.value: n for status, n in counts.items() if n} or {"not_applicable": 1}, findings
+
+
+def run_norms(ifc: Path | ifcopenshell.file, model_id: int) -> AuditOutput:
+    """Read a model or IFC path without modifying it."""
+    model = ifc if isinstance(ifc, ifcopenshell.file) else ifcopenshell.open(str(ifc))
+    types = {building: object_type(building) for building in model.by_type("IfcBuilding")}
+    classes = sorted({name for rule in NORM_RULES for name in rule.meta.applies_to})
+    elements_for = {name: tuple(model.by_type(name)) for name in classes}
+    parent_of = cache(_containing_building)
+    parents = {element: parent_of(element) for elements in elements_for.values() for element in elements}
+    findings: list[Finding] = []
+    counts: dict[str, dict[str, int]] = {}
+    for rule in NORM_RULES:
+        (ifc_class,) = rule.meta.applies_to
+        tally, reported = _run_rule(rule, model_id, elements_for[ifc_class], types, parents)
+        counts[rule.meta.id] = tally
+        findings.extend(reported)
+    return AuditOutput(tuple(findings), counts, VERSION, tuple(rule.meta for rule in NORM_RULES))

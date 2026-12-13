@@ -18,6 +18,8 @@ from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
 from axiom.rules.kz_fire import FIRE_RULE_IDS
 from axiom.rules.kz_mgn import MGN_RULE_IDS
+from axiom.rules.kz_norms import NORM_RULE_IDS
+from axiom.rules.passport import REVIEW_PREFIXES
 from axiom.rules.property_consistency import PROPERTY_CONSISTENCY_PREFIX
 from axiom.score.gate import (
     GatePolicy,
@@ -33,7 +35,8 @@ WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this findin
 # Upload names; "working"/"as_built" are the gate-policy names for the same stages (pilot P7).
 DeliveryStage = Literal["concept", "design", "construction", "handover", "working", "as_built", "unknown"]
 _STORED_STAGES = {"construction": "working", "handover": "as_built", "unknown": None}
-ADVISORY_RULE_IDS = MGN_RULE_IDS | FIRE_RULE_IDS
+ADVISORY_RULE_IDS = MGN_RULE_IDS | FIRE_RULE_IDS | NORM_RULE_IDS
+ADVISORY_RULE_PREFIXES = (PROPERTY_CONSISTENCY_PREFIX, *REVIEW_PREFIXES)
 
 
 def _policy(project) -> GatePolicy:
@@ -53,11 +56,11 @@ def finding_policy(conn: Connection, revision: Row) -> tuple[GatePolicy, set[str
 
 
 def delivery_findings(findings: Iterable[Finding]) -> tuple[Finding, ...]:
-    """Pair rules, МГН and fire dimensions do not contribute even to the comment count."""
+    """Exclude informational checks from the delivery decision and its comment count."""
     return tuple(
         f
         for f in findings
-        if not f.rule_id.startswith(PROPERTY_CONSISTENCY_PREFIX) and f.rule_id not in ADVISORY_RULE_IDS
+        if not f.rule_id.startswith(ADVISORY_RULE_PREFIXES) and f.rule_id not in ADVISORY_RULE_IDS
     )
 
 
@@ -87,14 +90,21 @@ def _missing_hints(completeness: dict | None, stored) -> list[dict]:
 def blocking_rule_ids(conn: Connection, audit) -> set[str]:
     """Rules with a finding that blocks this audit's gate decision (same predicate as `for_audit`)."""
     rev = repo.get_revision(conn, audit.revision_id)
-    policy, waived = finding_policy(conn, rev)
     stored = delivery_findings(audit_repo.load_findings(conn, audit.id))
     summary = audit_repo.load_audit_summary(conn, audit.id)
+    keys = blocking_finding_keys(conn, rev, stored, summary)
+    return {f.rule_id for f in stored if f.identity_key in keys}
+
+
+def blocking_finding_keys(
+    conn: Connection, rev: Row, stored: tuple[Finding, ...], summary: dict
+) -> tuple[str, ...]:
+    """Gate blocking predicate for a subset of delivery findings."""
+    policy, waived = finding_policy(conn, rev)
     advisory = advisory_keys(stored, _rule_kinds(summary))
     excluded = waived | schema_report_only_keys(stored, rev.stage) | advisory
     triples = ((f.severity, f.status, f.identity_key) for f in stored)
-    keys = set(blocking_keys(triples, policy=policy, excluded=excluded))
-    return {f.rule_id for f in stored if f.identity_key in keys}
+    return blocking_keys(triples, policy=policy, excluded=excluded)
 
 
 def for_audit(conn: Connection, audit) -> dict:

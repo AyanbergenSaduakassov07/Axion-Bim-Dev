@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from axiom.repo.db import get_engine, migrate
+from axiom.rules.passport import REVIEW_PREFIXES
 from axiom.services import audits, comparisons, projects, reports, revisions
 
 IDS = Path(__file__).parent.parent / "examples" / "ids" / "structural-basic.ids"
@@ -89,6 +90,7 @@ def test_unknown_format_and_missing_audit_raise(rev2_audit):
 def test_findings_carry_element_origin_for_viewpoints(rev2_audit):
     engine, audit_id = rev2_audit
     findings = reports.build(engine, audit_id - 1)["findings"]  # rev1 has element-level failures
+    findings = [f for f in findings if not f["rule_id"].startswith(REVIEW_PREFIXES)]
     placed = [f for f in findings if f["global_id"]]
     assert placed and all(len(f["origin_m"]) == 3 for f in placed)
     assert all(f["origin_m"] is None for f in findings if not f["global_id"])

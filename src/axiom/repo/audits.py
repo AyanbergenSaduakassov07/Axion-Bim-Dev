@@ -51,8 +51,11 @@ def load_findings(
     limit: int | None = None,
     offset: int = 0,
     exclude_pass: bool = False,
+    rule_ids: tuple[str, ...] | None = None,
 ) -> tuple[Finding, ...]:
     q = select(findings).where(*_where(audit_run_id, filters, global_id, exclude_pass=exclude_pass))
+    if rule_ids is not None:
+        q = q.where(findings.c.rule_id.in_(rule_ids))
     return _read_findings(conn, _page_findings(q, limit, offset))
 
 
