@@ -7875,6 +7875,118 @@
         "title": "Port",
         "type": "object"
       },
+      "PreCheck": {
+        "properties": {
+          "lines": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/PreCheckLine"
+              },
+              {
+                "$ref": "#/components/schemas/PreCheckLine"
+              },
+              {
+                "$ref": "#/components/schemas/PreCheckLine"
+              },
+              {
+                "$ref": "#/components/schemas/PreCheckLine"
+              }
+            ],
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "PreCheck",
+        "type": "object"
+      },
+      "PreCheckLine": {
+        "properties": {
+          "clauses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Clauses",
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "file",
+              "itz",
+              "documentation",
+              "clashes"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "run_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Date"
+          },
+          "sections_href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections Href"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "issues",
+              "not_checked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "status",
+          "counts",
+          "clauses",
+          "evidence",
+          "href"
+        ],
+        "title": "PreCheckLine",
+        "type": "object"
+      },
       "Predicate": {
         "additionalProperties": false,
         "properties": {
@@ -11108,6 +11220,80 @@
           }
         ],
         "summary": "Health Index"
+      }
+    },
+    "/api/v1/audits/{audit_id}/precheck": {
+      "get": {
+        "description": "Four advisory checks for Gosexpertiza pre-submission review.",
+        "operationId": "audit_precheck_api_v1_audits__audit_id__precheck_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audit_id",
+            "required": true,
+            "schema": {
+              "title": "Audit Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": [
+                "en",
+                "ru",
+                "kk"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid bearer token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "example": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The project role does not allow this action."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit Precheck"
       }
     },
     "/api/v1/audits/{audit_id}/reports": {

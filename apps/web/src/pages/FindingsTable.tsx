@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { Finding, Issue } from "../api/client";
 import { FINDINGS_PAGE, useFindingGroups, useFindings, type FindingQuery } from "../api/queries";
@@ -43,6 +44,12 @@ export function FindingsTable({
   issues?: Issues;
 }) {
   const { lang, t } = useT();
+  const [search, setSearch] = useSearchParams();
+  const rules = search.getAll("rule");
+  const prefixes = search.getAll("rulePrefix").filter(Boolean);
+  const scoped = rules.length > 0 || prefixes.length > 0;
+  const inScope = (group: { rule_id: string }) =>
+    !scoped || rules.includes(group.rule_id) || prefixes.some((prefix) => group.rule_id.startsWith(prefix));
   const [globalId, setGlobalId] = useState("");
   const [filters, setFilters] = useState<Partial<Record<FilterKey, string>>>({});
   const [issueState, setIssueState] = useState("");
@@ -62,14 +69,16 @@ export function FindingsTable({
     queryKey: ["gate", auditId, "finding-rules", scopeKey],
     queryFn: () => api<FindingRule[]>(`/audits/${auditId}/findings/rules?${scopeKey}`),
   });
-  const { design, exporter, exportCount } = useMemo(() => splitRuleGroups(groups.data ?? [], SEVERITIES), [groups.data]);
+  const filtered = (groups.data ?? []).filter(inScope);
+  const filteredFacets = (facets.data ?? []).filter(inScope);
+  const { design, exporter, exportCount } = splitRuleGroups(filtered, SEVERITIES);
   const options = useMemo(
     () => Object.fromEntries(FILTERS.map((k) => [k, [...new Set((facets.data ?? []).map((g) => g[k]))].sort()])) as Record<FilterKey, string[]>,
     [facets.data],
   );
   const assignees = useMemo(() => [...new Set([...(issues?.values() ?? [])].map((i) => i.assignee ?? ""))].filter(Boolean).sort(), [issues]);
   const total = (facets.data ?? groups.data ?? []).reduce((sum, group) => sum + group.n, 0);
-  const count = (groups.data ?? []).reduce((sum, group) => sum + group.n, 0);
+  const count = filtered.reduce((sum, group) => sum + group.n, 0);
   const setRows = useCallback((ruleId: string, rows: Finding[]) => {
     setLoaded((previous) => {
       if (rows.length ? previous.get(ruleId) === rows : !previous.has(ruleId)) return previous;
@@ -110,7 +119,7 @@ export function FindingsTable({
             <span className="block">{t(LABEL[k])}</span>
             <select className={`${input} max-w-44 text-fg`} value={filters[k] ?? ""} onChange={(e) => setFilters({ ...filters, [k]: e.target.value || undefined })}>
               <option value="">{t("All")}</option>
-              {options[k].map((o) => (
+              {options[k].filter((o) => !scoped || filteredFacets.some((group) => group[k] === o)).map((o) => (
                 <option key={o} value={o}>{k === "rule_id" ? o : tokenLabel(t, o)}</option>
               ))}
             </select>
@@ -145,6 +154,12 @@ export function FindingsTable({
           <input type="search" className={`${input} w-56 font-mono text-fg`} value={globalId} onChange={(e) => setGlobalId(e.target.value)} />
         </label>
         {toolbar?.(rows)}
+        {scoped && <button className="text-xs underline underline-offset-2" onClick={() => {
+          const next = new URLSearchParams(search);
+          next.delete("rule");
+          next.delete("rulePrefix");
+          setSearch(next);
+        }}>{t("Clear evidence filter")}</button>}
         <span className="ml-auto pb-1.5 text-xs text-muted" aria-live="polite" data-testid="finding-count">
           {t("{n} of {total} findings", { n: count, total })}
         </span>
@@ -152,7 +167,7 @@ export function FindingsTable({
       <div role="list" aria-label={t("Findings")} className="min-h-64 flex-1 overflow-y-auto text-[13px]">
         <Q q={groups} rows={4}>
           {() => count === 0 ? (
-            <Empty>{Object.values(scope).some(Boolean) || filters.rule_id
+            <Empty>{scoped || Object.values(scope).some(Boolean) || filters.rule_id
               ? t("No findings match the filters.")
               : t("No open issues: nothing failed, warned or errored in this audit.")}</Empty>
           ) : (

@@ -396,7 +396,10 @@ def report(
     migrate(engine)
     try:
         detail_cap = None if fmt in ("csv", "xlsx", "bcf21-grouped") else reports.DETAIL_CAP
-        body = reports.render(reports.build(engine, audit_id, comparison, detail_cap=detail_cap), fmt)
+        audit = reports.build(
+            engine, audit_id, comparison, detail_cap=detail_cap, precheck_lang="en" if fmt == "html" else None
+        )
+        body = reports.render(audit, fmt)
     except (LookupError, ValueError) as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(2) from e

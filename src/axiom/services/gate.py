@@ -87,14 +87,21 @@ def _missing_hints(completeness: dict | None, stored) -> list[dict]:
 def blocking_rule_ids(conn: Connection, audit) -> set[str]:
     """Rules with a finding that blocks this audit's gate decision (same predicate as `for_audit`)."""
     rev = repo.get_revision(conn, audit.revision_id)
-    policy, waived = finding_policy(conn, rev)
     stored = delivery_findings(audit_repo.load_findings(conn, audit.id))
     summary = audit_repo.load_audit_summary(conn, audit.id)
+    keys = blocking_finding_keys(conn, rev, stored, summary)
+    return {f.rule_id for f in stored if f.identity_key in keys}
+
+
+def blocking_finding_keys(
+    conn: Connection, rev: Row, stored: tuple[Finding, ...], summary: dict
+) -> tuple[str, ...]:
+    """Gate blocking predicate for a subset of delivery findings."""
+    policy, waived = finding_policy(conn, rev)
     advisory = advisory_keys(stored, _rule_kinds(summary))
     excluded = waived | schema_report_only_keys(stored, rev.stage) | advisory
     triples = ((f.severity, f.status, f.identity_key) for f in stored)
-    keys = set(blocking_keys(triples, policy=policy, excluded=excluded))
-    return {f.rule_id for f in stored if f.identity_key in keys}
+    return blocking_keys(triples, policy=policy, excluded=excluded)
 
 
 def for_audit(conn: Connection, audit) -> dict:
