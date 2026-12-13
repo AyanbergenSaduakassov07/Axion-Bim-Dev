@@ -452,6 +452,7 @@ documents:
     input: Simultaneous patient count for therapy pool and hall section height
     threshold: ≤ 4,2 м for ≥ 10 patients
   - id: СП РК 3.02-113-2014 Таблица 1
+    implemented: KZ-NORM-3.02-113-2014-table-1
     object_types: [healthcare]
     section: АР
     quote: >-
@@ -507,6 +508,7 @@ documents:
         0,8 м, а в детских палатах и палатах восстановительного лечения - до 1,2 м.
       txt_line: 13354
   - id: СП РК 3.02-113-2014 Таблица 2
+    implemented: KZ-NORM-3.02-113-2014-table-2
     object_types: [healthcare]
     section: АР
     quote: >-
@@ -577,6 +579,7 @@ documents:
     ifc_mapping: IfcSpace floor area and classified IfcFurniture/IfcMedicalDevice dental equipment
     threshold: ≥ 14 м² first chair and ≥ 7 м² per additional chair; ≥ 10 м² if additional chair has universal unit
   - id: СП РК 3.02-113-2014 4.3.6.17.2
+    implemented: KZ-NORM-3.02-113-2014-4.3.6.17.2
     object_types: [healthcare]
     section: АР
     quote: >-
@@ -1357,6 +1360,7 @@ documents:
     ifc_mapping: IfcSpace geometry and Qto_SpaceBaseQuantities.NetFloorArea; verify the finished floor contour
     threshold: Reduction ≤ 5%; for rooms built into residential houses ≤ 15%
   - id: СП РК 3.02-107-2014 4.1.6
+    implemented: KZ-NORM-3.02-107-2014-4.1.6
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
     quote: >-
@@ -1543,6 +1547,7 @@ documents:
     ifc_mapping: IfcStairFlight and IfcSlab LANDING geometry; use clear dimensions and the actual sequence of steps
     threshold: Intermediate straight-flight landing ≥ 1 м wide
   - id: СП РК 3.02-107-2014 4.2.2.20
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.20
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
     quote: >-
@@ -1575,6 +1580,7 @@ documents:
     threshold: 165 / 115 / 80 чел. per 1 м width by printed grouping
     note: needs_reading for the apparently duplicated first class.
   - id: СП РК 3.02-107-2014 4.2.2.29
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.29
     object_types: [school]
     section: ПБ
     quote: >-
@@ -2186,6 +2192,7 @@ documents:
   applies_to: [preschool]
   clauses:
   - id: СП РК 3.02-110-2012 4.1.4
+    implemented: KZ-NORM-3.02-110-2012-4.1.4
     object_types: [preschool]
     section: АР
     quote: >-
@@ -2257,6 +2264,7 @@ documents:
     ifc_mapping: Pset_DoorCommon.SelfClosing, declared smoke seals and IfcSpace/IfcDoor egress graph
     threshold: Corridor divided to connect each group to different sections
   - id: СП РК 3.02-110-2012 4.3.5
+    implemented: KZ-NORM-3.02-110-2012-4.3.5
     object_types: [preschool]
     section: ПБ
     quote: >-
@@ -2267,6 +2275,7 @@ documents:
     input: Number of evacuees in group and IfcDoor/IfcOpeningElement clear width
     threshold: ≥ 0,9 м, or ≥ 1,2 м if > 15 people
   - id: СП РК 3.02-110-2012 4.3.6
+    implemented: KZ-NORM-3.02-110-2012-4.3.6
     object_types: [preschool]
     section: ПБ
     quote: >-
@@ -2321,6 +2330,7 @@ documents:
     ifc_mapping: IfcSpace vestibule geometry and window adjacency
     threshold: ≥ 1,6 м wide and ≤ 6 м route depth
   - id: СП РК 3.02-110-2012 4.4.1.21
+    implemented: KZ-NORM-3.02-110-2012-4.4.1.21
     object_types: [preschool]
     section: АР
     quote: >-
@@ -2383,6 +2393,7 @@ documents:
     ifc_mapping: IfcSpace isolation ward floor area and classified IfcFurniture beds
     threshold: ≥ 6 м² for a one- or two-bed ward
   - id: СП РК 3.02-110-2012 4.4.3.9
+    implemented: KZ-NORM-3.02-110-2012-4.4.3.9
     object_types: [preschool]
     section: АР
     quote: >-
@@ -2414,6 +2425,7 @@ documents:
     ifc_mapping: IfcRailing geometry relative to finished floor or stair nosings
     threshold: Guard ≥ 1,2 м and spacing ≤ 0,1 м; other conditions in clause
   - id: СП РК 3.02-110-2012 4.4.4.18
+    implemented: KZ-NORM-3.02-110-2012-4.4.4.18
     object_types: [preschool]
     section: ЭО
     quote: >-
@@ -3236,6 +3248,7 @@ documents:
       opening angle
     threshold: Accessible entrance door ≥ 0,9 м; sports case based on wheelchair envelope
   - id: СП РК 3.06-101-2012 4.3.2.5
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.5
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
     quote: >-
@@ -3370,6 +3383,7 @@ documents:
     input: Handrail/guard design resistance or structural verification
     threshold: ≥ 1,3 кН horizontal and vertical force
   - id: СП РК 3.06-101-2012 4.3.2.38
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.38
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
     quote: >-
