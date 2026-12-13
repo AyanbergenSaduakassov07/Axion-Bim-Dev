@@ -48,6 +48,25 @@
   <p class="muted">{{ _("Gate policy: minimum MHI {minimum}; blocking severity {severity}; requirements file required: {ids}.", minimum="%.0f" | format(gate.policy.min_score), severity=tok(gate.policy.block_severity), ids=_("yes") if gate.policy.require_ids else _("no")) }} {{ _("The decision concerns the information in the model file. It is not a structural or safety assessment.") }}</p>
 </section>
 
+{% if r.precheck %}
+<section>
+  <h2>{{ _("Pre-check for Госэкспертиза (СП РК 1.02-117)") }}</h2>
+  <table>
+    <thead><tr><th>{{ _("Check") }}</th><th>{{ _("Status") }}</th><th>{{ _("Evidence") }}</th></tr></thead>
+    <tbody>
+    {% for line in r.precheck.lines %}
+      <tr id="precheck-line-{{ line.key }}">
+        <th scope="row"><a href="{{ line.href }}">{{ line.label }}</a> <span class="muted">· {{ line.clauses | join(", ") }}</span></th>
+        <td>{{ _("OK") if line.status == "ok" else _("Issues found") if line.status == "issues" else _("Not checked") }}</td>
+        <td>{{ line.evidence }}{% if line.sections_href %} <a href="{{ line.sections_href }}">{{ _("Section coverage") }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">{{ _("Pre-check, not a Госэкспертиза conclusion") }}</p>
+</section>
+{% endif %}
+
 <section>
   <h2>{{ _("Check completeness") }}</h2>
   {% if r.get("completeness") is none %}

@@ -1157,4 +1157,11 @@ export const kk: Record<string, string> = {
   Space: "Үй-жай",
   "Pipe Segment": "Құбыр желісінің бөлігі",
   "Duct Segment": "Ауа өткізгіштің бөлігі",
+  "Pre-check for Госэкспертиза (СП РК 1.02-117)": "Мемсараптамаға алдын ала тексеру (СП РК 1.02-117)",
+  "Pre-check, not a Госэкспертиза conclusion": "Алдын ала тексеру, Мемсараптаманың қорытындысы емес",
+  "Issues found": "Ескертулер бар",
+  "OK": "OK",
+  "Section coverage": "Бөлімдердің қамтылуы",
+  "Clear evidence filter": "Дәлел сүзгісін тазарту",
+  "Audit unavailable for this revision.": "Бұл ревизия үшін тексеру қолжетімсіз.",
 };

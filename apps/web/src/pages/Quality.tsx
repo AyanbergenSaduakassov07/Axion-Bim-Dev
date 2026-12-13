@@ -1,14 +1,15 @@
 import { Highlighter, TriangleAlert, X } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLocation, useParams, useSearchParams } from "react-router";
 import type { AuditSummary, Dimension, Finding, Mhi, RuleMeta } from "../api/client";
-import { useAuditSummary, useFindings, useGate, useIdsLibrary, useIssues, useReaudit, useRevision } from "../api/queries";
+import { useAuditSummary, useFindings, useGate, useIdsLibrary, useIssues, useReaudit, useRevision, useRevisionAudits } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
-import { btn, Empty, fmt, Panel, Q, RevisionNav, SEVERITIES, Severity, Status, tokenColor } from "../ui";
+import { btn, Empty, ErrorState, fmt, Panel, Q, RevisionNav, SEVERITIES, Severity, Status, tokenColor } from "../ui";
 import { ReportExport } from "./ComparisonView";
 import { useFocus, Viewport, type FocusResult, type Viewer } from "../viewer/Viewport";
 import { FindingsTable } from "./FindingsTable";
 import { GateDecision } from "./Gate";
+import { PrecheckCard } from "./PrecheckCard";
 import { countCriticalFindings } from "./critical-findings";
 import { reasonText } from "./gate-reasons";
 import { packLine } from "./pack-line";
@@ -17,13 +18,19 @@ import { BcfImport, BulkIssueBar, IssueEditor } from "./IssueControls";
 
 export function Quality() {
   const revisionId = Number(useParams().revisionId);
+  const [params] = useSearchParams();
+  const { hash, key } = useLocation();
   const rev = useRevision(revisionId);
-  const auditId = rev.data?.latest_audit_id;
+  const requestedAudit = Number(params.get("audit")) || undefined;
+  const latestAudit = rev.data?.latest_audit_id;
+  const historical = requestedAudit != null && rev.data != null && requestedAudit !== latestAudit;
+  const archived = useRevisionAudits(revisionId, historical);
+  const auditId = historical ? archived.data?.find((audit) => audit.id === requestedAudit)?.id : latestAudit;
   const summary = useAuditSummary(auditId);
   const modelId = rev.data?.model_id;
   const issueList = useIssues(modelId);
   const issues = useMemo(() => new Map((issueList.data ?? []).map((i) => [i.identity_key, i])), [issueList.data]);
-  const linked = useSearchParams()[0].get("finding"); // deep link: fetch just that finding
+  const linked = params.get("finding"); // deep link: fetch just that finding
   const [picked, setPicked] = useState<Finding | null>(null);
   const [unpicked, setUnpicked] = useState(false);
   const linkedFinding = useFindings(auditId, { identity_key: linked ?? undefined }, { size: 1, enabled: linked != null });
@@ -33,8 +40,13 @@ export function Quality() {
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const focus = useFocus(viewer, finding?.global_id);
   const { t } = useT();
+  useEffect(() => {
+    if (hash === "#findings" && summary.data) document.getElementById("findings")?.scrollIntoView();
+  }, [hash, key, summary.data]);
 
-  if (rev.data && auditId == null) return <Empty>{t("This revision has not been audited yet.")}</Empty>;
+  if (historical && archived.isError) return <ErrorState error={archived.error} retry={() => archived.refetch()} />;
+  if (historical && archived.data && auditId == null) return <Empty>{t("Audit unavailable for this revision.")}</Empty>;
+  if (rev.data && latestAudit == null && !historical) return <Empty>{t("This revision has not been audited yet.")}</Empty>;
   return (
     <div className="flex h-[var(--page-h,calc(100dvh-4.5rem))] flex-col gap-3 overflow-y-auto">
       <RevisionNav revisionId={revisionId} title={t("Quality Center")} actions={auditId != null && <ReportExport auditId={auditId} />} />
@@ -42,6 +54,7 @@ export function Quality() {
         {(s: AuditSummary) => (
           <>
             {auditId != null && <GateDecision auditId={auditId} revisionId={revisionId} />}
+            {auditId != null && <PrecheckCard auditId={auditId} />}
             <div role="status" className="rounded border border-line bg-panel px-3 py-2 text-sm" data-testid="check-completeness">
               {s.completeness == null
                 ? t("Legacy audit — rerun required")
@@ -56,7 +69,7 @@ export function Quality() {
         )}
       </Q>
       <div className="grid min-h-[28rem] flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
-        <section className="flex min-h-0 min-w-0 flex-col rounded border border-line bg-panel">
+        <section id="findings" className="flex min-h-0 min-w-0 flex-col rounded border border-line bg-panel">
           {auditId != null && (
             <FindingsTable key={auditId} auditId={auditId} selected={selected} onSelect={setSelected} issues={issues}
               toolbar={(rows) => (

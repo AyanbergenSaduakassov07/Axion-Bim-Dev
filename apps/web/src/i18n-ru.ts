@@ -1182,4 +1182,11 @@ export const ru: Record<string, string> = {
   Space: "Помещение",
   "Pipe Segment": "Участок трубопровода",
   "Duct Segment": "Участок воздуховода",
+  "Pre-check for Госэкспертиза (СП РК 1.02-117)": "Предварительная проверка для Госэкспертизы (СП РК 1.02-117)",
+  "Pre-check, not a Госэкспертиза conclusion": "Предварительная проверка, не заключение Госэкспертизы",
+  "Issues found": "Есть замечания",
+  "OK": "OK",
+  "Section coverage": "Покрытие разделов",
+  "Clear evidence filter": "Сбросить фильтр доказательств",
+  "Audit unavailable for this revision.": "Проверка для этой ревизии недоступна.",
 };

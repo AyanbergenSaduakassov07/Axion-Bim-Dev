@@ -798,7 +798,10 @@ def audit_report(
     if comparison_id is not None:
         authorize(request, ("comparison", comparison_id))
     detail_cap = None if fmt in ("csv", "xlsx", "bcf21-grouped") else reports.DETAIL_CAP
-    body = reports.render(reports.build(db, audit_id, comparison_id, detail_cap=detail_cap), fmt, lang)
+    report = reports.build(
+        db, audit_id, comparison_id, detail_cap=detail_cap, precheck_lang=lang if fmt == "html" else None
+    )
+    body = reports.render(report, fmt, lang)
     disposition = "inline" if fmt == "html" else "attachment"
     suffix = SUFFIX.get(fmt, f".{fmt}")
     return Response(
