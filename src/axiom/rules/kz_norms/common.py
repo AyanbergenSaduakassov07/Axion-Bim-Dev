@@ -5,13 +5,14 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable
-from typing import NamedTuple
+from typing import Literal, NamedTuple, NotRequired
 
 from ifcopenshell import entity_instance
 from ifcopenshell.util.element import get_pset
 from ifcopenshell.util.unit import get_project_unit
 from shapely import get_coordinates
 from shapely.geometry import Polygon
+from typing_extensions import TypedDict
 
 from axiom.findings import Category, CheckStatus, Severity
 from axiom.rules.engine import CheckResult, RuleMeta, Scope
@@ -30,6 +31,7 @@ SPACE_QTO = "Qto_SpaceBaseQuantities"
 UNMATCHED = CheckResult(CheckStatus.NOT_EVALUATED, "room_use:unknown")
 DRAFT = "черновик, не проверено"
 Measurement = tuple[float | None, str]
+type BuildingUse = Literal["school", "preschool", "healthcare", "residential", "public", "administrative"]
 
 BUILDING_USES = {
     "school": ("school", "secondary education", "школа", "общеобразовательная школа", "мектеп"),
@@ -131,6 +133,24 @@ def object_type(building: entity_instance) -> str | None:
         if found:
             return found[0] if len(found) == 1 else None
     return None
+
+
+class BuildingUseEvidence(TypedDict):
+    building_use: str | None
+    building_use_source: str | None
+    building_use_project: NotRequired[str]
+
+
+def resolve_building_use(building: entity_instance, project_use: str | None = None) -> BuildingUseEvidence:
+    model_use = object_type(building)
+    if model_use is not None:
+        evidence: BuildingUseEvidence = {"building_use": model_use, "building_use_source": "из модели"}
+        if project_use is not None and project_use != model_use:
+            evidence["building_use_project"] = project_use
+        return evidence
+    if project_use in BUILDING_USES:
+        return {"building_use": project_use, "building_use_source": "указано в проекте"}
+    return {"building_use": None, "building_use_source": None}
 
 
 def missing(key: str, input_name: str) -> CheckResult:

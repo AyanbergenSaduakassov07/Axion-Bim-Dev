@@ -65,7 +65,7 @@ class AuditResult:
     completeness: dict
 
 
-def run_audit(
+def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
     engine: Engine,
     revision_id: int,
     *,
@@ -83,6 +83,7 @@ def run_audit(
     snap = load_snapshot(engine, revision_id)
     with engine.connect() as conn:
         model_id = repo.model_id_for_revision(conn, revision_id)
+        building_use = projects_repo.building_use_for_revision(conn, revision_id)
     out, ids_hash = _with_ids(run_rules(snap, model_id), snap.meta.file_sha256, model_id, ids_path, files_dir)
     ifc = files_dir / f"{snap.meta.file_sha256}.ifc" if files_dir else None
     packs = (packs_for_revision(engine, revision_id) if packs is None else packs) if ifc else []
@@ -114,7 +115,7 @@ def run_audit(
     if ifc and ifc.exists() and kz_building:
         out = _merge(out, run_mgn(ifc, model_id))
         out = _merge(out, run_fire(ifc, model_id))  # G-19, advisory like МГН
-        out = _merge(out, run_norms(ifc, model_id))
+        out = _merge(out, run_norms(ifc, model_id, building_use=building_use))
         if revision and revision.stage == "working":
             out = _merge(out, run_lod_stage(ifc, model_id))
     if files_dir and ifc and ifc.exists():  # G-33: these checks are outside scoring
@@ -123,7 +124,7 @@ def run_audit(
         out = _merge(out, run_classification_codes(ifc, model_id, cache_dir=files_dir.parent / "bsdd"))
         out = _merge(out, run_space_boundaries(ifc, model_id))  # G-33, advisory
         out = _merge(out, run_mvd(ifc, model_id))  # G-17, advisory
-    out, model_review = _with_model_review(out, ifc, model_id)
+    out, model_review = _with_model_review(out, ifc, model_id, building_use)
     cfg = scoring_config or load_config()
     with engine.connect() as conn:
         policy, waived = gate.finding_policy(conn, revision)
@@ -149,6 +150,7 @@ def run_audit(
         "engine_version": __version__,
         "scoring_config": cfg.version,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        **({"building_use": building_use} if building_use is not None else {}),
     }
     summary = {
         "counts": out.counts,
@@ -178,12 +180,14 @@ def run_audit(
     return AuditResult(run.id, revision_id, out.findings, out.counts, repro, mhi, completeness)
 
 
-def _with_model_review(out: AuditOutput, ifc: Path | None, model_id: int) -> tuple[AuditOutput, dict | None]:
+def _with_model_review(
+    out: AuditOutput, ifc: Path | None, model_id: int, building_use: str | None
+) -> tuple[AuditOutput, dict | None]:
     if ifc is None or not ifc.exists():
         return out, None
     model = ifcopenshell.open(ifc)
-    passport = read_passport(model)
-    tep = measure_tep(model)
+    passport = read_passport(model, building_use=building_use)
+    tep = measure_tep(model, building_use=building_use)
     return _merge(out, run_passport_review(model, passport, tep, model_id)), {
         "passport": asdict(passport),
         "tep": [asdict(item) for item in tep],

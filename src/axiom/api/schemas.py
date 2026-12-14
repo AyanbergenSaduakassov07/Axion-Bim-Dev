@@ -21,6 +21,7 @@ from axiom.concept import ConceptBriefV1
 from axiom.quantities import QuantityDelta, QuantityRow
 from axiom.repo.audits import LocatedFinding
 from axiom.revision import FindingEvent
+from axiom.rules.kz_norms.common import BuildingUse
 from axiom.services.gate import DeliveryStage
 from axiom.vocab import FieldPath
 
@@ -73,6 +74,7 @@ class ProjectOut(BaseModel):
 
 class ProjectRoleOut(ProjectOut):
     role: Role  # the caller's role here; "owner" with auth off. The web hides write forms for viewers.
+    building_use: BuildingUse | None = None
 
 
 # СП РК 1.02-111-2017, Приложение З (П and РД); ОВ from СП РК 1.02-114-2018, табл. Е.5;
@@ -716,6 +718,7 @@ class LoinOut(BaseModel):
 class StandardsIn(BaseModel):
     jurisdiction: str | None = Field(default=None, max_length=32)
     object_type: str | None = Field(default=None, max_length=32)
+    building_use: BuildingUse | None = None
 
 
 class StandardsOut(StandardsIn):

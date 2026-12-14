@@ -501,11 +501,11 @@ def _space_items(
 
 
 def _resolve_rule_sets(
-    buildings: dict[entity_instance, list[_Storey]], rule_set: str | None
+    buildings: dict[entity_instance, list[_Storey]], rule_set: str | None, building_use: str | None
 ) -> dict[entity_instance, tuple[RuleSet, str]]:
     if rule_set is not None and rule_set not in RULE_SETS:
         raise ValueError(f"unknown rule_set {rule_set!r}; expected one of {', '.join(RULE_SETS)}")
-    return {b: (rule_set, "") if rule_set else detect_rule_set(b) for b in buildings}
+    return {b: (rule_set, "") if rule_set else detect_rule_set(b, building_use) for b in buildings}
 
 
 def _kz_items(
@@ -547,11 +547,13 @@ def _kz_items(
     return values
 
 
-def measure_tep(model: file, rule_set: str | None = None) -> list[TepItem]:
+def measure_tep(
+    model: file, rule_set: str | None = None, *, building_use: str | None = None
+) -> list[TepItem]:
     """Measure in SI, keeping only 2D projections and extrema between element tessellations.
 
     rule_set: "axiom" (own method), "kz_residential" (СП РК 3.02-101-2012 Прил. А) or "kz_public"
-    (СП РК 3.02-107-2014* Прил. Б). None picks one per building from its declared use.
+    (СП РК 3.02-107-2014* Прил. Б). None picks one per building from its declared use or the project setting.
     """
     scales = {unit: calculate_unit_scale(model, kind) for unit, kind in _UNIT_TYPE.items()}
     storeys = {
@@ -563,7 +565,7 @@ def measure_tep(model: file, rule_set: str | None = None) -> list[TepItem]:
     for entity, building in building_by_storey.items():
         if building is not None:
             buildings[building].append(storeys[entity])
-    resolved = _resolve_rule_sets(buildings, rule_set)
+    resolved = _resolve_rule_sets(buildings, rule_set, building_use)
     kz_buildings = {b for b, (chosen, _) in resolved.items() if chosen != "axiom"}
     wall_buildings = {b for b, (chosen, _) in resolved.items() if chosen == "kz_public"}
     tops = _building_tops(model, buildings, storeys, building_by_storey, wall_buildings)
@@ -592,7 +594,7 @@ def measure_tep(model: file, rule_set: str | None = None) -> list[TepItem]:
         }
         if chosen != "axiom":
             values |= {
-                key: (value, detail)
+                key: (value, detail + note)
                 for key, value, detail in _kz_items(building, chosen, envelope, levels, rows[building])
             }
         for key, (value, detail) in values.items():
@@ -602,10 +604,12 @@ def measure_tep(model: file, rule_set: str | None = None) -> list[TepItem]:
     for entity, storey in storeys.items():
         gross, detail = areas[entity]
         head = None
-        if resolved.get(building_by_storey[entity], ("axiom",))[0] == "kz_public":
+        chosen, note = resolved.get(building_by_storey[entity], ("axiom", ""))
+        if chosen == "kz_public":
             gross, detail = storey.inner_gross()
             head = "Геометрический метод Axiom по " + " ".join(KZ_METHOD["kz_public"]["storey_gross_area"])
             head += ". "
+            detail += note
         items.append(_item(entity, "storey_gross_area", gross, scales, detail, head=head))
         items.append(_item(entity, "elevation", storey.slab_top, scales))
     return [*items, *space_items]

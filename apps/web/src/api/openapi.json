@@ -1444,6 +1444,32 @@
             "title": "Attributes",
             "type": "object"
           },
+          "building_use": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Use"
+          },
+          "building_use_project": {
+            "title": "Building Use Project",
+            "type": "string"
+          },
+          "building_use_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Use Source"
+          },
           "class": {
             "title": "Class",
             "type": "string"
@@ -1485,10 +1511,23 @@
           "addresses",
           "property_sets",
           "quantity_sets",
+          "building_use",
+          "building_use_source",
           "storeys"
         ],
         "title": "Building",
         "type": "object"
+      },
+      "BuildingUse": {
+        "enum": [
+          "school",
+          "preschool",
+          "healthcare",
+          "residential",
+          "public",
+          "administrative"
+        ],
+        "type": "string"
       },
       "CalculationFileOut": {
         "properties": {
@@ -8846,6 +8885,16 @@
       },
       "ProjectRoleOut": {
         "properties": {
+          "building_use": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildingUse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -10698,6 +10747,16 @@
       },
       "StandardsIn": {
         "properties": {
+          "building_use": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildingUse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "jurisdiction": {
             "anyOf": [
               {
@@ -10728,6 +10787,16 @@
       },
       "StandardsOut": {
         "properties": {
+          "building_use": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildingUse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "jurisdiction": {
             "anyOf": [
               {

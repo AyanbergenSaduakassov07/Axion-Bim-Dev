@@ -469,7 +469,15 @@ def get_project_standards(db: Db, project_id: int) -> dict:
     dependencies=[require("write", ("project", "project_id"))],
 )
 def set_project_standards(db: Db, project_id: int, body: StandardsIn) -> dict:
-    return standards.set_selection(db, project_id, body.jurisdiction, body.object_type)
+    fields = body.model_fields_set
+    return standards.set_selection(
+        db,
+        project_id,
+        body.jurisdiction,
+        body.object_type,
+        building_use_update={"building_use": body.building_use} if "building_use" in fields else None,
+        update_packs=fields != {"building_use"},
+    )
 
 
 @router.post("/ids", response_model=IdsOut, status_code=201, dependencies=[require("authenticated")])

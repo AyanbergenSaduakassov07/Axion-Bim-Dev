@@ -23,7 +23,7 @@ def test_catalog_and_selection_roundtrip(client):  # noqa: F811
         "kz-itz-template-mep",
     }
     assert c.get(f"{V1}/projects/{pid}/standards").json() == {
-        "jurisdiction": None, "object_type": None, "packs": [],
+        "jurisdiction": None, "object_type": None, "building_use": None, "packs": [],
     }  # fmt: skip
     r = c.put(f"{V1}/projects/{pid}/standards", json=KZ)
     assert r.status_code == 200 and r.json()["packs"][0]["status"] == "draft"

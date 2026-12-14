@@ -7,6 +7,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 
+from axiom.repo import calculations, pages  # noqa: F401 - register tables for metadata comparison
 from axiom.repo.db import alembic_config, get_engine, migrate
 from axiom.repo.tables import comparisons, metadata, models, projects, revisions
 
@@ -32,9 +33,9 @@ def test_model_sections_migration_round_trips_existing_rows(tmp_path: Path) -> N
             config.attributes["connection"] = conn
             if revision == "0029":
                 command.upgrade(config, revision)
-                project = conn.execute(select(projects)).one()
+                required_sections = conn.execute(select(projects.c.required_sections)).scalar_one()
                 model = conn.execute(select(models)).one()
-                assert project.required_sections == [] and model.section is None
+                assert required_sections == [] and model.section is None
                 conn.execute(projects.update().values(required_sections=["АР"]))
                 conn.execute(models.update().values(section="АР"))
             else:
@@ -91,7 +92,7 @@ def test_revisions_unique_names_preserve_existing_rows(tmp_path: Path) -> None:
     # columns from migrations after 0016 do not exist at 0015
     added_later = {
         "concept_manifest_json", "jurisdiction", "object_type", "required_sections", "section",
-        "suitability", "revision_code",
+            "suitability", "revision_code", "building_use",
     }  # fmt: skip
     queries = [
         select(*(c for c in table.c if c.name not in added_later)).order_by(table.c.id) for table in tables

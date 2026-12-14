@@ -13,6 +13,7 @@ from typing_extensions import TypedDict
 
 from axiom.extract.extractor import _georef_ifc2x3
 from axiom.inspect import EntityData, PropertySet, _data, _property_sets
+from axiom.rules.kz_norms.common import BuildingUseEvidence, resolve_building_use
 
 ATTACHMENT_SAMPLE = 10
 UNIT_TYPES = {"LENGTHUNIT": "length", "AREAUNIT": "area", "VOLUMEUNIT": "volume"}
@@ -48,7 +49,7 @@ class Spatial(EntityData):
     quantity_sets: tuple[PropertySet, ...]
 
 
-class Building(Spatial):
+class Building(Spatial, BuildingUseEvidence):
     storeys: tuple[Spatial, ...]
 
 
@@ -251,7 +252,7 @@ def _units(projects: list[entity_instance]) -> dict[str, str]:
     }
 
 
-def read_passport(model: file) -> Passport:
+def read_passport(model: file, *, building_use: str | None = None) -> Passport:
     """Return schema-native attributes (including native units) and a cross-schema inventory."""
     projects, sites = model.by_type("IfcProject"), model.by_type("IfcSite")
     storeys = defaultdict(list)
@@ -276,6 +277,7 @@ def read_passport(model: file) -> Passport:
         buildings=tuple(
             {
                 **_spatial(building, "Pset_BuildingCommon", "Qto_BuildingBaseQuantities"),
+                **resolve_building_use(building, building_use),
                 "storeys": tuple(storeys[building]),
             }
             for building in model.by_type("IfcBuilding")
