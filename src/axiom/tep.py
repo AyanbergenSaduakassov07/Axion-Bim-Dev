@@ -27,6 +27,7 @@ from axiom.tep_kz import (
     SpaceMeasure,
     classify_space,
     detect_rule_set,
+    is_floor_void,
     is_projecting_slab,
     is_technical_storey,
     public_areas,
@@ -35,6 +36,11 @@ from axiom.tep_kz import (
 )
 
 TepStatus = Literal["agree", "differ", "not declared", "not measurable"]
+_AREA_RESOLUTION_M2 = 0.01
+_VERTICAL_DATUM = (
+    " Отметки по мировой оси Z относительно начала размещения IfcBuilding "
+    "(при отсутствии размещения — ноль модели), без преобразования IfcMapConversion."
+)
 PENDING_SOURCE = (
     "СП РК для жилых зданий — общая площадь здания и этажей: границы обмера, включение технических "
     "этажей, балконов и лоджий изменят площадь этажей и суммарную площадь.",
@@ -85,7 +91,7 @@ _METRICS = {
         "Надземные этажи",
         "1",
         0,
-        "Число этажей с элементами на отметке ≥ 0 м (Elevation или Z локального размещения).",
+        "Число надземных этажей с элементами. Отметки из размещения этажа или IfcBuildingStorey.Elevation.",
         (("Pset_BuildingCommon", "NumberOfStoreys"),),
     ),
     "height": _Metric(
@@ -121,8 +127,14 @@ _METRICS = {
         "Чистая площадь помещений, суммарная",
         "m²",
         1.0,
-        "Сумма чистых площадей всех IfcSpace здания.",
+        "Сумма чистых площадей IfcSpace здания без явно обозначенных пустот вне контура перекрытия этажа.",
         (("Pset_BuildingCommon", "NetPlannedArea"), ("Qto_BuildingBaseQuantities", "NetFloorArea")),
+    ),
+    "net_area_excess": _Metric(
+        "Превышение чистой площади над площадью этажей",
+        "m²",
+        _AREA_RESOLUTION_M2,
+        "Чистая площадь помещений минус геометрическая площадь этажей по базовому методу Axiom.",
     ),
     "space_net_area": _Metric(
         "Чистая площадь помещения",
@@ -203,6 +215,8 @@ def _item(
     declared = _values(entity, key, metric, scales)
     if value is None:
         status = "not measurable"
+    elif key == "net_area_excess":
+        status = "differ"
     elif not declared:
         status = "not declared"
     elif any(abs(v.value - value) > metric.tolerance + 1e-9 for v in declared):
@@ -225,12 +239,8 @@ def _item(
     )
 
 
-def _datum(storey: entity_instance, length_scale: float) -> float | None:
-    if (value := _number(storey.Elevation)) is not None:
-        return value * length_scale
-    placement = storey.ObjectPlacement
-    if placement is None:
-        return None
+def _placement_z(placement: entity_instance, length_scale: float) -> float | None:
+    root = placement
     seen = set()
     while placement is not None:
         if (
@@ -241,7 +251,20 @@ def _datum(storey: entity_instance, length_scale: float) -> float | None:
             return None
         seen.add(placement)
         placement = placement.PlacementRelTo
-    return _number(float(get_local_placement(storey.ObjectPlacement)[2, 3]) * length_scale)
+    return _number(float(get_local_placement(root)[2, 3]) * length_scale)
+
+
+def _relative_z(z: float | None, zero: float | None) -> float | None:
+    return z - zero if z is not None and zero is not None else None
+
+
+def _datum(storey: entity_instance, length_scale: float, zero: float | None) -> float | None:
+    if zero is None:
+        return None
+    if storey.ObjectPlacement is not None:
+        return _relative_z(_placement_z(storey.ObjectPlacement, length_scale), zero)
+    value = _number(storey.Elevation)
+    return value * length_scale if value is not None else None
 
 
 def _parent_of(entity: entity_instance, targets: dict[entity_instance, object]) -> entity_instance | None:
@@ -467,6 +490,15 @@ def _clear_height(space: entity_instance) -> float | None:
     return float(vertices[:, 2].max() - vertices[:, 2].min())
 
 
+def _is_unsupported_void(space: entity_instance, plan: BaseGeometry, level: _Storey) -> bool:
+    if not level.floors or len(level.floors) != level.floor_count or not is_floor_void(space):
+        return False
+    try:
+        return plan.intersection(union_all(level.floors)).area <= _AREA_RESOLUTION_M2
+    except GEOSException:
+        return False
+
+
 def _space_items(
     model: file,
     storeys: dict[entity_instance, _Storey],
@@ -486,6 +518,9 @@ def _space_items(
         building = building_by_storey[storey] if storey is not None else _parent_of(space, buildings)
         plan = space_footprint(space)
         measured = plan.area if plan is not None and plan.area > 0 and isfinite(plan.area) else None
+        if storey is not None and measured is not None and _is_unsupported_void(space, plan, storeys[storey]):
+            items.append(_item(space, "space_net_area", measured, scales, " Пустота вне перекрытия этажа."))
+            continue
         if storey is not None:
             storeys[storey].space_count += 1
             if measured is not None:
@@ -529,8 +564,8 @@ def _kz_items(
             envelope.volume,
             " Выступающие плиты определяются по названию (балкон, терраса, портик, крыльцо).",
         ),
-        ("volume_above", envelope.above, " Отметка ±0.000 — нулевая отметка модели."),
-        ("volume_below", envelope.below, " Отметка ±0.000 — нулевая отметка модели."),
+        ("volume_above", envelope.above, ""),
+        ("volume_below", envelope.below, ""),
         *((key, value, detail) for key, (value, detail) in areas.items()),
     ]
     if rule_set == "kz_public":
@@ -556,15 +591,20 @@ def measure_tep(
     (СП РК 3.02-107-2014* Прил. Б). None picks one per building from its declared use or the project setting.
     """
     scales = {unit: calculate_unit_scale(model, kind) for unit, kind in _UNIT_TYPE.items()}
-    storeys = {
-        entity: _Storey(_datum(entity, scales["m"]), name=entity.Name or "")
-        for entity in model.by_type("IfcBuildingStorey")
-    }
     buildings = {entity: [] for entity in model.by_type("IfcBuilding")}
-    building_by_storey = {entity: containing_building(entity) for entity in storeys}
+    building_by_storey = {
+        entity: containing_building(entity) for entity in model.by_type("IfcBuildingStorey")
+    }
+    zeros = {
+        entity: _placement_z(entity.ObjectPlacement, scales["m"]) if entity.ObjectPlacement else 0.0
+        for entity in buildings
+    }
+    storeys = {}
     for entity, building in building_by_storey.items():
-        if building is not None:
-            buildings[building].append(storeys[entity])
+        level = _Storey(_datum(entity, scales["m"], zeros.get(building, 0.0)), name=entity.Name or "")
+        storeys[entity] = level
+        if building in buildings:
+            buildings[building].append(level)
     resolved = _resolve_rule_sets(buildings, rule_set, building_use)
     kz_buildings = {b for b, (chosen, _) in resolved.items() if chosen != "axiom"}
     wall_buildings = {b for b, (chosen, _) in resolved.items() if chosen == "kz_public"}
@@ -576,7 +616,7 @@ def measure_tep(
     items = []
     for building, levels in buildings.items():
         chosen, note = resolved[building]
-        envelope = _envelope(levels, tops.get(building), chosen)
+        envelope = _envelope(levels, _relative_z(tops.get(building), zeros[building]), chosen)
         gross = _sum(
             [
                 areas[entity][0]
@@ -584,12 +624,13 @@ def measure_tep(
                 if building_by_storey[entity] == building and (storey.floor_count or storey.space_count)
             ]
         )
+        net_area = _sum(net[building])
         values = {
             "storeys": (envelope.storeys, note),
             "height": (envelope.height, note),
             "footprint": (envelope.footprint, note),
             "gross_area": (gross, note),
-            "net_area": (_sum(net[building]), note),
+            "net_area": (net_area, note),
             "volume": (envelope.volume, note),
         }
         if chosen != "axiom":
@@ -597,10 +638,17 @@ def measure_tep(
                 key: (value, detail + note)
                 for key, value, detail in _kz_items(building, chosen, envelope, levels, rows[building])
             }
+        if net_area is not None and gross is not None and net_area - gross > _AREA_RESOLUTION_M2:
+            values["net_area_excess"] = (net_area - gross, "")
         for key, (value, detail) in values.items():
             ref = KZ_METHOD.get(chosen, {}).get(key)
             head = f"Геометрический метод Axiom по {ref[0]}. {ref[1]}" if ref else None
-            items.append(_item(building, key, value, scales, detail, head=head))
+            datum_note = (
+                _VERTICAL_DATUM
+                if key in {"storeys", "height", "footprint", "volume", "volume_above", "volume_below"}
+                else ""
+            )
+            items.append(_item(building, key, value, scales, detail + datum_note, head=head))
     for entity, storey in storeys.items():
         gross, detail = areas[entity]
         head = None
@@ -611,7 +659,8 @@ def measure_tep(
             head += ". "
             detail += note
         items.append(_item(entity, "storey_gross_area", gross, scales, detail, head=head))
-        items.append(_item(entity, "elevation", storey.slab_top, scales))
+        elevation = _relative_z(storey.slab_top, zeros.get(building_by_storey[entity], 0.0))
+        items.append(_item(entity, "elevation", elevation, scales, _VERTICAL_DATUM))
     return [*items, *space_items]
 
 
