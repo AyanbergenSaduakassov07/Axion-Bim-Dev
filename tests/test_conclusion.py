@@ -1,5 +1,6 @@
 """Known answers for the expert-conclusion pre-check (Order 225)."""
 
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from axiom.config import Settings
 from axiom.findings import Finding, identity_key
 from axiom.repo import audits as audit_repo
 from axiom.repo.tables import revisions
+from axiom.rules.kz_fire import FIRE_RULES
 
 V1 = "/api/v1"
 QUOTE = "Эвакуационные выходы должны быть четко обозначены."
@@ -30,7 +32,7 @@ TAG = {"КЖ/КР": "КЖ", "ЭО": "ЭЛ"}
 
 
 @pytest.fixture(autouse=True)
-def fake_register(monkeypatch: pytest.MonkeyPatch) -> None:
+def fake_register(monkeypatch: pytest.MonkeyPatch) -> dict[str, dict]:
     rows = {
         key: {
             "id": key,
@@ -42,6 +44,7 @@ def fake_register(monkeypatch: pytest.MonkeyPatch) -> None:
         for code, (_, key) in FIXTURE.items()
     }
     monkeypatch.setattr(conclusion, "register", lambda: rows)
+    return rows
 
 
 def _finding(rule: str, key: str, status: str = "fail", gid: str = "G1", **extra: object) -> Finding:
@@ -81,7 +84,7 @@ def _build(findings: list[Finding], **over: object):
         "passport": None,
         "tep": [],
         "findings": findings,
-        "summary": _summary(findings),
+        "summary": over["summary"] if "summary" in over else _summary(findings),
         "required_sections": [],
         "model_tags": set(),
         "checks": [],
@@ -115,6 +118,19 @@ def test_insufficient_data_is_needs_input_never_a_remark() -> None:
     assert result.summary.verdict == "cannot_assess"
 
 
+def test_needs_input_preserves_russian_norm_message_without_english_annotation() -> None:
+    rule, key = FIXTURE["АР"]
+    finding = _finding(rule, key, status="insufficient_data").model_copy(
+        update={
+            "issue_key": "object_type:unknown",
+            "message": f"{key}. Не проверено для объектов без установленного назначения"
+            " (needs input: object type).",
+        }
+    )
+    (line,) = _build([finding]).sections[0].needs_input
+    assert line.message == f"{key}. Не проверено для объектов без установленного назначения."
+
+
 def test_elements_of_one_rule_group_into_one_remark() -> None:
     rule, key = FIXTURE["АР"]
     result = _build([_finding(rule, key, gid="B"), _finding(rule, key, gid="A")])
@@ -123,11 +139,66 @@ def test_elements_of_one_rule_group_into_one_remark() -> None:
     assert remark.element_count == 2
 
 
-def test_clause_missing_from_register_has_no_quote() -> None:
-    finding = _finding("KZ-FIRE-001", "СП РК 2.02-101-2022 5.2.2")
-    (remark,) = _build([finding]).sections[5].remarks  # KZ-FIRE-* is ПБ
+def test_accessibility_inputs_remain_grouped_by_rule_and_issue() -> None:
+    key = "СП РК 3.06-101-2012 4.3.2.14"
+    findings = [
+        _finding("KZ-MGN-001", key, "insufficient_data", gid=gid, register_row_id=None, clause=clause)
+        for gid, clause in [("A", "4.3.2.4"), ("B", "4.3.2.14")]
+    ]
+    summary = _summary(findings) | {
+        "rules": [{"id": "KZ-MGN-001", "source": {"reference": "СП РК 3.06-101-2012", "clause": "4.3.2"}}]
+    }
+    (line,) = _build(findings, summary=summary).sections[0].needs_input
+    assert line.global_ids == ["A", "B"]
+
+
+def _corridor_finding(status: str = "fail", **fields: object) -> tuple[Finding, dict]:
+    meta = next(r.meta for r in FIRE_RULES if r.meta.id == "KZ-FIRE-015")
+    finding = _finding(meta.id, "СП РК 2.02-101-2022 5.3.2", status=status)
+    summary = _summary([finding]) | {"rules": [asdict(meta)]}
+    return finding.model_copy(update={"evidence": {"clause": "5.3.2"}, **fields}), summary
+
+
+def test_fire_remark_uses_finding_clause_and_rule_document(fake_register: dict) -> None:
+    quote = f"5.3.2\n{QUOTE}"
+    fake_register["СП РК 2.02-101-2022 5.3.2"] = {"quote": quote, "doc_status": "unverified"}
+    finding, summary = _corridor_finding()
+    result = _build([finding], summary=summary)
+    (remark,) = result.sections[5].remarks
+    assert (remark.document, remark.clause, remark.quote) == ("СП РК 2.02-101-2022", "5.3.2", quote)
+    assert f"«{quote}»" in render_markdown(result)
+
+
+def test_clause_missing_from_register_has_no_quote(fake_register: dict) -> None:
+    fake_register["СН РК 2.02-01-2023 5.3.2"] = {"quote": QUOTE, "doc_status": "unverified"}
+    finding, summary = _corridor_finding()
+    result = _build([finding], summary=summary)
+    (remark,) = result.sections[5].remarks
+    assert remark.clause == "5.3.2"
     assert remark.quote is None
-    assert "отсутствует в реестре" in render_markdown(_build([finding]))
+    assert "отсутствует в реестре норм (KZ-FIRE-015)" in render_markdown(result)
+
+
+@pytest.mark.parametrize(
+    ("original", "expected"),
+    [
+        (
+            "СП РК 2.02-101-2022 §5.3.2. Provide corridor footprint geometry.",
+            "Требуются исходные данные: геометрия контура коридора.",
+        ),
+        ("Укажите геометрию коридора.", "Укажите геометрию коридора."),
+    ],
+)
+def test_needs_input_line_uses_russian(original: str, expected: str) -> None:
+    finding, summary = _corridor_finding(
+        "insufficient_data", issue_key="corridor:geometry_unknown", message=original
+    )
+    result = _build([finding], summary=summary)
+    (line,) = result.sections[5].needs_input
+    assert line.message == expected
+    for rendered in (render_markdown(result), render_html(result)):
+        assert f"KZ-FIRE-015. {expected}" in rendered
+        assert "needs_input" not in rendered
 
 
 def test_missing_passport_fields_are_not_in_model() -> None:

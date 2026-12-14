@@ -7,6 +7,7 @@ standards/kz/norm-register.yaml; a clause without a register row has `quote=None
 from __future__ import annotations
 
 import html
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from functools import cache
@@ -37,6 +38,38 @@ SECTIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ГП": ("Генеральный план", ()),
 }
 _RULE_SECTION = {"KZ-FIRE-": "ПБ", "KZ-MGN-": "АР"}
+_MISSING_INPUT_RU = {
+    "corridor:class_unknown": "класс функциональной пожарной опасности здания",
+    "corridor:geometry_unknown": "геометрия контура коридора",
+    "corridor:height_unknown": "высота коридора в свету или геометрия для её измерения",
+    "corridor:length_unknown": "геометрия коридора для измерения длины секции",
+    "corridor:occupancy_unknown": "число людей в помещениях, выходящих в коридор",
+    "door:route_unknown": "признак принадлежности двери к доступному маршруту",
+    "door:width_unknown": "ширина дверного проёма в свету",
+    "exit:class_unknown": "класс функциональной пожарной опасности помещения",
+    "exit:corridor_length_unknown": "геометрия коридора для измерения его длины",
+    "exit:fire_exit_unknown": "признак эвакуационного выхода у дверей (Pset_DoorCommon.FireExit)",
+    "exit:height_unknown": "высота выхода в свету и признак выхода с технического этажа",
+    "exit:occupancy_unknown": "число людей в помещениях, обслуживаемых выходом",
+    "exit:perimeter_unknown": "геометрия помещения для измерения периметра",
+    "exit:position_unknown": "координаты эвакуационных выходов и единица длины проекта",
+    "exit:width_unknown": "ширина эвакуационного выхода в свету",
+    "landing:geometry_unknown": "геометрия площадки и лестничных маршей, единица длины проекта",
+    "object_type:unknown": "функциональное назначение здания",
+    "ramp:exception_unknown": "условия стеснённой площадки и высота подъёма марша пандуса",
+    "ramp:slope_unknown": "уклон марша пандуса с единицей измерения или его трёхмерная ось",
+    "ramp:width_unknown": "ширина марша пандуса в свету",
+    "stair:headroom_unknown": "высота прохода над лестничным маршем в свету",
+    "stair:occupancy_partial": "недостающие данные о числе людей в помещениях этажа",
+    "stair:occupancy_unknown": "отметки этажей и число людей в помещениях",
+    "stair:rise_unknown": "геометрия лестницы или маршей для измерения высоты подъёма",
+    "stair:riser_unknown": "высота подступенка",
+    "stair:storeys_unknown": "отметки этажей и единица длины проекта",
+    "stair:tread_unknown": "глубина проступи",
+    "stair:width_unknown": "измеримая ширина лестничного марша",
+    "travel:position_unknown": "координаты двери квартиры и единица длины проекта",
+    "travel:target_unknown": "геометрия лестничного марша или расположение наружной двери на этаже",
+}
 _CUSTOMER = {"CLIENT", "OWNER", "BUILDINGOWNER"}
 _DESIGNER = {"ARCHITECT", "ENGINEER", "CONSULTANT", "STRUCTURALENGINEER", "MECHANICALENGINEER"}
 _DESIGNER |= {"ELECTRICALENGINEER", "CIVILENGINEER", "PLUMBINGENGINEER", "HVACENGINEER"}
@@ -202,11 +235,22 @@ def _tep_rows(tep: list[dict]) -> list[TepRow]:
     ]
 
 
+def _citation(rule: dict | None, finding: Finding) -> tuple[str | None, str | None]:
+    src = (rule or {}).get("source") or {}
+    document = finding.evidence.get("document") or src.get("reference")
+    clause = finding.evidence.get("clause") or src.get("clause")
+    return document, clause
+
+
 def _register_key(rule: dict | None, finding: Finding) -> str | None:
     if rid := finding.evidence.get("register_row_id"):
         return rid
-    src = (rule or {}).get("source") or {}
-    return f"{src['reference']} {src['clause']}" if src.get("reference") and src.get("clause") else None
+    if finding.rule_id.startswith("KZ-FIRE-"):
+        document, clause = _citation(rule, finding)
+    else:
+        src = (rule or {}).get("source") or {}
+        document, clause = src.get("reference"), src.get("clause")
+    return f"{document} {clause}" if document and clause else None
 
 
 def _section_of(rule_id: str, key: str | None) -> str | None:
@@ -218,26 +262,42 @@ def _section_of(rule_id: str, key: str | None) -> str | None:
     return next((code for code, (_, tags) in SECTIONS.items() if tag == code or tag in tags), None)
 
 
+def _needs_input_message(finding: Finding, message: str, document: str | None) -> str:
+    if message and message != finding.message:
+        return message
+    if finding.issue_key == "object_type:unknown":
+        message = message.replace(" (needs input: object type)", "")
+    prose = message
+    if " §" in message or (document and message.startswith(document)):
+        prose = message.partition(". ")[2]
+    if re.match(r"[А-ЯЁа-яё]{2,}\b", prose):
+        return message
+    missing = _MISSING_INPUT_RU.get(finding.issue_key, f"данные модели для проверки {finding.rule_id}")
+    return f"Требуются исходные данные: {missing}."
+
+
 def _remark(group: list[Finding], rule: dict | None, key: str | None) -> Remark:
     first = group[0]
     row = register().get(key or "")
     src = (rule or {}).get("source") or {}
+    document, clause = _citation(rule, first)
     needs_input = first.status not in ("fail", "warning")
     ids = sorted({f.global_id for f in group if f.global_id})
     required, measured = tr("ru", first.expected), tr("ru", first.actual)
+    message = tr("ru", first.message) or ""
     return Remark(
         kind="needs_input" if needs_input else "remark",
         rule_id=first.rule_id,
-        document=first.evidence.get("document") or src.get("reference"),
+        document=document,
         edition=first.evidence.get("edition") or src.get("edition"),
-        clause=first.evidence.get("clause") or src.get("clause"),
-        quote=" ".join(row["quote"].split()) if row else None,
+        clause=clause,
+        quote=row["quote"] if row else None,
         register_status=row["doc_status"] if row else None,
         global_ids=ids,
         element_count=len(group),
         measured=measured,
         required=required,
-        message=tr("ru", first.message) or "",
+        message=_needs_input_message(first, message, document) if needs_input else message,
         fix=(
             f"Указать в модели: {required or first.issue_key}"
             if needs_input
@@ -379,7 +439,7 @@ def blocks(c: Conclusion) -> list[tuple[str, str]]:
         for r in s.remarks:
             out += _remark_lines(r)
         for r in s.needs_input:
-            out.append(("p", f"Нужен ввод ({NEEDS_INPUT}): {r.rule_id}. {r.message}"))
+            out.append(("p", f"Нужен ввод: {r.rule_id}. {r.message}"))
     sm = c.summary
     out.append(("h2", "3. Выводы и ТЭП (п. 6.3)"))
     out.append(
@@ -394,8 +454,8 @@ def blocks(c: Conclusion) -> list[tuple[str, str]]:
         measured = f"{t.measured:g} {t.unit}" if t.measured is not None else "не измерено"
         declared = ", ".join(t.declared) or "не заявлено"
         out.append(("li", f"ТЭП {t.label}: заявлено {declared}; измерено {measured}; {t.status}. {t.clause}"))
-    out.append(("p", f"Уровень ответственности: {sm.responsibility_level.value or NEEDS_INPUT}"))
-    out.append(("p", f"СЗЗ (расстояние, класс опасности): {sm.szz.value or NEEDS_INPUT}"))
+    out.append(("p", f"Уровень ответственности: {sm.responsibility_level.value or 'требуются данные'}"))
+    out.append(("p", f"СЗЗ (расстояние, класс опасности): {sm.szz.value or 'требуются данные'}"))
     out.append(("note", c.disclaimer))
     return out
 
