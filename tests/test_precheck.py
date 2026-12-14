@@ -64,7 +64,14 @@ def _finding(model: int, rule: str, status: str) -> Finding:
     )
 
 
-def _audit(conn: Connection, revision: int, model: int, counts: dict[str, dict[str, int]]) -> int:
+def _audit(
+    conn: Connection,
+    revision: int,
+    model: int,
+    counts: dict[str, dict[str, int]],
+    *,
+    conformance: dict[str, str] | None = None,
+) -> int:
     findings = tuple(
         _finding(model, rule, status)
         for rule, outcomes in counts.items()
@@ -73,6 +80,7 @@ def _audit(conn: Connection, revision: int, model: int, counts: dict[str, dict[s
     )
     summary = {
         "counts": counts,
+        "conformance": conformance,
         "rules": [],
         "mhi": {"score": 100, "coverage": 100, "dimensions": {}},
         "completeness": {"unresolved_rule_ids": [], "reasons": [], "complete": True},
@@ -160,7 +168,43 @@ def test_all_statuses_and_gate_independence(
     assert lines[0]["counts"]["blocking"] == (2 if status == "issues" else 0)
     assert "Drawings deferred" in lines[2]["evidence"]
     assert lines[3]["counts"]["open_hard"] == (1 if status == "issues" else 0)
+    if status == "not_checked":
+        assert lines[0]["evidence"].endswith("Checks did not complete for the IFC schema, bSI rules.")
+        assert lines[1]["evidence"].endswith(
+            "Checks did not complete for required section coverage, IDS conformance."
+        )
+        assert lines[2]["evidence"].endswith("Checks did not complete for the passport, ТЭП.")
+        assert lines[3]["evidence"].endswith("Clash resolution was not assessed.")
     assert client.get(f"{url}/gate").json() == gate
+
+
+def test_file_evidence_names_unevaluated_schema(client: TestClient, delivery: tuple[int, int, int]) -> None:
+    _, model, revision = delivery
+    with client.app.state.engine.begin() as conn:
+        audit = _audit(conn, revision, model, {"IFC-SCHEMA": {"not_evaluated": 1}, "bSI-IFC001": {"pass": 1}})
+    line = client.get(f"{V1}/audits/{audit}/precheck").json()["lines"][0]
+    assert line["status"] == "not_checked"
+    assert "IFC schema check did not run." in line["evidence"]
+    for lang, sentence in (("ru", "Проверка схемы IFC не выполнена."), ("kk", "IFC схемасы тексерілмеді.")):
+        localized_line = client.get(f"{V1}/audits/{audit}/precheck?lang={lang}").json()["lines"][0]
+        assert localized_line["evidence"].endswith(sentence)
+
+
+def test_file_evidence_names_incomplete_ifc_validation(
+    client: TestClient, delivery: tuple[int, int, int]
+) -> None:
+    _, model, revision = delivery
+    with client.app.state.engine.begin() as conn:
+        audit = _audit(
+            conn,
+            revision,
+            model,
+            {"IFC-SCHEMA": {"error": 1}, "bSI-IFC001": {"pass": 1}},
+            conformance={"status": "error"},
+        )
+    line = client.get(f"{V1}/audits/{audit}/precheck").json()["lines"][0]
+    assert line["status"] == "not_checked"
+    assert line["evidence"].endswith("Checks did not complete for IFC schema validation.")
 
 
 def test_requires_both_section_content_and_documentation_sources(
@@ -194,7 +238,9 @@ def test_uses_latest_hard_run_for_revision_and_current_issue_state(
     assert f"clashRun={run}" in line["href"]
     with client.app.state.engine.begin() as conn:
         _clash(conn, project, model, revision, status="not_evaluated")
-    assert client.get(url).json()["lines"][3]["status"] == "not_checked"
+    line = client.get(url).json()["lines"][3]
+    assert line["status"] == "not_checked"
+    assert line["evidence"].endswith("Checks did not complete for hard clashes.")
 
 
 def test_report_and_api_localize_the_precheck(client: TestClient, delivery: tuple[int, int, int]) -> None:
@@ -208,5 +254,6 @@ def test_report_and_api_localize_the_precheck(client: TestClient, delivery: tupl
     assert report.text.index("Предварительная проверка для Госэкспертизы") < report.text.index(
         "Полнота проверки"
     )
+    assert "Не завершены проверки (схема IFC, правила bSI)." in report.text
     assert all(f'id="precheck-line-{key}"' in report.text for key in KEYS)
     assert client.get(f"{V1}/audits/999/precheck").status_code == 404
