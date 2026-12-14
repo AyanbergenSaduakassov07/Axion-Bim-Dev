@@ -553,6 +553,7 @@ documents:
         1,2 (с установкой двупольной двери) 4 Барозалы 1,5 (с установкой двупольной двери) 5 Туалеты для больных палатных
         отделений, клизменные 0,9
       txt_line: 13437
+    implemented: KZ-NORM-3.02-113-2014-table-3
   - id: СП РК 3.02-113-2014 4.3.2.27
     object_types: [healthcare]
     section: АР
@@ -792,6 +793,7 @@ documents:
     ifc_mapping: IfcSpace and IfcDoor/IfcOpeningElement geometry; reconstruct usable route with physical obstructions
     threshold: Common corridors ≥ 1,2 м; corridor-type ≤ 40 м length → ≥ 1,4 м, > 40 м → ≥ 1,6 м; galleries ≥ 1,2
       м; specified accessible dwelling corridors ≥ 1,8 м
+    implemented: KZ-NORM-3.02-101-2012-4.2.21
   - id: СП РК 3.02-101-2012 4.2.22
     object_types: [residential]
     section: ПБ
@@ -883,6 +885,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace geometry and Qto_SpaceBaseQuantities.NetFloorArea; verify the finished floor contour
     threshold: Concierge workspace ≥ 3,5 м²
+    implemented: KZ-NORM-3.02-101-2012-4.4.2.5
   - id: СП РК 3.02-101-2012 4.4.2.13
     object_types: [residential]
     section: АР
@@ -893,6 +896,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSlab LANDING and IfcStairFlight entry geometry
     threshold: Landing ≥ 1,2 м × 1,2 м, stair ≥ 1 м wide
+    implemented: KZ-NORM-3.02-101-2012-4.4.2.13
   - id: СП РК 3.02-101-2012 4.4.3.3
     object_types: [residential]
     section: АР
@@ -920,6 +924,7 @@ documents:
     threshold: >-
       Minimum width / maximum slope. Two-storey sectional 1,05 м / 1:1,5, sectional with ≥ 3 storeys 1,05 м / 1:1,75,
       corridor-type 1,2 м / 1:1,75, and basement, plinth or dwelling stairs 0,9 м / 1:1,25.
+    implemented: KZ-NORM-3.02-101-2012-table-6
   - id: СП РК 3.02-101-2012 4.4.3.7
     object_types: [residential]
     section: АР
@@ -969,6 +974,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace lift lobby and IfcTransportElement cabin geometry
     threshold: 'Opposed banks: ≥ 1,8 м for cabin depth < 2,1 м, otherwise ≥ 2,5 м'
+    implemented: KZ-NORM-3.02-101-2012-4.4.3.24
   - id: СП РК 3.02-101-2012 Таблица 7
     object_types: [residential]
     section: АР
@@ -994,6 +1000,7 @@ documents:
     - quote: >-
         * Площадь квартир не учитывает площади летних (лоджий, террас, балконов и т. д.) и дополнительных
       txt_line: 5758
+    implemented: KZ-NORM-3.02-101-2012-table-7
   - id: СП РК 3.02-101-2012 4.4.4.10
     object_types: [residential]
     section: АР
@@ -1004,6 +1011,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace living/sleeping room and finished wall geometry
     threshold: Class III–IV/lower-size housing living room ≥ 3,0 м; bedroom ≥ 2,4 м
+    implemented: KZ-NORM-3.02-101-2012-4.4.4.10
   - id: СП РК 3.02-101-2012 4.4.4.15
     object_types: [residential]
     section: АР
@@ -1017,6 +1025,7 @@ documents:
       and verify their effective area
     threshold: 'Between 1 : 8 and 1 : 5,5; upper storeys with sloped light openings ≥ 1 : 10, with stated contextual
       checks'
+    implemented: KZ-NORM-3.02-101-2012-4.4.4.15
   - id: СП РК 3.02-101-2012 4.4.4.24
     object_types: [residential]
     section: АР
@@ -1039,6 +1048,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: Dwelling hallways and corridors ≥ 2,1 м
+    implemented: KZ-NORM-3.02-101-2012-4.4.4.25
   - id: СП РК 3.02-101-2012 4.4.4.30
     object_types: [residential]
     section: АР
@@ -1058,6 +1068,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace and IfcRailing clear balcony/loggia width
     threshold: ≥ 1,4 м for specified dwellings
+    implemented: KZ-NORM-3.02-101-2012-4.6.5
   - id: СП РК 3.02-101-2012 4.6.6
     object_types: [residential]
     section: АР
@@ -1384,6 +1395,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: Reduced heights only under stated conditions, ≥ 2,5 м
+    implemented: KZ-NORM-3.02-107-2014-4.1.7
   - id: СП РК 3.02-107-2014 4.1.8
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
@@ -1416,6 +1428,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: Technical storey passage ≥ 1,8 м
+    implemented: KZ-NORM-3.02-107-2014-4.1.10
   - id: СП РК 3.02-107-2014 4.1.11
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
@@ -1427,6 +1440,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: Technical interspace with only specified services may be ≥ 1,6 м
+    implemented: KZ-NORM-3.02-107-2014-4.1.11
   - id: СП РК 3.02-107-2014 4.1.12
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
@@ -1470,6 +1484,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcStairFlight and IfcSlab LANDING geometry; use clear dimensions and the actual sequence of steps
     threshold: 3–16 rises between landings; stated limited case ≤ 18 rises
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.2
   - id: СП РК 3.02-107-2014 4.2.2.3
     object_types: [school, preschool]
     section: ПБ
@@ -1501,6 +1516,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcStairFlight and IfcSlab LANDING geometry; use clear dimensions and the actual sequence of steps
     threshold: Egress flight slope ≤ 1:2 except sports stands
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.13
   - id: СП РК 3.02-107-2014 4.2.2.15
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
@@ -1688,6 +1704,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace and IfcDoor/IfcOpeningElement geometry; reconstruct usable route with physical obstructions
     threshold: Retail aisles ≥ 1,4 / 1,6 / 2,0 / 2,5 м by bands at 100 / 150 / 400 м²
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.35
   - id: СП РК 3.02-107-2014 4.2.2.56
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
@@ -2329,6 +2346,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace vestibule geometry and window adjacency
     threshold: ≥ 1,6 м wide and ≤ 6 м route depth
+    implemented: KZ-NORM-3.02-110-2012-4.4.1.17
   - id: СП РК 3.02-110-2012 4.4.1.21
     implemented: KZ-NORM-3.02-110-2012-4.4.1.21
     object_types: [preschool]
@@ -2392,6 +2410,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace isolation ward floor area and classified IfcFurniture beds
     threshold: ≥ 6 м² for a one- or two-bed ward
+    implemented: KZ-NORM-3.02-110-2012-4.4.3.8
   - id: СП РК 3.02-110-2012 4.4.3.9
     implemented: KZ-NORM-3.02-110-2012-4.4.3.9
     object_types: [preschool]
@@ -2412,6 +2431,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace geometry and Qto_SpaceBaseQuantities.NetFloorArea; verify the finished floor contour
     threshold: Security/duty and rest space ≥ 5 м² in specified facilities
+    implemented: KZ-NORM-3.02-110-2012-4.4.3.13
   - id: СП РК 3.02-110-2012 4.4.4.4
     object_types: [preschool]
     section: АР
@@ -3034,6 +3054,7 @@ documents:
     checkable: ifc_property
     ifc_mapping: Pset_DoorCommon.SelfClosing on IfcDoor egress exits
     threshold: Self-closing except exterior discharge doors
+    implemented: KZ-NORM-2.02-01-2023-5.3.46
   - id: СН РК 2.02-01-2023 5.3.47
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ

@@ -17,12 +17,34 @@ from axiom.rules.bsi import _finding
 from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, Rule, RuleMeta, ruleset_version
 from axiom.rules.kz_fire.common import _containing_building
 
-from . import accessibility, healthcare, preschool, public, school
+from . import (
+    accessibility,
+    doors,
+    healthcare,
+    lighting,
+    preschool,
+    public,
+    residential,
+    rooms,
+    school,
+    stairs,
+)
 from .common import DRAFT, UNMATCHED, NormRule, object_type
 
 log = logging.getLogger(__name__)
 
-NORM_RULES = school.RULES + preschool.RULES + healthcare.RULES + public.RULES + accessibility.RULES
+NORM_RULES = (
+    school.RULES
+    + preschool.RULES
+    + healthcare.RULES
+    + public.RULES
+    + accessibility.RULES
+    + residential.RULES
+    + lighting.RULES
+    + stairs.RULES
+    + rooms.RULES
+    + doors.RULES
+)
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
 
