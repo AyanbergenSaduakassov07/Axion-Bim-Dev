@@ -6,7 +6,7 @@ from datetime import date
 from typing import Literal
 from urllib.parse import urlencode
 
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 from sqlalchemy import Connection, Engine, Row
 
 from axiom.coordination import model_sections
@@ -47,6 +47,7 @@ _EVIDENCE = {
     "documentation": "Evaluated {passport_checked} passport and {tep_checked} ТЭП checks. {issues} findings. No stored schedule or delivery-plan result. Drawings deferred.",  # noqa: E501  (i18n key)
     "clashes": "{open_hard} of {hard_total} hard clashes open. Run on {date}.",
 }  # fmt: skip
+_SCHEMA = "the IFC schema"
 
 
 class PreCheckLine(BaseModel):
@@ -59,6 +60,7 @@ class PreCheckLine(BaseModel):
     href: str
     sections_href: str | None = None
     run_date: date | None = None
+    _incomplete: tuple[str, ...] = PrivateAttr(default=())
 
 
 class PreCheck(BaseModel):
@@ -79,24 +81,36 @@ def _line(
     *,
     sections_href: str | None = None,
     run_date: date | None = None,
+    incomplete: tuple[str, ...] = (),
 ) -> PreCheckLine:
-    return PreCheckLine(
+    line = PreCheckLine(
         key=key,
         label=_LABELS[key],
         status=status,
         counts=counts,
         clauses=_CLAUSES[key],
-        evidence=_evidence(key, counts, run_date, "en"),
+        evidence=_evidence(key, counts, run_date, "en", incomplete),
         href=href,
         sections_href=sections_href,
         run_date=run_date,
     )
+    line._incomplete = incomplete
+    return line
 
 
-def _evidence(key: LineKey, counts: dict[str, int], run_date: date | None, lang: Lang) -> str:
+def _evidence(
+    key: LineKey, counts: dict[str, int], run_date: date | None, lang: Lang, incomplete: tuple[str, ...]
+) -> str:
     if key == "clashes" and run_date is None:
-        return tr(lang, "No hard-clash run for this revision.")
-    return tr(lang, _EVIDENCE[key], **counts, date=run_date or "—")
+        evidence = tr(lang, "No hard-clash run for this revision.")
+        return f"{evidence} {tr(lang, 'Clash resolution was not assessed.')}"
+    evidence = tr(lang, _EVIDENCE[key], **counts, date=run_date or "—")
+    if not incomplete:
+        return evidence
+    if incomplete == (_SCHEMA,):
+        return f"{evidence} {tr(lang, 'IFC schema check did not run.')}"
+    checks = ", ".join(tr(lang, check) for check in incomplete)
+    return f"{evidence} {tr(lang, 'Checks did not complete for {checks}.', checks=checks)}"
 
 
 def localized(result: PreCheck, lang: Lang) -> PreCheck:
@@ -107,7 +121,7 @@ def localized(result: PreCheck, lang: Lang) -> PreCheck:
             line.model_copy(
                 update={
                     "label": tr(lang, line.label),
-                    "evidence": _evidence(line.key, line.counts, line.run_date, lang),
+                    "evidence": _evidence(line.key, line.counts, line.run_date, lang, line._incomplete),
                 }
             )
             for line in result.lines
@@ -143,17 +157,25 @@ def _file(conn: Connection, audit: Row, rev: Row, summary: dict) -> PreCheckLine
     georef = counts.get("GEO-002", {})
     results = Counter(schema) + bsi + Counter(georef)
     conformance = summary["conformance"]
-    complete = (
-        _complete(schema) and _complete(bsi) and (conformance is None or conformance["status"] == "completed")
+    schema_completed = conformance is None or conformance["status"] == "completed"
+    schema_check = "IFC schema validation" if not schema_completed or schema.get("error") else _SCHEMA
+    incomplete = tuple(
+        check
+        for check, complete in (
+            (schema_check, _complete(schema) and schema_completed),
+            ("bSI rules", _complete(bsi)),
+        )
+        if not complete
     )
     rules = tuple(r for r in counts if r in _FILE_RULES or r.startswith(_BSI))
     stored = audits.load_findings(conn, audit.id, rule_ids=rules)
     blocking = gate.blocking_finding_keys(conn, rev, stored, summary)
     return _line(
         "file",
-        _status(complete, _n(results, OPEN_STATUSES)),
+        _status(not incomplete, _n(results, OPEN_STATUSES)),
         {"checked": _n(results, VERDICTS), "total": len(stored), "blocking": len(blocking)},
         _quality_href(audit, _BSI, exact=_FILE_RULES),
+        incomplete=incomplete,
     )
 
 
@@ -164,9 +186,17 @@ def _itz(conn: Connection, audit: Row, project: Row, counts: RuleCounts) -> PreC
     missing = len(sections.get("missing_sections", []))
     untagged = len(sections.get("untagged_models", []))
     ids_issues = _n(ids, OPEN_STATUSES)
+    incomplete = tuple(
+        check
+        for check, complete in (
+            ("required section coverage", sections["status"] != "not_evaluated"),
+            ("IDS conformance", _complete(ids)),
+        )
+        if not complete
+    )
     return _line(
         "itz",
-        _status(sections["status"] != "not_evaluated" and _complete(ids), missing + untagged + ids_issues),
+        _status(not incomplete, missing + untagged + ids_issues),
         {
             "required_sections": len(project.required_sections),
             "missing_sections": missing,
@@ -176,18 +206,23 @@ def _itz(conn: Connection, audit: Row, project: Row, counts: RuleCounts) -> PreC
         },
         _quality_href(audit, _IDS),
         sections_href=f"/projects/{project.id}#model-sections",
+        incomplete=incomplete,
     )
 
 
 def _documentation(audit: Row, counts: RuleCounts) -> PreCheckLine:
     passport, tep = _tally(counts, _PASSPORT), _tally(counts, _TEP)
     findings = _n(passport + tep, OPEN_STATUSES)
+    incomplete = tuple(
+        check for check, results in (("the passport", passport), ("ТЭП", tep)) if not _complete(results)
+    )
     # Delivery-plan and schedule POSTs return transient results. There is no stored result to read.
     return _line(
         "documentation",
-        _status(_complete(passport) and _complete(tep), findings),
+        _status(not incomplete, findings),
         {"passport_checked": _n(passport, VERDICTS), "tep_checked": _n(tep, VERDICTS), "issues": findings},
         _quality_href(audit, _PASSPORT, _TEP),
+        incomplete=incomplete,
     )
 
 
@@ -208,12 +243,14 @@ def _clashes(conn: Connection, rev: Row, project_id: int) -> PreCheckLine:
         if issue.state in _CLOSED
     }
     open_hard = sum((row.model_id, issue_key(row.clash_key)) not in closed for row in rows)
+    complete = evaluated and not run.skipped_count and not run.reason
     return _line(
         "clashes",
-        _status(evaluated and not run.skipped_count and not run.reason, open_hard),
+        _status(complete, open_hard),
         {"hard_total": len(rows), "open_hard": open_hard},
         f"{href}?clashRun={run.id}#clashes",
         run_date=run.created_at.date(),
+        incomplete=() if complete else ("hard clashes",),
     )
 
 
