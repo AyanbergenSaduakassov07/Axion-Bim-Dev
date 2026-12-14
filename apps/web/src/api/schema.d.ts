@@ -2463,6 +2463,12 @@ export interface components {
             attributes: {
                 [key: string]: unknown;
             };
+            /** Building Use */
+            building_use: string | null;
+            /** Building Use Project */
+            building_use_project?: string;
+            /** Building Use Source */
+            building_use_source: string | null;
             /** Class */
             class: string;
             /** Global Id */
@@ -2476,6 +2482,8 @@ export interface components {
             /** Storeys */
             storeys: components["schemas"]["Spatial"][];
         };
+        /** @enum {string} */
+        BuildingUse: "school" | "preschool" | "healthcare" | "residential" | "public" | "administrative";
         /** CalculationFileOut */
         CalculationFileOut: {
             /** Calculation Id */
@@ -4768,6 +4776,7 @@ export interface components {
         };
         /** ProjectRoleOut */
         ProjectRoleOut: {
+            building_use?: components["schemas"]["BuildingUse"] | null;
             /**
              * Created At
              * Format: date-time
@@ -5346,6 +5355,7 @@ export interface components {
         };
         /** StandardsIn */
         StandardsIn: {
+            building_use?: components["schemas"]["BuildingUse"] | null;
             /** Jurisdiction */
             jurisdiction?: string | null;
             /** Object Type */
@@ -5353,6 +5363,7 @@ export interface components {
         };
         /** StandardsOut */
         StandardsOut: {
+            building_use?: components["schemas"]["BuildingUse"] | null;
             /** Jurisdiction */
             jurisdiction?: string | null;
             /** Object Type */

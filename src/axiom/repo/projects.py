@@ -111,14 +111,18 @@ def set_revision_stage(
     conn.execute(update(revisions).where(revisions.c.id == revision_id).values(stage=stage, **supplied))
 
 
-def set_standards(
-    conn: Connection, project_id: int, jurisdiction: str | None, object_type: str | None
-) -> None:
-    conn.execute(
-        update(projects)
-        .where(projects.c.id == project_id)
-        .values(jurisdiction=jurisdiction, object_type=object_type)
+def set_standards(conn: Connection, project_id: int, values: dict[str, str | None]) -> None:
+    conn.execute(update(projects).where(projects.c.id == project_id).values(**values))
+
+
+def building_use_for_revision(conn: Connection, revision_id: int) -> str | None:
+    query = (
+        select(projects.c.building_use)
+        .join(models, models.c.project_id == projects.c.id)
+        .join(revisions, revisions.c.model_id == models.c.id)
+        .where(revisions.c.id == revision_id)
     )
+    return conn.execute(query).scalar_one_or_none()
 
 
 def standards_selection(conn: Connection, project_id: int) -> tuple[str | None, str | None]:

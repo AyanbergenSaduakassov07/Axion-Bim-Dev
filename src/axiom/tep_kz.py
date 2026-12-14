@@ -13,7 +13,7 @@ from typing import Literal
 from ifcopenshell import entity_instance
 from ifcopenshell.util.element import get_pset, get_psets
 
-from axiom.rules.kz_norms.common import matches, normalize, object_type
+from axiom.rules.kz_norms.common import matches, normalize, resolve_building_use
 
 RuleSet = Literal["axiom", "kz_residential", "kz_public"]
 RULE_SETS = ("axiom", "kz_residential", "kz_public")
@@ -113,16 +113,18 @@ def is_projecting_slab(slab: entity_instance) -> bool:
     return matches((normalize(slab.Name), normalize(slab.ObjectType)), PROJECTING_SLAB)
 
 
-def detect_rule_set(building: entity_instance) -> tuple[RuleSet, str]:
-    """Pick the rule set from the building's declared use (OccupancyType, ObjectType, Description)."""
-    kind = object_type(building)
+def detect_rule_set(building: entity_instance, building_use: str | None = None) -> tuple[RuleSet, str]:
+    """Pick the rule set from the IFC declaration or the project fallback."""
+    use = resolve_building_use(building, building_use)
+    kind = use["building_use"]
     if kind is None:
         text = "; ".join(str(v) for v in (get_pset(building, "Pset_BuildingCommon", "OccupancyType"),) if v)
         return "axiom", (
             " Набор правил СП РК не определён: назначение здания не задано "
             f"(OccupancyType{', ' + text if text else ' пуст'}); применён метод axiom."
         )
-    return ("kz_residential" if kind == "residential" else "kz_public"), ""
+    note = f" Назначение здания: {kind} ({use['building_use_source']})."
+    return ("kz_residential" if kind == "residential" else "kz_public"), note
 
 
 @dataclass(frozen=True)

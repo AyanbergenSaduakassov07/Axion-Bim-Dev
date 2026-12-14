@@ -83,7 +83,7 @@ export function Overview() {
       <CoordinationPanel projectId={projectId} />
       <DeliveryPlanCheck key={projectId} projectId={projectId} />
       <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
-      <IdsLibrary projectId={projectId} />
+      <IdsLibrary projectId={projectId} canWrite={canWrite} />
       <GatePolicyPanel projectId={projectId} />
       {project != null && project.role !== "viewer" && (
         <Panel title={t("New concept model")}>

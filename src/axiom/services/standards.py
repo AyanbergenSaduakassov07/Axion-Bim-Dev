@@ -63,26 +63,43 @@ def loin(pack_id: str) -> dict:
 
 def get_selection(engine: Engine, project_id: int) -> dict:
     with engine.connect() as conn:
-        if browse_repo.get_project(conn, project_id) is None:
+        project = browse_repo.get_project(conn, project_id)
+        if project is None:
             raise LookupError(f"project {project_id} not found")
-        jurisdiction, object_type = repo.standards_selection(conn, project_id)
     return {
-        "jurisdiction": jurisdiction,
-        "object_type": object_type,
-        "packs": [_pack_out(p) for p in resolve(jurisdiction, object_type)],
+        "jurisdiction": project.jurisdiction,
+        "object_type": project.object_type,
+        "building_use": project.building_use,
+        "packs": [_pack_out(p) for p in resolve(project.jurisdiction, project.object_type)],
     }
 
 
-def set_selection(engine: Engine, project_id: int, jurisdiction: str | None, object_type: str | None) -> dict:
+def set_selection(
+    engine: Engine,
+    project_id: int,
+    jurisdiction: str | None,
+    object_type: str | None,
+    *,
+    building_use_update: dict[str, str | None] | None = None,
+    update_packs: bool = True,
+) -> dict:
     if (jurisdiction is None) != (object_type is None):
         raise ValueError("jurisdiction and object_type are set together or cleared together")
     if jurisdiction is not None and not resolve(jurisdiction, object_type):
         raise ValueError(f"no pack for jurisdiction {jurisdiction!r} and object type {object_type!r}")
+    values = {"jurisdiction": jurisdiction, "object_type": object_type} if update_packs else {}
+    if building_use_update is not None:
+        values["building_use"] = building_use_update["building_use"]
     with engine.begin() as conn:
         if browse_repo.get_project(conn, project_id) is None:
             raise LookupError(f"project {project_id} not found")
-        repo.set_standards(conn, project_id, jurisdiction, object_type)
+        repo.set_standards(conn, project_id, values)
     return get_selection(engine, project_id)
+
+
+def building_use_for_revision(engine: Engine, revision_id: int) -> str | None:
+    with engine.connect() as conn:
+        return repo.building_use_for_revision(conn, revision_id)
 
 
 def packs_for_revision(engine: Engine, revision_id: int) -> list[Pack]:

@@ -57,6 +57,7 @@ projects = Table(
     # standards pack selection (P23/T6); stage comes from the revision, so it is not stored here
     Column("jurisdiction", String, nullable=True),
     Column("object_type", String, nullable=True),
+    Column("building_use", String, nullable=True),
     Column("required_sections", JSON, nullable=False, server_default="[]"),
     _created(),
 )

@@ -1,5 +1,6 @@
 import { FileCheck2, Pencil, Star, Trash2 } from "lucide-react";
 import type { IdsEntry } from "../api/client";
+import type { components } from "../api/schema";
 import { useState } from "react";
 import { useIdsDiff, useIdsLibrary, useIdsMutations, useSetStandards, useStandards, useStandardsPacks } from "../api/queries";
 import { useT } from "../i18n";
@@ -7,7 +8,7 @@ import { btn, date, ErrorState, input, Panel, Q } from "../ui";
 import { LoinPanel } from "./LoinPanel";
 
 /** Project IDS library (D-34): the client's requirement files, kept once and offered on every upload. */
-export function IdsLibrary({ projectId }: { projectId: number }) {
+export function IdsLibrary({ projectId, canWrite }: { projectId: number; canWrite: boolean }) {
   const q = useIdsLibrary(projectId);
   const { add, setDefault, rename, remove } = useIdsMutations(projectId);
   const { t } = useT();
@@ -76,7 +77,7 @@ export function IdsLibrary({ projectId }: { projectId: number }) {
           </ul>
         )}
       </Q>
-      <StandardsPicker projectId={projectId} />
+      <StandardsPicker projectId={projectId} canWrite={canWrite} />
       {(q.data?.length ?? 0) > 1 && <IdsCompare projectId={projectId} entries={q.data!} />}
     </Panel>
   );
@@ -136,7 +137,7 @@ function IdsCompare({ projectId, entries }: { projectId: number; entries: IdsEnt
 }
 
 /** Standards pack selection (P23/S0-c): jurisdiction and object type; the revision's stage picks the packs. */
-function StandardsPicker({ projectId }: { projectId: number }) {
+function StandardsPicker({ projectId, canWrite }: { projectId: number; canWrite: boolean }) {
   const { t } = useT();
   const catalog = useStandardsPacks().data ?? [];
   const sel = useStandards(projectId).data;
@@ -145,12 +146,22 @@ function StandardsPicker({ projectId }: { projectId: number }) {
   const types = (j: string | null | undefined) => [...new Set(catalog.filter((p) => p.jurisdiction === j).flatMap((p) => p.object_types))];
   const choose = (jurisdiction: string, object_type?: string) =>
     set.mutate(jurisdiction ? { jurisdiction, object_type: object_type ?? types(jurisdiction)[0] ?? null } : { jurisdiction: null, object_type: null });
+  const disabled = !canWrite || !sel || set.isPending;
+  const uses = {
+    school: t("School"),
+    preschool: t("Preschool"),
+    healthcare: t("Healthcare"),
+    residential: t("Residential"),
+    public: t("Public building"),
+    administrative: t("Administrative building"),
+  } satisfies Record<NonNullable<components["schemas"]["StandardsIn"]["building_use"]>, string>;
+  const helpId = `building-use-help-${projectId}`;
   return (
     <div className="space-y-2 border-t border-line px-3 py-2 text-sm" data-testid="standards-picker">
       <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
         <label className="flex items-center gap-2">
           {t("Jurisdiction")}
-          <select className={`${input} text-fg`} value={sel?.jurisdiction ?? ""} onChange={(e) => choose(e.target.value)}>
+          <select className={`${input} text-fg`} value={sel?.jurisdiction ?? ""} disabled={disabled} onChange={(e) => choose(e.target.value)}>
             <option value="">{t("Not selected")}</option>
             {jurisdictions.map((j) => (
               <option key={j} value={j}>{j}</option>
@@ -159,12 +170,28 @@ function StandardsPicker({ projectId }: { projectId: number }) {
         </label>
         <label className="flex items-center gap-2">
           {t("Object type")}
-          <select className={`${input} text-fg`} value={sel?.object_type ?? ""} disabled={!sel?.jurisdiction} onChange={(e) => choose(sel!.jurisdiction!, e.target.value)}>
+          <select className={`${input} text-fg`} value={sel?.object_type ?? ""} disabled={disabled || !sel?.jurisdiction} onChange={(e) => choose(sel!.jurisdiction!, e.target.value)}>
             {types(sel?.jurisdiction).map((o) => (
               <option key={o} value={o}>{t(o === "building" ? "Building" : o)}</option>
             ))}
           </select>
         </label>
+      </div>
+      <div className="space-y-1 text-xs text-muted">
+        <label className="flex items-center gap-2">
+          {t("Building use")}
+          <select
+            className={`${input} text-fg`}
+            value={sel?.building_use ?? ""}
+            disabled={disabled}
+            aria-describedby={helpId}
+            onChange={(e) => set.mutate({ building_use: (e.target.value as keyof typeof uses) || null })}
+          >
+            <option value="">{t("Not selected")}</option>
+            {Object.entries(uses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <p id={helpId}>{t("Used if the model does not specify the building use (Pset_BuildingCommon.OccupancyType)")}</p>
       </div>
       {set.isError && <ErrorState error={set.error} />}
       {sel?.packs.map((p) => (

@@ -294,8 +294,11 @@ export const useStandards = (projectId: number) =>
 export function useSetStandards(projectId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (sel: { jurisdiction: string | null; object_type: string | null }) => putJson<Standards>(`/projects/${projectId}/standards`, sel),
-    onSuccess: (d) => qc.setQueryData(["standards", projectId], d),
+    mutationFn: (sel: components["schemas"]["StandardsIn"]) => putJson<Standards>(`/projects/${projectId}/standards`, sel),
+    onSuccess: (d) => {
+      qc.setQueryData(["standards", projectId], d);
+      void qc.invalidateQueries({ queryKey: ["projects"] });
+    },
   });
 }
 

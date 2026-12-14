@@ -18,7 +18,7 @@ from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, Rule, RuleMet
 from axiom.rules.kz_fire.common import _containing_building
 
 from . import accessibility, healthcare, preschool, public, school
-from .common import DRAFT, UNMATCHED, NormRule, object_type
+from .common import DRAFT, UNMATCHED, BuildingUseEvidence, NormRule, resolve_building_use
 
 log = logging.getLogger(__name__)
 
@@ -49,23 +49,33 @@ def _run_rule(
     rule: NormRule,
     model_id: int,
     elements: tuple[entity_instance, ...],
-    types: dict[entity_instance, str | None],
+    types: dict[entity_instance, BuildingUseEvidence],
     parents: dict[entity_instance, entity_instance | None],
 ) -> tuple[dict[str, int], list[Finding]]:
     meta, object_types, check = rule
     findings: list[Finding] = []
     counts: Counter[str] = Counter()
-    if not types or None in types.values() or any(parents[element] is None for element in elements):
+    unmatched_buildings = set()
+    if (
+        not types
+        or any(use["building_use"] is None for use in types.values())
+        or any(parents[element] is None for element in elements)
+    ):
         result = CheckResult(
             CheckStatus.INSUFFICIENT_DATA,
             "object_type:unknown",
-            expected="Pset_BuildingCommon.OccupancyType или IfcBuilding.ObjectType/Description",
+            expected=(
+                "Pset_BuildingCommon.OccupancyType, IfcBuilding.ObjectType/Description "
+                "или назначение в проекте"
+            ),
             message="Не проверено для объектов без установленного назначения (needs input: object type).",
         )
         counts[result.status] += 1
         findings.append(_reported(model_id, meta, None, result))
     for element in elements:
-        if types.get(parents[element]) not in object_types:
+        building = parents[element]
+        use = types.get(building)
+        if use is None or use["building_use"] not in object_types:
             continue
         try:
             result = check(element)
@@ -81,23 +91,32 @@ def _run_rule(
             log.warning("Rule %s could not read IFC #%s: %s", meta.id, element.id(), exc)
             result = CheckResult(CheckStatus.ERROR, "rule:error", message="Не удалось прочитать данные IFC.")
         counts[result.status] += 1
-        if result.status in REPORTED and result is not UNMATCHED:
+        if result is UNMATCHED:
+            unmatched_buildings.add(building)
+        elif result.status in REPORTED:
+            result = replace(result, evidence={**result.evidence, **use})
             findings.append(_reported(model_id, meta, element, result))
     if unmatched := counts[CheckStatus.NOT_EVALUATED]:
+        uses = [use for building, use in types.items() if building in unmatched_buildings]
+        evidence = uses[0] if len(uses) == 1 else {"building_uses": uses}
         result = replace(
             UNMATCHED,
             actual=str(unmatched),
             message="Не проверены элементы без подходящего тега помещения или связи с таким помещением.",
-            evidence={"unmatched_elements": unmatched},
+            evidence={"unmatched_elements": unmatched, **evidence},
         )
         findings.append(_reported(model_id, meta, None, result))
     return {status.value: n for status, n in counts.items() if n} or {"not_applicable": 1}, findings
 
 
-def run_norms(ifc: Path | ifcopenshell.file, model_id: int) -> AuditOutput:
+def run_norms(
+    ifc: Path | ifcopenshell.file, model_id: int, *, building_use: str | None = None
+) -> AuditOutput:
     """Read a model or IFC path without modifying it."""
     model = ifc if isinstance(ifc, ifcopenshell.file) else ifcopenshell.open(str(ifc))
-    types = {building: object_type(building) for building in model.by_type("IfcBuilding")}
+    types = {
+        building: resolve_building_use(building, building_use) for building in model.by_type("IfcBuilding")
+    }
     classes = sorted({name for rule in NORM_RULES for name in rule.meta.applies_to})
     elements_for = {name: tuple(model.by_type(name)) for name in classes}
     parent_of = cache(_containing_building)
