@@ -172,7 +172,7 @@
     <li data-reveal>
       <svg viewBox="0 0 260 120" aria-hidden="true"><g class="ly"><path d="M40 14H240L222 36H22Z"/><text x="46" y="29">Schema + EXPRESS</text></g><g class="ly"><path d="M40 49H240L222 71H22Z"/><text x="46" y="64">IDS 1.0 · your rules</text></g><g class="ly"><path d="M40 84H240L222 106H22Z"/><text x="46" y="99">54 buildingSMART rules</text></g><line class="sc" x1="10" y1="6" x2="10" y2="114"/></svg>
       <b><i>02</i> Validate</b>
-      <p>Three layers: IFC schema and EXPRESS rules, your IDS file with the national pack, and 54 rules ported from the buildingSMART validation service, which agree with all 492 of its labelled test files.</p>
+      <p>Three layers: IFC schema and EXPRESS rules, your IDS file with the national pack, and 58 rules ported from the buildingSMART validation service, which agree with all 492 of its labelled test files.</p>
     </li>
     <li data-reveal>
       <ul class="st" aria-label="Possible results"><li class="p">pass</li><li class="x">fail</li><li class="w">warning</li><li>not_applicable</li><li>not_evaluated</li><li class="i">insufficient_data</li></ul>
@@ -200,8 +200,8 @@
 <section class="product" id="proof">
   <div class="head">
     <p class="tag" data-reveal>Tested on real models</p>
-    <h2 data-reveal>22 real exports. Up to 73 MB. 4 to 154 s each.</h2>
-    <p class="sub" data-reveal>Revit, Archicad and Tekla exports in IFC2X3, IFC4 and IFC4X3: a Norwegian hospital, a school, an Italian viaduct, a castle, Tekla steelwork. Each went through audit, quantities, reports and clash. This is the product, not a mockup.</p>
+    <h2 data-reveal>Real exports up to 840 MB. Seven disciplines in one view.</h2>
+    <p class="sub" data-reveal>Revit, Archicad and Tekla exports in IFC2X3, IFC4 and IFC4X3: a 7 discipline tower in Eindhoven, a medical clinic, hospitals, a school, an Italian viaduct, Tekla steelwork. Each went through audit, quantities, reports and clash. This is the product, not a mockup.</p>
   </div>
   <figure class="browser" data-reveal>
     <div class="br-bar">
@@ -211,14 +211,16 @@
         <button role="tab" aria-selected="false" aria-controls="shot-1" id="tab-1" tabindex="-1">Revisions</button>
         <button role="tab" aria-selected="false" aria-controls="shot-2" id="tab-2" tabindex="-1">3D viewer</button>
         <button role="tab" aria-selected="false" aria-controls="shot-3" id="tab-3" tabindex="-1">Coordination</button>
+        <button role="tab" aria-selected="false" aria-controls="shot-4" id="tab-4" tabindex="-1">Origins</button>
       </div>
       <span class="br-url" aria-hidden="true">app.axiom / projects</span>
     </div>
     <div class="br-view">
-      <div class="shot on" role="tabpanel" id="shot-0" aria-labelledby="tab-0"><img src="/img/real-quality.webp" width="1440" height="900" loading="lazy" alt="Axiom Quality Center on the Autodesk Revit sample office: health 91.2, delivery rejected by 66 critical findings, score by dimension"><p>Revit sample office. Health 91.2, yet the delivery is rejected: 66 critical findings block it. Every score shows its evidence.</p></div>
+      <div class="shot on" role="tabpanel" id="shot-0" aria-labelledby="tab-0"><img src="/img/real-quality-nbu.webp" width="1440" height="900" loading="lazy" alt="Axiom Quality Center on the NBU Medical Clinic, Revit IFC2X3, 256 MB: delivery rejected, health 65.5, Gosexpertiza pre-check per СП РК 1.02-117"><p>NBU Medical Clinic, 4 disciplines, 256 MB. Delivery rejected: health 65.5 is below the project minimum of 80 and 3 critical findings block it. The Gosexpertiza pre-check cites СП РК 1.02-117 on every line.</p></div>
       <div class="shot" role="tabpanel" id="shot-1" aria-labelledby="tab-1" hidden><img src="/img/real-revisions.webp" width="1440" height="900" loading="lazy" alt="Axiom revision comparison: 42 findings resolved and health up 15.8 points"><p>Revision 1 to 2. 42 findings resolved, health up 15.8, every change matched by GlobalId.</p></div>
-      <div class="shot" role="tabpanel" id="shot-2" aria-labelledby="tab-2" hidden><img src="/img/real-schependomlaan-3d.webp" width="1440" height="900" loading="lazy" alt="Schependomlaan housing project in Nijmegen, week 37, in the Axiom browser viewer"><p>Schependomlaan housing, Nijmegen. Design model, 4D weeks and five subcontractors, in the browser.</p></div>
+      <div class="shot" role="tabpanel" id="shot-2" aria-labelledby="tab-2" hidden><img src="/img/real-sixty5-3d.webp" width="1440" height="900" loading="lazy" alt="Sixty5 residential tower in Eindhoven, 7 disciplines, 840 MB, federated in the Axiom browser viewer"><p>Sixty5 tower, Eindhoven. Seven disciplines and 840 MB of IFC, piles included, federated in the browser. No desktop install.</p></div>
       <div class="shot" role="tabpanel" id="shot-3" aria-labelledby="tab-3" hidden><img src="/img/real-coordination.webp" width="1440" height="900" loading="lazy" alt="Axiom clash detection on a Revit office: architecture, structure and MEP, 2,427 clashes, coordination checks against СП РК 1.02-117"><p>Revit office, architecture + structure + MEP. 2,427 clashes in three model pairs, plus grid, level and site checks per СП РК 1.02-117.</p></div>
+      <div class="shot" role="tabpanel" id="shot-4" aria-labelledby="tab-4" hidden><img src="/img/real-hospital-origins.webp" width="1440" height="900" loading="lazy" alt="West Riverside Hospital as exported: discipline models placed at different site origins, flagged by the Axiom coordination check"><p>West Riverside Hospital, 7 MEP models as exported. They do not share one origin. Axiom compares site coordinates and storey levels before any clash run.</p></div>
     </div>
   </figure>
   <div class="caught">
@@ -232,10 +234,10 @@
   <ul class="nums">
     <li data-reveal><span class="src">Hospital R8 · 73 MB</span><b data-count="64" data-suffix=" s">64 s</b><span>ingest and full audit</span></li>
     <li data-reveal><span class="src">Office · ARC × STR × MEP</span><b data-count="2427">2,427</b><span>hard clashes in 156 s</span></li>
-    <li data-reveal><span class="src">buildingSMART rules</span><b data-count="54">54</b><span>agree with all 492 bSI test files</span></li>
+    <li data-reveal><span class="src">buildingSMART rules</span><b data-count="58">58</b><span>agree with all 492 bSI test files</span></li>
     <li data-reveal><span class="src">Health index</span><b data-count="91.1" data-from="75.2" data-dec="1">91.1</b><span>up from 75.2</span></li>
   </ul>
-  <p class="models" data-reveal><span>Run on</span> Hospital R8 and NUS school, Norway · Viadotto Acerno, Italy · buildingSMART IFC4.3 road, rail and bridge · Revit office ARC, STR, MEP · Archicad office and FM hub · heritage castle · Tekla steel · Schependomlaan · US Army ERDC clinic · Chesapeake Bay Bridge-Tunnel</p>
+  <p class="models" data-reveal><span>Run on</span> Sixty5 tower, Eindhoven · NBU Medical Clinic · West Riverside Hospital · RWTH DigitalHub, Aachen · Hospital R8 and NUS school, Norway · Viadotto Acerno, Italy · buildingSMART IFC4.3 road, rail and bridge · Revit office ARC, STR, MEP · Archicad office and FM hub · heritage castle · Tekla steel · Schependomlaan · US Army ERDC clinic · Chesapeake Bay Bridge-Tunnel</p>
 </section>
 
 <section class="twin dark" id="twin">
@@ -291,11 +293,11 @@
 </section>
 <section class="kz" id="kazakhstan">
   <p class="tag" data-reveal>Kazakhstan · Order No. 114<sup><a href="#s1">1</a></sup></p>
-  <h2 data-reveal>BIM is now law. Axiom checks your ITZ as IDS, in Kazakh and Russian.</h2>
-  <p class="sub" data-reveal>Draft pack 0.2 encodes СП РК 1.02-114, Appendix E, for buildings, one clause per check. A Kazakh BIM specialist reviews it before it goes to expertise.</p>
+  <h2 data-reveal>BIM is now law. Axiom checks your model the way Gosexpertiza will.</h2>
+  <p class="sub" data-reveal>300 clauses from 24 official ЕГФНТД texts, mapped in one norm register. A Gosexpertiza pre-check per СП РК 1.02-117, an expert conclusion draft per Order No. 225 with each clause quoted verbatim, ТЭП per СП РК 3.02-101 and 3.02-107, your ITZ as IDS per СП РК 1.02-114. Advisory until a Kazakh specialist signs it off.</p>
   <ol class="kz-line">
     <li data-reveal class="now"><time datetime="2026-08-01">Aug 2026</time>Schools, airports, bridges, metros</li>
-    <li data-reveal><time datetime="2028-01-01">Jan 2028</time>Housing 6+ floors, hospitals, energy</li>
+    <li data-reveal><time datetime="2028-01-01">Jan 2028</time>Housing 6+ floors, public buildings 3+ floors, hospitals, energy</li>
     <li data-reveal><time datetime="2030-01-01">Jan 2030</time>Every object except level 3</li>
   </ol>
 </section>
