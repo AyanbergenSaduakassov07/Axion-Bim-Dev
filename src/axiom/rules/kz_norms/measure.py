@@ -1,0 +1,51 @@
+"""IFC evidence shared by the wave-2 rules."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from ifcopenshell import entity_instance
+from ifcopenshell.util.element import get_pset
+
+from axiom.findings import CheckStatus
+from axiom.rules.engine import CheckResult
+from axiom.rules.kz_fire.common import PASS
+from axiom.rules.kz_mgn import _width
+
+from .common import Measurement, NormRule, missing, normalize
+
+INPUTS = "Axiom_KzNorm"
+
+
+def tagged_use(element: entity_instance, keywords: dict[str, tuple[str, ...]]) -> str | None:
+    names = {normalize(getattr(element, attr, None)) for attr in ("Name", "LongName")}
+    found = [use for use, terms in keywords.items() if any(normalize(term) in names for term in terms)]
+    return found[0] if len(found) == 1 else None
+
+
+def declared_length(element: entity_instance, key: str, *sets: str) -> Measurement:
+    value, source = _width(element, key, *sets, INPUTS)
+    return value, source or f"{INPUTS}.{key}"
+
+
+def declared_bool(element: entity_instance, key: str, pset: str = INPUTS) -> bool | None:
+    value = get_pset(element, pset, key)
+    return value if type(value) is bool else None
+
+
+def checks(*results: CheckResult) -> CheckResult:
+    for status in (CheckStatus.FAIL, CheckStatus.INSUFFICIENT_DATA):
+        for result in results:
+            if result.status == status:
+                return result
+    return PASS
+
+
+def measurement_missing(measurement: Measurement) -> CheckResult:
+    return missing("measurement:unknown", measurement[1])
+
+
+def table_id(norm: NormRule, table: int) -> NormRule:
+    # Keep the printed Cyrillic citation while following the wave-1 table ID convention.
+    prefix = f"KZ-NORM-{norm.meta.source.reference.split()[-1]}"
+    return norm._replace(meta=replace(norm.meta, id=f"{prefix}-table-{table}"))

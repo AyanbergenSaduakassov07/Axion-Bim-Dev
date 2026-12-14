@@ -236,8 +236,12 @@ def test_rule_sources_and_thresholds_match_register() -> None:
     constants = dict(
         accessibility.LIMITS + healthcare.LIMITS + preschool.LIMITS + public.LIMITS + school.LIMITS
     )
-    assert len(NORM_RULES) == len(rows) == len(constants) == 14
-    for meta, _, _ in NORM_RULES:
+    wave1 = school.RULES + preschool.RULES + healthcare.RULES + public.RULES + accessibility.RULES
+    wave1_ids = {entry.meta.id for entry in wave1}
+    assert len(wave1_ids) == len(constants) == 14
+    assert {entry.meta.id for entry in NORM_RULES if entry in wave1} == wave1_ids
+    assert sum(row["implemented"] in wave1_ids for _, row in rows.values()) == 14
+    for meta, _, _ in wave1:
         row_id = f"{meta.source.reference} {meta.source.clause}"
         edition, row = rows[row_id]
         assert row["implemented"] == meta.id and re.fullmatch(r"KZ-NORM-[a-z0-9.-]+", meta.id)

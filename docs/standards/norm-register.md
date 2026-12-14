@@ -10,7 +10,7 @@ Each document status refers to the intended July 2024 ЕГФНТД catalogue sna
 
 | Document entries | Clause rows | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 40 | 300 | 186 | 51 | 62 | 1 | 14 |
+| 40 | 300 | 186 | 51 | 62 | 1 | 35 |
 
 For each profile, add the documents in **Shared checks** to its table. Counts in the profile tables are scoped to that object type. Shared requirements and generic public-building clauses can occur in several profiles, so count each register row once for the overall total. **Total** counts source rows, with continuations kept under the originating clause.
 
@@ -23,46 +23,46 @@ Geometry and property rows are candidates for G6. The models will need the room,
 | СН РК 3.02-11-2011 | 19 | 6 | 6 | 7 | 0 | 0 |
 | СП РК 3.02-111-2012 | 0 | 0 | 0 | 0 | 0 | 0 |
 | СН РК 3.02-07-2014 | 3 | 1 | 2 | 0 | 0 | 0 |
-| СП РК 3.02-107-2014 | 39 | 29 | 0 | 10 | 0 | 3 |
+| СП РК 3.02-107-2014 | 39 | 29 | 0 | 10 | 0 | 9 |
 
 ### Healthcare
 
 | Document | Total | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | СН РК 3.02-13-2014 | 5 | 2 | 2 | 1 | 0 | 0 |
-| СП РК 3.02-113-2014 | 26 | 22 | 0 | 4 | 0 | 3 |
+| СП РК 3.02-113-2014 | 26 | 22 | 0 | 4 | 0 | 4 |
 | СН РК 3.02-07-2014 | 3 | 1 | 2 | 0 | 0 | 0 |
-| СП РК 3.02-107-2014 | 35 | 28 | 0 | 7 | 0 | 2 |
+| СП РК 3.02-107-2014 | 35 | 28 | 0 | 7 | 0 | 8 |
 
 ### Residential (6+ floors)
 
 | Document | Total | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | СН РК 3.02-01-2023 | 2 | 1 | 0 | 1 | 0 | 0 |
-| СП РК 3.02-101-2012 | 40 | 36 | 2 | 2 | 0 | 0 |
+| СП РК 3.02-101-2012 | 40 | 36 | 2 | 2 | 0 | 10 |
 
 ### Public buildings (3+ floors)
 
 | Document | Total | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | СН РК 3.02-07-2014 | 3 | 1 | 2 | 0 | 0 | 0 |
-| СП РК 3.02-107-2014 | 34 | 28 | 0 | 6 | 0 | 2 |
+| СП РК 3.02-107-2014 | 34 | 28 | 0 | 6 | 0 | 8 |
 
 ### Preschool
 
 | Document | Total | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | СН РК 3.02-07-2014 | 3 | 1 | 2 | 0 | 0 | 0 |
-| СП РК 3.02-107-2014 | 36 | 30 | 0 | 6 | 0 | 1 |
+| СП РК 3.02-107-2014 | 36 | 30 | 0 | 6 | 0 | 7 |
 | СН РК 3.02-10-2011 | 1 | 1 | 0 | 0 | 0 | 0 |
-| СП РК 3.02-110-2012 | 24 | 12 | 6 | 6 | 0 | 6 |
+| СП РК 3.02-110-2012 | 24 | 12 | 6 | 6 | 0 | 9 |
 
 ### Administrative and domestic buildings
 
 | Document | Total | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | СН РК 3.02-07-2014 | 3 | 1 | 2 | 0 | 0 | 0 |
-| СП РК 3.02-107-2014 | 34 | 28 | 0 | 6 | 0 | 2 |
+| СП РК 3.02-107-2014 | 34 | 28 | 0 | 6 | 0 | 8 |
 | СН РК 3.02-08-2013 | 3 | 2 | 0 | 1 | 0 | 0 |
 | СП РК 3.02-108-2013 | 7 | 5 | 0 | 2 | 0 | 0 |
 
@@ -80,7 +80,7 @@ Geometry and property rows are candidates for G6. The models will need the room,
 
 | Document | Total | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| СН РК 2.02-01-2023 | 64 | 29 | 26 | 9 | 0 | 0 |
+| СН РК 2.02-01-2023 | 64 | 29 | 26 | 9 | 0 | 1 |
 | СП РК 2.02-102-2022 | 5 | 4 | 0 | 1 | 0 | 0 |
 | СП РК 3.06-101-2012 | 26 | 24 | 1 | 1 | 0 | 2 |
 | СН РК 2.04-01-2011 | 3 | 1 | 0 | 2 | 0 | 0 |
