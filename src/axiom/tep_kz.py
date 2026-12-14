@@ -92,6 +92,10 @@ def space_text(space: entity_instance) -> tuple[str, ...]:
     return tuple(normalize(v) for v in (space.Name, space.LongName, space.ObjectType, category))
 
 
+def is_floor_void(space: entity_instance) -> bool:
+    return any(normalize(value).strip() in {"empty", "void"} for value in (space.Name, space.LongName))
+
+
 def _named(text: str, kind: str) -> bool:
     return matches((text,), tuple(normalize(w).strip() for w in dict(SPACE_KEYWORDS)[kind]))
 

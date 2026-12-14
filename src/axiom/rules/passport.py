@@ -75,6 +75,15 @@ def _passport_results(passport: Passport) -> Iterable[tuple[str, int | None, Che
 
 
 def _tep_result(item: TepItem) -> CheckResult:
+    if item.key == "net_area_excess":
+        return CheckResult(
+            CheckStatus.WARNING,
+            item.key,
+            "Net floor area at or below the Axiom geometric gross floor area",
+            f"{item.measured:g} {item.unit} excess",
+            "Axiom geometric advisory. Measured net floor area exceeds measured gross floor area.",
+            evidence=asdict(item),
+        )
     if item.status == "differ" or not item.declared:
         actual = f"{item.measured:g} {item.unit}" if item.measured is not None else "No geometry measurement"
         expected = ", ".join(f"{v.source}: {v.value:g} {item.unit}" for v in item.declared)
