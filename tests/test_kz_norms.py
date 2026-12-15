@@ -253,6 +253,7 @@ def test_unknown_building_type_is_reported_once_per_rule() -> None:
     assert len(out.findings) == len(out.rules) == len(NORM_RULES)
     assert {f.issue_key for f in out.findings} == {"object_type:unknown"}
     assert {f.status for f in out.findings} == {"insufficient_data"}
+    assert all(f.evidence["missing_inputs"] == ["IfcBuilding usage"] for f in out.findings)
     assert all("needs input: object type" in f.message for f in out.findings)
     assert all(sum(c.values()) == 1 for c in out.counts.values())
 

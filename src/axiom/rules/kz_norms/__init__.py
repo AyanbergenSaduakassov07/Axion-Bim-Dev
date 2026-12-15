@@ -23,6 +23,7 @@ from . import (
     healthcare,
     lighting,
     preschool,
+    properties,
     public,
     residential,
     rooms,
@@ -44,6 +45,7 @@ NORM_RULES = (
     + stairs.RULES
     + rooms.RULES
     + doors.RULES
+    + properties.RULES
 )
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
@@ -91,6 +93,7 @@ def _run_rule(
                 "или назначение в проекте"
             ),
             message="Не проверено для объектов без установленного назначения (needs input: object type).",
+            evidence={"missing_inputs": ["IfcBuilding usage"]},
         )
         counts[result.status] += 1
         findings.append(_reported(model_id, meta, None, result))
