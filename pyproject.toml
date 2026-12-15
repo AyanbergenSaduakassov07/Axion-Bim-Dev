@@ -3,7 +3,7 @@ name = "axiom"
 version = "0.1.0"
 description = "Engineering model intelligence for IFC: validation, model health, revision-aware QA"
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 authors = [{ name = "Ayanbergen Saduakassov" }]
 requires-python = ">=3.12,<3.13"
 dependencies = [

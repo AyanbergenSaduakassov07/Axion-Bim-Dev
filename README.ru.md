@@ -4,12 +4,12 @@
 
 <br>
 
-[![CI](https://github.com/AyanbergenSaduakassov07/Axion-Bim/actions/workflows/ci.yml/badge.svg)](https://github.com/AyanbergenSaduakassov07/Axion-Bim/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-ECEAE4?labelColor=0F1110)](LICENSE)
+[![CI](https://github.com/AyanbergenSaduakassov07/Axion-Bim-Dev/actions/workflows/ci.yml/badge.svg)](https://github.com/AyanbergenSaduakassov07/Axion-Bim-Dev/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-ECEAE4?labelColor=0F1110)](LICENSE)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-FF5B1F?labelColor=0F1110&logo=python&logoColor=white)
 ![React + TypeScript](https://img.shields.io/badge/react-typescript-ECEAE4?labelColor=0F1110&logo=react&logoColor=white)
 ![IFC4](https://img.shields.io/badge/IFC-2X3%20%C2%B7%204%20%C2%B7%204X3-FF5B1F?labelColor=0F1110)
-![Tests](https://img.shields.io/badge/tests-1698%20%2B%2052%20e2e-9BD15A?labelColor=0F1110)
+![Tests](https://img.shields.io/badge/tests-2536%20%2B%2052%20e2e-9BD15A?labelColor=0F1110)
 
 **[Сайт](https://axiomlabs.pages.dev)** &nbsp;·&nbsp;
 **[Состояние](#текущее-состояние-декабрь-2026)** &nbsp;·&nbsp;
@@ -25,7 +25,7 @@
 
 <br>
 
-<img src="docs/readme/stats.svg" alt="23 реальные ревизии IFC, 758 шагов API без единого сбоя, 65 МБ за 30 с, 12 242 коллизии за 112 с, MHI +15,8 после исправления, 1698 серверных тестов" width="100%">
+<img src="docs/readme/stats.svg" alt="23 реальные ревизии IFC, 758 шагов API без единого сбоя, 65 МБ за 30 с, 12 242 коллизии за 112 с, MHI +15,8 после исправления, 2536 серверных тестов" width="100%">
 
 <br>
 
@@ -62,7 +62,7 @@
 | **ISO 19650** | Именование контейнеров по UK NA, коды пригодности и ревизии при загрузке, состояния CDE, проверка плана поставки TIDP/MIDP по последним ревизиям |
 | **Команда** | Вход по паролю, приглашения, роли, личные API-токены, журнал проекта; e2e с авторизацией проходит в двух браузерных контекстах |
 | **ИИ** | Док ассистента (⌘J / Alt+J) на Anthropic, OpenRouter или Gemini; MCP-сервер Axiom Labs позволяет агенту построить многоэтажную IFC-модель и проверить её |
-| **CI** | Зелёный на `main`: ruff, 1 698 pytest, 92 юнит-теста web, 52 Playwright e2e |
+| **CI** | Зелёный на `main`: ruff, 2 536 pytest, 92 юнит-теста web, 52 Playwright e2e |
 
 **Перед широким запуском (подписи владельца, не код):** проверка балочного и рамного расчёта инженером-конструктором РК,
 вычитка русского и казахского интерфейса носителем, проверка пакетов норм BIM-специалистом РК, встреча с
@@ -398,7 +398,7 @@ bun run dev                                                                     
 
 | | |
 |---|---|
-| **Тесты** | 1698 серверных тестов на сгенерированных IFC с эталонными `expected.yaml`, корпус известных ответов для каждого состояния доказательств ([матрица](docs/archive/p15/fixture-matrix.md)), 92 модульных веб-теста и 52 сквозных теста Playwright. CI запускает их на каждый push |
+| **Тесты** | 2536 серверных тестов на сгенерированных IFC с эталонными `expected.yaml`, корпус известных ответов для каждого состояния доказательств ([матрица](docs/archive/p15/fixture-matrix.md)), 92 модульных веб-теста и 52 сквозных теста Playwright. CI запускает их на каждый push |
 | **Безопасность ассистента** | Набор оценок, тесты на prompt-инъекции, пост-проверка ссылок. Ответ модели никогда не попадает в базу |
 | **Безопасность** | Белый список хостов против DNS rebinding, проверка Origin на запись, запрет раскрытия XML-сущностей в IDS, строгий CSP, контейнеры без root, лимиты запросов ([проверка релиза](docs/release-check.md)) |
 | **Инструменты** | uv, ruff, миграции Alembic, типизированный OpenAPI-клиент для фронтенда |
@@ -443,7 +443,7 @@ React · TypeScript · Vite · Tailwind · TanStack Query · ThatOpen Components
 
 ## Лицензия
 
-MIT © Ayanbergen Saduakassov. См. [LICENSE](LICENSE); сторонние лицензии в [NOTICE](NOTICE).
+Apache-2.0 © Ayanbergen Saduakassov. См. [LICENSE](LICENSE); сторонние лицензии в [NOTICE](NOTICE).
 
 <br>
 

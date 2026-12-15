@@ -1,4 +1,7 @@
-Axiom BIM is MIT-licensed (see LICENSE). It depends on, but does not bundle or modify, these components:
+Axiom BIM
+Copyright 2026 Ayanbergen Saduakassov
+
+Licensed under the Apache License, Version 2.0 (see LICENSE). It depends on, but does not bundle or modify, these components:
 
 - IfcOpenShell (ifcopenshell, ifctester, ifcdiff) — LGPL-3.0-or-later — https://ifcopenshell.org
   Used as an unmodified, dynamically installed Python dependency.
