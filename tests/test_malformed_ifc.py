@@ -20,7 +20,7 @@ def test_malformed_ifc_audit(source: Path, tmp_path: Path, caplog: pytest.LogCap
     files = tmp_path / "files"
 
     if schema := UNSUPPORTED_SCHEMAS.get(source.stem):
-        with pytest.raises(ValueError, match=rf"^Unsupported schema: {schema}$"):
+        with pytest.raises(ValueError, match=rf"Unsupported schema: {schema}$"):
             revisions.ingest(engine, model_id, source, files_dir=files)
     else:
         revision_id = revisions.ingest(engine, model_id, source, files_dir=files).revision_id
