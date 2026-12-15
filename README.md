@@ -251,6 +251,7 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 | 👥 | **Team access** | Viewer, editor and owner roles; non-members get 404; backups and quotas |
 | 🗣️ | **Three languages** | App, reports and finding messages in English, Russian and Kazakh |
 | 🤖 | **Copilot** *(optional)* | Read-only assistant in a dock (⌘J / Alt+J) that answers through tools over stored results; Anthropic, OpenRouter or Gemini key; data leaves the server only with egress on and per-question consent; a post-check strips any element id it didn't see |
+| 📐 | **CAD to IFC** *(early)* | `axiom cad-to-ifc plan.dxf out.ifc` derives a concept model (walls, labelled rooms) from a 2D DXF plan; units come from the file or an explicit flag, never a guess; anything it cannot read is listed as a warning |
 
 ## How it compares
 

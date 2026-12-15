@@ -43,7 +43,7 @@ Owner items outside the gate: KZ specialist sign-off of `standards/kz/norm-regis
 
 Goal: turn a 2D plan into a reviewable IFC so the audit module can check projects that arrive as drawings.
 
-- Slice 1 (in progress, branch `agent/cad2bim`): DXF in, IFC4 out. Thin-rectangle wall outlines and closed room polygons become `IfcWall` and `IfcSpace`; units come from `$INSUNITS` or an explicit override, never a guess; unsupported entities produce warnings, not silent drops. CLI: `axiom cad-to-ifc`.
+- Slice 1 (done 2026-12-15, merged 09209ef; Opus review found 3 high and 5 medium issues, all fixed with regression tests): DXF in, IFC4 out. Thin-rectangle wall outlines and closed room polygons become `IfcWall` and `IfcSpace`; units come from `$INSUNITS` or an explicit override, never a guess; unsupported entities produce warnings, not silent drops. CLI: `axiom cad-to-ifc`.
 - Slice 2: wall centre-lines from LINE pairs, door and window blocks to openings, level detection from layer or file.
 - Slice 3: DWG via a converter (ODA or LibreDWG, licence check first), then PDF vector plans.
 - Output is concept geometry marked as derived from CAD. Findings on such a model carry the source as evidence, and the KZ review labels it unverified.
