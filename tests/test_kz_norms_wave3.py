@@ -158,3 +158,12 @@ def test_norm_rule_ids_match_register() -> None:
         assert row["id"] == f"{source.reference} {source.clause}"
         assert document["edition"] == source.edition
         assert set(norm.object_types) <= set(row["object_types"])
+
+
+def test_run_norms_on_ifc2x3_without_ifc4_only_classes() -> None:
+    import ifcopenshell  # noqa: PLC0415
+
+    model = ifcopenshell.file(schema="IFC2X3")
+    model.create_entity("IfcBuilding", GlobalId=ifcopenshell.guid.new(), Name="B")
+    out = run_norms(model, 1)
+    assert out.rules

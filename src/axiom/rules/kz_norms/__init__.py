@@ -132,6 +132,14 @@ def _run_rule(
     return {status.value: n for status, n in counts.items() if n} or {"not_applicable": 1}, findings
 
 
+def _of_class(model: ifcopenshell.file, name: str) -> tuple[entity_instance, ...]:
+    """Elements of a class; empty when the model's schema lacks it (e.g. IfcPipeSegment in IFC2X3)."""
+    try:
+        return tuple(model.by_type(name))
+    except RuntimeError:
+        return ()
+
+
 def run_norms(
     ifc: Path | ifcopenshell.file, model_id: int, *, building_use: str | None = None
 ) -> AuditOutput:
@@ -141,7 +149,7 @@ def run_norms(
         building: resolve_building_use(building, building_use) for building in model.by_type("IfcBuilding")
     }
     classes = sorted({name for rule in NORM_RULES for name in rule.meta.applies_to})
-    elements_for = {name: tuple(model.by_type(name)) for name in classes}
+    elements_for = {name: _of_class(model, name) for name in classes}
     parent_of = cache(_containing_building)
     parents = {element: parent_of(element) for elements in elements_for.values() for element in elements}
     findings: list[Finding] = []
