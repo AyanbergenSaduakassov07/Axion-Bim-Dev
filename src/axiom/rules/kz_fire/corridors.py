@@ -18,11 +18,11 @@ from axiom.rules.kz_mgn import _width
 from .common import (
     NOT_APPLICABLE,
     PASS,
+    SPACE_OCCUPANCY_PSET,
     _BuildingFireData,
     _containing_building,
     _greater,
     _result,
-    SPACE_OCCUPANCY_PSET,
     _space_occupancies,
 )
 from .exits import _served_spaces

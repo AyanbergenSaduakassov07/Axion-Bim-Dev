@@ -177,7 +177,10 @@ def test_exit_height_distinguishes_clear_height_and_technical_floor_exception(tm
         unknown_clear.GlobalId: "exit:height_unknown",
     }
     assert out.counts["KZ-FIRE-002"] == {"fail": 1, "insufficient_data": 2, "pass": 1}
-    assert _missing(out, "KZ-FIRE-002", unknown_clear.GlobalId) == ["Pset_DoorCommon.ClearHeight", "exit floor type"]
+    assert _missing(out, "KZ-FIRE-002", unknown_clear.GlobalId) == [
+        "Pset_DoorCommon.ClearHeight",
+        "exit floor type",
+    ]
 
 
 def test_stair_tread_and_riser_limits(tmp_path):

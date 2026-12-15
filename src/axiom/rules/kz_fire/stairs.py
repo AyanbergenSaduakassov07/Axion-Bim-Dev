@@ -107,7 +107,12 @@ def _base_stair_width(flight: entity_instance) -> CheckResult:
     width, missing = _stair_width(flight)
     if width is None:
         return _result(
-            CheckStatus.INSUFFICIENT_DATA, clause, "stair:width_unknown", expected, missing, missing_inputs=(missing,)
+            CheckStatus.INSUFFICIENT_DATA,
+            clause,
+            "stair:width_unknown",
+            expected,
+            missing,
+            missing_inputs=(missing,),
         )
     if _greater(STAIR_MIN_WIDTH_M, round(width, 3)):
         return _result(
@@ -202,7 +207,10 @@ def _occupancy_stair_width(
     actual = f"{width:g} m" if width is not None else None
     if storey.issue_key == "stair:occupancy_unknown":
         key = storey.issue_key
-        evidence["missing_inputs"] = ["IfcBuildingStorey.Elevation", f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber"]
+        evidence["missing_inputs"] = [
+            "IfcBuildingStorey.Elevation",
+            f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",
+        ]
         message = f"Provide storey elevations and {SPACE_OCCUPANCY_PSET}.OccupancyNumber for counted spaces."
     elif storey.issue_key == "stair:occupancy_partial":
         key = storey.issue_key
