@@ -29,6 +29,7 @@ RIGHT_ANGLE_TOL = 0.02  # |cos| of a corner
 SIDE_TOL = 0.01  # relative difference of opposite sides
 TEXT_KINDS = ("TEXT", "MTEXT")
 MAX_LINES = 2000
+MAX_INSERTS = 2000  # copies, counting MINSERT arrays
 LINE_ANGLE_TOL = math.sin(math.radians(1))
 LINE_THICKNESS_M = (0.05, 0.6)
 MIN_LINE_OVERLAP_M = 0.5
@@ -43,7 +44,8 @@ MAX_LEVELS = 60
 _LEVEL_PATTERNS = tuple(
     re.compile(p)
     for p in (
-        r"(?<![a-z0-9])(?:l|lvl|level|fl|flr|floor|f)[-_ .]?0*(\d{1,2})(?![a-z0-9])",
+        r"(?<![a-z0-9])(?:lvl|level|fl|flr|floor)[-_ .]?0*(\d{1,2})(?![a-z0-9])",
+        r"(?<![a-z0-9])l0*(\d{1,2})(?![a-z0-9])",
         r"(?<![a-z0-9])0*(\d{1,2})[-_ .]?(?:f|fl|floor|этаж|эт)(?![a-zа-я0-9])",
         r"(?:этаж|эт)[-_ .]?0*(\d{1,2})(?![a-zа-я0-9])",
     )
@@ -429,7 +431,10 @@ def _read_entities(
             lines.append(e)
             continue
         if not off and opening_kind is not None and isinstance(e, Insert):
-            inserts.extend((v, opening_kind) for v in (e.multi_insert() if e.mcount > 1 else (e,)))
+            inserts.extend(
+                (v, opening_kind)
+                for v in (e.multi_insert() if e.dxf.row_count * e.dxf.column_count > 1 else (e,))
+            )
             continue
         pts = None if e.dxftype() != "LWPOLYLINE" or off else _polygon(e, scale)
         if pts is None:
@@ -466,11 +471,24 @@ def _plan_for(
     return CadPlan(tuple(walls), tuple(spaces), scale, tuple(warnings), tuple(openings))
 
 
+def _relevant(e: DXFEntity) -> bool:
+    return _layer_kind(e.dxf.layer) is not None or (
+        isinstance(e, Insert) and _opening_kind(e.dxf.layer) is not None
+    )
+
+
 def _split_levels(msp: list[DXFEntity], warnings: list[str]) -> list[list[DXFEntity]]:
-    """Group entities by the storey marker in their layer, lowest storey first."""
-    marked = {e.dxf.layer: _layer_level(e.dxf.layer) for e in msp}
+    """Group entities by the storey marker in their layer, lowest storey first.
+
+    Only wall, room and opening layers count. Room labels without a marker are offered to every storey;
+    any other unmarked geometry in a multi-storey drawing is refused, not placed by guess.
+    """
+    used = [e for e in msp if _relevant(e)]
+    marked = {e.dxf.layer: _layer_level(e.dxf.layer) for e in used}
     numbers = sorted({n for n in marked.values() if n is not None})
-    unmarked = {layer for layer, n in marked.items() if n is None and _layer_kind(layer)}
+    unmarked = sorted(
+        {e.dxf.layer for e in used if marked[e.dxf.layer] is None and e.dxftype() not in TEXT_KINDS}
+    )
     if len(numbers) <= 1:
         if numbers and unmarked:
             warnings.append(
@@ -479,14 +497,18 @@ def _split_levels(msp: list[DXFEntity], warnings: list[str]) -> list[list[DXFEnt
         return [msp]
     if len(numbers) > MAX_LEVELS:
         raise CadPlanError(f"{len(numbers)} storey markers in layer names (limit {MAX_LEVELS})")
-    unmarked = {layer for layer, n in marked.items() if n is None and _layer_kind(layer)}
     if unmarked:
-        warnings.append(
-            f"layers without a storey marker go on level {numbers[0]}: {', '.join(sorted(unmarked))}"
+        raise CadPlanError(
+            f"{len(numbers)} storeys in layer names but no marker on: {', '.join(unmarked)}. "
+            "Rename these layers with their storey (for example A-DOOR-L2)."
         )
     groups: dict[int, list[DXFEntity]] = {n: [] for n in numbers}
-    for e in msp:
-        groups[marked[e.dxf.layer] if marked[e.dxf.layer] is not None else numbers[0]].append(e)
+    for e in used:
+        if (level := marked[e.dxf.layer]) is not None:
+            groups[level].append(e)
+        else:  # an unmarked label: matched to rooms by position on every storey
+            for group in groups.values():
+                group.append(e)
     return [groups[n] for n in numbers]
 
 
@@ -500,6 +522,15 @@ def read_dxf_levels(path: Path, unit_scale: float | None = None) -> list[CadPlan
     msp = list(doc.modelspace())
     if sum(isinstance(e, Line) and _layer_kind(e.dxf.layer) == "wall" for e in msp) > MAX_LINES:
         raise CadPlanError("too many LINE entities")
+    if (
+        sum(
+            e.dxf.row_count * e.dxf.column_count
+            for e in msp
+            if isinstance(e, Insert) and _opening_kind(e.dxf.layer)
+        )
+        > MAX_INSERTS
+    ):
+        raise CadPlanError("too many door/window block copies")
     shared: list[str] = []
     groups = _split_levels(msp, shared)
     plans = []

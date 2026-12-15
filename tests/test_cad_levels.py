@@ -60,14 +60,50 @@ def test_two_storeys_become_two_ifc_storeys(tmp_path: Path) -> None:
     assert len(model.by_type("IfcWall")) == 2
 
 
-def test_unmarked_layers_go_on_the_lowest_level_with_a_warning(tmp_path: Path) -> None:
+def test_unmarked_geometry_beside_several_storeys_is_refused(tmp_path: Path) -> None:
+    doc = new_dxf("R2018")
+    _wall(doc, "A-WALL-L1")
+    _wall(doc, "A-WALL-L2")
+    doc.layers.add("A-DOOR")
+    block = doc.blocks.new("D")
+    block.add_lwpolyline([(0, 0), (0.9, 0), (0.9, 0.1), (0, 0.1)], close=True)
+    doc.modelspace().add_blockref("D", (1, 0), dxfattribs={"layer": "A-DOOR"})
+    with pytest.raises(CadPlanError, match="no marker on: A-DOOR"):
+        read_dxf_levels(_save(doc, tmp_path / "mixed.dxf"))
+
+
+def test_unmarked_labels_reach_every_storey(tmp_path: Path) -> None:
+    doc = new_dxf("R2018")
+    _room(doc, "A-ROOM-L1")
+    _room(doc, "A-ROOM-L2")
+    doc.layers.add("A-ROOM-TEXT")
+    doc.modelspace().add_text("Hall", dxfattribs={"layer": "A-ROOM-TEXT", "insert": (2, 1.5)})
+    plans = read_dxf_levels(_save(doc, tmp_path / "labels.dxf"))
+    assert [p.spaces[0].label for p in plans] == ["Hall", "Hall"]
+
+
+@pytest.mark.parametrize("layer", ["A-WALL-F30", "A-WALL-F90", "S-COLS-F1", "A-WALL-150"])
+def test_fire_rating_and_thickness_codes_are_not_storeys(layer: str) -> None:
+    assert _layer_level(layer) is None
+
+
+def test_markers_on_annotation_layers_do_not_make_storeys(tmp_path: Path) -> None:
     doc = new_dxf("R2018")
     _wall(doc, "A-WALL")
-    _wall(doc, "A-WALL-L2")
-    _wall(doc, "A-WALL-L3")
-    plans = read_dxf_levels(_save(doc, tmp_path / "mixed.dxf"))
-    assert [len(p.walls) for p in plans] == [2, 1]
-    assert any("without a storey marker go on level 2" in w for w in plans[0].warnings)
+    for layer in ("A-ANNO-L1", "A-ANNO-L2"):
+        doc.layers.add(layer)
+    assert len(read_dxf_levels(_save(doc, tmp_path / "anno.dxf"))) == 1
+
+
+def test_huge_minsert_is_refused(tmp_path: Path) -> None:
+    doc = new_dxf("R2018")
+    doc.layers.add("A-DOOR")
+    doc.blocks.new("D")
+    doc.modelspace().add_blockref(
+        "D", (0, 0), dxfattribs={"layer": "A-DOOR", "row_count": 1000, "column_count": 1000}
+    )
+    with pytest.raises(CadPlanError, match="too many door/window"):
+        read_dxf_levels(_save(doc, tmp_path / "huge.dxf"))
 
 
 def test_one_marker_beside_unmarked_layers_is_read_as_one_storey(tmp_path: Path) -> None:
