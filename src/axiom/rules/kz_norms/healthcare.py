@@ -4,7 +4,17 @@ from ifcopenshell import entity_instance
 
 from axiom.rules.engine import CheckResult
 
-from .common import HEALTHCARE_STANDARD, UNMATCHED, dimension, floor_area, labels, matches, rule, space_width
+from .common import (
+    CORRIDOR,
+    HEALTHCARE_STANDARD,
+    UNMATCHED,
+    dimension,
+    floor_area,
+    labels,
+    matches,
+    rule,
+    space_width,
+)
 
 ROOM_WIDTH, ROOM_WIDTH_LIMITS = "Таблица 1", (2.4, 2.9, 3.2, 4.0, 5.0)
 CORRIDOR_WIDTH, CORRIDOR_WIDTH_LIMITS = "Таблица 2", (2.4, 2.0, 2.8, 3.2, 1.8)
@@ -15,10 +25,28 @@ LIMITS = (
     (f"{HEALTHCARE_STANDARD[0]} {STAFF_AREA}", STAFF_AREA_LIMITS),
 )
 
+DOCTOR_OFFICE = (
+    "doctor office",
+    "doctor s office",
+    "physician office",
+    "кабинет врача",
+    "кабинет приема врача",
+    "дәрігер кабинеті",
+)
+SINGLE_BED_WARD = (
+    "single bed ward",
+    "single bed patient room",
+    "single occupancy ward",
+    "однокоечная палата",
+    "одноместная палата",
+    "бір төсектік палата",
+    "бір орынды палата",
+)
+
 # Use the table's specific room types. For example, an unqualified "procedure room" has no unique row.
 ROOM_USES = (
-    ("doctor office", "doctor s office", "physician office", "кабинет врача", "дәрігер кабинеті"),
-    ("single bed ward", "single bed patient room", "однокоечная палата", "бір төсектік палата"),
+    DOCTOR_OFFICE,
+    SINGLE_BED_WARD,
     (
         "minor operating room",
         "dressing room clinical",
@@ -47,7 +75,13 @@ ROOM_USES = (
     ),
 )
 CORRIDOR_USES = (
-    ("ward corridor", "коридор палатного отделения", "палатный коридор", "палата бөлімінің дәлізі"),
+    (
+        "ward corridor",
+        "коридор палатного отделения",
+        "коридор палатной секции",
+        "палатный коридор",
+        "палата бөлімінің дәлізі",
+    ),
     (
         "outpatient corridor",
         "laboratory corridor",
@@ -83,21 +117,28 @@ CORRIDOR_USES = (
         "коридор аптеки",
     ),
 )
-STAFF = ("staff room", "комната персонала", "помещение персонала", "қызметкерлер бөлмесі")
+STAFF = (
+    "staff room",
+    "комната персонала",
+    "комната для персонала",
+    "помещение персонала",
+    "қызметкерлер бөлмесі",
+    "қызметкерлерге арналған бөлме",
+)
 INFECTIOUS = ("infectious", "infectious diseases", "инфекционного отделения", "жұқпалы аурулар")
 
 
 def _table_width(
     room: entity_instance,
+    texts: tuple[str, ...],
     uses: tuple[tuple[str, ...], ...],
     limits: tuple[float, ...],
 ) -> CheckResult:
-    use = labels(room)
     hits = [
         (keyword, limit)
         for group, limit in zip(uses, limits, strict=True)
         for keyword in group
-        if matches(use, (keyword,))
+        if matches(texts, (keyword,))
     ]
     # A qualified use such as "малая операционная" takes precedence over its shorter alias.
     resolved = {
@@ -111,11 +152,14 @@ def _table_width(
 
 
 def _room_width(room: entity_instance) -> CheckResult:
-    return _table_width(room, ROOM_USES, ROOM_WIDTH_LIMITS)
+    use = labels(room)
+    if matches(use, CORRIDOR):
+        return UNMATCHED
+    return _table_width(room, use, ROOM_USES, ROOM_WIDTH_LIMITS)
 
 
 def _corridor_width(room: entity_instance) -> CheckResult:
-    return _table_width(room, CORRIDOR_USES, CORRIDOR_WIDTH_LIMITS)
+    return _table_width(room, labels(room), CORRIDOR_USES, CORRIDOR_WIDTH_LIMITS)
 
 
 def _staff_area(room: entity_instance) -> CheckResult:

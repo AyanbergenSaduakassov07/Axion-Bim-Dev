@@ -103,6 +103,49 @@ def test_exit_width(  # noqa: PLR0917
 
 
 @pytest.mark.parametrize(
+    ("name", "field", "label", "minimum"),
+    [
+        ("101 ОДНОМЕСТНАЯ–ПАЛАТА №3", "LongName", None, 2.9),
+        ("101", "LongName", "Бір орынды палата", 2.9),
+        ("101", "ObjectType", "single-occupancy ward", 2.9),
+        ("Коридор", "ObjectType", "single-occupancy ward", None),
+        ("101", "Category", "КАБИНЕТ ПРИЁМА ВРАЧА", 2.4),
+        ("101 Палата №3", "LongName", None, None),
+        ("Коридор", "LongName", None, None),
+        ("101", "LongName", "Процедурная", None),
+        ("101", "ObjectType", "Палатная секция", None),
+    ],
+)
+def test_healthcare_room_width_uses_register_room_types(  # noqa: PLR0917
+    name: str, field: str, label: str | None, minimum: float | None
+) -> None:
+    _, building = _fixture("healthcare")
+    room = _part(building, "IfcSpace", name)
+    if field == "Category":
+        _pset(room, "Pset_SpaceCommon", Category=label)
+    else:
+        setattr(room, field, label)
+    _pset(room, "Pset_SpaceCommon", ClearWidth=room.file.createIfcLengthMeasure(1000))
+
+    result = healthcare.RULES[0].check(room)
+    if minimum is None:
+        assert result.status == "not_evaluated"
+        assert result.issue_key == "room_use:unknown"
+    else:
+        assert result.status == "fail"
+        assert result.expected == f"≥ {minimum:g} м"
+
+
+@pytest.mark.parametrize("label", ["101 УЧЕБНОЕ–ПОМЕЩЕНИЕ №3", "Оқу бөлмесі", "Teaching room"])
+def test_school_exit_uses_room_object_type(label: str) -> None:
+    model, building = _fixture("school")
+    door = _exit(building, "101", 16, 899)
+    (room,) = model.by_type("IfcSpace")
+    room.ObjectType = label
+    _run_result(model, "KZ-NORM-3.02-107-2014-4.2.2.29", door, False)
+
+
+@pytest.mark.parametrize(
     ("kind", "label", "slug", "quantity", "passing", "failing"),
     [
         ("детский сад", "Эвакуационный коридор, зона МГН", "3.02-110-2012-4.3.6", "ClearWidth", 1600, 1599),
@@ -115,6 +158,7 @@ def test_exit_width(  # noqa: PLR0917
         ("clinic", "Однокоечная палата", "3.02-113-2014-table-1", "ClearWidth", 2900, 2899),
         ("аурухана", "Коридор палатного отделения", "3.02-113-2014-table-2", "ClearWidth", 2400, 2399),
         ("поликлиника", "Outpatient corridor", "3.02-113-2014-table-2", "ClearWidth", 2000, 1999),
+        ("аурухана", "Коридор палатной секции", "3.02-113-2014-table-2", "ClearWidth", 2400, 2399),
         (
             "healthcare",
             "Комната персонала инфекционного отделения",
@@ -124,6 +168,7 @@ def test_exit_width(  # noqa: PLR0917
             13.9,
         ),
         ("healthcare", "Staff room", "3.02-113-2014-4.3.6.17.2", "NetFloorArea", 12, 11.9),
+        ("healthcare", "Комната для персонала", "3.02-113-2014-4.3.6.17.2", "NetFloorArea", 12, 11.9),
         ("public building", "Accessible corridor", "3.06-101-2012-4.3.2.38", "ClearWidth", 1500, 1499),
         (
             "public building",

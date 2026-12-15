@@ -67,6 +67,7 @@ def _length(element: entity_instance, key: str, value: float, pset: str = INPUTS
         ),
         ("preschool", "Тамбур-шлюз детской группы", PRE, "4.4.1.17", "ClearWidth", 1600, 1599),
         ("preschool", "Бір орындық оқшаулағыш палатасы", PRE, "4.4.3.8", "NetFloorArea", 6, 5.99),
+        ("preschool", "№101 — Двухкоечная палата изолятора №3", PRE, "4.4.3.8", "NetFloorArea", 6, 5.99),
         (
             "preschool",
             "General preschool main entrance security room",
@@ -304,6 +305,33 @@ def test_ward_requires_unequal_leaves(unequal: bool, passes: bool) -> None:
     _length(door, "ClearWidth", 1200, "Pset_DoorCommon")
     _pset(door, INPUTS, UnequalLeaves=unequal)
     _run_result(model, f"KZ-NORM-{CLINIC}-table-3", door, passes)
+
+
+@pytest.mark.parametrize(
+    ("name", "object_type", "status"),
+    [
+        ("101", "101 Палата №3", "pass"),
+        ("101", "101 ПЕРЕВЯЗОЧНАЯ", "pass"),
+        ("101", "Кабинет приёма врача", "pass"),
+        ("101", "Бір орынды палата", "pass"),
+        ("101", "Коридор", "not_evaluated"),
+        ("Коридор", "Палата", "not_evaluated"),
+        ("Коридор перед палатой", "Палата", "not_evaluated"),
+        ("101", "Коридор перед палатой", "not_evaluated"),
+        ("101", "Процедурная", "not_evaluated"),
+    ],
+)
+def test_clinical_door_room_type_keeps_exact_matching(name: str, object_type: str, status: str) -> None:
+    model, building = _fixture("healthcare")
+    room = _part(building, "IfcSpace", name)
+    room.ObjectType = object_type
+    door = _part(building, "IfcDoor")
+    door.OperationType = "DOUBLE_DOOR_SINGLE_SWING"
+    _boundary(room, door)
+    _length(door, "ClearWidth", 1200, "Pset_DoorCommon")
+    _pset(door, INPUTS, UnequalLeaves=True)
+
+    assert run_norms(model, 42).counts[f"KZ-NORM-{CLINIC}-table-3"] == {status: 1}
 
 
 @pytest.mark.parametrize("passes", [True, False])

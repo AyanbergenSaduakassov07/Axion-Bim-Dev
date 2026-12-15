@@ -11,7 +11,8 @@ from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
 from axiom.rules.kz_fire.exits import _door_exit_role, _served_spaces
 from axiom.rules.kz_mgn import DOOR_PSET, DOOR_QTO
 
-from .common import HEALTHCARE_STANDARD, PUBLIC_TYPES, UNMATCHED, dimension, missing, rule
+from .common import CORRIDOR, HEALTHCARE_STANDARD, PUBLIC_TYPES, UNMATCHED, dimension, missing, rule
+from .healthcare import DOCTOR_OFFICE, SINGLE_BED_WARD
 from .measure import INPUTS, checks, declared_bool, declared_length, table_id, tagged_use
 
 CLINICAL, CLINICAL_LIMITS = "Таблица 3", (1.2, 1.0, 1.2, 1.5, 0.9)
@@ -21,6 +22,7 @@ CLOSING, CLOSING_REQUIRED = "5.3.46", True
 # Exact tags leave ambiguous cases, such as unqualified toilets or procedure rooms, unresolved.
 CLINICAL_USES = {
     "ward": (
+        "ward",
         "patient ward",
         "isolation ward",
         "operating room",
@@ -28,22 +30,16 @@ CLINICAL_USES = {
         "палата",
         "палата изолятора",
         "пациентская палата",
+        "перевязочная",
         "операционная",
         "родовая",
         "науқас палатасы",
         "оқшаулағыш палата",
         "операция бөлмесі",
         "босану бөлмесі",
-    ),
-    "office": (
-        "doctor office",
-        "doctor s office",
-        "laboratory",
-        "кабинет врача",
-        "лаборатория",
-        "дәрігер кабинеті",
-        "зертхана",
-    ),
+    )
+    + SINGLE_BED_WARD,
+    "office": DOCTOR_OFFICE + ("laboratory", "лаборатория", "зертхана"),
     "equipment": (
         "radiology procedure room",
         "patient evacuation route",
@@ -87,7 +83,11 @@ def _leaf(door: entity_instance, use: str) -> CheckResult:
 
 
 def _clinical(door: entity_instance) -> CheckResult:
-    uses = {use for room in _served_spaces(door) if (use := tagged_use(room, CLINICAL_USES))}
+    uses = {
+        use
+        for room in _served_spaces(door)
+        if (use := tagged_use(room, CLINICAL_USES, exclude=CORRIDOR)) is not None
+    }
     if not uses:
         return UNMATCHED
     widths = dict(zip(CLINICAL_USES, CLINICAL_LIMITS, strict=True))
