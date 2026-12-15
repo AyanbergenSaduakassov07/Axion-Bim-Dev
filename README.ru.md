@@ -9,7 +9,7 @@
 ![Python 3.12](https://img.shields.io/badge/python-3.12-FF5B1F?labelColor=0F1110&logo=python&logoColor=white)
 ![React + TypeScript](https://img.shields.io/badge/react-typescript-ECEAE4?labelColor=0F1110&logo=react&logoColor=white)
 ![IFC4](https://img.shields.io/badge/IFC-2X3%20%C2%B7%204%20%C2%B7%204X3-FF5B1F?labelColor=0F1110)
-![Tests](https://img.shields.io/badge/tests-2647%20%2B%2052%20e2e-9BD15A?labelColor=0F1110)
+![Tests](https://img.shields.io/badge/tests-2668%20%2B%2052%20e2e-9BD15A?labelColor=0F1110)
 
 **[Сайт](https://axiomlabs.pages.dev)** &nbsp;·&nbsp;
 **[Состояние](#текущее-состояние-декабрь-2026)** &nbsp;·&nbsp;
@@ -25,7 +25,7 @@
 
 <br>
 
-<img src="docs/readme/stats.svg" alt="23 реальные ревизии IFC, 758 шагов API без единого сбоя, 65 МБ за 30 с, 12 242 коллизии за 112 с, MHI +15,8 после исправления, 2647 серверных тестов" width="100%">
+<img src="docs/readme/stats.svg" alt="23 реальные ревизии IFC, 758 шагов API без единого сбоя, 65 МБ за 30 с, 12 242 коллизии за 112 с, MHI +15,8 после исправления, 2668 серверных тестов" width="100%">
 
 <br>
 
@@ -413,7 +413,7 @@ bun run dev                                                                     
 
 | | |
 |---|---|
-| **Тесты** | 2647 серверных тестов на сгенерированных IFC с эталонными `expected.yaml`, корпус известных ответов для каждого состояния доказательств ([матрица](docs/archive/p15/fixture-matrix.md)), 92 модульных веб-теста и 52 сквозных теста Playwright. CI запускает их на каждый push |
+| **Тесты** | 2668 серверных тестов на сгенерированных IFC с эталонными `expected.yaml`, корпус известных ответов для каждого состояния доказательств ([матрица](docs/archive/p15/fixture-matrix.md)), 92 модульных веб-теста и 52 сквозных теста Playwright. CI запускает их на каждый push |
 | **Безопасность ассистента** | Набор оценок, тесты на prompt-инъекции, пост-проверка ссылок. Ответ модели никогда не попадает в базу |
 | **Безопасность** | Белый список хостов против DNS rebinding, проверка Origin на запись, запрет раскрытия XML-сущностей в IDS, строгий CSP, контейнеры без root, лимиты запросов ([проверка релиза](docs/release-check.md)) |
 | **Инструменты** | uv, ruff, миграции Alembic, типизированный OpenAPI-клиент для фронтенда |
