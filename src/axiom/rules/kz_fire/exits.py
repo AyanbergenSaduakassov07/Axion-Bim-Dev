@@ -98,18 +98,38 @@ def _exit_width_at_least(door: entity_instance, minimum: float) -> CheckResult:
     return PASS
 
 
-def _served_spaces(door: entity_instance) -> set[entity_instance]:
+def _door_boundaries(door: entity_instance) -> tuple[entity_instance, ...]:
     boundaries = getattr(door, "ProvidesBoundaries", None)
     if boundaries is None:
         boundaries = door.file.get_inverse(door)
+    return tuple(
+        rel for rel in boundaries if rel.is_a("IfcRelSpaceBoundary") and rel.RelatedBuildingElement == door
+    )
+
+
+def _served_spaces(door: entity_instance) -> set[entity_instance]:
     return {
         space
-        for rel in boundaries
-        if rel.is_a("IfcRelSpaceBoundary")
-        and rel.RelatedBuildingElement == door
-        and (space := rel.RelatingSpace) is not None
-        and space.is_a("IfcSpace")
+        for rel in _door_boundaries(door)
+        if (space := rel.RelatingSpace) is not None and space.is_a("IfcSpace")
     }
+
+
+def _door_exit_role(door: entity_instance) -> str:
+    spaces = _served_spaces(door)
+    if not spaces:
+        return "unknown"  # no boundary data: do not guess internal
+    if len(spaces) == 1 or any(
+        rel.InternalOrExternalBoundary == "EXTERNAL" for rel in _door_boundaries(door)
+    ):
+        return "exterior"
+    if any(
+        element.is_a() in {"IfcStair", "IfcStairFlight"}
+        for space in spaces
+        for element in get_decomposition(space)
+    ):
+        return "stair"
+    return "internal"
 
 
 def _peak_occupancy(spaces: set[entity_instance]) -> tuple[int | float | None, list[str]]:
