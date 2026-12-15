@@ -68,6 +68,7 @@ def _stair_check(attribute: str, clause: str, key: str, expected: str, ok: Calla
                 f"stair:{key}_unknown",
                 expected,
                 f"Provide {attribute} on the stair flight (attribute or {STAIR_PSET}).",
+                missing_inputs=(f"{STAIR_PSET}.{attribute}",),
             )
         if ok(value):
             return PASS
@@ -105,7 +106,9 @@ def _base_stair_width(flight: entity_instance) -> CheckResult:
     expected = f"Flight width ≥ {STAIR_MIN_WIDTH_M:g} m on evacuation stairs (more by occupancy and class)"
     width, missing = _stair_width(flight)
     if width is None:
-        return _result(CheckStatus.INSUFFICIENT_DATA, clause, "stair:width_unknown", expected, missing)
+        return _result(
+            CheckStatus.INSUFFICIENT_DATA, clause, "stair:width_unknown", expected, missing, missing_inputs=(missing,)
+        )
     if _greater(STAIR_MIN_WIDTH_M, round(width, 3)):
         return _result(
             CheckStatus.FAIL,
@@ -199,12 +202,15 @@ def _occupancy_stair_width(
     actual = f"{width:g} m" if width is not None else None
     if storey.issue_key == "stair:occupancy_unknown":
         key = storey.issue_key
+        evidence["missing_inputs"] = ["IfcBuildingStorey.Elevation", f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber"]
         message = f"Provide storey elevations and {SPACE_OCCUPANCY_PSET}.OccupancyNumber for counted spaces."
     elif storey.issue_key == "stair:occupancy_partial":
         key = storey.issue_key
+        evidence["missing_inputs"] = [f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber"]
         message = f"Complete the missing {SPACE_OCCUPANCY_PSET}.OccupancyNumber data on {storey.name}."
     elif width is None:
         key = "stair:width_unknown"
+        evidence["missing_inputs"] = [missing]
         message = f"{storey.name} has {storey.count:g} persons in the known occupancy data. {missing}"
     elif _greater(minimum, width):
         key = "stair:width"
@@ -233,14 +239,18 @@ def _class_stair_width(
     message = f"{STANDARD} §{clause}. "
     if len(classes) > 1:
         message += f"Recorded classes {', '.join(classes)} use the strictest applicable width. "
-    evidence: dict[str, str | int | float] = {"clause": clause}
+    evidence: dict[str, str | int | float | list[str]] = {"clause": clause}
     if storeys is None:
         return CheckResult(
             CheckStatus.INSUFFICIENT_DATA,
             "stair:storeys_unknown",
             "Above-ground storey count",
             message=message + "Provide storey elevations and a valid project length unit for class Ф4.1.",
-            evidence={**evidence, "functional_class": "Ф4.1"},
+            evidence={
+                **evidence,
+                "functional_class": "Ф4.1",
+                "missing_inputs": ["IfcBuildingStorey.Elevation", "project length unit"],
+            },
         )
     # shortcut: continuous shafts use one building-wide minimum, refine once flight service is known.
     if "Ф4.1" in classes and storeys >= 4:
@@ -260,6 +270,7 @@ def _class_stair_width(
     width, missing = _stair_width(flight)
     if width is None:
         status, key, actual = CheckStatus.INSUFFICIENT_DATA, "stair:width_unknown", None
+        evidence["missing_inputs"] = [missing]
         message += missing
     else:
         evidence["width_m"] = width
@@ -364,6 +375,7 @@ def _landing_length(landing: entity_instance) -> CheckResult:
         "landing:geometry_unknown",
         expected,
         "Provide evaluable landing and stair flight bodies and a valid project length unit.",
+        missing_inputs=("landing and stair flight geometry", "project length unit"),
     )
     model = landing.file
     unit = get_project_unit(model, "LENGTHUNIT", use_cache=True) if model.by_type("IfcProject") else None

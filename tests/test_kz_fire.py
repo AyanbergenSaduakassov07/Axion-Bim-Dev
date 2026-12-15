@@ -42,6 +42,11 @@ def _keys(out: AuditOutput, rule_id: str) -> dict[str | None, str]:
     return {f.global_id: f.issue_key for f in out.findings if f.rule_id == rule_id}
 
 
+def _missing(out: AuditOutput, rule_id: str, global_id: str) -> list[str]:
+    (f,) = [f for f in out.findings if f.rule_id == rule_id and f.global_id == global_id]
+    return f.evidence["missing_inputs"]
+
+
 def test_exit_width_uses_clear_width_and_overall_as_upper_bound(tmp_path):
     model = _model()
     narrow = _exit(model, 1000, 2100, clear=850)
@@ -57,6 +62,7 @@ def test_exit_width_uses_clear_width_and_overall_as_upper_bound(tmp_path):
         unknown.GlobalId: "exit:width_unknown",
     }
     assert ok.GlobalId not in keys
+    assert _missing(out, "KZ-FIRE-001", unknown.GlobalId) == ["Pset_DoorCommon.ClearWidth"]
     assert out.counts["KZ-FIRE-001"] == {"fail": 2, "insufficient_data": 1, "pass": 1, "not_applicable": 1}
     (f,) = [f for f in out.findings if f.rule_id == "KZ-FIRE-001" and f.global_id == narrow.GlobalId]
     assert f.evidence["clause"] == "5.2.2" and "СП РК 2.02-101-2022" in f.message
@@ -171,6 +177,7 @@ def test_exit_height_distinguishes_clear_height_and_technical_floor_exception(tm
         unknown_clear.GlobalId: "exit:height_unknown",
     }
     assert out.counts["KZ-FIRE-002"] == {"fail": 1, "insufficient_data": 2, "pass": 1}
+    assert _missing(out, "KZ-FIRE-002", unknown_clear.GlobalId) == ["Pset_DoorCommon.ClearHeight", "exit floor type"]
 
 
 def test_stair_tread_and_riser_limits(tmp_path):
@@ -199,6 +206,8 @@ def test_stair_tread_and_riser_limits(tmp_path):
         from_pset.GlobalId: "stair:riser",
         blank.GlobalId: "stair:riser_unknown",
     }
+    assert _missing(out, "KZ-FIRE-003", blank.GlobalId) == ["Pset_StairFlightCommon.TreadLength"]
+    assert _missing(out, "KZ-FIRE-004", blank.GlobalId) == ["Pset_StairFlightCommon.RiserHeight"]
     assert fine.GlobalId not in _keys(out, "KZ-FIRE-003") | _keys(out, "KZ-FIRE-004")
 
 

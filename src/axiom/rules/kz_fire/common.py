@@ -35,8 +35,13 @@ def _result(
     *,
     actual: str | None = None,
     source: str = "",
+    missing_inputs: tuple[str, ...] = (),
 ) -> CheckResult:
-    evidence = {"clause": clause, **({"measurement_source": source} if source else {})}
+    evidence = {
+        "clause": clause,
+        **({"measurement_source": source} if source else {}),
+        **({"missing_inputs": list(missing_inputs)} if missing_inputs else {}),
+    }
     return CheckResult(status, key, expected, actual, f"{STANDARD} §{clause}. {message}", evidence)
 
 
