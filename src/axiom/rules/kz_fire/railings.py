@@ -96,6 +96,7 @@ def _stair_guard(stair: entity_instance) -> CheckResult:
             "stair:rise_unknown",
             expected,
             "Provide evaluable stair flight bodies or a stair body to determine the rise.",
+            missing_inputs=("stair body geometry",),
         )
     if not _greater(rise, GUARD_RISE_M + RISE_TOLERANCE_M):
         return NOT_APPLICABLE

@@ -22,6 +22,7 @@ from .common import (
     _containing_building,
     _greater,
     _result,
+    SPACE_OCCUPANCY_PSET,
     _space_occupancies,
 )
 from .exits import _served_spaces
@@ -169,6 +170,7 @@ def _size_result(
             "corridor:geometry_unknown",
             "Measurable corridor footprint",
             "Provide corridor footprint geometry." + height_note + occupancy_note,
+            missing_inputs=("corridor footprint geometry",),
         )
     failure = _dimension_failure(width, height, width_min)
     if failure is not None:
@@ -180,6 +182,7 @@ def _size_result(
             "corridor:height_unknown",
             "Measurable corridor clear height",
             "Provide a space height quantity or body geometry." + occupancy_note,
+            missing_inputs=(f"{SPACE_QTO}.Height", "corridor body geometry"),
         )
     if not has_occupancy:
         return _result(
@@ -188,5 +191,6 @@ def _size_result(
             "corridor:occupancy_unknown",
             "Occupancy of spaces sharing corridor doors",
             "The corridor clears the 1.0 m minimum." + occupancy_note,
+            missing_inputs=(f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",),
         )
     return PASS

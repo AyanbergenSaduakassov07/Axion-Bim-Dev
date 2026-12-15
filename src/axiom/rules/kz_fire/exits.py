@@ -84,6 +84,7 @@ def _exit_width_at_least(door: entity_instance, minimum: float) -> CheckResult:
             "exit:width_unknown",
             expected,
             "Provide Pset_DoorCommon.ClearWidth for this evacuation exit.",
+            missing_inputs=(f"{DOOR_PSET}.ClearWidth",),
         )
     if _greater(minimum, clear):
         return _result(
@@ -133,6 +134,7 @@ def _occupancy_exit_width(door: entity_instance) -> CheckResult:
             "exit:occupancy_unknown",
             expected,
             f"Provide {SPACE_OCCUPANCY_PSET}.OccupancyNumber for the spaces served by this exit.",
+            missing_inputs=(f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",),
         )
     elif occupancy <= GENERAL_OCCUPANCY_LIMIT:
         result = _result(
@@ -141,6 +143,7 @@ def _occupancy_exit_width(door: entity_instance) -> CheckResult:
             "exit:class_unknown",
             expected,
             "Confirm whether the space is class Ф1.1 for the 1.20 m width requirement.",
+            missing_inputs=(FUNCTIONAL_CLASS_PROPERTY,),
         )
     else:
         result = _exit_width_at_least(door, OCCUPANCY_EXIT_MIN_WIDTH_M)
@@ -199,6 +202,9 @@ def _exit_height(door: entity_instance) -> CheckResult:
         else "Provide the clear height and confirm whether this exit serves a technical floor.",
         actual=actual,
         source=source,
+        missing_inputs=(f"{DOOR_PSET}.ClearHeight", "exit floor type")
+        if clear is None
+        else ("exit floor type",),
     )
 
 
@@ -249,6 +255,7 @@ def _check_exit_spacing(
             "exit:position_unknown",
             expected,
             "Provide resolvable placements for all evacuation exits and the project length unit.",
+            missing_inputs=("exit door placements", "project length unit"),
         )
     if distance >= required - EXIT_SPACING_TOLERANCE_M:
         return PASS
@@ -284,6 +291,7 @@ def _exit_spacing(space: entity_instance) -> CheckResult:
                 "exit:corridor_length_unknown",
                 "Measurable corridor footprint",
                 "Provide corridor geometry to measure D for formula (2).",
+                missing_inputs=("corridor footprint geometry",),
             )
         # The printed (n - l) in formula (2) is a typo for (n - 1).
         required = CORRIDOR_EXIT_SPACING_FACTOR * length / (count - 1)
@@ -299,6 +307,7 @@ def _exit_spacing(space: entity_instance) -> CheckResult:
             "exit:perimeter_unknown",
             "Measurable room footprint",
             "Provide room geometry to measure the outer perimeter for formula (1).",
+            missing_inputs=("room footprint geometry",),
         )
     required = EXIT_SPACING_FACTOR * math.sqrt(perimeter) / (count - 1)
     return _check_exit_spacing(
@@ -329,6 +338,7 @@ def _residential_corridor_section(
             "corridor:class_unknown",
             FUNCTIONAL_CLASS_PROPERTY,
             f"Record the building's functional fire class in {FUNCTIONAL_CLASS_PROPERTY}.",
+            missing_inputs=(FUNCTIONAL_CLASS_PROPERTY,),
         )
     if length is None:
         return _result(
@@ -337,6 +347,7 @@ def _residential_corridor_section(
             "corridor:length_unknown",
             "Measurable corridor footprint",
             "Provide corridor geometry to measure the section length.",
+            missing_inputs=("corridor footprint geometry",),
         )
 
     return CheckResult(
@@ -429,6 +440,7 @@ def _apartment_travel_distance(
             "travel:position_unknown",
             expected,
             "Provide the apartment door placement and project length unit.",
+            missing_inputs=("apartment door placement", "project length unit"),
         )
     x, y, level = origin * scale
     storey = get_parent(door, "IfcBuildingStorey")
@@ -450,6 +462,7 @@ def _apartment_travel_distance(
             "travel:target_unknown",
             expected,
             "Provide a measurable stair flight serving this level or an external door on this storey.",
+            missing_inputs=("evacuation stair flight or external door on this storey",),
         )
     return _travel_distance_result(distance, clause, expected)
 

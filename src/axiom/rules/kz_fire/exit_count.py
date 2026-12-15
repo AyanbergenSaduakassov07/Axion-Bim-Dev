@@ -83,6 +83,7 @@ def _exit_count(
             "exit:fire_exit_unknown",
             f"{DOOR_PSET}.FireExit",
             f"Record {DOOR_PSET}.FireExit on doors to identify evacuation exits.",
+            missing_inputs=(f"{DOOR_PSET}.FireExit",),
         )
     evidence = {"clause": clause, "occupancy": occupancy, "threshold": threshold, "exits": exits}
     if exits >= 2:
