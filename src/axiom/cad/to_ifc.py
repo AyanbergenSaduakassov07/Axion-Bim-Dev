@@ -42,12 +42,16 @@ def plan_to_ifc(plan: CadPlan, name: str, storey_height: float = 3.0) -> ifcopen
         ),
     )
     specs: list[dict[str, Any]] = [
-        {"type": "wall", "from": shift(w.start), "to": shift(w.end), "thickness": w.thickness}
-        for w in plan.walls
+        {"type": "wall", "id": str(i), "from": shift(w.start), "to": shift(w.end), "thickness": w.thickness}
+        for i, w in enumerate(plan.walls)
     ]
     specs += [
         {"type": "space", "points": [shift(p) for p in s.points], "name": s.label or "Space"}
         for s in plan.spaces
+    ]
+    specs += [
+        {"type": o.kind, "host": str(o.wall_index), "offset": o.offset_along_wall, "width": o.width}
+        for o in plan.openings
     ]
     building.add(0, specs)
     return building.model
