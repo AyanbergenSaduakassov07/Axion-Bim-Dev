@@ -117,20 +117,17 @@ def _served_spaces(door: entity_instance) -> set[entity_instance]:
 
 
 def _door_exit_role(door: entity_instance) -> str:
-    spaces = _served_spaces(door)
-    if not spaces:
-        return "unknown"  # no boundary data: do not guess internal
-    if len(spaces) == 1 or any(
-        rel.InternalOrExternalBoundary == "EXTERNAL" for rel in _door_boundaries(door)
-    ):
+    """Positive evidence only: "exterior", "stair", else "unknown" (never guess "internal")."""
+    boundaries = _door_boundaries(door)
+    if any(rel.InternalOrExternalBoundary == "EXTERNAL" for rel in boundaries):
         return "exterior"
     if any(
         element.is_a() in {"IfcStair", "IfcStairFlight"}
-        for space in spaces
+        for space in _served_spaces(door)
         for element in get_decomposition(space)
     ):
         return "stair"
-    return "internal"
+    return "unknown"  # shortcut: storey-held stairs stay unknown, add a storey lookup if needed
 
 
 def _peak_occupancy(spaces: set[entity_instance]) -> tuple[int | float | None, list[str]]:
