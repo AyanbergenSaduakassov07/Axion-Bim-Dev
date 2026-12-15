@@ -261,7 +261,11 @@ def store_check_command(
 def inspect(path: Path = ExistingFile, as_json: bool = typer.Option(False, "--json")) -> None:
     """Extract an IFC file and print its metadata and data-completeness profile."""
     start = time.perf_counter()
-    snap = extract(path)
+    try:
+        snap = extract(path)
+    except ValueError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(2) from error
     prof = profile(snap)
     elapsed = time.perf_counter() - start
     if as_json:

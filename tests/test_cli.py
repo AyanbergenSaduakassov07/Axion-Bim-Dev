@@ -27,6 +27,18 @@ def test_inspect_missing_file_fails_cleanly(tmp_path):
     assert result.exit_code != 0
 
 
+def test_inspect_corrupt_ifc_fails_cleanly(tmp_path):
+    bad = tmp_path / "corrupt.ifc"
+    bad.write_bytes(
+        b"ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n"
+        b"#1=IFCCARTESIANPOINT((0.15,0.07,0.0" + b"\x00" * 64
+    )
+    result = runner.invoke(app, ["inspect", str(bad)])
+    assert result.exit_code == 2
+    assert "not a readable IFC file" in result.output
+    assert "Traceback" not in result.output
+
+
 def test_audit_writes_json_report_with_reproducibility(ifc_path, tmp_path, monkeypatch):
     monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("AXIOM_DB_URL", raising=False)

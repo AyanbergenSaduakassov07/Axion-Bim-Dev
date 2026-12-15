@@ -43,8 +43,8 @@ def extract(path: str | Path) -> Snapshot:
     path = Path(path)
     try:
         f = ifcopenshell.open(str(path))
-    except ifcopenshell.SchemaError as error:
-        raise ValueError(str(error)) from error
+    except ifcopenshell.Error as error:  # corrupt or truncated STEP, unknown schema
+        raise ValueError(f"{path.name} is not a readable IFC file: {error}") from error
     length_scale = uu.calculate_unit_scale(f)
     elements = tuple(
         _element(f, el, length_scale)
