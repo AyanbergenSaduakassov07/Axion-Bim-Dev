@@ -6,9 +6,12 @@ import logging
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 import ezdxf
-from ezdxf.entities import DXFEntity
+from ezdxf import bbox, transform
+from ezdxf.entities import DXFEntity, Insert, Line
+from ezdxf.math import Matrix44, Vec2
 from ezdxf.path import make_path
 
 log = logging.getLogger(__name__)
@@ -24,7 +27,17 @@ ARC_TOLERANCE_M = 0.01
 RIGHT_ANGLE_TOL = 0.02  # |cos| of a corner
 SIDE_TOL = 0.01  # relative difference of opposite sides
 TEXT_KINDS = ("TEXT", "MTEXT")
+MAX_LINES = 2000
+LINE_ANGLE_TOL = math.sin(math.radians(1))
+LINE_THICKNESS_M = (0.05, 0.6)
+MIN_LINE_OVERLAP_M = 0.5
+OPENING_HOST_DISTANCE_M = 0.5
+OPENING_WIDTH_M = (0.3, 6.0)  # the authoring API's own limits
+MAX_OPENING_M = OPENING_WIDTH_M[1]
+OPENING_FIT_TOL_M = 0.02
+OPENING_FALLBACK_WIDTH_M = {"door": 0.9, "window": 1.2}
 Point = tuple[float, float]
+OpeningKind = Literal["door", "window"]
 
 
 class CadPlanError(ValueError):
@@ -45,11 +58,27 @@ class CadSpace:
 
 
 @dataclass(frozen=True)
+class CadOpening:
+    kind: OpeningKind
+    wall_index: int
+    offset_along_wall: float
+    width: float
+
+
+@dataclass(frozen=True)
 class CadPlan:
     walls: tuple[CadWall, ...]
     spaces: tuple[CadSpace, ...]
     unit_scale_used: float
     warnings: tuple[str, ...] = field(default_factory=tuple)
+    openings: tuple[CadOpening, ...] = ()
+
+
+@dataclass(frozen=True)
+class _WallFace:
+    start: Vec2
+    axis: Vec2
+    length: float
 
 
 def _layer_kind(layer: str) -> str | None:
@@ -110,6 +139,188 @@ def _wall_from_outline(pts: list[Point]) -> CadWall | None:
         (pts[i][1] + pts[(i + 1) % 4][1]) / 2,
     )
     return CadWall(mid(a), mid(b), thickness)
+
+
+def _line_face(line: Line, scale: float) -> _WallFace | None:
+    start = Vec2(line.dxf.start) * scale
+    delta = Vec2(line.dxf.end) * scale - start
+    length = delta.magnitude
+    if not math.isfinite(length) or length < MIN_LINE_OVERLAP_M:
+        return None
+    return _WallFace(start, delta / length, length)
+
+
+def _wall_from_pair(first: _WallFace, second: _WallFace) -> tuple[float, CadWall] | None:
+    if abs(first.axis.det(second.axis)) > LINE_ANGLE_TOL + 1e-12:
+        return None
+    relative = second.start - first.start
+    x0 = relative.dot(first.axis)
+    dx = second.length * second.axis.dot(first.axis)
+    x1 = x0 + dx
+    start, end = max(0.0, min(x0, x1)), min(first.length, max(x0, x1))
+    overlap = end - start
+    if overlap < MIN_LINE_OVERLAP_M - 1e-9:
+        return None
+
+    y0 = first.axis.det(relative)
+    slope = first.axis.det(second.axis) * second.length / dx
+    start_gap, end_gap = y0 + (start - x0) * slope, y0 + (end - x0) * slope
+    thickness = round(abs((start_gap + end_gap) / 2), 9)
+    if start_gap * end_gap <= 0 or not LINE_THICKNESS_M[0] <= thickness <= LINE_THICKNESS_M[1]:
+        return None
+    normal = first.axis.orthogonal()
+    a = first.start + first.axis * start + normal * (start_gap / 2)
+    b = first.start + first.axis * end + normal * (end_gap / 2)
+    return overlap, CadWall((a.x, a.y), (b.x, b.y), thickness)
+
+
+def _span(face: _WallFace, p: Vec2, q: Vec2) -> tuple[float, float]:
+    t = sorted(((p - face.start).dot(face.axis), (q - face.start).dot(face.axis)))
+    return t[0], t[1]
+
+
+def _is_free(taken: list[tuple[float, float]], new: tuple[float, float]) -> bool:
+    return all(min(e, new[1]) - max(s, new[0]) <= 0.01 for s, e in taken)
+
+
+def _pair_lines(lines: list[Line], scale: float, skipped: set[str]) -> list[CadWall]:
+    """Longest overlaps first; a face may take several partners (door gaps, T-junctions)."""
+    faces = [_line_face(line, scale) for line in lines]
+    found = []
+    for i, first in enumerate(faces):
+        for j in range(i + 1, len(faces)):
+            second = faces[j]
+            if first is None or second is None or (pair := _wall_from_pair(first, second)) is None:
+                continue
+            found.append((-pair[0], pair[1].thickness, i, j, pair[1]))
+    taken: dict[int, list[tuple[float, float]]] = {}
+    walls = []
+    for _, _, i, j, wall in sorted(found, key=lambda c: c[:4]):
+        a, b = Vec2(wall.start), Vec2(wall.end)
+        span_i, span_j = _span(faces[i], a, b), _span(faces[j], a, b)  # type: ignore[arg-type]
+        if _is_free(taken.get(i, []), span_i) and _is_free(taken.get(j, []), span_j):
+            taken.setdefault(i, []).append(span_i)
+            taken.setdefault(j, []).append(span_j)
+            walls.append(wall)
+    for i, line in enumerate(lines):
+        face = faces[i]
+        if i not in taken:
+            skipped.add(f"unsupported entity: LINE on layer {line.dxf.layer}")
+        elif face and face.length - sum(e - s for s, e in taken[i]) >= MIN_LINE_OVERLAP_M:
+            skipped.add(f"part of a LINE on layer {line.dxf.layer} has no partner face: not a wall")
+    return walls
+
+
+def _opening_kind(layer: str) -> OpeningKind | None:
+    name = layer.lower()
+    if any(h in name for h in EXCLUDED_HINTS):
+        return None
+    if any(h in name for h in ("door", "дверь")):
+        return "door"
+    if any(h in name for h in ("window", "окно", "a-glaz")):
+        return "window"
+    return None
+
+
+def _axis(wall: CadWall) -> tuple[Vec2, Vec2, float]:
+    start = Vec2(wall.start)
+    delta = Vec2(wall.end) - start
+    return start, delta / delta.magnitude, delta.magnitude
+
+
+def _nearest_wall(point: Vec2, walls: list[CadWall]) -> tuple[int, float] | None:
+    best = None
+    best_distance = OPENING_HOST_DISTANCE_M
+    for i, wall in enumerate(walls):
+        start, axis, length = _axis(wall)
+        offset = max(0.0, min((point - start).dot(axis), length))
+        distance = (point - (start + axis * offset)).magnitude
+        if distance < best_distance or (best is None and distance == best_distance):
+            best, best_distance = (i, offset), distance
+    return best
+
+
+def _bridge_gap(walls: list[CadWall], point: Vec2) -> None:
+    """CAD breaks wall faces at a door: join two collinear, equally thick walls whose gap holds the point."""
+    for i, a in enumerate(walls):
+        a0, ax, a_len = _axis(a)
+        for j, b in enumerate(walls):
+            if j == i or abs(a.thickness - b.thickness) > 0.001:
+                continue
+            ends = [(Vec2(b.start) - a0).dot(ax), (Vec2(b.end) - a0).dot(ax)]
+            off_line = max(abs(ax.det(Vec2(q) - a0)) for q in (b.start, b.end))
+            gap = min(ends) - a_len
+            here = (point - a0).dot(ax)
+            if off_line < 0.01 and 0 < gap <= MAX_OPENING_M and a_len - 0.5 <= here <= min(ends) + 0.5:
+                far = Vec2(b.start) if ends[0] > ends[1] else Vec2(b.end)
+                walls[i] = CadWall(a.start, (far.x, far.y), a.thickness)
+                del walls[j]
+                return
+
+
+def _block_span(insert: Insert, wall: CadWall, scale: float) -> tuple[float, float] | None:
+    """Start and end of the inserted geometry along the wall, in metres from the wall start."""
+    start, axis, _ = _axis(wall)
+    try:  # rotating about the origin makes x the distance along the wall direction
+        _, aligned = transform.copies([insert], Matrix44.z_rotate(-math.atan2(axis.y, axis.x)))
+        box = bbox.extents(aligned)
+    except (ezdxf.DXFError, ValueError, RecursionError):
+        return None
+    if not box.has_data:
+        return None
+    lo, hi = box.extmin.x * scale - start.dot(axis), box.extmax.x * scale - start.dot(axis)
+    return (lo, hi) if math.isfinite(lo) and math.isfinite(hi) and hi - lo > 1e-9 else None
+
+
+def _opening_from_insert(
+    insert: Insert, kind: OpeningKind, walls: list[CadWall], scale: float, warnings: list[str]
+) -> CadOpening | None:
+    point = Vec2(insert.ocs().to_wcs(insert.dxf.insert)) * scale
+    label = f"{kind} block {insert.dxf.name} on layer {insert.dxf.layer}"
+    _bridge_gap(walls, point)
+    host = _nearest_wall(point, walls)
+    if host is None:
+        warnings.append(f"{label}: no wall within {OPENING_HOST_DISTANCE_M} m of insert point, skipped")
+        return None
+    i, offset = host
+    length = _axis(walls[i])[2]
+    span = _block_span(insert, walls[i], scale)
+    if span is None:
+        width = OPENING_FALLBACK_WIDTH_M[kind]
+        warnings.append(f"{label}: block width unavailable, used {width} m")
+        span = (offset - width / 2, offset + width / 2)
+    lo, hi = span
+    if not OPENING_WIDTH_M[0] <= hi - lo <= OPENING_WIDTH_M[1]:
+        warnings.append(
+            f"{label}: width {hi - lo:.2f} m is outside {OPENING_WIDTH_M[0]}..{OPENING_WIDTH_M[1]} m, skipped"
+        )
+        return None
+    if lo < -OPENING_FIT_TOL_M or hi > length + OPENING_FIT_TOL_M:
+        warnings.append(f"{label}: does not fit inside its host wall, skipped")
+        return None
+    lo = max(0.0, lo)
+    return CadOpening(kind, i, lo, min(hi, length) - lo)
+
+
+def _place_openings(
+    inserts: list[tuple[Insert, OpeningKind]], walls: list[CadWall], scale: float, warnings: list[str]
+) -> list[CadOpening]:
+    placed: list[CadOpening] = []
+    for insert, kind in inserts:
+        opening = _opening_from_insert(insert, kind, walls, scale, warnings)
+        if opening is None:
+            continue
+        end = opening.offset_along_wall + opening.width
+        if any(
+            o.wall_index == opening.wall_index
+            and min(end, o.offset_along_wall + o.width) - max(opening.offset_along_wall, o.offset_along_wall)
+            > 0.01
+            for o in placed
+        ):
+            warnings.append(f"{kind} block {insert.dxf.name}: overlaps another opening, skipped")
+            continue
+        placed.append(opening)
+    return placed
 
 
 def _polygon(e: DXFEntity, scale: float) -> list[Point] | None:
@@ -179,25 +390,27 @@ def _skip_reason(e: DXFEntity, layer_off: bool) -> str | None:
     return f"unsupported entity: {kind} on layer {e.dxf.layer}"
 
 
-def read_dxf_plan(path: Path, unit_scale: float | None = None) -> CadPlan:
-    """Walls and rooms from closed polylines on wall/room layers, in metres."""
-    try:
-        doc = ezdxf.readfile(path)
-    except (OSError, ezdxf.DXFError) as exc:
-        raise CadPlanError(f"{Path(path).name} is not a readable DXF file: {exc}") from exc
-    scale = _scale(doc, unit_scale)
-    msp = list(doc.modelspace())
-    labels = _labels(msp, scale)
+def _read_entities(
+    doc: ezdxf.document.Drawing, msp: list[DXFEntity], scale: float, warnings: list[str]
+) -> tuple[list[CadWall], list[list[Point]], list[CadOpening]]:
     walls: list[CadWall] = []
     rooms: list[list[Point]] = []
-    warnings: list[str] = []
+    lines: list[Line] = []
+    inserts: list[tuple[Insert, OpeningKind]] = []
     skipped: set[str] = set()
     for e in msp:
         kind = _layer_kind(e.dxf.layer)
-        if kind is None:
+        opening_kind = _opening_kind(e.dxf.layer) if isinstance(e, Insert) else None
+        if kind is None and opening_kind is None:
             continue
         layer = doc.layers.get(e.dxf.layer) if e.dxf.layer in doc.layers else None
         off = layer is not None and (layer.is_off() or layer.is_frozen())
+        if not off and kind == "wall" and isinstance(e, Line):
+            lines.append(e)
+            continue
+        if not off and opening_kind is not None and isinstance(e, Insert):
+            inserts.append((e, opening_kind))
+            continue
         pts = None if e.dxftype() != "LWPOLYLINE" or off else _polygon(e, scale)
         if pts is None:
             if (reason := _skip_reason(e, off)) is not None:
@@ -213,7 +426,25 @@ def read_dxf_plan(path: Path, unit_scale: float | None = None) -> CadPlan:
             )
         else:
             walls.append(wall)
+    walls.extend(_pair_lines(lines, scale, skipped))
     warnings += sorted(skipped)
+    openings = _place_openings(inserts, walls, scale, warnings)
+    return walls, rooms, openings
+
+
+def read_dxf_plan(path: Path, unit_scale: float | None = None) -> CadPlan:
+    """Read walls, rooms and hosted openings from a 2D floor plan, in metres."""
+    try:
+        doc = ezdxf.readfile(path)
+    except (OSError, ezdxf.DXFError) as exc:
+        raise CadPlanError(f"{Path(path).name} is not a readable DXF file: {exc}") from exc
+    scale = _scale(doc, unit_scale)
+    msp = list(doc.modelspace())
+    if sum(isinstance(e, Line) and _layer_kind(e.dxf.layer) == "wall" for e in msp) > MAX_LINES:
+        raise CadPlanError("too many LINE entities")
+    labels = _labels(msp, scale)
+    warnings: list[str] = []
+    walls, rooms, openings = _read_entities(doc, msp, scale, warnings)
     spaces = []
     for i in _drop_zones(rooms, warnings):
         names = [t for p, t in labels if _inside(p, rooms[i])]
@@ -222,4 +453,4 @@ def read_dxf_plan(path: Path, unit_scale: float | None = None) -> CadPlan:
         spaces.append(CadSpace(tuple(rooms[i]), names[0] if names else None))
     for w in warnings:
         log.warning(w)
-    return CadPlan(tuple(walls), tuple(spaces), scale, tuple(warnings))
+    return CadPlan(tuple(walls), tuple(spaces), scale, tuple(warnings), tuple(openings))
