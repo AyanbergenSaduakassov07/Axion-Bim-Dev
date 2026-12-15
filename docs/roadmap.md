@@ -33,7 +33,7 @@ The audit module freezes (bug fixes only) when all five hold; then CAD-to-BIM st
 
 1. Every file in the corpus reads end to end or fails with a clean error (62 of 63 today; `Clinic_MEP.ifc` is corrupt). Report: [w52-corpus-sweep](p25/w52-corpus-sweep.md).
 2. Verdicts are honest: missing data gives `insufficient_data`, never a guess.
-3. Full suite green on `main` after the last change (2,539 collected; full run 2026-12-15: 2,461 passed + 2 stale-test failures fixed in 0f19bb4, 75 skipped, 1 xfailed).
+3. Full suite green on `main` after the last change (2,562 collected; full run 2026-12-15: 2,461 passed + 2 stale-test failures fixed in 0f19bb4, 75 skipped, 1 xfailed).
 4. The norm step stays cheap on large models. Measured 2026-12-15 on all 11 readable files over 60 MB: it adds under 0.3 s and 25 MB each. The 4.6 GB / 38 s peak on `sixty5/arc.ifc` comes from `extract` (+2 GB, 33 s) after opening the file (1.8 GB), not from norms; extract memory is tracked under G-32.
 5. Review leftovers: L3 (door exit-role fallback) fixed 2026-12-15. M1 (no elements of a class reports `not_applicable`) ruled out: it is the engine-wide convention. L1 (one `insufficient_data` row per element when a scope property is absent everywhere) kept per element on purpose: an expert needs element-level evidence, and grouping by rule is a UI concern. Not a verdict error.
 

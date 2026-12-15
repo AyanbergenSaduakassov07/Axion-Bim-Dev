@@ -25,7 +25,7 @@
 
 <br>
 
-<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 2,539 backend tests" width="100%">
+<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 2,562 backend tests" width="100%">
 
 <br>
 
@@ -57,13 +57,13 @@ On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 o
 | **Rules** | 11 Axiom rules, 58 buildingSMART validation rules at upstream fixture parity, IDS 1.0, property-consistency checks, plus advisory checks outside the score: openings (OPN), space boundaries and geometric closure (SPB), classification format and bSDD lookup (CLS-002/003), declared MVD and RV 1.2 entity scope (MVD-001/002) |
 | **Kazakhstan (S1)** | СП РК 1.02-114 Annex Е pack, 1.02-117 mapped (30 checks: 9 automated, 11 process), МГН accessibility from СП РК 3.06-101, model sections, findings and quantities as XLSX. Norm texts are licensed and stay out of git |
 | **KZ review (draft)** | Model passport and ТЭП per СП РК 3.02-101 / 3.02-107 (storeys, footprint, volume, gross and net area), ИТЗ builder as IDS, Gosexpertiza pre-check card (СП РК 1.02-117), expert-conclusion draft per Order 225 with clause quotes, door exit roles from positive evidence only (external boundary or stair), Russian and Kazakh needs-input lines |
-| **KZ norms (draft)** | Register of 40 norm documents with clause quotes, a rule engine that never guesses (pass / fail / not applicable / insufficient data), 50 of 237 checkable clauses automated, run on 62 of 63 real IFC files (IFC2X3, IFC4, IFC4X3; building, MEP, road, rail, bridge). Register status is `draft`: not yet signed off by a KZ specialist ([corpus report](docs/p25/w52-corpus-sweep.md)) |
+| **KZ norms (draft)** | Register of 40 norm documents with clause quotes, a rule engine that never guesses (pass / fail / not applicable / insufficient data), 60 of 237 checkable clauses automated, run on 62 of 63 real IFC files (IFC2X3, IFC4, IFC4X3; building, MEP, road, rail, bridge). Register status is `draft`: not yet signed off by a KZ specialist ([corpus report](docs/p25/w52-corpus-sweep.md)) |
 | **Verdicts** | The gate stays *undecided* while a required input is missing and lists "Decidable after: …" per rule (D-59), so it never passes silently |
 | **Large models** | Above 4,000 elements the viewer reveals storey by storey (11k-element hospital: 3D ready in 8.2 s, no main-thread task over 1 s) |
 | **ISO 19650** | UK NA container naming, suitability and revision codes on upload, CDE states, TIDP/MIDP delivery-plan check against the latest revisions |
 | **Team** | Password sign-in, invite links, roles, personal API tokens, project audit log; auth-on e2e passes with two browser contexts |
 | **AI** | Copilot dock (⌘J / Alt+J) on Anthropic, OpenRouter or Gemini; Axiom Labs MCP server lets an agent author a multi-storey IFC and audit it |
-| **CI** | Green on `main`: ruff, 2,539 pytest, 92 web unit, 52 Playwright e2e |
+| **CI** | Green on `main`: ruff, 2,562 pytest, 92 web unit, 52 Playwright e2e |
 
 **Before a wider rollout (owner sign-offs, not code):** KZ structural engineer review of the beam and frame checks,
 a native linguist pass on the Russian and Kazakh UI, a KZ BIM specialist review of the standards packs, a meeting
@@ -262,7 +262,7 @@ Axiom does not replace a mature rule-checking desktop tool or an issue tracker. 
 | License | Apache-2.0, self-hosted | Commercial | Commercial, cloud |
 | Core job | Audit, delivery gate, KZ review drafts | Rule-based model checking | Issue management around models |
 | IFC checks | bSI schema, IDS, clash, completeness | Large built-in ruleset | Via its own tools |
-| Kazakhstan norms (СП РК) | Draft register, 50 clauses automated, not yet signed off | None built in | None built in |
+| Kazakhstan norms (СП РК) | Draft register, 60 clauses automated, not yet signed off | None built in | None built in |
 | Maturity | Pilot stage | Established | Established |
 
 Statements about other products reflect their public positioning as we understand it; check their sites before relying on them.
@@ -415,7 +415,7 @@ Geometry is concept-level and not for construction.
 
 | | |
 |---|---|
-| **Tests** | 2,539 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/archive/p15/fixture-matrix.md)), 92 web unit tests and 52 Playwright end-to-end tests. CI runs them on every push |
+| **Tests** | 2,562 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/archive/p15/fixture-matrix.md)), 92 web unit tests and 52 Playwright end-to-end tests. CI runs them on every push |
 | **Copilot safety** | Live evaluation suite, prompt-injection fixtures, citation post-check. Model output never reaches the database |
 | **Security** | Host allowlist against DNS rebinding, Origin check on writes, XML entity expansion blocked in IDS, strict CSP, non-root containers, rate limits ([release check](docs/release-check.md)) |
 | **Tooling** | uv, ruff, Alembic migrations, typed OpenAPI client generated for the frontend |
