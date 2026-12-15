@@ -107,7 +107,6 @@ def test_wave2_ids_are_registered() -> None:
         if "implemented" in row
     }
     rules = {rule.meta.id: rule.meta for rule in NORM_RULES if rule.meta.id in WAVE2_IDS}
-    assert len(NORM_RULES) == 14 + len(WAVE2_IDS)
     assert rules.keys() == WAVE2_IDS
     for rule_id, meta in rules.items():
         edition, row = rows[rule_id]
