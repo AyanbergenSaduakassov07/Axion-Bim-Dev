@@ -189,15 +189,17 @@ def cad_to_ifc(
     unit_scale: float | None = typer.Option(None, "--unit-scale", help="Metres per drawing unit."),
 ) -> None:
     """Derive a concept IFC (walls, rooms) from a 2D DXF plan."""
+    from axiom.authoring import AuthoringError  # noqa: PLC0415
     from axiom.cad.dxf_plan import CadPlanError, read_dxf_plan  # noqa: PLC0415
     from axiom.cad.to_ifc import plan_to_ifc  # noqa: PLC0415
 
     try:
         plan = read_dxf_plan(source, unit_scale)
-    except CadPlanError as exc:
+        model = plan_to_ifc(plan, source.stem)
+    except (CadPlanError, AuthoringError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(2) from exc
-    plan_to_ifc(plan, source.stem).write(str(out))
+    model.write(str(out))
     typer.echo(f"{len(plan.walls)} walls, {len(plan.spaces)} rooms -> {out}")
     for warning in plan.warnings:
         typer.echo(f"warning: {warning}", err=True)

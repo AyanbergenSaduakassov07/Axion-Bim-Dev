@@ -85,3 +85,111 @@ def test_cli_clean_error_on_unknown_units(tmp_path: Path) -> None:
     )
     assert result.exit_code == 2
     assert "Traceback" not in result.output
+
+
+def _plan_of(tmp_path: Path, build, units: int = 6):  # type: ignore[no-untyped-def]
+    doc = new_dxf("R2018")
+    doc.header["$INSUNITS"] = units
+    for layer in ("A-WALL", "A-ROOM", "A-AREA", "A-DOOR", "A-WALL-DEMO"):
+        doc.layers.add(layer)
+    build(doc.modelspace())
+    doc.saveas(tmp_path / "p.dxf")
+    return read_dxf_plan(tmp_path / "p.dxf")
+
+
+def test_rotated_wall_centre_line_and_thickness(tmp_path: Path) -> None:
+    import math  # noqa: PLC0415
+
+    c, s = math.cos(math.radians(30)), math.sin(math.radians(30))
+    pts = [(0, 0), (10 * c, 10 * s), (10 * c - 0.2 * s, 10 * s + 0.2 * c), (-0.2 * s, 0.2 * c)]
+    plan = _plan_of(tmp_path, lambda m: m.add_lwpolyline(pts, close=True, dxfattribs={"layer": "A-WALL"}))
+    (wall,) = plan.walls
+    assert wall.thickness == pytest.approx(0.2)
+    assert math.dist(wall.start, wall.end) == pytest.approx(10)
+
+
+def test_mirrored_polyline_is_placed_in_world_coordinates(tmp_path: Path) -> None:
+    def build(m) -> None:  # type: ignore[no-untyped-def]
+        m.add_lwpolyline(
+            _rect(0, 0, 5, 0.2), close=True, dxfattribs={"layer": "A-WALL", "extrusion": (0, 0, -1)}
+        )
+
+    (wall,) = _plan_of(tmp_path, build).walls
+    assert max(wall.start[0], wall.end[0]) <= 1e-9  # mirrored to x in [-5, 0]
+
+
+@pytest.mark.parametrize(
+    "pts", [[(0, 0), (10, 0), (11, 0.2), (1, 0.2)], [(0, 0), (1, 0), (0.8, 5), (0.2, 5)]]
+)
+def test_skewed_or_trapezoid_outline_is_not_a_wall(tmp_path: Path, pts: list[tuple[float, float]]) -> None:
+    plan = _plan_of(tmp_path, lambda m: m.add_lwpolyline(pts, close=True, dxfattribs={"layer": "A-WALL"}))
+    assert plan.walls == ()
+    assert plan.warnings
+
+
+def test_repeated_closing_point_still_a_wall(tmp_path: Path) -> None:
+    pts = [*_rect(0, 0, 5, 0.2), (0, 0)]
+    plan = _plan_of(tmp_path, lambda m: m.add_lwpolyline(pts, dxfattribs={"layer": "A-WALL"}))
+    assert len(plan.walls) == 1
+
+
+def test_labels_only_from_room_layers_and_mtext_is_plain(tmp_path: Path) -> None:
+    def build(m) -> None:  # type: ignore[no-untyped-def]
+        m.add_lwpolyline(_rect(0, 0, 4, 4), close=True, dxfattribs={"layer": "A-ROOM"})
+        m.add_text("D12", dxfattribs={"layer": "A-DOOR", "insert": (1, 1)})
+        m.add_mtext("Kitchen\\PRoom 12", dxfattribs={"layer": "A-ROOM", "insert": (2, 2)})
+
+    (space,) = _plan_of(tmp_path, build).spaces
+    assert space.label == "Kitchen\nRoom 12"
+
+
+def test_wrapping_zone_polygon_is_not_double_counted(tmp_path: Path) -> None:
+    def build(m) -> None:  # type: ignore[no-untyped-def]
+        m.add_lwpolyline(_rect(0, 0, 10, 10), close=True, dxfattribs={"layer": "A-AREA"})
+        m.add_lwpolyline(_rect(2, 2, 3, 3), close=True, dxfattribs={"layer": "A-ROOM"})
+
+    plan = _plan_of(tmp_path, build)
+    assert len(plan.spaces) == 1
+    assert any("zone" in w for w in plan.warnings)
+
+
+def test_arc_edge_is_flattened_not_chorded(tmp_path: Path) -> None:
+    def build(m) -> None:  # type: ignore[no-untyped-def]
+        m.add_lwpolyline(
+            [(0, 0, 0, 0, 1), (4, 0, 0, 0, 0)], format="xyseb", close=True, dxfattribs={"layer": "A-ROOM"}
+        )
+
+    (space,) = _plan_of(tmp_path, build).spaces
+    assert len(space.points) > 4  # semicircle approximated by segments
+
+
+def test_skipped_entities_are_reported(tmp_path: Path) -> None:
+    def build(m) -> None:  # type: ignore[no-untyped-def]
+        m.add_arc((0, 0), 1, 0, 90, dxfattribs={"layer": "A-WALL"})
+        m.add_lwpolyline(_rect(0, 0, 5, 0.2), close=True, dxfattribs={"layer": "A-WALL-DEMO"})
+
+    plan = _plan_of(tmp_path, build)
+    assert plan.walls == ()  # demolition layer is excluded
+    assert "unsupported entity: ARC on layer A-WALL" in plan.warnings
+
+
+def test_non_finite_unit_scale_rejected(tmp_path: Path) -> None:
+    path = _dxf(tmp_path / "n.dxf")
+    with pytest.raises(CadPlanError, match="finite"):
+        read_dxf_plan(path, unit_scale=float("nan"))
+
+
+def test_far_from_origin_is_shifted_and_wrong_units_are_a_clean_error(tmp_path: Path) -> None:
+    plan = _plan_of(
+        tmp_path,
+        lambda m: m.add_lwpolyline(
+            _rect(500000, 5600000, 5, 0.2), close=True, dxfattribs={"layer": "A-WALL"}
+        ),
+    )
+    model = plan_to_ifc(plan, "far")
+    assert "x=500000.000" in model.by_type("IfcProject")[0].Description
+    wrong = _dxf(tmp_path / "m.dxf", units=6)  # mm drawing declared as metres: 5000 m span
+    result = CliRunner().invoke(app, ["cad-to-ifc", str(wrong), str(tmp_path / "w.ifc")])
+    assert result.exit_code == 2
+    assert "check the drawing units" in result.output
+    assert "Traceback" not in result.output
