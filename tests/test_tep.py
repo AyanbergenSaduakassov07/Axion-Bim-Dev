@@ -123,14 +123,17 @@ def test_revit_area_scheme_spaces_are_not_rooms(passport_model):
     assert [i.status for i in items if i.key == "space_net_area"] == ["agree", "differ"]
 
 
-@pytest.mark.parametrize("fixture", ["passport", "clean", "no_representation"])
+@pytest.mark.parametrize("fixture", ["passport", "clean", "no_body"])
 def test_parallel_tessellation_matches_per_element_shapes(fixture, monkeypatch):
     """The iterator-built shapes feed the same values as one create_shape call per element."""
     model = build_passport_model() if fixture == "passport" else build(CLEAN)
-    if fixture == "no_representation":
-        for wall in model.by_type("IfcWall")[:1]:
-            wall.Representation = None  # falls back to plan_shape, which yields None
+    if fixture == "no_body":  # the iterator skips it; plan_shape (fallback) reports None
+        model.by_type("IfcWall")[0].Representation.Representations = ()
+    seen = []
+    real = tep._tessellate
+    monkeypatch.setattr(tep, "_tessellate", lambda *a: (seen.append(s) or s for s in real(*a)))
     fast = measure_tep(model)
-    monkeypatch.setattr(tep, "_tessellate", lambda *_: {})
-    assert measure_tep(model) == fast
     assert fast
+    assert seen
+    monkeypatch.setattr(tep, "_tessellate", lambda *_: iter(()))
+    assert measure_tep(model) == fast

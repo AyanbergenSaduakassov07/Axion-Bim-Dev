@@ -1,7 +1,8 @@
 """Axiom's geometric comparison of declared and measured building indicators."""
 
-import multiprocessing
+import logging
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from math import fsum, isfinite
 from typing import Literal
@@ -20,7 +21,7 @@ from shapely.geometry.base import BaseGeometry
 from axiom.extract.extractor import EXCLUDED_CLASSES
 from axiom.inspect import _property_definitions
 from axiom.passport import containing_building
-from axiom.quantities.geometry import plan_projection, plan_shape, space_footprint
+from axiom.quantities.geometry import plan_projection, plan_shape, space_footprint, worker_threads
 from axiom.tep_kz import (
     KZ_METHOD,
     RULE_SETS,
@@ -54,6 +55,8 @@ PENDING_SOURCE = (
     "СП РК для жилых и общественных зданий — этажность и высота: определения уровня земли, "
     "учитываемых этажей и верхней точки изменят этажность и высоту.",
 )
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -327,26 +330,6 @@ def _area(plans: list[BaseGeometry]) -> float | None:
     return value if isfinite(value) and value > 0 else None
 
 
-def _slab_projection(
-    slab: entity_instance,
-    shape: ifcopenshell.ifcopenshell_wrapper.triangulation_element,
-    vertices: np.ndarray,
-    storey: _Storey,
-    *,
-    floor: bool,
-) -> BaseGeometry | None:
-    top = float(vertices[:, 2].max())
-    storey.slab_top = top if storey.slab_top is None else min(storey.slab_top, top)
-    plan = plan_projection(slab, shape, vertices[:, :2])
-    if plan is None or plan.is_empty:
-        return None
-    if floor:
-        storey.floors.append(plan)
-        if is_projecting_slab(slab):
-            storey.projecting.append(plan)
-    return plan
-
-
 def _is_external_wall(entity: entity_instance) -> bool:
     return (
         entity.is_a("IfcWall")
@@ -355,43 +338,69 @@ def _is_external_wall(entity: entity_instance) -> bool:
     )
 
 
-def _element_geometry(
+@dataclass(frozen=True)
+class _Measure:
+    """What one element contributes; applied to its storey later, in element order."""
+
+    top: float
+    projection: BaseGeometry | None = None
+    slab_top: float | None = None
+    floor_plan: BaseGeometry | None = None
+    projecting: bool = False
+    wall_plan: BaseGeometry | None = None
+
+
+def _measure(
     entity: entity_instance,
-    storey: _Storey | None,
-    slab_settings: ifcopenshell.geom.settings,
-    bounds_settings: ifcopenshell.geom.settings,
+    shape: ifcopenshell.ifcopenshell_wrapper.triangulation_element | None,
     *,
-    collect_walls: bool = False,
-    shapes: dict[int, ifcopenshell.ifcopenshell_wrapper.triangulation_element] | None = None,
-) -> float | None:
-    slab = storey is not None and entity.is_a("IfcSlab")
-    floor = slab and get_predefined_type(entity) not in {"ROOF", "LANDING"}
-    if storey is not None:
-        storey.element_count += 1
-        storey.floor_count += floor
-    shape = (shapes or {}).get(entity.id())
-    if shape is None:
-        shape = plan_shape(entity, settings=slab_settings if slab else bounds_settings)
+    slab: bool,
+    floor: bool,
+    collect_walls: bool,
+    in_storey: bool,
+) -> _Measure | None:
+    """Pure: reads the shape and entity only, so it can run as each shape arrives."""
     if shape is None:
         return None
     vertices = get_vertices(shape.geometry)
     if not len(vertices) or not np.isfinite(vertices).all():
         return None
     minimum, maximum = vertices.min(axis=0), vertices.max(axis=0)
-    if storey is not None:
-        if collect_walls and _is_external_wall(entity):
-            wall_plan = plan_projection(entity, shape, vertices[:, :2])
-            if wall_plan is not None and not wall_plan.is_empty:
-                storey.ext_walls.append(wall_plan)
-        if slab:
-            projection = _slab_projection(entity, shape, vertices, storey, floor=floor)
-        elif (maximum[:2] > minimum[:2]).all():
-            projection = box(*minimum[:2], *maximum[:2])
-        else:
-            projection = None
-        if projection is not None:
-            storey.projections.append(projection)
-    return float(maximum[2])
+    top = float(maximum[2])
+    if not in_storey:
+        return _Measure(top)
+    wall_plan = None
+    if collect_walls and _is_external_wall(entity):
+        wall_plan = plan_projection(entity, shape, vertices[:, :2])
+        if wall_plan is not None and wall_plan.is_empty:
+            wall_plan = None
+    if slab:
+        plan = plan_projection(entity, shape, vertices[:, :2])
+        if plan is None or plan.is_empty:
+            return _Measure(top, slab_top=top, wall_plan=wall_plan)
+        return _Measure(
+            top,
+            plan,
+            slab_top=top,
+            floor_plan=plan if floor else None,
+            projecting=floor and is_projecting_slab(entity),
+            wall_plan=wall_plan,
+        )
+    projection = box(*minimum[:2], *maximum[:2]) if (maximum[:2] > minimum[:2]).all() else None
+    return _Measure(top, projection, wall_plan=wall_plan)
+
+
+def _apply(storey: _Storey, m: _Measure) -> None:
+    if m.wall_plan is not None:
+        storey.ext_walls.append(m.wall_plan)
+    if m.slab_top is not None:
+        storey.slab_top = m.slab_top if storey.slab_top is None else min(storey.slab_top, m.slab_top)
+    if m.floor_plan is not None:
+        storey.floors.append(m.floor_plan)
+        if m.projecting:
+            storey.projecting.append(m.floor_plan)
+    if m.projection is not None:
+        storey.projections.append(m.projection)
 
 
 def _sum(values: list[float | None]) -> float | None:
@@ -690,40 +699,64 @@ def _building_tops(
         storey = _parent_of(entity, storeys)
         building = building_by_storey[storey] if storey is not None else _parent_of(entity, buildings)
         if storey is not None or building is not None:
-            scoped.append((entity, storey, building))
-    slabs = [e for e, storey, _ in scoped if storey is not None and e.is_a("IfcSlab")]
-    slab_ids = {e.id() for e in slabs}
-    others = [e for e, _, _ in scoped if e.id() not in slab_ids]
-    shapes = _tessellate(model, slabs, slab_settings) | _tessellate(model, others, bounds_settings)
+            scoped.append((entity, storeys.get(storey), building))
+    slab_ids = {e.id() for e, level, _ in scoped if level is not None and e.is_a("IfcSlab")}
+
+    def flags(entity: entity_instance, level: _Storey | None, building: entity_instance | None) -> dict:
+        slab = level is not None and entity.id() in slab_ids
+        return {
+            "slab": slab,
+            "floor": slab and get_predefined_type(entity) not in {"ROOF", "LANDING"},
+            "collect_walls": building in wall_buildings,
+            "in_storey": level is not None,
+        }
+
+    # Measure each shape as it arrives and drop it, so only small plans stay in memory.
+    by_id = {e.id(): (e, level, building) for e, level, building in scoped}
+    measured: dict[int, _Measure | None] = {}
+    for settings, wanted in (
+        (slab_settings, [e for e, _, _ in scoped if e.id() in slab_ids]),
+        (bounds_settings, [e for e, _, _ in scoped if e.id() not in slab_ids]),
+    ):
+        for shape in _tessellate(model, wanted, settings):
+            entity, level, building = by_id[shape.id]
+            measured[shape.id] = _measure(entity, shape, **flags(entity, level, building))
     tops = {}
-    for entity, storey, building in scoped:
-        top = _element_geometry(
-            entity,
-            storeys.get(storey),
-            slab_settings,
-            bounds_settings,
-            collect_walls=building in wall_buildings,
-            shapes=shapes,
-        )
-        if building is not None and top is not None:
-            tops[building] = max(tops.get(building, top), top)
+    for entity, level, building in scoped:
+        f = flags(entity, level, building)
+        if level is not None:
+            level.element_count += 1
+            level.floor_count += f["floor"]
+        if entity.id() in measured:
+            m = measured[entity.id()]
+        else:  # the iterator skipped it: per-element path keeps the warning and None result
+            shape = plan_shape(entity, settings=slab_settings if f["slab"] else bounds_settings)
+            m = _measure(entity, shape, **f)
+        if m is None:
+            continue
+        if level is not None:
+            _apply(level, m)
+        if building is not None:
+            tops[building] = max(tops.get(building, m.top), m.top)
     return tops
+
+
+TESSELLATION_CHUNK = 2000
 
 
 def _tessellate(
     model: file, entities: list[entity_instance], settings: ifcopenshell.geom.settings
-) -> dict[int, ifcopenshell.ifcopenshell_wrapper.triangulation_element]:
-    """Shapes by step id, built on all cores. Elements it cannot tessellate are absent: the caller
-    falls back to plan_shape, which keeps the per-element warning and None result."""
+) -> Iterator[ifcopenshell.ifcopenshell_wrapper.triangulation_element]:
+    """Shapes built on several cores, one bounded chunk of elements per iterator. Elements it cannot
+    tessellate are not yielded: the caller falls back to plan_shape."""
     entities = [e for e in entities if e.Representation is not None]
-    shapes = {}
-    if not entities:
-        return shapes
-    it = ifcopenshell.geom.iterator(settings, model, multiprocessing.cpu_count(), include=entities)
-    if it.initialize():
+    for start in range(0, len(entities), TESSELLATION_CHUNK):
+        chunk = entities[start : start + TESSELLATION_CHUNK]
+        it = ifcopenshell.geom.iterator(settings, model, worker_threads(), include=chunk)
+        if not it.initialize():
+            log.warning("TEP: parallel tessellation found no shapes in a chunk of %d elements", len(chunk))
+            continue
         while True:
-            shape = it.get()
-            shapes[shape.id] = shape
+            yield it.get()
             if not it.next():
                 break
-    return shapes

@@ -38,3 +38,18 @@ Not implemented, needs a decision:
 1. Run the schema loop and the EXPRESS rules in two concurrent workers. Both phases only read the file and the rules run last in `validate()`, so concatenating logger statements in that order gives the same list. Wall time would drop to about 78 s, at the price of two 2+ GB processes at once and a change to the worker memory/timeout contract (`job_mem_mb`).
 2. Shard the per-entity loops across processes by step-id range. Needs a fork of the vendor loop and a global GlobalId-uniqueness merge; larger change.
 3. Vendor-side fixes (upstream IfcOpenShell): cache `is_entity`/`schema_by_name`, avoid pytest repr for passing asserts.
+
+## Review follow-up (streaming, thread cap)
+
+Changes after review: thread count comes from `quantities.geometry.worker_threads()` (affinity-aware, at most 8; also used by `geometry_volumes`); `_tessellate` is a generator over chunks of 2000 elements, each shape is measured by the pure `_measure` as it arrives and dropped, and `_apply` adds the results to the storeys in the original element order (fallback `plan_shape` for ids the iterator skipped; a warning is logged when a chunk yields nothing).
+
+| File | measure_tep | Process peak RSS | Output hash |
+|---|---|---|---|
+| arc.ifc, before (main) | 72 to 83 s | 1.95 GB | 8e7cdf99c09f |
+| arc.ifc, first version (all shapes held) | 29.6 s | 2.85 GB | 8e7cdf99c09f |
+| arc.ifc, streaming | 42 s | 1.99 GB | 8e7cdf99c09f |
+| kitchen.ifc, before | 91 s | 0.43 GB | d9b6ede6573b |
+| kitchen.ifc, streaming | 41 to 54 s | 1.36 GB | d9b6ede6573b |
+| facade, str | 1.9 s, 3.0 s | 0.22, 0.75 GB | 4dbe2a2128ba, 06635788bec3 (unchanged) |
+
+Streaming trades time (29.6 to 42 s on arc, now about 2x faster than before instead of 2.4x) for memory: arc RSS is back to the baseline. Chunk size 2000 vs 6000 made no difference to time; kitchen keeps about +0.9 GB, which looks like iterator thread allocation rather than held shapes.
