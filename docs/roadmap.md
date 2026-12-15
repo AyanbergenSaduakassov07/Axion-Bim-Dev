@@ -34,7 +34,7 @@ The audit module freezes (bug fixes only) when all five hold; then CAD-to-BIM st
 1. Every file in the corpus reads end to end or fails with a clean error (62 of 63 today; `Clinic_MEP.ifc` is corrupt). Report: [w52-corpus-sweep](p25/w52-corpus-sweep.md).
 2. Verdicts are honest: missing data gives `insufficient_data`, never a guess.
 3. Full suite green on `main` after the last change (2,536 collected; last full run 2,458 passed).
-4. Norm-step memory on the largest model (`sixty5/arc.ifc`, 4.6 GB) brought down, and the 12 large files re-run.
+4. The norm step stays cheap on large models. Measured 2026-12-15 on all 11 readable files over 60 MB: it adds under 0.3 s and 25 MB each. The 4.6 GB / 38 s peak on `sixty5/arc.ifc` comes from `extract` (+2 GB, 33 s) after opening the file (1.8 GB), not from norms; extract memory is tracked under G-32.
 5. Review leftovers L1 (row flood), L3 (door exit-role fallback), M1 (no-element classes) closed or ruled out.
 
 Owner items outside the gate: KZ specialist sign-off of `standards/kz/norm-register.yaml` (G-22), audit-log export approval (G-52), pilot institute, ЭЦП.
