@@ -20,6 +20,7 @@ from axiom.rules.kz_fire.common import _containing_building
 from . import (
     accessibility,
     doors,
+    geometry5,
     healthcare,
     lighting,
     preschool,
@@ -48,6 +49,7 @@ NORM_RULES = (
     + doors.RULES
     + properties.RULES
     + properties4.RULES
+    + geometry5.RULES
 )
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)

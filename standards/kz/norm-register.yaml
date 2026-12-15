@@ -782,6 +782,7 @@ documents:
       системы).
     txt_line: 5209
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-101-2012-4.2.20
     ifc_mapping: IfcSpace, IfcSlab/IfcCovering and IfcFireSuppressionTerminal geometry
     threshold: ≥ 2 м clear egress height accounting for sprinklers
   - id: СП РК 3.02-101-2012 4.2.21
@@ -1082,6 +1083,7 @@ documents:
       порогов их высота должна быть не более 0,014 м. (Изм.ред. – Приказ КДСиЖКХ от 27.11.2019 г. №194-НҚ).
     txt_line: 6368
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-101-2012-4.6.6
     ifc_mapping: IfcSpace boundaries and IfcDoor/IfcOpeningElement geometry; measure clear passage at the required
       opening angle
     threshold: Threshold ≤ 0,014 м when necessary
@@ -2030,6 +2032,7 @@ documents:
       электричества, воздуховода, лампочек должно располагаться выше этого уровня.
     txt_line: 2945
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-108-2013-4.4.1.2
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: Office ceiling ≥ 3 м; services above this elevation
   - id: СП РК 3.02-108-2013 4.4.3.1
@@ -3454,6 +3457,7 @@ documents:
       4.3.2.41 Ширину коридора или перехода в другое здание следует принимать не менее 2,0 м.
     txt_line: 3232
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.41
     ifc_mapping: IfcSpace and IfcDoor/IfcOpeningElement geometry; reconstruct usable route with physical obstructions
     threshold: Interbuilding route ≥ 2,0 м wide
   - id: СП РК 3.06-101-2012 4.3.2.42
@@ -3544,6 +3548,7 @@ documents:
       в общую зону.
     txt_line: 3558
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.06-101-2012-4.3.6.9
     ifc_mapping: IfcSpace geometry and Qto_SpaceBaseQuantities.NetFloorArea; verify the finished floor contour
     threshold: Accessible interview room ≥ 12 м²; two workstations ≥ 18 м²
   edition_timing: as_printed
