@@ -190,18 +190,19 @@ def cad_to_ifc(
 ) -> None:
     """Derive a concept IFC (walls, rooms) from a 2D DXF plan."""
     from axiom.authoring import AuthoringError  # noqa: PLC0415
-    from axiom.cad.dxf_plan import CadPlanError, read_dxf_plan  # noqa: PLC0415
-    from axiom.cad.to_ifc import plan_to_ifc  # noqa: PLC0415
+    from axiom.cad.dxf_plan import CadPlanError, read_dxf_levels  # noqa: PLC0415
+    from axiom.cad.to_ifc import levels_to_ifc  # noqa: PLC0415
 
     try:
-        plan = read_dxf_plan(source, unit_scale)
-        model = plan_to_ifc(plan, source.stem)
+        plans = read_dxf_levels(source, unit_scale)
+        model = levels_to_ifc(plans, source.stem)
     except (CadPlanError, AuthoringError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(2) from exc
     model.write(str(out))
-    typer.echo(f"{len(plan.walls)} walls, {len(plan.spaces)} rooms -> {out}")
-    for warning in plan.warnings:
+    walls, rooms = sum(len(p.walls) for p in plans), sum(len(p.spaces) for p in plans)
+    typer.echo(f"{len(plans)} storey(s), {walls} walls, {rooms} rooms -> {out}")
+    for warning in dict.fromkeys(w for p in plans for w in p.warnings):
         typer.echo(f"warning: {warning}", err=True)
 
 

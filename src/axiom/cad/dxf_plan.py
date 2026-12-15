@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -37,6 +38,16 @@ MAX_OPENING_M = OPENING_WIDTH_M[1]
 OPENING_FIT_TOL_M = 0.02
 OPENING_FALLBACK_WIDTH_M = {"door": 0.9, "window": 1.2}
 Point = tuple[float, float]
+MAX_LEVELS = 60
+# A storey marker inside a layer name: A-WALL-L2, WALL_LEVEL03, ROOM-2F, "2 этаж", "этаж 2".
+_LEVEL_PATTERNS = tuple(
+    re.compile(p)
+    for p in (
+        r"(?<![a-z0-9])(?:l|lvl|level|fl|flr|floor|f)[-_ .]?0*(\d{1,2})(?![a-z0-9])",
+        r"(?<![a-z0-9])0*(\d{1,2})[-_ .]?(?:f|fl|floor|этаж|эт)(?![a-zа-я0-9])",
+        r"(?:этаж|эт)[-_ .]?0*(\d{1,2})(?![a-zа-я0-9])",
+    )
+)
 OpeningKind = Literal["door", "window"]
 
 
@@ -89,6 +100,15 @@ def _layer_kind(layer: str) -> str | None:
         return "wall"
     if any(h in low for h in ROOM_HINTS):
         return "space"
+    return None
+
+
+def _layer_level(layer: str) -> int | None:
+    """Storey number named in a layer, or None. Never inferred from geometry."""
+    low = layer.lower()
+    for pattern in _LEVEL_PATTERNS:
+        if m := pattern.search(low):
+            return int(m.group(1))
     return None
 
 
@@ -409,7 +429,7 @@ def _read_entities(
             lines.append(e)
             continue
         if not off and opening_kind is not None and isinstance(e, Insert):
-            inserts.append((e, opening_kind))
+            inserts.extend((v, opening_kind) for v in (e.multi_insert() if e.mcount > 1 else (e,)))
             continue
         pts = None if e.dxftype() != "LWPOLYLINE" or off else _polygon(e, scale)
         if pts is None:
@@ -432,8 +452,46 @@ def _read_entities(
     return walls, rooms, openings
 
 
-def read_dxf_plan(path: Path, unit_scale: float | None = None) -> CadPlan:
-    """Read walls, rooms and hosted openings from a 2D floor plan, in metres."""
+def _plan_for(
+    doc: ezdxf.document.Drawing, msp: list[DXFEntity], scale: float, warnings: list[str]
+) -> CadPlan:
+    labels = _labels(msp, scale)
+    walls, rooms, openings = _read_entities(doc, msp, scale, warnings)
+    spaces = []
+    for i in _drop_zones(rooms, warnings):
+        names = [t for p, t in labels if _inside(p, rooms[i])]
+        if len(names) > 1:
+            warnings.append(f"room has {len(names)} labels ({', '.join(names)}): used the first")
+        spaces.append(CadSpace(tuple(rooms[i]), names[0] if names else None))
+    return CadPlan(tuple(walls), tuple(spaces), scale, tuple(warnings), tuple(openings))
+
+
+def _split_levels(msp: list[DXFEntity], warnings: list[str]) -> list[list[DXFEntity]]:
+    """Group entities by the storey marker in their layer, lowest storey first."""
+    marked = {e.dxf.layer: _layer_level(e.dxf.layer) for e in msp}
+    numbers = sorted({n for n in marked.values() if n is not None})
+    unmarked = {layer for layer, n in marked.items() if n is None and _layer_kind(layer)}
+    if len(numbers) <= 1:
+        if numbers and unmarked:
+            warnings.append(
+                f"only some layers carry a storey marker (level {numbers[0]}); read as one storey"
+            )
+        return [msp]
+    if len(numbers) > MAX_LEVELS:
+        raise CadPlanError(f"{len(numbers)} storey markers in layer names (limit {MAX_LEVELS})")
+    unmarked = {layer for layer, n in marked.items() if n is None and _layer_kind(layer)}
+    if unmarked:
+        warnings.append(
+            f"layers without a storey marker go on level {numbers[0]}: {', '.join(sorted(unmarked))}"
+        )
+    groups: dict[int, list[DXFEntity]] = {n: [] for n in numbers}
+    for e in msp:
+        groups[marked[e.dxf.layer] if marked[e.dxf.layer] is not None else numbers[0]].append(e)
+    return [groups[n] for n in numbers]
+
+
+def read_dxf_levels(path: Path, unit_scale: float | None = None) -> list[CadPlan]:
+    """Read one plan per storey, lowest first. Storeys come only from layer names (L2, 2F, 2 этаж)."""
     try:
         doc = ezdxf.readfile(path)
     except (OSError, ezdxf.DXFError) as exc:
@@ -442,15 +500,20 @@ def read_dxf_plan(path: Path, unit_scale: float | None = None) -> CadPlan:
     msp = list(doc.modelspace())
     if sum(isinstance(e, Line) and _layer_kind(e.dxf.layer) == "wall" for e in msp) > MAX_LINES:
         raise CadPlanError("too many LINE entities")
-    labels = _labels(msp, scale)
-    warnings: list[str] = []
-    walls, rooms, openings = _read_entities(doc, msp, scale, warnings)
-    spaces = []
-    for i in _drop_zones(rooms, warnings):
-        names = [t for p, t in labels if _inside(p, rooms[i])]
-        if len(names) > 1:
-            warnings.append(f"room has {len(names)} labels ({', '.join(names)}): used the first")
-        spaces.append(CadSpace(tuple(rooms[i]), names[0] if names else None))
-    for w in warnings:
+    shared: list[str] = []
+    groups = _split_levels(msp, shared)
+    plans = []
+    for group in groups:
+        warnings = list(shared) if not plans else []
+        plans.append(_plan_for(doc, group, scale, warnings))
+    for w in (w for p in plans for w in p.warnings):
         log.warning(w)
-    return CadPlan(tuple(walls), tuple(spaces), scale, tuple(warnings), tuple(openings))
+    return plans
+
+
+def read_dxf_plan(path: Path, unit_scale: float | None = None) -> CadPlan:
+    """Read walls, rooms and hosted openings from a single-storey 2D floor plan, in metres."""
+    plans = read_dxf_levels(path, unit_scale)
+    if len(plans) > 1:
+        raise CadPlanError(f"{len(plans)} storeys found in layer names: use read_dxf_levels")
+    return plans[0]

@@ -44,7 +44,7 @@ Owner items outside the gate: KZ specialist sign-off of `standards/kz/norm-regis
 Goal: turn a 2D plan into a reviewable IFC so the audit module can check projects that arrive as drawings.
 
 - Slice 1 (done 2026-12-15, merged 09209ef; Opus review found 3 high and 5 medium issues, all fixed with regression tests): DXF in, IFC4 out. Thin-rectangle wall outlines and closed room polygons become `IfcWall` and `IfcSpace`; units come from `$INSUNITS` or an explicit override, never a guess; unsupported entities produce warnings, not silent drops. CLI: `axiom cad-to-ifc`.
-- Slice 2 (done 2026-12-15, merged 361869f; review found 4 high and 3 medium, all fixed with tests): wall centre-lines from LINE pairs (a face can take several partners; leftover length warns), door and window blocks to openings placed by the block's real extent, wall gaps at doors bridged, overlaps and out-of-range widths skipped with a warning. Not done: level detection from layer or file, MINSERT arrays, block-level units.
+- Slice 2 (done 2026-12-15, merged 361869f; review found 4 high and 3 medium, all fixed with tests): wall centre-lines from LINE pairs (a face can take several partners; leftover length warns), door and window blocks to openings placed by the block's real extent, wall gaps at doors bridged, overlaps and out-of-range widths skipped with a warning. Slice 2b (2026-12-16): storeys from layer-name markers (L2, 2F, 2 этаж), MINSERT arrays expanded. Not done: storeys from files or geometry, block-level units, per-storey heights.
 - Slice 3: DWG via a converter (ODA or LibreDWG, licence check first), then PDF vector plans.
 - Output is concept geometry marked as derived from CAD. Findings on such a model carry the source as evidence, and the KZ review labels it unverified.
 
