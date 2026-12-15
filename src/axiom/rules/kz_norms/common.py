@@ -56,10 +56,13 @@ BUILDING_USES = {
 
 CLASSROOM = (
     "classroom",
+    "teaching room",
     "учебный кабинет",
+    "учебное помещение",
     "классная комната",
     "учебный класс",
     "оқу кабинеті",
+    "оқу бөлмесі",
     "сынып бөлмесі",
 )
 GROUP_ROOM = ("group room", "group unit", "групповая", "групповая ячейка", "топ бөлмесі", "топтық ұяшық")
@@ -119,7 +122,11 @@ def normalize(value: object) -> str:
 
 
 def labels(element: entity_instance) -> tuple[str, ...]:
-    return normalize(element.LongName), normalize(element.Name)
+    category = get_pset(element, "Pset_SpaceCommon", "Category")
+    return tuple(
+        re.sub(r"^ (?:\d+ )+|(?: \d+)+ $", " ", normalize(value))
+        for value in (element.LongName, element.Name, element.ObjectType, category)
+    )
 
 
 def matches(texts: tuple[str, ...], keywords: tuple[str, ...]) -> bool:

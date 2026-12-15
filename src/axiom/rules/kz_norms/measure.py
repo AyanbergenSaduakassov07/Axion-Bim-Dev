@@ -12,13 +12,20 @@ from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import PASS
 from axiom.rules.kz_mgn import _width
 
-from .common import Measurement, NormRule, missing, normalize
+from .common import Measurement, NormRule, labels, matches, missing, normalize
 
 INPUTS = "Axiom_KzNorm"
 
 
-def tagged_use(element: entity_instance, keywords: dict[str, tuple[str, ...]]) -> str | None:
-    names = {normalize(getattr(element, attr, None)) for attr in ("Name", "LongName")}
+def tagged_use(
+    element: entity_instance, keywords: dict[str, tuple[str, ...]], *, exclude: tuple[str, ...] = ()
+) -> str | None:
+    if element.is_a("IfcSpace"):
+        names = labels(element)
+    else:
+        names = tuple(normalize(getattr(element, attr, None)) for attr in ("Name", "LongName"))
+    if exclude and matches(names, exclude):
+        return None
     found = [use for use, terms in keywords.items() if any(normalize(term) in names for term in terms)]
     return found[0] if len(found) == 1 else None
 
