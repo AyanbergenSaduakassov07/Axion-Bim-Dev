@@ -6,7 +6,7 @@ from ifcopenshell import entity_instance
 
 from axiom.rules.kz_norms import NORM_RULES, run_norms
 from tests.test_kz_mgn import _pset
-from tests.test_kz_norms import REGISTER, _fixture, _part
+from tests.test_kz_norms import REGISTER, _boundary, _fixture, _part
 
 SCHOOL = "3.02-11-2011"
 FIRE = "2.02-01-2023"
@@ -167,3 +167,21 @@ def test_run_norms_on_ifc2x3_without_ifc4_only_classes() -> None:
     model.create_entity("IfcBuilding", GlobalId=ifcopenshell.guid.new(), Name="B")
     out = run_norms(model, 1)
     assert out.rules
+
+
+@pytest.mark.parametrize(("sign", "status"), [(True, "pass"), (False, "fail")])
+def test_door_rule_uses_exit_role_when_fire_exit_undeclared(sign: bool, status: str) -> None:
+    """L3: an external-boundary door with no FireExit property still counts as an exit."""
+    model, building = _fixture("school")
+    room = _part(building, "IfcSpace", "Класс")
+    door = _part(building, "IfcDoor")
+    _boundary(room, door, external=True)
+    _write_flags(door, {"HasVisibleExitSign": sign})
+    assert run_norms(model, 42).counts[f"KZ-NORM-{SCHOOL}-5.3.4"] == {status: 1}
+
+
+def test_door_rule_unknown_exit_role_stays_insufficient() -> None:
+    model, building = _fixture("school")
+    door = _part(building, "IfcDoor")
+    _write_flags(door, {"HasVisibleExitSign": True})
+    assert run_norms(model, 42).counts[f"KZ-NORM-{SCHOOL}-5.3.4"] == {"insufficient_data": 1}

@@ -14,6 +14,7 @@ from ifcopenshell import entity_instance
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
+from axiom.rules.kz_fire.exits import _door_exit_role
 from axiom.rules.kz_mgn import DOOR_PSET
 
 from .common import PUBLIC_TYPES, NormRule, missing, rule
@@ -34,7 +35,10 @@ def _properties(values: dict[str, bool]) -> dict[str, bool]:
 
 def _value(element: entity_instance, name: str) -> bool | None:
     pset, key = name.split(".", 1)
-    return declared_bool(element, key, pset)
+    declared = declared_bool(element, key, pset)
+    if declared is None and name == FIRE_EXIT and _door_exit_role(element) != "unknown":
+        return True  # positive evidence only: external boundary or stair, never inferred "internal"
+    return declared
 
 
 def _missing_properties(names: list[str]) -> CheckResult:

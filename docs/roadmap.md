@@ -35,7 +35,7 @@ The audit module freezes (bug fixes only) when all five hold; then CAD-to-BIM st
 2. Verdicts are honest: missing data gives `insufficient_data`, never a guess.
 3. Full suite green on `main` after the last change (2,536 collected; last full run 2,458 passed).
 4. The norm step stays cheap on large models. Measured 2026-12-15 on all 11 readable files over 60 MB: it adds under 0.3 s and 25 MB each. The 4.6 GB / 38 s peak on `sixty5/arc.ifc` comes from `extract` (+2 GB, 33 s) after opening the file (1.8 GB), not from norms; extract memory is tracked under G-32.
-5. Review leftovers L1 (row flood), L3 (door exit-role fallback), M1 (no-element classes) closed or ruled out.
+5. Review leftovers: L3 (door exit-role fallback) fixed 2026-12-15. M1 (no elements of a class reports `not_applicable`) ruled out: it is the engine-wide convention. L1 (one `insufficient_data` row per element when a scope property is absent everywhere) left open as a reporting choice, not a verdict error; collapsing rows changes the findings UI, so it needs an owner decision.
 
 Owner items outside the gate: KZ specialist sign-off of `standards/kz/norm-register.yaml` (G-22), audit-log export approval (G-52), pilot institute, ЭЦП.
 
