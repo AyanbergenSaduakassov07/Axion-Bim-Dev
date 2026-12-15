@@ -18,8 +18,10 @@ Layers containing `demo`, `exist`, `exst` or `снос` are ignored, as are swit
 - **Units** come from `$INSUNITS` (inch, foot, mm, cm, m, km, dm). Anything else, or "unspecified", stops with an error until you pass `--unit-scale` (metres per drawing unit).
 - A plan wider than 300 m stops with "check the drawing units".
 - Arcs, splines, hatches, non-rectangular wall outlines, openings that do not fit in a wall, overlapping openings and room outlines that wrap other rooms are skipped, and every skip is listed as a warning.
+- **Storeys** come only from layer names: `A-WALL-L2`, `ROOM_LEVEL03`, `WALL-2F`, `Стены 2 этаж`. Entities are grouped by that number, lowest first, one IfcBuildingStorey each (all of height `storey_height`, since DXF has no elevations). Layers without a marker go on the lowest storey with a warning; a single marker next to unmarked layers is read as one storey with a warning. Nothing is inferred from geometry.
+- MINSERT arrays of door/window blocks place every copy.
 - The model is moved so its lower-left corner is the origin; the original offset is kept in the project description.
 
 ## Not done yet
 
-Storey detection from layers or files (everything lands on one storey of 3.0 m), MINSERT arrays, block-level units, DWG input (needs an external converter), PDF plans.
+Storeys from separate files or from geometry, block-level units, per-storey heights, DWG input (needs an external converter), PDF plans.
