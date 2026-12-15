@@ -3,10 +3,12 @@ import numpy as np
 import pytest
 from ifcopenshell.util.element import get_parent
 
+from axiom import tep
 from axiom.passport import read_passport
 from axiom.rules.passport import run_passport_review
 from axiom.services.gate import delivery_findings
 from axiom.tep import _above_ground, _Storey, measure_tep
+from tests.fixtures.factory import CLEAN, build
 from tests.test_passport import add_set, build_passport_model
 
 ifc_fixture = pytest.fixture(name="passport_model")(build_passport_model)
@@ -119,3 +121,16 @@ def test_revit_area_scheme_spaces_are_not_rooms(passport_model):
     assert next(i for i in items if i.key == "net_area").measured == pytest.approx(before)
     assert len(passport_model.by_type("IfcSpace")) == len(rooms) + 1
     assert [i.status for i in items if i.key == "space_net_area"] == ["agree", "differ"]
+
+
+@pytest.mark.parametrize("fixture", ["passport", "clean", "no_representation"])
+def test_parallel_tessellation_matches_per_element_shapes(fixture, monkeypatch):
+    """The iterator-built shapes feed the same values as one create_shape call per element."""
+    model = build_passport_model() if fixture == "passport" else build(CLEAN)
+    if fixture == "no_representation":
+        for wall in model.by_type("IfcWall")[:1]:
+            wall.Representation = None  # falls back to plan_shape, which yields None
+    fast = measure_tep(model)
+    monkeypatch.setattr(tep, "_tessellate", lambda *_: {})
+    assert measure_tep(model) == fast
+    assert fast

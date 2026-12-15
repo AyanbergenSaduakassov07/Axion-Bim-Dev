@@ -1,5 +1,6 @@
 """Axiom's geometric comparison of declared and measured building indicators."""
 
+import multiprocessing
 from collections import defaultdict
 from dataclasses import dataclass, field
 from math import fsum, isfinite
@@ -361,13 +362,16 @@ def _element_geometry(
     bounds_settings: ifcopenshell.geom.settings,
     *,
     collect_walls: bool = False,
+    shapes: dict[int, ifcopenshell.ifcopenshell_wrapper.triangulation_element] | None = None,
 ) -> float | None:
     slab = storey is not None and entity.is_a("IfcSlab")
     floor = slab and get_predefined_type(entity) not in {"ROOF", "LANDING"}
     if storey is not None:
         storey.element_count += 1
         storey.floor_count += floor
-    shape = plan_shape(entity, settings=slab_settings if slab else bounds_settings)
+    shape = (shapes or {}).get(entity.id())
+    if shape is None:
+        shape = plan_shape(entity, settings=slab_settings if slab else bounds_settings)
     if shape is None:
         return None
     vertices = get_vertices(shape.geometry)
@@ -679,21 +683,47 @@ def _building_tops(
     bounds_settings.set("use-world-coords", True)
     # Bounding boxes retain the outer extents of elements with window and door voids.
     bounds_settings.set("disable-opening-subtractions", True)
-    tops = {}
+    scoped = []
     for entity in model.by_type("IfcElement"):
         if any(entity.is_a(kind) for kind in EXCLUDED_CLASSES):
             continue
         storey = _parent_of(entity, storeys)
         building = building_by_storey[storey] if storey is not None else _parent_of(entity, buildings)
-        if storey is None and building is None:
-            continue
+        if storey is not None or building is not None:
+            scoped.append((entity, storey, building))
+    slabs = [e for e, storey, _ in scoped if storey is not None and e.is_a("IfcSlab")]
+    slab_ids = {e.id() for e in slabs}
+    others = [e for e, _, _ in scoped if e.id() not in slab_ids]
+    shapes = _tessellate(model, slabs, slab_settings) | _tessellate(model, others, bounds_settings)
+    tops = {}
+    for entity, storey, building in scoped:
         top = _element_geometry(
             entity,
             storeys.get(storey),
             slab_settings,
             bounds_settings,
             collect_walls=building in wall_buildings,
+            shapes=shapes,
         )
         if building is not None and top is not None:
             tops[building] = max(tops.get(building, top), top)
     return tops
+
+
+def _tessellate(
+    model: file, entities: list[entity_instance], settings: ifcopenshell.geom.settings
+) -> dict[int, ifcopenshell.ifcopenshell_wrapper.triangulation_element]:
+    """Shapes by step id, built on all cores. Elements it cannot tessellate are absent: the caller
+    falls back to plan_shape, which keeps the per-element warning and None result."""
+    entities = [e for e in entities if e.Representation is not None]
+    shapes = {}
+    if not entities:
+        return shapes
+    it = ifcopenshell.geom.iterator(settings, model, multiprocessing.cpu_count(), include=entities)
+    if it.initialize():
+        while True:
+            shape = it.get()
+            shapes[shape.id] = shape
+            if not it.next():
+                break
+    return shapes
