@@ -12,6 +12,7 @@ from ifcopenshell import entity_instance
 
 from axiom.rules.kz_norms import NORM_RULES, accessibility, healthcare, preschool, public, run_norms, school
 from axiom.services.gate import delivery_findings
+from tests.fixtures.factory import CLEAN, build
 from tests.test_kz_mgn import _element, _model, _pset
 
 REGISTER = Path(__file__).resolve().parents[1] / "standards/kz/norm-register.yaml"
@@ -224,6 +225,51 @@ def test_fallback_building_type_and_unknown_room_or_occupancy() -> None:
     assert out.counts[rule]["not_applicable"] == 1  # the known 15-pupil classroom
     assert any(f.global_id == door.GlobalId and f.issue_key == "occupancy:unknown" for f in out.findings)
     assert any(f.rule_id == rule and f.issue_key == "room_use:unknown" for f in out.findings)
+
+
+@pytest.mark.parametrize(
+    ("topology", "fire_exit", "width_status", "closing_status"),
+    [
+        pytest.param("single", None, "pass", "insufficient_data", id="one-space"),
+        pytest.param("external", None, "pass", "insufficient_data", id="external-boundary"),
+        pytest.param("IfcStair", None, "pass", "pass", id="stair"),
+        pytest.param("IfcStairFlight", None, "pass", "pass", id="stair-flight"),
+        pytest.param("internal", None, "not_applicable", "not_applicable", id="internal"),
+        pytest.param("none", None, "not_evaluated", "insufficient_data", id="no-boundaries"),
+        pytest.param("internal", True, "pass", "pass", id="explicit-true"),
+        pytest.param("external", False, "not_applicable", "not_applicable", id="explicit-false"),
+    ],
+)
+def test_door_exit_role_from_space_boundaries(
+    topology: str, fire_exit: bool | None, width_status: str, closing_status: str
+) -> None:
+    model = build(CLEAN)
+    (building,) = model.by_type("IfcBuilding")
+    _pset(building, "Pset_BuildingCommon", OccupancyType="school")
+    classroom = _part(building, "IfcSpace", "Classroom")
+    _pset(classroom, "Pset_SpaceOccupancyRequirements", OccupancyNumber=20)
+    door = _part(building, "IfcDoor")
+    properties = {"ClearWidth": model.createIfcLengthMeasure(1.0), "SelfClosing": True}
+    if fire_exit is not None:
+        properties.update(FireExit=fire_exit, IsExternal=False)
+    _pset(door, "Pset_DoorCommon", **properties)
+    if topology != "none":
+        _boundary(classroom, door, external=topology == "external")
+    if topology not in {"none", "single"}:
+        other = _part(building, "IfcSpace", "Adjacent space")
+        _boundary(other, door)
+        if topology in {"IfcStair", "IfcStairFlight"}:
+            stair = _element(model, topology)
+            ifcopenshell.api.spatial.assign_container(model, products=[stair], relating_structure=other)
+
+    out = run_norms(model, 42)
+
+    assert out.counts["KZ-NORM-3.02-107-2014-4.2.2.29"] == {width_status: 1}
+    closing_rule = "KZ-NORM-2.02-01-2023-5.3.46"
+    assert out.counts[closing_rule] == {closing_status: 1}
+    if closing_status == "insufficient_data":
+        (finding,) = (finding for finding in out.findings if finding.rule_id == closing_rule)
+        assert finding.issue_key in {"discharge:unknown", "exit_role:unknown"}
 
 
 def test_rule_sources_and_thresholds_match_register() -> None:

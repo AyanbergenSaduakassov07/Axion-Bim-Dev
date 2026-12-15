@@ -8,7 +8,7 @@ from ifcopenshell.util.element import get_type
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
-from axiom.rules.kz_fire.exits import _served_spaces
+from axiom.rules.kz_fire.exits import _door_exit_role, _served_spaces
 from axiom.rules.kz_mgn import DOOR_PSET, DOOR_QTO
 
 from .common import HEALTHCARE_STANDARD, PUBLIC_TYPES, UNMATCHED, dimension, missing, rule
@@ -102,12 +102,18 @@ def _clinical(door: entity_instance) -> CheckResult:
 
 
 def _self_closing(door: entity_instance) -> CheckResult:  # noqa: PLR0911 - distinct evidence states
-    exit_role = declared_bool(door, "FireExit", DOOR_PSET)
-    if exit_role is False:
+    fire_exit = declared_bool(door, "FireExit", DOOR_PSET)
+    if fire_exit is False:
         return NOT_APPLICABLE
-    if exit_role is None:
-        return missing("exit_role:unknown", f"{DOOR_PSET}.FireExit")
     external = declared_bool(door, "IsExternal", DOOR_PSET)
+    if fire_exit is None:
+        role = _door_exit_role(door)
+        if role == "unknown":
+            return missing("exit_role:unknown", f"{DOOR_PSET}.FireExit")
+        if role == "internal":
+            return NOT_APPLICABLE
+        if external is None:
+            external = role == "exterior"
     discharge = declared_bool(door, "ExteriorDischarge")
     if discharge is True and external is not False:
         return NOT_APPLICABLE
@@ -147,7 +153,7 @@ RULES = (
         "Самозакрывание дверей эвакуационных выходов",
         (*PUBLIC_TYPES, "residential"),
         "IfcDoor",
-        ("FireExit", "IsExternal", "ExteriorDischarge", "SelfClosing"),
+        ("FireExit", "IfcRelSpaceBoundary", "IsExternal", "ExteriorDischarge", "SelfClosing"),
         _self_closing,
     ),
 )

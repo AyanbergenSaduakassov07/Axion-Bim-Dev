@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_pset
 
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, _length, _space_occupancies
-from axiom.rules.kz_fire.exits import _served_spaces
+from axiom.rules.kz_fire.exits import _door_exit_role, _served_spaces
 from axiom.rules.kz_mgn import DOOR_PSET, DOOR_QTO, _width
 
 from .common import (
@@ -18,6 +17,7 @@ from .common import (
     missing,
     rule,
 )
+from .measure import declared_bool
 
 CLASSROOM_EXIT, CLASSROOM_EXIT_LIMITS = "4.2.2.29", (0.9, 15)
 LIMITS = ((f"{PUBLIC_STANDARD[0]} {CLASSROOM_EXIT}", CLASSROOM_EXIT_LIMITS),)
@@ -30,14 +30,18 @@ def exit_width(  # noqa: PLR0911 - one return per missing-input case
     occupied_minimum: float,
     base_minimum: float | None = None,
 ) -> CheckResult:
-    fire_exit = get_pset(door, DOOR_PSET, "FireExit")
+    fire_exit = declared_bool(door, "FireExit", DOOR_PSET)
     if fire_exit is False:
         return NOT_APPLICABLE
     rooms = {room for room in _served_spaces(door) if matches(labels(room), room_tags)}
     if not rooms:
         return UNMATCHED
-    if fire_exit is not True:
-        return missing("exit_role:unknown", f"{DOOR_PSET}.FireExit")
+    if fire_exit is None:
+        role = _door_exit_role(door)
+        if role == "unknown":
+            return missing("exit_role:unknown", f"{DOOR_PSET}.FireExit")
+        if role == "internal":
+            return NOT_APPLICABLE
     occupancies = _space_occupancies(rooms)
     if any(count > occupancy_trigger for count in occupancies.values()):
         minimum = occupied_minimum
