@@ -93,7 +93,7 @@ def rule(  # noqa: PLR0917 - positional table of register columns
     clause: str,
     name: str,
     object_types: tuple[str, ...],
-    ifc_class: str,
+    ifc_class: str | tuple[str, ...],
     inputs: tuple[str, ...],
     check: Callable[[entity_instance], CheckResult],
 ) -> NormRule:
@@ -107,7 +107,7 @@ def rule(  # noqa: PLR0917 - positional table of register columns
         Severity.MEDIUM,
         Category.GEOMETRY,
         Scope.ELEMENT,
-        (ifc_class,),
+        (ifc_class,) if isinstance(ifc_class, str) else ifc_class,
         f"{document}, {edition}, {clause}. Рекомендательная проверка ({DRAFT}).",
         RuleSource(kind="project_rule", reference=document, edition=edition, clause=clause, review="draft"),
         ("IfcBuilding usage", *inputs),

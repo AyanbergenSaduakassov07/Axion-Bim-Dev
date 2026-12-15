@@ -21,6 +21,7 @@ from . import (
     accessibility,
     doors,
     geometry5,
+    geometry6,
     healthcare,
     lighting,
     preschool,
@@ -50,6 +51,7 @@ NORM_RULES = (
     + properties.RULES
     + properties4.RULES
     + geometry5.RULES
+    + geometry6.RULES
 )
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
@@ -159,8 +161,13 @@ def run_norms(
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
     for rule in NORM_RULES:
-        (ifc_class,) = rule.meta.applies_to
-        tally, reported = _run_rule(rule, model_id, elements_for[ifc_class], types, parents)
+        ifc_classes = rule.meta.applies_to
+        elements = (
+            elements_for[ifc_classes[0]]
+            if len(ifc_classes) == 1
+            else tuple(element for ifc_class in ifc_classes for element in elements_for[ifc_class])
+        )
+        tally, reported = _run_rule(rule, model_id, elements, types, parents)
         counts[rule.meta.id] = tally
         findings.extend(reported)
     return AuditOutput(tuple(findings), counts, VERSION, tuple(rule.meta for rule in NORM_RULES))
