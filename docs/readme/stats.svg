@@ -48,7 +48,7 @@ text{font-family:Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
 </g><g class="t" style="animation-delay:0.70s">
 <rect x="1075" y="30" width="194" height="160" rx="16" fill="#1A1C1A" stroke="#2C2F2B"/>
 <rect x="1093" y="48" width="22" height="3" rx="1.5" fill="#FF5B1F"/>
-<text x="1093" y="106" font-size="38" font-weight="700" fill="#ECEAE4" letter-spacing="-1.4">2,536</text>
+<text x="1093" y="106" font-size="38" font-weight="700" fill="#ECEAE4" letter-spacing="-1.4">2,539</text>
 <text x="1093" y="138" font-size="15" font-weight="600" fill="#ECEAE4">backend tests</text>
 <text x="1093" y="162" font-size="12.5" fill="#8A8C86">+ 51 browser e2e</text>
 </g>

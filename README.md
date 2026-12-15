@@ -25,7 +25,7 @@
 
 <br>
 
-<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 2,536 backend tests" width="100%">
+<img src="docs/readme/stats.svg" alt="23 real IFC revisions, 758 API steps with 0 failures, 65 MB audited in 30 s, 12,242 clashes in 112 s, MHI +15.8 on a fix, 2,539 backend tests" width="100%">
 
 <br>
 
@@ -63,7 +63,7 @@ On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 o
 | **ISO 19650** | UK NA container naming, suitability and revision codes on upload, CDE states, TIDP/MIDP delivery-plan check against the latest revisions |
 | **Team** | Password sign-in, invite links, roles, personal API tokens, project audit log; auth-on e2e passes with two browser contexts |
 | **AI** | Copilot dock (⌘J / Alt+J) on Anthropic, OpenRouter or Gemini; Axiom Labs MCP server lets an agent author a multi-storey IFC and audit it |
-| **CI** | Green on `main`: ruff, 2,536 pytest, 92 web unit, 52 Playwright e2e |
+| **CI** | Green on `main`: ruff, 2,539 pytest, 92 web unit, 52 Playwright e2e |
 
 **Before a wider rollout (owner sign-offs, not code):** KZ structural engineer review of the beam and frame checks,
 a native linguist pass on the Russian and Kazakh UI, a KZ BIM specialist review of the standards packs, a meeting
@@ -398,7 +398,7 @@ Geometry is concept-level and not for construction.
 
 | | |
 |---|---|
-| **Tests** | 2,536 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/archive/p15/fixture-matrix.md)), 92 web unit tests and 52 Playwright end-to-end tests. CI runs them on every push |
+| **Tests** | 2,539 backend tests on generated IFC fixtures with golden `expected.yaml` results, a known-answer corpus for every evidence state ([fixture matrix](docs/archive/p15/fixture-matrix.md)), 92 web unit tests and 52 Playwright end-to-end tests. CI runs them on every push |
 | **Copilot safety** | Live evaluation suite, prompt-injection fixtures, citation post-check. Model output never reaches the database |
 | **Security** | Host allowlist against DNS rebinding, Origin check on writes, XML entity expansion blocked in IDS, strict CSP, non-root containers, rate limits ([release check](docs/release-check.md)) |
 | **Tooling** | uv, ruff, Alembic migrations, typed OpenAPI client generated for the frontend |
