@@ -1,5 +1,6 @@
 """Known-answer IFC cases for the sixth wave of geometry checks."""
 
+import ifcopenshell.guid
 import pytest
 from ifcopenshell import entity_instance
 
@@ -22,7 +23,7 @@ CASES: tuple[Case, ...] = (
     (
         FIRE,
         "5.3.20",
-        "public",
+        "residential",
         "IfcSlab",
         {"OnEgressRoute": True},
         {"ClearWidth": 1.2, "AdjoiningFlightClearWidth": 1.2},
@@ -131,7 +132,7 @@ CASES: tuple[Case, ...] = (
             "LongestHandrailReturn": 0.3,
         },
         "LongestHandrailReturn",
-        0.301,
+        0.299,
     ),
     (
         ACCESS,
@@ -223,7 +224,7 @@ CASES: tuple[Case, ...] = (
         "4.6.12",
         "healthcare",
         "IfcSpace",
-        {"WheelchairWcCabin": True},
+        {"WheelchairWcCabin": True, "AccessibleShower": False, "AccessibleBath": False},
         {"WcCabinClearWidth": 1.65, "WcCabinClearDepth": 1.8, "HasWallMountedGrabBars": True},
         "WcCabinClearDepth",
         1.799,
@@ -233,7 +234,7 @@ CASES: tuple[Case, ...] = (
         "4.6.12",
         "healthcare",
         "IfcSpace",
-        {"AccessibleShower": True},
+        {"AccessibleShower": True, "WheelchairWcCabin": False, "AccessibleBath": False},
         {"ShowerVerticalHandrailHeight": 1.3},
         "ShowerVerticalHandrailHeight",
         1.301,
@@ -243,7 +244,7 @@ CASES: tuple[Case, ...] = (
         "4.6.12",
         "healthcare",
         "IfcSpace",
-        {"AccessibleBath": True},
+        {"AccessibleBath": True, "WheelchairWcCabin": False, "AccessibleShower": False},
         {"HasHorizontalBathHandrails": True},
         "HasHorizontalBathHandrails",
         False,
@@ -358,7 +359,7 @@ def test_egress_step_consistency(clause: str, key: str, nominal: int, status: st
         _declare(stair, {"OnEgressRoute": True})
     setattr(first, key, float(nominal))
     if status != "insufficient_data":
-        _quantity(second, "Qto_StairFlightBaseQuantities", key, float(nominal + (status == "fail")))
+        _quantity(second, "Qto_StairFlightBaseQuantities", key, float(nominal + 5 * (status == "fail")))
     assert run_norms(model, 42).counts[f"KZ-NORM-{FIRE}-{clause}"] == {status: 1}
 
 
@@ -399,4 +400,103 @@ def test_guard_exemption_and_missing_companion_measurement() -> None:
     _declare(ramp, {"AccessibleRamp": True, "LongitudinalKerbHeight": 0.01})
     result = run_norms(model, 42)
     assert result.counts[f"KZ-NORM-{PUBLIC}-4.2.2.57"] == {"not_applicable": 1}
-    assert result.counts[f"KZ-NORM-{ACCESS}-4.3.2.24"] == {"insufficient_data": 1}
+    assert result.counts[f"KZ-NORM-{ACCESS}-4.3.2.24"] == {"fail": 1}
+
+
+def _counts(model: object, clause: str, doc: str = ACCESS) -> dict[str, int]:
+    return run_norms(model, 42).counts[f"KZ-NORM-{doc}-{clause}"]
+
+
+def test_handrail_return_has_no_maximum() -> None:
+    model, building = _fixture("public")
+    ramp = _part(building, "IfcRamp")
+    _declare(
+        ramp,
+        {
+            "AccessibleRamp": True,
+            "HasFourRoundedHorizontalReturns": True,
+            "ShortestHandrailReturn": 0.3,
+            "LongestHandrailReturn": 0.35,
+        },
+    )
+    assert _counts(model, "4.3.2.36") == {"pass": 1}
+
+
+def test_public_landing_reports_only_public_rule() -> None:
+    model, building = _fixture("public")
+    stair = _part(building, "IfcStair")
+    landing = _part(stair, "IfcSlab")
+    landing.PredefinedType = "LANDING"
+    flight = _part(stair, "IfcStairFlight")
+    model.createIfcRelConnectsElements(ifcopenshell.guid.new(), None, None, None, None, landing, flight)
+    for obj, width in ((flight, 1200), (landing, 1000)):
+        _pset(obj, f"Pset_{obj.is_a()[3:]}Common", ClearWidth=model.createIfcLengthMeasure(width))
+    _declare(landing, {"OnEgressRoute": True, "AdjoiningFlightClearWidth": 1.2})
+    assert _counts(model, "4.2.2.20", PUBLIC) == {"fail": 1}
+    assert _counts(model, "5.3.20", FIRE) == {"not_applicable": 1}
+
+
+def test_confirmed_failure_wins_over_missing_input() -> None:
+    model, building = _fixture("public")
+    flight = _part(building, "IfcRampFlight")
+    _declare(flight, {"AccessibleRamp": True, "LongitudinalKerbHeight": 0.01})
+    assert _counts(model, "4.3.2.24") == {"fail": 1}
+
+
+def test_wc_cabin_narrow_width_fails_with_depth_missing() -> None:
+    model, building = _fixture("healthcare")
+    space = _part(building, "IfcSpace")
+    _declare(
+        space,
+        {
+            "WheelchairWcCabin": True,
+            "AccessibleShower": False,
+            "AccessibleBath": False,
+            "WcCabinClearWidth": 1.0,
+            "HasWallMountedGrabBars": True,
+        },
+    )
+    assert _counts(model, "4.6.12", HEALTH) == {"fail": 1}
+
+
+def test_sanitary_unknown_flag_is_not_evaluated() -> None:
+    model, building = _fixture("healthcare")
+    space = _part(building, "IfcSpace")
+    _declare(space, {"AccessibleShower": False, "AccessibleBath": False})
+    assert _counts(model, "4.6.12", HEALTH) == {"not_evaluated": 1}
+
+
+def test_sanitary_unknown_fixtures_are_not_compliant() -> None:
+    model, building = _fixture("healthcare")
+    space = _part(building, "IfcSpace")
+    _declare(
+        space,
+        {
+            "WheelchairWcCabin": True,
+            "WcCabinClearWidth": 1.65,
+            "WcCabinClearDepth": 1.8,
+            "HasWallMountedGrabBars": True,
+        },
+    )
+    assert _counts(model, "4.6.12", HEALTH) == {"insufficient_data": 1}
+
+
+@pytest.mark.parametrize(("height", "status"), [(176.4706, "pass"), (181.5, "fail")])
+def test_egress_step_rounding_tolerance(height: float, status: str) -> None:
+    model, building = _fixture("public")
+    stair = _part(building, "IfcStair")
+    first = _part(stair, "IfcStairFlight")
+    second = _part(stair, "IfcStairFlight")
+    _declare(stair, {"OnEgressRoute": True})
+    first.RiserHeight = 3000 / 17
+    second.RiserHeight = height
+    assert _counts(model, "5.3.9", FIRE) == {status: 1}
+
+
+def test_nosing_flag_falls_back_to_stair() -> None:
+    model, building = _fixture("public")
+    stair = _part(building, "IfcStair")
+    flight = _part(stair, "IfcStairFlight")
+    _declare(stair, {"AccessibleStair": True})
+    _declare(flight, {"HasExposedStepEdges": False, "MaxNosingRadius": 0.06})
+    assert _counts(model, "4.3.2.29") == {"fail": 1}

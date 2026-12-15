@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_parts, get_predefined_type, get_pset
+from ifcopenshell.util.element import get_aggregate, get_parts, get_predefined_type, get_pset
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
@@ -26,9 +27,13 @@ from .common import (
 )
 from .doors import FIRE_STANDARD
 from .geometry5 import ACCESS_TYPES, ADMIN_STANDARD
-from .measure import INPUTS, declared_bool, declared_length
+from .measure import INPUTS, checks, declared_bool, declared_length
 from .residential import STANDARD as RESIDENTIAL_STANDARD
 from .stairs import STAIR_PSET, STAIR_QTO
+
+# Exported step values carry rounding noise (3000/17 mm vs 176.4706 mm); 1 mm is the
+# precision of the source data, not a norm allowance.
+STEP_ROUNDING_TOLERANCE_M = 0.001
 
 type Check = Callable[[entity_instance], CheckResult]
 
@@ -43,14 +48,6 @@ def _scoped(flag: str, check: Check, element: entity_instance) -> CheckResult:
 def _declared(element: entity_instance, key: str) -> Measurement:
     value = _measure(element, INPUTS, key, "LENGTHUNIT")
     return value if value is not None and value >= 0 else None, f"{INPUTS}.{key}"
-
-
-def _combined(*results: CheckResult) -> CheckResult:
-    for status in (CheckStatus.INSUFFICIENT_DATA, CheckStatus.FAIL):
-        for result in results:
-            if result.status == status:
-                return result
-    return PASS
 
 
 def _condition(element: entity_instance, key: str, expected: bool = True) -> CheckResult:
@@ -90,7 +87,11 @@ def _step_consistency(key: str, stair: entity_instance) -> CheckResult:
         return missing("flight_dimensions:unknown", source)
     low = min(lo for lo, _ in known)
     high = max(hi for _, hi in known)
-    return dimension((high, f"{key} по маршам IfcStair"), "м", maximum=low)
+    result = dimension((high, f"{key} по маршам IfcStair"), "м", maximum=low + STEP_ROUNDING_TOLERANCE_M)
+    if result.status == CheckStatus.FAIL:
+        note = f" Допуск на округление экспортированных значений: {STEP_ROUNDING_TOLERANCE_M:g} м."
+        return replace(result, message=result.message + note)
+    return result
 
 
 def _landing_width(landing: entity_instance) -> CheckResult:
@@ -123,7 +124,7 @@ def _child_guard(guard: entity_instance) -> CheckResult:
         if mesh is None:
             return missing("property:unknown", f"{INPUTS}.HasContinuousGuardMesh")
         minimum = 1.5 if mesh else 1.8
-    return _combined(
+    return checks(
         dimension(height, "м", minimum=minimum),
         dimension(_declared(guard, "VerticalGuardGap"), "м", maximum=0.1),
         _condition(guard, "HasHorizontalGuardDivisions", False),
@@ -154,8 +155,8 @@ def _ramp_kerbs(flight: entity_instance) -> CheckResult:
     height = dimension(_declared(flight, "LongitudinalKerbHeight"), "м", minimum=0.05)
     drop, source = _declared(flight, "TransverseEdgeDrop")
     if drop is None:
-        return missing("measurement:unknown", source)
-    return _combined(height, _condition(flight, "HasTransverseKerb")) if _greater(drop, 0.45) else height
+        return checks(height, missing("measurement:unknown", source))
+    return checks(height, _condition(flight, "HasTransverseKerb")) if _greater(drop, 0.45) else height
 
 
 def _edge_handrail(space: entity_instance) -> CheckResult:
@@ -189,7 +190,17 @@ def _step_edges(flight: entity_instance) -> CheckResult:
         )
     if not exposed:
         return radius
-    return _combined(radius, dimension(_declared(flight, "ExposedStepKerbHeight"), "м", minimum=0.02))
+    return checks(radius, dimension(_declared(flight, "ExposedStepKerbHeight"), "м", minimum=0.02))
+
+
+def _accessible_step_edges(flight: entity_instance) -> CheckResult:
+    scope = declared_bool(flight, "AccessibleStair")
+    if scope is None:
+        parent = get_aggregate(flight)
+        scope = declared_bool(parent, "AccessibleStair") if parent is not None else None
+    if scope is None:
+        return UNMATCHED
+    return _step_edges(flight) if scope else NOT_APPLICABLE
 
 
 def _ramp_returns(ramp: entity_instance) -> CheckResult:
@@ -198,14 +209,14 @@ def _ramp_returns(ramp: entity_instance) -> CheckResult:
         return returns
     shortest = _declared(ramp, "ShortestHandrailReturn")
     longest = _declared(ramp, "LongestHandrailReturn")
-    return _combined(
-        dimension(shortest, "м", minimum=0.3, maximum=0.3),
-        dimension(longest, "м", minimum=0.3, maximum=0.3),
+    return checks(
+        dimension(shortest, "м", minimum=0.3),
+        dimension(longest, "м", minimum=0.3),
     )
 
 
 def _cabin_dimensions(lift: entity_instance, width: float, depth: float) -> CheckResult:
-    return _combined(
+    return checks(
         dimension(_declared(lift, "CabinClearWidth"), "м", minimum=width),
         dimension(_declared(lift, "CabinClearDepth"), "м", minimum=depth),
     )
@@ -232,7 +243,7 @@ def _call_point(space: entity_instance) -> CheckResult:
     if width is None or depth is None:
         return missing("measurement:unknown", width_source if width is None else depth_source)
     source = f"{width_source}, {depth_source}"
-    return _combined(
+    return checks(
         dimension((min(width, depth), source), "м", minimum=0.9),
         dimension((max(width, depth), source), "м", minimum=1.2),
         dimension(_declared(space, "CallButtonHeight"), "м", minimum=0.9, maximum=1.2),
@@ -243,7 +254,7 @@ def _cabin_rails(lift: entity_instance) -> CheckResult:
     sides = _condition(lift, "HasHandrailsOnThreeSides")
     if sides.status != CheckStatus.PASS:
         return sides
-    return _combined(
+    return checks(
         dimension(_declared(lift, "LowestCabinHandrail"), "м", minimum=0.8, maximum=0.9),
         dimension(_declared(lift, "HighestCabinHandrail"), "м", minimum=0.8, maximum=0.9),
         dimension(_declared(lift, "MaxCabinHandrailGap"), "м", maximum=0.15),
@@ -251,7 +262,7 @@ def _cabin_rails(lift: entity_instance) -> CheckResult:
 
 
 def _staff_lift(lift: entity_instance) -> CheckResult:
-    return _combined(
+    return checks(
         _cabin_dimensions(lift, 1.1, 1.4),
         dimension(_declared(lift, "CabinDoorClearWidth"), "м", minimum=0.9),
     )
@@ -274,7 +285,7 @@ def _lobby_width(space: entity_instance) -> CheckResult:
 
 
 def _wc_cabin(space: entity_instance) -> CheckResult:
-    return _combined(
+    return checks(
         dimension(_declared(space, "WcCabinClearWidth"), "м", minimum=1.65),
         dimension(_declared(space, "WcCabinClearDepth"), "м", minimum=1.8),
         _condition(space, "HasWallMountedGrabBars"),
@@ -286,18 +297,28 @@ def _sanitary_cabin(space: entity_instance) -> CheckResult:
     shower = declared_bool(space, "AccessibleShower")
     bath = declared_bool(space, "AccessibleBath")
     if not any((wc, shower, bath)):
-        return NOT_APPLICABLE if False in (wc, shower, bath) else UNMATCHED
-    return _combined(
-        _wc_cabin(space) if wc else PASS,
-        dimension(_declared(space, "ShowerVerticalHandrailHeight"), "м", minimum=0.9, maximum=1.3)
-        if shower
-        else PASS,
-        _condition(space, "HasHorizontalBathHandrails") if bath else PASS,
+        return UNMATCHED if None in (wc, shower, bath) else NOT_APPLICABLE
+
+    def fixture(flag: str, value: bool | None, check: Callable[[], CheckResult]) -> CheckResult:
+        if value is None:  # an unknown fixture is never counted as compliant
+            return missing("property:unknown", f"{INPUTS}.{flag}")
+        return check() if value else PASS
+
+    return checks(
+        fixture("WheelchairWcCabin", wc, lambda: _wc_cabin(space)),
+        fixture(
+            "AccessibleShower",
+            shower,
+            lambda: dimension(
+                _declared(space, "ShowerVerticalHandrailHeight"), "м", minimum=0.9, maximum=1.3
+            ),
+        ),
+        fixture("AccessibleBath", bath, lambda: _condition(space, "HasHorizontalBathHandrails")),
     )
 
 
 def _consultation_room(space: entity_instance) -> CheckResult:
-    return _combined(
+    return checks(
         dimension(_declared(space, "DeskApproachClearWidth"), "м", minimum=1.2),
         dimension(_declared(space, "WheelchairTurningDiameter"), "м", minimum=1.4),
     )
@@ -330,7 +351,7 @@ RULES = (
         FIRE_STANDARD,
         "5.3.20",
         "Ширина площадки эвакуационной лестницы",
-        ACCESS_TYPES,
+        tuple(use for use in ACCESS_TYPES if use not in PUBLIC_TYPES),
         "IfcSlab",
         ("OnEgressRoute", "ClearWidth", "AdjoiningFlightClearWidth"),
         _egress_landing,
@@ -399,7 +420,7 @@ RULES = (
         ACCESS_TYPES,
         "IfcStairFlight",
         ("AccessibleStair", "HasExposedStepEdges", "MaxNosingRadius", "ExposedStepKerbHeight"),
-        partial(_scoped, "AccessibleStair", _step_edges),
+        _accessible_step_edges,
     ),
     rule(
         ACCESS_STANDARD,
