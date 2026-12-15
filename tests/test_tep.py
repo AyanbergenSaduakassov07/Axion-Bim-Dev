@@ -1,6 +1,7 @@
 import ifcopenshell.api
 import numpy as np
 import pytest
+from ifcopenshell.util.element import get_parent
 
 from axiom.passport import read_passport
 from axiom.rules.passport import run_passport_review
@@ -101,3 +102,20 @@ def test_plinth_storey_counts_above_ground_when_its_ceiling_is_2m_up():
     levels = [_Storey(-3.67), _Storey(-0.20), _Storey(3.75)]
     assert [level.datum for level in _above_ground(levels, top=9.95)] == [-0.20, 3.75]
     assert [level.datum for level in _above_ground([_Storey(-1.5), _Storey(0.4)], top=3.0)] == [0.4]
+
+
+def test_revit_area_scheme_spaces_are_not_rooms(passport_model):
+    before = next(i for i in measure_tep(passport_model, rule_set="axiom") if i.key == "net_area").measured
+    rooms = passport_model.by_type("IfcSpace")
+    zone = ifcopenshell.api.run("root.create_entity", passport_model, ifc_class="IfcSpace", name="14")
+    zone.LongName = "Area"
+    zone.Representation = rooms[0].Representation
+    zone.ObjectPlacement = rooms[0].ObjectPlacement
+    ifcopenshell.api.run(
+        "aggregate.assign_object", passport_model, products=[zone], relating_object=get_parent(rooms[0])
+    )
+    add_set(passport_model, zone, "Pset_SpaceCommon", Category="Areas")
+    items = measure_tep(passport_model, rule_set="axiom")
+    assert next(i for i in items if i.key == "net_area").measured == pytest.approx(before)
+    assert len(passport_model.by_type("IfcSpace")) == len(rooms) + 1
+    assert [i.status for i in items if i.key == "space_net_area"] == ["agree", "differ"]
