@@ -514,6 +514,8 @@ def _space_items(
     net = defaultdict(list)
     rows = defaultdict(list)
     for space in model.by_type("IfcSpace"):
+        if get_pset(space, "Pset_SpaceCommon", "Category") == "Areas":
+            continue  # Revit area-scheme zone (BTA etc.), overlaps the rooms; not a room
         storey = _parent_of(space, storeys)
         building = building_by_storey[storey] if storey is not None else _parent_of(space, buildings)
         plan = space_footprint(space)
