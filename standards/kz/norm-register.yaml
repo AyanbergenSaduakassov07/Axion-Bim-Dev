@@ -135,6 +135,7 @@ documents:
       5.4.3.5 Учебные помещения должны группироваться в учебные секции.
     txt_line: 1266
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-11-2011-5.4.3.5
     ifc_mapping: IfcSpace room-use classification and IfcZone assignment for teaching sections
     threshold: Teaching rooms grouped into teaching sections
   - id: СН РК 3.02-11-2011 5.4.3.6
@@ -168,6 +169,7 @@ documents:
       (Изм.ред. – Приказ КДСиЖКХ от 05.03.2018 г. №45-НҚ).
     txt_line: 1309
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-11-2011-5.4.3.14
     ifc_mapping: IfcSpace vestibule classification and associated heating equipment
     threshold: Heated vestibules at entrances
   - id: СН РК 3.02-11-2011 5.4.3.15
@@ -296,6 +298,7 @@ documents:
       без зазоров, не создающим вибрацию при движении, а также предотвращающим скольжение.
     txt_line: 3979
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-13-2014-5.7.7
     ifc_mapping: IfcCovering or pavement IfcSlab with declared hard/rough surface characteristics
     threshold: Hard, even and rough surface as specified
   edition_timing: includes_post_snapshot_changes
@@ -2269,6 +2272,7 @@ documents:
       душевых, стиральной, кладовой овощей, охлаждаемых камер, бойлерной, насосной, вентиляционных камер.
     txt_line: 2892
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-110-2012-4.3.3
     ifc_mapping: IfcSystem/IfcDistributionSystem, IfcRelAssignsToGroup and related equipment; require declared system
       function
     threshold: Automatic fire alarm in all rooms except stated exclusions
@@ -2313,6 +2317,7 @@ documents:
       или инструментов.
     txt_line: 2908
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-110-2012-4.3.8
     ifc_mapping: IfcDoorType.OperationType, swing and hardware release classification
     threshold: Swing in exit direction and key/tool-free opening
   - id: СП РК 3.02-110-2012 4.3.9
@@ -2591,6 +2596,7 @@ documents:
       5.2.9 Коридоры необходимо разделять на секции противопожарными преградами.
     txt_line: 1568
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.2.9
     ifc_mapping: IfcRelAssociatesClassification on the element/system for the KZ type; FireRating on applicable IFC
       common property sets where rating is required
     threshold: Corridor sections separated by designated fire barriers
@@ -2631,6 +2637,7 @@ documents:
       ширину прохода.
     txt_line: 1582
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.4
     ifc_mapping: IfcCovering and IfcMaterial; project material reaction-to-fire classification and roof escape path
       width
     threshold: Non-combustible surface across route width over combustible roof
@@ -3002,6 +3009,7 @@ documents:
       5.3.41 В незадымляемых лестничных клетках запрещается устанавливать приборы, кроме приборов отопления.
     txt_line: 1677
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.41
     ifc_mapping: IfcSpace stairwell classification and IfcDistributionElement function
     threshold: Only heating devices in smoke-free stairwell
   - id: СН РК 2.02-01-2023 5.3.42
@@ -3095,6 +3103,7 @@ documents:
       в притворах и открываться в направлении ближайшего выхода.
     txt_line: 1709
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.49
     ifc_mapping: IfcDoor fire rating/classification and Pset_DoorCommon.SelfClosing; project hardware/seal and swing
       metadata
     threshold: Fire doors between compartments, self-closing, no locks, seals and swing towards nearest exit
@@ -3117,6 +3126,7 @@ documents:
       для самозакрывания и уплотнения в притворах.
     txt_line: 1714
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.51
     ifc_mapping: Pset_DoorCommon.SelfClosing and declared seals on classified IfcDoor
     threshold: Self-closing and seals
   - id: СН РК 2.02-01-2023 5.3.52

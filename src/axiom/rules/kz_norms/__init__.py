@@ -24,6 +24,7 @@ from . import (
     lighting,
     preschool,
     properties,
+    properties4,
     public,
     residential,
     rooms,
@@ -46,6 +47,7 @@ NORM_RULES = (
     + rooms.RULES
     + doors.RULES
     + properties.RULES
+    + properties4.RULES
 )
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
