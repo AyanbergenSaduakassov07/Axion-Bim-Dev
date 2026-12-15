@@ -182,6 +182,27 @@ def version() -> None:
     typer.echo(__version__)
 
 
+@app.command("cad-to-ifc")
+def cad_to_ifc(
+    source: Path = typer.Argument(..., exists=True, dir_okay=False, help="DXF floor plan."),
+    out: Path = typer.Argument(..., dir_okay=False, help="IFC file to write."),
+    unit_scale: float | None = typer.Option(None, "--unit-scale", help="Metres per drawing unit."),
+) -> None:
+    """Derive a concept IFC (walls, rooms) from a 2D DXF plan."""
+    from axiom.cad.dxf_plan import CadPlanError, read_dxf_plan  # noqa: PLC0415
+    from axiom.cad.to_ifc import plan_to_ifc  # noqa: PLC0415
+
+    try:
+        plan = read_dxf_plan(source, unit_scale)
+    except CadPlanError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    plan_to_ifc(plan, source.stem).write(str(out))
+    typer.echo(f"{len(plan.walls)} walls, {len(plan.spaces)} rooms -> {out}")
+    for warning in plan.warnings:
+        typer.echo(f"warning: {warning}", err=True)
+
+
 @app.command("naming")
 def naming(
     name: str,
