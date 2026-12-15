@@ -275,11 +275,11 @@ def test_fallback_building_type_and_unknown_room_or_occupancy() -> None:
 @pytest.mark.parametrize(
     ("topology", "fire_exit", "width_status", "closing_status"),
     [
-        pytest.param("single", None, "pass", "insufficient_data", id="one-space"),
+        pytest.param("single", None, "insufficient_data", "insufficient_data", id="one-space"),
         pytest.param("external", None, "pass", "insufficient_data", id="external-boundary"),
         pytest.param("IfcStair", None, "pass", "pass", id="stair"),
         pytest.param("IfcStairFlight", None, "pass", "pass", id="stair-flight"),
-        pytest.param("internal", None, "not_applicable", "not_applicable", id="internal"),
+        pytest.param("internal", None, "insufficient_data", "insufficient_data", id="internal"),
         pytest.param("none", None, "not_evaluated", "insufficient_data", id="no-boundaries"),
         pytest.param("internal", True, "pass", "pass", id="explicit-true"),
         pytest.param("external", False, "not_applicable", "not_applicable", id="explicit-false"),

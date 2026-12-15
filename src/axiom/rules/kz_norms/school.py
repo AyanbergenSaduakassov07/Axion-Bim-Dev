@@ -40,8 +40,6 @@ def exit_width(  # noqa: PLR0911 - one return per missing-input case
         role = _door_exit_role(door)
         if role == "unknown":
             return missing("exit_role:unknown", f"{DOOR_PSET}.FireExit")
-        if role == "internal":
-            return NOT_APPLICABLE
     occupancies = _space_occupancies(rooms)
     if any(count > occupancy_trigger for count in occupancies.values()):
         minimum = occupied_minimum

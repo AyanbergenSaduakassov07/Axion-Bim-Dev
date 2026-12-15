@@ -110,8 +110,6 @@ def _self_closing(door: entity_instance) -> CheckResult:  # noqa: PLR0911 - dist
         role = _door_exit_role(door)
         if role == "unknown":
             return missing("exit_role:unknown", f"{DOOR_PSET}.FireExit")
-        if role == "internal":
-            return NOT_APPLICABLE
         if external is None:
             external = role == "exterior"
     discharge = declared_bool(door, "ExteriorDischarge")
