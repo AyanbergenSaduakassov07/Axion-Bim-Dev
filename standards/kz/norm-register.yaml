@@ -1567,7 +1567,6 @@ documents:
       4.2.2.19 Промежуточная площадка в прямом марше лестницы должна иметь ширину не менее 1 м.
     txt_line: 5460
     checkable: ifc_geometry
-    implemented: KZ-NORM-3.02-107-2014-4.2.2.19
     ifc_mapping: IfcStairFlight and IfcSlab LANDING geometry; use clear dimensions and the actual sequence of steps
     threshold: Intermediate straight-flight landing ≥ 1 м wide
   - id: СП РК 3.02-107-2014 4.2.2.20
@@ -3317,7 +3316,6 @@ documents:
       на инвалидных колясках указаны в приложении Ж.
     txt_line: 3104
     checkable: ifc_geometry
-    implemented: KZ-NORM-3.06-101-2012-4.3.2.14
     ifc_mapping: IfcSpace boundaries and IfcDoor/IfcOpeningElement geometry; measure clear passage at the required
       opening angle
     threshold: Interior door ≥ 0,9 м
@@ -3328,7 +3326,6 @@ documents:
       4.3.2.22 Ширина пандусов должна быть не менее 1,2 м.
     txt_line: 3173
     checkable: ifc_geometry
-    implemented: KZ-NORM-3.06-101-2012-4.3.2.22
     ifc_mapping: IfcRampFlight and IfcSlab LANDING geometry; measure clear width, rise and horizontal run
     threshold: Clear ramp width ≥ 1,2 м
   - id: СП РК 3.06-101-2012 4.3.2.23

@@ -41,18 +41,6 @@ CASES: tuple[Case, ...] = (
         "≤ 0.014 м",
     ),
     (
-        PUBLIC,
-        "4.2.2.19",
-        "public",
-        "IfcSlab",
-        ((INPUTS, "IntermediateStraightFlightLanding", True),),
-        "Pset_SlabCommon",
-        "ClearWidth",
-        1.0,
-        0.999,
-        "≥ 1 м",
-    ),
-    (
         ADMIN,
         "4.4.1.2",
         "administrative",
@@ -63,30 +51,6 @@ CASES: tuple[Case, ...] = (
         3.0,
         2.999,
         "≥ 3 м",
-    ),
-    (
-        ACCESS,
-        "4.3.2.14",
-        "public",
-        "IfcDoor",
-        ((DOOR, "HandicapAccessible", True), (DOOR, "IsExternal", False)),
-        DOOR,
-        "ClearWidth",
-        0.9,
-        0.899,
-        "≥ 0.9 м",
-    ),
-    (
-        ACCESS,
-        "4.3.2.22",
-        "public",
-        "IfcRampFlight",
-        (("Pset_RampCommon", "HandicapAccessible", True),),
-        "Pset_RampFlightCommon",
-        "ClearWidth",
-        1.2,
-        1.199,
-        "≥ 1.2 м",
     ),
     (
         ACCESS,
@@ -138,8 +102,6 @@ def test_geometry_rule(case: Case, status: str, unit_prefix: str | None) -> None
     (length_unit,) = (unit for unit in model.by_type("IfcSIUnit") if unit.UnitType == "LENGTHUNIT")
     length_unit.Prefix = unit_prefix
     element = _part(building, ifc_class)
-    if ifc_class == "IfcSlab":
-        element.PredefinedType = "LANDING"
     for index, (scope_set, prop, declared) in enumerate(scope):
         value = declared
         if index == 0 and status == "not_applicable":
@@ -174,18 +136,16 @@ def test_geometry_rule(case: Case, status: str, unit_prefix: str | None) -> None
 
 
 @pytest.mark.parametrize("case", [case for case in CASES if case[4]], ids=lambda c: f"{c[1]}-{c[7]:g}")
-def test_missing_scope_cannot_fail_an_element(case: Case) -> None:
+def test_unflagged_scope_is_never_a_fail(case: Case) -> None:
     doc, clause, kind, ifc_class, _, pset, key, _, failing, _ = case
     model, building = _fixture(kind)
     element = _part(building, ifc_class)
-    if ifc_class == "IfcSlab":
-        element.PredefinedType = "LANDING"
     if key in {"NetFloorArea", "FinishCeilingHeight"}:
         _quantity(element, pset, key, failing if key == "NetFloorArea" else failing * 1000)
     else:
         _pset(element, pset, **{key: model.createIfcLengthMeasure(failing * 1000)})
 
-    assert run_norms(model, 42).counts[f"KZ-NORM-{doc}-{clause}"] == {"insufficient_data": 1}
+    assert run_norms(model, 42).counts[f"KZ-NORM-{doc}-{clause}"] == {"not_evaluated": 1}
 
 
 @pytest.mark.parametrize(("height", "status"), [(0, "pass"), (-1, "insufficient_data")])
@@ -205,16 +165,6 @@ def test_egress_ceiling_height_does_not_establish_sprinkler_clearance() -> None:
     assert run_norms(model, 42).counts[f"KZ-NORM-{RESIDENTIAL}-4.2.20"] == {"insufficient_data": 1}
 
 
-def test_ramp_flight_reads_accessibility_from_parent_ramp() -> None:
-    model, building = _fixture("school")
-    ramp = _part(building, "IfcRamp")
-    flight = _part(ramp, "IfcRampFlight")
-    _pset(ramp, "Pset_RampCommon", HandicapAccessible=True)
-    _pset(flight, "Pset_RampFlightCommon", ClearWidth=model.createIfcLengthMeasure(1200))
-
-    assert run_norms(model, 42).counts[f"KZ-NORM-{ACCESS}-4.3.2.22"] == {"pass": 1}
-
-
 @pytest.mark.parametrize(("count", "status"), [(None, "insufficient_data"), (3, "not_applicable")])
 def test_reception_area_requires_a_workstation_count(count: int | None, status: str) -> None:
     model, building = _fixture("public")
@@ -225,3 +175,25 @@ def test_reception_area_requires_a_workstation_count(count: int | None, status: 
     _quantity(room, "Qto_SpaceBaseQuantities", "NetFloorArea", 10.0)
 
     assert run_norms(model, 42).counts[f"KZ-NORM-{ACCESS}-4.3.6.9"] == {status: 1}
+
+
+@pytest.mark.parametrize(
+    ("doc", "clause", "kind", "ifc_class", "extra"),
+    [
+        (RESIDENTIAL, "4.2.20", "residential", "IfcSpace", {}),
+        (ADMIN, "4.4.1.2", "administrative", "IfcSpace", {}),
+        (ACCESS, "4.3.2.41", "public", "IfcSpace", {}),
+        (ACCESS, "4.3.6.9", "public", "IfcSpace", {}),
+    ],
+)
+def test_unflagged_rooms_fold_into_one_unevaluated_finding(
+    doc: str, clause: str, kind: str, ifc_class: str, extra: dict
+) -> None:
+    model, building = _fixture(kind)
+    for index in range(3):
+        _part(building, ifc_class, f"Room {index}")
+
+    output = run_norms(model, 42)
+    rule_id = f"KZ-NORM-{doc}-{clause}"
+    assert output.counts[rule_id] == {"not_evaluated": 3}
+    assert len([f for f in output.findings if f.rule_id == rule_id]) == 1

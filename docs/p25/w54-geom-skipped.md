@@ -6,10 +6,7 @@ Wave 5 screened 154 unimplemented `ifc_geometry` rows in the draft register and 
 
 - СП РК 3.02-101-2012 4.2.20 reads `Axiom_KzNorm.Headroom` for spaces declared as egress routes. Record the minimum clear height beneath obstructions, including sprinkler heads.
 - СП РК 3.02-101-2012 4.6.6 checks the maximum measured threshold height for modeled doors. A zero height represents a flush passage. The need for a threshold and changes in floor level are outside the height check.
-- СП РК 3.02-107-2014 4.2.2.19 uses the IFC declaration `Axiom_KzNorm.IntermediateStraightFlightLanding` to identify intermediate landings in straight flights.
 - СП РК 3.02-108-2013 4.4.1.2 checks the finished ceiling height of offices. The location of individual services needs separate evidence.
-- СП РК 3.06-101-2012 4.3.2.14 checks the declared clear width of accessible interior doors. Wheelchair passing spaces are specified separately in Annex Ж.
-- СП РК 3.06-101-2012 4.3.2.22 checks the declared clear width of accessible ramp flights.
 - СП РК 3.06-101-2012 4.3.2.41 uses `Axiom_KzNorm.InterbuildingPassage` to identify corridors and passages to another building. Use a clear width declaration where the usable passage differs from the space footprint.
 - СП РК 3.06-101-2012 4.3.6.9 checks the floor area for one or two workstations using `Axiom_KzNorm.AccessibleVisitorReception` and `Axiom_KzNorm.WorkstationCount`. The arrangement of larger shared service zones needs a separate check.
 
@@ -165,3 +162,6 @@ The public and accessibility checks use the building-use categories currently re
 | СП РК 3.02-137-2013 9.4 | Requires the drain axis, nearby projections and the local roof depression geometry. |
 | СП РК 4.01-101-2012 4.1.6 | Requires the pipe axis and internal water-supply classification. |
 | СП РК 4.02-101-2012 7.10.17 | Requires system classification and flow direction to establish the signed duct slope. |
+
+- СП РК 3.02-107-2014 4.2.2.19: skipped. 'Width' of an intermediate landing in a straight flight is the size along travel in the related norms, while IFC `ClearWidth` is usually cross-wise; no unambiguous input.
+- СП РК 3.06-101-2012 4.3.2.14 and 4.3.2.22: already checked by KZ-MGN-001 and KZ-MGN-003 with the same limits; a second rule would duplicate and contradict them.
