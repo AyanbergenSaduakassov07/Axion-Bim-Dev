@@ -1,5 +1,7 @@
 # Axiom BIM — Claude and Codex orchestration
 
+> **Update 2026-12-15:** the development repository `Axion-Bim-Dev` is now public under Apache-2.0 by the owner's decision. Wherever this guide says "private", read "the `origin` development remote". The older `Axion-Bim` portfolio repository stays separate and is not pushed to. Never commit secrets, customer IFCs or private evaluations: everything pushed is public.
+
 This is the canonical operating prompt for every planned phase in `prompts/INDEX.md`. Read it whenever either agent is told to continue. Claude Code is the lead and integrator. Codex is the implementation partner assigned bounded work in its own worktree. The two agents must never edit the same checkout or the same files at the same time.
 
 ## Mission and boundaries
