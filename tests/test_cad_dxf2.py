@@ -36,7 +36,7 @@ def test_parallel_lines_use_only_the_overlap(tmp_path: Path) -> None:
     assert wall.thickness == pytest.approx(0.2)
     assert math.dist(wall.start, wall.end) == pytest.approx(4)
     assert sorted((wall.start, wall.end)) == [(1, 0.1), (5, 0.1)]
-    assert plan.warnings == ()
+    assert plan.warnings == ("part of a LINE on layer A-WALL has no partner face: not a wall",)
 
 
 def test_unpaired_line_warns_and_edges_are_used_once(tmp_path: Path) -> None:
@@ -155,9 +155,95 @@ def test_empty_block_uses_warned_default_width(tmp_path: Path, layer: str, width
     assert any("block width" in warning and f"{width} m" in warning for warning in plan.warnings)
 
 
-def test_too_many_lines_raises_even_on_non_wall_layers(tmp_path: Path) -> None:
+def test_too_many_wall_lines_raise_but_other_layers_do_not(tmp_path: Path) -> None:
     doc = _drawing()
     for i in range(2001):
-        doc.modelspace().add_line((0, i), (1, i))
+        doc.modelspace().add_line((0, i), (1, i), dxfattribs={"layer": "HATCH"})
+    assert read_dxf_plan(_saved(doc, tmp_path / "hatch.dxf")).walls == ()
+    for i in range(2001):
+        _line(doc, (0, i), (1, i))
     with pytest.raises(CadPlanError, match="^too many LINE entities$"):
         _read(doc, tmp_path / "many.dxf")
+
+
+def _saved(doc: Drawing, path: Path) -> Path:
+    doc.saveas(path)
+    return path
+
+
+def _wall5(doc: Drawing, reverse: bool = False) -> None:
+    a, b = ((5, 0), (0, 0)) if reverse else ((0, 0), (5, 0))
+    _line(doc, a, b)
+    _line(doc, (a[0], 0.2), (b[0], 0.2))
+
+
+def _door(doc: Drawing, at: tuple[float, float], rotation: float = 0, layer: str = "A-DOOR") -> None:
+    if "Door" not in doc.blocks:
+        doc.blocks.new("Door").add_line((0, 0), (0.9, 0))  # swings from the insert point to +0.9 m
+    doc.modelspace().add_blockref("Door", at, dxfattribs={"layer": layer, "rotation": rotation})
+
+
+@pytest.mark.parametrize(
+    ("reverse", "at", "rotation", "start"),
+    [(True, (1, 0), 0, 3.1), (False, (1.9, 0), 180, 1.0), (False, (1, 0), 0, 1.0)],
+)
+def test_opening_covers_the_drawn_block_whatever_the_direction(
+    tmp_path: Path, *, reverse: bool, at: tuple[float, float], rotation: float, start: float
+) -> None:
+    doc = _drawing()
+    doc.layers.add("A-DOOR")
+    _wall5(doc, reverse)
+    _door(doc, at, rotation)
+    (opening,) = _read(doc, tmp_path / "dir.dxf").openings
+    assert opening.offset_along_wall == pytest.approx(start)
+    assert opening.width == pytest.approx(0.9)
+
+
+def test_door_in_a_wall_gap_bridges_the_broken_faces(tmp_path: Path) -> None:
+    doc = _drawing()
+    doc.layers.add("A-DOOR")
+    for y in (0, 0.2):
+        _line(doc, (0, y), (2, y))
+        _line(doc, (2.9, y), (5, y))
+    _door(doc, (2, 0))
+    plan = _read(doc, tmp_path / "gap.dxf")
+    (wall,) = plan.walls
+    (opening,) = plan.openings
+    assert math.dist(wall.start, wall.end) == pytest.approx(5)
+    assert (opening.offset_along_wall, opening.width) == pytest.approx((2, 0.9))
+    assert len(plan_to_ifc(plan, "gap").by_type("IfcDoor")) == 1
+
+
+def test_door_that_overruns_its_wall_warns_and_is_skipped(tmp_path: Path) -> None:
+    doc = _drawing()
+    doc.layers.add("A-DOOR")
+    _wall5(doc)
+    _door(doc, (4.6, 0))
+    plan = _read(doc, tmp_path / "overrun.dxf")
+    assert plan.openings == ()
+    assert any("does not fit" in w for w in plan.warnings)
+
+
+def test_one_broken_face_keeps_both_wall_pieces(tmp_path: Path) -> None:
+    doc = _drawing()
+    _line(doc, (0, 0), (10, 0))
+    _line(doc, (0, 0.2), (4, 0.2))
+    _line(doc, (5, 0.2), (10, 0.2))
+    plan = _read(doc, tmp_path / "t.dxf")
+    assert sorted(round(math.dist(w.start, w.end), 6) for w in plan.walls) == [4, 5]
+    assert plan.warnings == ("part of a LINE on layer A-WALL has no partner face: not a wall",)
+
+
+def test_odd_block_width_and_duplicate_inserts_do_not_break_the_import(tmp_path: Path) -> None:
+    doc = _drawing()
+    doc.layers.add("A-GLAZ")
+    _wall5(doc)
+    doc.blocks.new("Tiny").add_line((0, 0), (0.2, 0))
+    doc.modelspace().add_blockref("Tiny", (1, 0), dxfattribs={"layer": "A-GLAZ"})
+    _door(doc, (3, 0), layer="A-GLAZ")
+    _door(doc, (3, 0), layer="A-GLAZ")
+    plan = _read(doc, tmp_path / "odd.dxf")
+    assert len(plan.openings) == 1
+    assert any("outside" in w for w in plan.warnings)
+    assert any("overlaps another opening" in w for w in plan.warnings)
+    assert len(plan_to_ifc(plan, "odd").by_type("IfcWindow")) == 1
