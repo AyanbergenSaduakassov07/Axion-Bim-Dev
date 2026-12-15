@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from itertools import combinations
@@ -116,18 +117,22 @@ def _served_spaces(door: entity_instance) -> set[entity_instance]:
     }
 
 
+_STAIR_LABEL = re.compile(r"\bstair|лестнич|баспалдақ", re.IGNORECASE)
+
+
 def _door_exit_role(door: entity_instance) -> str:
     """Positive evidence only: "exterior", "stair", else "unknown" (never guess "internal")."""
     boundaries = _door_boundaries(door)
     if any(rel.InternalOrExternalBoundary == "EXTERNAL" for rel in boundaries):
         return "exterior"
+    spaces = _served_spaces(door)
     if any(
         element.is_a() in {"IfcStair", "IfcStairFlight"}
-        for space in _served_spaces(door)
+        for space in spaces
         for element in get_decomposition(space)
-    ):
+    ) or any(_STAIR_LABEL.search(f"{space.Name or ''} {space.LongName or ''}") for space in spaces):
         return "stair"
-    return "unknown"  # shortcut: storey-held stairs stay unknown, add a storey lookup if needed
+    return "unknown"  # shortcut: storey-held stairs in unlabelled spaces stay unknown, needs plan overlap
 
 
 def _peak_occupancy(spaces: set[entity_instance]) -> tuple[int | float | None, list[str]]:

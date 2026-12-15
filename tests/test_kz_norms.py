@@ -279,6 +279,7 @@ def test_fallback_building_type_and_unknown_room_or_occupancy() -> None:
         pytest.param("external", None, "pass", "insufficient_data", id="external-boundary"),
         pytest.param("IfcStair", None, "pass", "pass", id="stair"),
         pytest.param("IfcStairFlight", None, "pass", "pass", id="stair-flight"),
+        pytest.param("stair-label", None, "pass", "pass", id="stair-label"),
         pytest.param("internal", None, "insufficient_data", "insufficient_data", id="internal"),
         pytest.param("none", None, "not_evaluated", "insufficient_data", id="no-boundaries"),
         pytest.param("internal", True, "pass", "pass", id="explicit-true"),
@@ -301,7 +302,9 @@ def test_door_exit_role_from_space_boundaries(
     if topology != "none":
         _boundary(classroom, door, external=topology == "external")
     if topology not in {"none", "single"}:
-        other = _part(building, "IfcSpace", "Adjacent space")
+        other = _part(
+            building, "IfcSpace", "Лестничная клетка 1" if topology == "stair-label" else "Adjacent space"
+        )
         _boundary(other, door)
         if topology in {"IfcStair", "IfcStairFlight"}:
             stair = _element(model, topology)
