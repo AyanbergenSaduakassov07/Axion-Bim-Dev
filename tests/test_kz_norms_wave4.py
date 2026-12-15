@@ -63,7 +63,7 @@ CASES: tuple[Case, ...] = (
         "5.2.9",
         "residential",
         "IfcSpace",
-        {"Corridor": True},
+        {"Corridor": True, "CorridorRequiresFireBarrierSections": True},
         {"SubdividedByFireBarriers": True},
     ),
     (
@@ -184,6 +184,15 @@ def test_roof_width_uses_explicit_length_units() -> None:
     width.Unit = model.createIfcSIUnit(None, "LENGTHUNIT", None, "METRE")
 
     assert run_norms(model, 42).counts["KZ-NORM-2.02-01-2023-5.3.4"] == {"pass": 1}
+
+
+def test_combustible_roof_covering_fails_even_without_widths() -> None:
+    model, building = _fixture("residential")
+    covering = _part(building, "IfcCovering")
+    _pset(covering, "Pset_CoveringCommon", Combustible=True)
+    _pset(covering, "Axiom_KzNorm", RoofEgressPathCovering=True, UnderlyingRoofCoveringCombustible=True)
+
+    assert run_norms(model, 42).counts["KZ-NORM-2.02-01-2023-5.3.4"] == {"fail": 1}
 
 
 def test_norm_rule_ids_match_register() -> None:

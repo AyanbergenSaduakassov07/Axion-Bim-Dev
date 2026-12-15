@@ -12,7 +12,7 @@ from .doors import FIRE_STANDARD
 from .measure import INPUTS, declared_length
 from .properties import ALL_USES, SCHOOL, SCHOOL_STANDARD, SELF_CLOSING, _missing_properties, _property_rule
 
-HEALTHCARE_STANDARD = ("СН РК 3.02-13-2014", "Астана 2026, официальное издание")
+HEALTHCARE_SN = ("СН РК 3.02-13-2014", "Астана 2026, официальное издание")
 ROOF_PASSAGE_WIDTH = "RoofEgressPassageWidth"
 ROOF_COVERING_WIDTH = "NonCombustibleCoveringWidth"
 
@@ -32,6 +32,8 @@ def _roof_egress_covering(element: entity_instance) -> CheckResult:
     if material.status in {CheckStatus.NOT_APPLICABLE, CheckStatus.INSUFFICIENT_DATA}:
         return material
 
+    if material.status == CheckStatus.FAIL:  # a combustible covering fails whatever the widths
+        return material
     passage, passage_source = declared_length(element, ROOF_PASSAGE_WIDTH)
     covering, covering_source = declared_length(element, ROOF_COVERING_WIDTH)
     if passage is None or covering is None:
@@ -42,8 +44,6 @@ def _roof_egress_covering(element: entity_instance) -> CheckResult:
                 if value is None
             ]
         )
-    if material.status == CheckStatus.FAIL:
-        return material
     result = dimension((covering, covering_source), "м", minimum=passage)
     if result.status == CheckStatus.FAIL:
         return replace(
@@ -75,7 +75,7 @@ RULES = (
         require={"HasHeatedEntranceVestibule": True},
     ),
     _property_rule(
-        HEALTHCARE_STANDARD,
+        HEALTHCARE_SN,
         "5.7.7",
         "Свойства покрытия пешеходных дорожек, тротуаров и пандусов",
         ("healthcare",),
@@ -116,7 +116,9 @@ RULES = (
         "Деление коридоров на секции противопожарными преградами",
         ALL_USES,
         "IfcSpace",
-        when={"Corridor": True},
+        # The clause text has no length condition (it sits in the companion code), so the
+        # designer declares whether this corridor needs sections; no threshold is invented.
+        when={"Corridor": True, "CorridorRequiresFireBarrierSections": True},
         require={"SubdividedByFireBarriers": True},
     ),
     _ROOF_MATERIAL._replace(

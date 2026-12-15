@@ -31,3 +31,10 @@ The school entrance check covers declared heated vestibules. The register gives 
 | СП РК 2.04-107-2022 5.1.4 | Evaluating the clause requires layer order, thermal and vapour properties, and separate finish and moisture-protection evidence. |
 | СП РК 4.02-101-2012 7.10.15 | Firestopping must be matched to the barrier's rating at each penetration, with exceptions defined by other clauses. |
 | СП РК 1.02-114-2018 7.12 | Conformance depends on the authoring software's IFC export capability and the applicable edition of the exchange standard. |
+
+## Interpretation notes (review 2026-12-15)
+
+- 5.2.9: the clause text states no corridor length; the designer declares `CorridorRequiresFireBarrierSections`, otherwise the rule is insufficient_data. No threshold is invented.
+- 5.3.51: the source sentence is garbled ("двери лифтовых холлов воздуха"); the rule reads it in the broadest sense, all common-corridor, stairwell and lift-lobby doors.
+- 5.4.3.14: only "обогреваемые" is checked, not "просторные"; a pass is advisory.
+- 5.3.41: "приборы" is read as appliances; do not tag luminaires or detectors with `DeviceInSmokeFreeStairwell`.
