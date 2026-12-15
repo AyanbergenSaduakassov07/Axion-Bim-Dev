@@ -57,7 +57,7 @@ CASES: tuple[Case, ...] = (
         FIRE,
         "5.3.52",
         "IfcDoor",
-        {"ServesForcedSmokeProtectionRoomOrFirePressurizedVestibule": True},
+        {"ServesForcedSmokeProtectionRoom": True},
         {"AutomaticallyClosesOnFire": True, "HasSmokeSeals": True},
     ),
     (

@@ -206,7 +206,7 @@ RULES = (
         "Закрывание при пожаре и уплотнения дверей помещений с противодымной защитой",
         ALL_USES,
         "IfcDoor",
-        when={"ServesForcedSmokeProtectionRoomOrFirePressurizedVestibule": True},
+        when={"ServesForcedSmokeProtectionRoom": True},
         require={"AutomaticallyClosesOnFire": True, "HasSmokeSeals": True},
     ),
     _property_rule(

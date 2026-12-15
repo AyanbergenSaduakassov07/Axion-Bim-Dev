@@ -80,11 +80,9 @@ def _run_rule(
     findings: list[Finding] = []
     counts: Counter[str] = Counter()
     unmatched_buildings = set()
-    if (
-        not types
-        or any(use["building_use"] is None for use in types.values())
-        or any(parents[element] is None for element in elements)
-    ):
+    unusable = not types or any(use["building_use"] is None for use in types.values())
+    unplaced = any(parents[element] is None for element in elements)
+    if unusable or unplaced:
         result = CheckResult(
             CheckStatus.INSUFFICIENT_DATA,
             "object_type:unknown",
@@ -93,7 +91,7 @@ def _run_rule(
                 "или назначение в проекте"
             ),
             message="Не проверено для объектов без установленного назначения (needs input: object type).",
-            evidence={"missing_inputs": ["IfcBuilding usage"]},
+            evidence={"missing_inputs": ["IfcBuilding usage" if unusable else "spatial containment"]},
         )
         counts[result.status] += 1
         findings.append(_reported(model_id, meta, None, result))
