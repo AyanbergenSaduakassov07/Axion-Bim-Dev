@@ -252,6 +252,20 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 | 🗣️ | **Three languages** | App, reports and finding messages in English, Russian and Kazakh |
 | 🤖 | **Copilot** *(optional)* | Read-only assistant in a dock (⌘J / Alt+J) that answers through tools over stored results; Anthropic, OpenRouter or Gemini key; data leaves the server only with egress on and per-question consent; a post-check strips any element id it didn't see |
 
+## How it compares
+
+Axiom does not replace a mature rule-checking desktop tool or an issue tracker. It targets a gap they leave open: an open, self-hosted checker that knows Kazakhstan's expertise workflow.
+
+| | Axiom | Solibri | BIMcollab |
+|---|---|---|---|
+| License | Apache-2.0, self-hosted | Commercial | Commercial, cloud |
+| Core job | Audit, delivery gate, KZ review drafts | Rule-based model checking | Issue management around models |
+| IFC checks | bSI schema, IDS, clash, completeness | Large built-in ruleset | Via its own tools |
+| Kazakhstan norms (СП РК) | Draft register, 50 clauses automated, not yet signed off | None built in | None built in |
+| Maturity | Pilot stage | Established | Established |
+
+Statements about other products reflect their public positioning as we understand it; check their sites before relying on them.
+
 ## Architecture
 
 ```mermaid
@@ -299,6 +313,8 @@ one. Axiom is built to be the trust layer:
 The stage-by-stage plan and every open limitation live in the [roadmap](docs/roadmap.md).
 
 ## Quickstart
+
+**One minute, no server:** `uv sync && uv run axiom audit model.ifc --stage design` prints the verdict, findings and the delivery gate for any IFC file.
 
 Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22+.
 

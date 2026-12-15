@@ -27,7 +27,7 @@ Q9) → wave 3 (Q7, Q8, S3 BCF import) → S2 → S3 → S4. S1 starts the day t
 S5 starts with a ministry pilot. Owner actions that unblock: buy СП РК texts, Gosexpertiza checklist + Qportal API,
 one pilot design institute, landing deploy.
 
-## IFC audit module: done gate (proposed 2026-12-15, owner to confirm)
+## IFC audit module: done gate (accepted 2026-12-15, lead decision under owner delegation)
 
 The audit module freezes (bug fixes only) when all five hold; then CAD-to-BIM starts.
 
@@ -35,9 +35,18 @@ The audit module freezes (bug fixes only) when all five hold; then CAD-to-BIM st
 2. Verdicts are honest: missing data gives `insufficient_data`, never a guess.
 3. Full suite green on `main` after the last change (2,539 collected; full run 2026-12-15: 2,461 passed + 2 stale-test failures fixed in 0f19bb4, 75 skipped, 1 xfailed).
 4. The norm step stays cheap on large models. Measured 2026-12-15 on all 11 readable files over 60 MB: it adds under 0.3 s and 25 MB each. The 4.6 GB / 38 s peak on `sixty5/arc.ifc` comes from `extract` (+2 GB, 33 s) after opening the file (1.8 GB), not from norms; extract memory is tracked under G-32.
-5. Review leftovers: L3 (door exit-role fallback) fixed 2026-12-15. M1 (no elements of a class reports `not_applicable`) ruled out: it is the engine-wide convention. L1 (one `insufficient_data` row per element when a scope property is absent everywhere) left open as a reporting choice, not a verdict error; collapsing rows changes the findings UI, so it needs an owner decision.
+5. Review leftovers: L3 (door exit-role fallback) fixed 2026-12-15. M1 (no elements of a class reports `not_applicable`) ruled out: it is the engine-wide convention. L1 (one `insufficient_data` row per element when a scope property is absent everywhere) kept per element on purpose: an expert needs element-level evidence, and grouping by rule is a UI concern. Not a verdict error.
 
 Owner items outside the gate: KZ specialist sign-off of `standards/kz/norm-register.yaml` (G-22), audit-log export approval (G-52), pilot institute, ЭЦП.
+
+## CAD-to-BIM (started 2026-12-15)
+
+Goal: turn a 2D plan into a reviewable IFC so the audit module can check projects that arrive as drawings.
+
+- Slice 1 (in progress, branch `agent/cad2bim`): DXF in, IFC4 out. Thin-rectangle wall outlines and closed room polygons become `IfcWall` and `IfcSpace`; units come from `$INSUNITS` or an explicit override, never a guess; unsupported entities produce warnings, not silent drops. CLI: `axiom cad-to-ifc`.
+- Slice 2: wall centre-lines from LINE pairs, door and window blocks to openings, level detection from layer or file.
+- Slice 3: DWG via a converter (ODA or LibreDWG, licence check first), then PDF vector plans.
+- Output is concept geometry marked as derived from CAD. Findings on such a model carry the source as evidence, and the KZ review labels it unverified.
 
 ## 🚧 Pilot hardening (P25, from the 2026-12-12 pilot audit)
 
