@@ -1,4 +1,4 @@
-# Axiom BIM roadmap — updated 2026-12-05
+# Axiom BIM roadmap — updated 2026-12-15
 
 This roadmap applies to Axiom BIM only. Structra and the Axion shell are outside this delivery sequence. Axiom is currently a local IFC quality and revision tool. The target is a private, evidence-based BIM engineering workbench with controlled edits, bounded analyses, and an optional agent interface. See [target architecture](architecture.md).
 
@@ -26,6 +26,18 @@ Execution order: wave 1 (Q1–Q4, Q6, S0-a; four parallel worktrees, two Codex +
 Q9) → wave 3 (Q7, Q8, S3 BCF import) → S2 → S3 → S4. S1 starts the day the owner has the СП РК 1.02-114/117 texts;
 S5 starts with a ministry pilot. Owner actions that unblock: buy СП РК texts, Gosexpertiza checklist + Qportal API,
 one pilot design institute, landing deploy.
+
+## IFC audit module: done gate (proposed 2026-12-15, owner to confirm)
+
+The audit module freezes (bug fixes only) when all five hold; then CAD-to-BIM starts.
+
+1. Every file in the corpus reads end to end or fails with a clean error (62 of 63 today; `Clinic_MEP.ifc` is corrupt). Report: [w52-corpus-sweep](p25/w52-corpus-sweep.md).
+2. Verdicts are honest: missing data gives `insufficient_data`, never a guess.
+3. Full suite green on `main` after the last change (2,536 collected; last full run 2,458 passed).
+4. Norm-step memory on the largest model (`sixty5/arc.ifc`, 4.6 GB) brought down, and the 12 large files re-run.
+5. Review leftovers L1 (row flood), L3 (door exit-role fallback), M1 (no-element classes) closed or ruled out.
+
+Owner items outside the gate: KZ specialist sign-off of `standards/kz/norm-register.yaml` (G-22), audit-log export approval (G-52), pilot institute, ЭЦП.
 
 ## 🚧 Pilot hardening (P25, from the 2026-12-12 pilot audit)
 
