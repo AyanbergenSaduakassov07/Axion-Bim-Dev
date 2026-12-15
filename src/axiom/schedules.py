@@ -36,7 +36,7 @@ from openpyxl.xml.constants import XLSX
 from pdfplumber.page import Page
 from pdfplumber.utils.exceptions import MalformedPDFException, PdfminerException
 
-from axiom.rooms import _floor_area
+from axiom.rooms import _floor_area, room_spaces
 
 ScheduleKind = Literal["rooms", "openings", "quantities"]
 Issue = Literal[
@@ -379,7 +379,7 @@ def _check_room(row: dict, space: ifcopenshell.entity_instance, scale: float) ->
 def _check_rooms(model: ifcopenshell.file, rows: list[dict]) -> list[ScheduleResult]:
     scale = calculate_unit_scale(model, "AREAUNIT")
     spaces = defaultdict(list)
-    for space in model.by_type("IfcSpace"):
+    for space in room_spaces(model):
         spaces[(space.Name or "").strip()].append(space)
     listed = Counter(row["number"] for row in rows)
     out = []

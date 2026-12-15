@@ -102,12 +102,17 @@ def _outside(value: float, low: float | None, high: float | None, tol: float = 0
     return (low is not None and value < low - slack) or (high is not None and value > high + slack)
 
 
+def room_spaces(model: ifcopenshell.file) -> list:
+    """IfcSpace rooms; Revit area-scheme zones (Category "Areas") overlap rooms, so skip them."""
+    return [s for s in model.by_type("IfcSpace") if get_pset(s, "Pset_SpaceCommon", "Category") != "Areas"]
+
+
 def check_programme(model: ifcopenshell.file, rows: Iterable[ProgrammeRow]) -> list[RoomResult]:
     """Check each row in order using the model's declared area unit."""
     scale = calculate_unit_scale(model, "AREAUNIT")
     spaces = [
         (space.Name, space.LongName, space.GlobalId, _floor_area(space, scale))
-        for space in model.by_type("IfcSpace")
+        for space in room_spaces(model)
     ]
     results = []
     for row in rows:

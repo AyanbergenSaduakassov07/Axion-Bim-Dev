@@ -12,6 +12,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from axiom.cli import app
+from axiom.rooms import room_spaces
 
 HEADER = "match,count_min,count_max,area_min_m2,area_max_m2\n"
 
@@ -151,3 +152,11 @@ def test_rooms_rejects_invalid_ifc(tmp_path: Path) -> None:
     assert result.exit_code == 2, result.output
     assert not result.stdout
     assert "IFC" in result.stderr
+
+
+def test_room_spaces_skip_revit_area_scheme_zones() -> None:
+    model = _model()
+    zone = ifcopenshell.api.root.create_entity(model, ifc_class="IfcSpace", name="BTA zone")
+    pset = ifcopenshell.api.pset.add_pset(model, product=zone, name="Pset_SpaceCommon")
+    ifcopenshell.api.pset.edit_pset(model, pset=pset, properties={"Category": "Areas"})
+    assert [s.Name for s in room_spaces(model)] == ["Office 101", "102", "WC"]
