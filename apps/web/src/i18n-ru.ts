@@ -452,6 +452,7 @@ export const ru: Record<string, string> = {
   "Object type": "Тип объекта",
   "Building use": "Назначение здания",
   "School": "Школа",
+  "Multifunctional building": "Многофункциональное здание",
   "Preschool": "Дошкольное учреждение",
   "Healthcare": "Медицинское учреждение",
   "Residential": "Жилое здание",
