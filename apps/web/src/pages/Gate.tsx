@@ -92,22 +92,41 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
 function Coverage({ coverage }: { coverage: Gate["coverage"] }) {
   const { t } = useT();
   const c = coverageTotals(coverage);
-  if (!c.norms) return null;
+  if (!c.norms) return <div className="mt-2 text-xs text-muted" data-testid="norm-coverage">{t("KZ norms not checked")}</div>;
   return (
     <details className="mt-2 text-xs text-muted" data-testid="norm-coverage">
       <summary>
-        {t("Norm coverage")}: {t("{n} checks run", { n: c.checks })} · {t("References (not evaluated)")} {c.references} · {t("Needs input")} {c.needsInput} · {t("Not covered")} {c.notCovered}
+        {t("Norm coverage")}: {t("{n} checks run", { n: c.checks })} · {t("References (not evaluated)")} {c.references} · {t("Needs input")} {c.needsInput} · {t("Not covered")} {c.notCovered} · {t("Not run")} {c.notRun}
         {c.draft && ` · ${t("draft, not verified by a KZ specialist")}`}
       </summary>
       <table className="mt-1 w-full">
+        <thead>
+          <tr className="text-left">
+            <th className="pr-2">{t("Norm")}</th>
+            <th>{t("Checks run")}</th>
+            <th>{t("Implemented")}</th>
+            <th>{t("Not run")}</th>
+            <th>{t("References (not evaluated)")}</th>
+            <th>{t("Needs input")}</th>
+            <th>{t("Not covered")}</th>
+          </tr>
+        </thead>
         <tbody>
           {coverage.map((n) => (
             <tr key={n.designation}>
               <td className="pr-2">{n.designation}</td>
               <td>{n.passed + n.failed + n.insufficient}</td>
-              <td>{n.references}</td>
-              <td>{n.needs_input}</td>
-              <td>{n.not_covered}</td>
+              {n.clauses === 0 ? (
+                <td colSpan={5}>{t("not catalogued")} ({n.status ?? "—"})</td>
+              ) : (
+                <>
+                  <td>{n.implemented}/{n.clauses}</td>
+                  <td>{n.not_run}</td>
+                  <td>{n.references}</td>
+                  <td>{n.needs_input}</td>
+                  <td>{n.not_covered}</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>

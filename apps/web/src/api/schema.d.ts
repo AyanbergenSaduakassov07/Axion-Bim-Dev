@@ -4444,6 +4444,8 @@ export interface components {
         NormCoverage: {
             /** Clauses */
             clauses: number;
+            /** Coverage */
+            coverage?: string | null;
             /** Designation */
             designation: string;
             /** Draft */
@@ -4458,10 +4460,14 @@ export interface components {
             needs_input: number;
             /** Not Covered */
             not_covered: number;
+            /** Not Run */
+            not_run: number;
             /** Passed */
             passed: number;
             /** References */
             references: number;
+            /** Status */
+            status?: string | null;
         };
         /** Orientation */
         Orientation: {

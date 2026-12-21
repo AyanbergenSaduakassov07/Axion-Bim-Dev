@@ -73,6 +73,7 @@ def by_rule(
     return {rid: v for rid, v in views if v is not None}
 
 
+VERDICTS = ("pass", "fail", "warning", "insufficient_data")
 DRAFT_KZ = "draft, not verified by a KZ specialist"
 
 
@@ -86,19 +87,33 @@ def norm_coverage(
 ) -> list[dict[str, Any]]:
     """Per register document: checks run in this audit and clauses by what is not checked.
 
-    Clause buckets are exclusive: implemented (a rule exists), reference (no limit, never evaluated),
-    needs_input (model lacks the data), else not covered. `failed` includes warnings.
+    Clause buckets are exclusive: implemented (its rule gave a verdict in this audit), not_run (a rule
+    is registered but produced no verdict), reference (no limit, never evaluated), needs_input (model
+    lacks the data), else not covered. `failed` includes warnings. No KZ rule ran at all: [].
     """
     register = register or _register()
+
+    def verdicts(rule_id: str) -> int:
+        c = counts.get(rule_id) or {}
+        return sum(c.get(k, 0) for k in VERDICTS)
+
     ran: dict[str, Counter[str]] = {}
     for rule in rules:
         reference = (rule.get("source") or {}).get("reference")
         ran.setdefault(reference, Counter()).update(counts.get(rule["id"], {}))
+    registered = {
+        row["implemented"] for d in register["documents"] for row in d["clauses"] if row.get("implemented")
+    }
+    if not any(verdicts(rid) for rid in registered) and not any(
+        ran.get(d["designation"]) and sum(ran[d["designation"]][k] for k in VERDICTS)
+        for d in register["documents"]
+    ):
+        return []
     out = []
     for doc in register["documents"]:
         c = ran.get(doc["designation"], Counter())
         bucket = Counter(
-            "implemented"
+            ("implemented" if verdicts(row["implemented"]) else "not_run")
             if row.get("implemented")
             else "references"
             if row.get("coverage") == "reference"
@@ -111,11 +126,14 @@ def norm_coverage(
             {
                 "designation": doc["designation"],
                 "title": doc.get("title"),
+                "status": doc.get("status"),
+                "coverage": doc.get("coverage"),
                 "passed": c["pass"],
                 "failed": c["fail"] + c["warning"],
                 "insufficient": c["insufficient_data"],
                 "clauses": len(doc["clauses"]),
                 "implemented": bucket["implemented"],
+                "not_run": bucket["not_run"],
                 "references": bucket["references"],
                 "needs_input": bucket["needs_input"],
                 "not_covered": bucket["not_covered"],

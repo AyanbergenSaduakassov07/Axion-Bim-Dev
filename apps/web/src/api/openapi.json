@@ -7792,6 +7792,17 @@
             "title": "Clauses",
             "type": "integer"
           },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
           "designation": {
             "title": "Designation",
             "type": "string"
@@ -7820,6 +7831,10 @@
             "title": "Not Covered",
             "type": "integer"
           },
+          "not_run": {
+            "title": "Not Run",
+            "type": "integer"
+          },
           "passed": {
             "title": "Passed",
             "type": "integer"
@@ -7827,6 +7842,17 @@
           "references": {
             "title": "References",
             "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           }
         },
         "required": [
@@ -7836,6 +7862,7 @@
           "insufficient",
           "clauses",
           "implemented",
+          "not_run",
           "references",
           "needs_input",
           "not_covered",

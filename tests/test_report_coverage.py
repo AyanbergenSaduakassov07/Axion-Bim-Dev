@@ -1,6 +1,9 @@
 """Per-norm coverage statement: counts come from the register and the audit, never hardcoded."""
 
-from axiom.report.sources import norm_coverage
+from axiom.report.sources import _register, norm_coverage
+from axiom.rules.kz_fire import FIRE_RULES
+from axiom.rules.kz_mgn import MGN_RULES
+from axiom.rules.kz_norms import NORM_RULES
 
 REGISTER = {
     "review_status": "draft",
@@ -41,3 +44,35 @@ def test_counts_derive_from_register_and_audit():
 
 def test_unregistered_rule_counts_are_ignored():
     assert sum(r["passed"] for r in norm_coverage(COUNTS, RULES, REGISTER)) == 5
+
+
+def test_register_row_without_verdict_is_not_run_not_implemented():
+    only_r1 = {"R-1": {"pass": 1}}
+    x, _ = norm_coverage(only_r1, RULES, REGISTER)
+    assert (x["implemented"], x["not_run"]) == (1, 1)  # R-2 has no verdict
+    zero = {"R-1": {"pass": 1}, "R-2": {"not_applicable": 4}}
+    assert norm_coverage(zero, RULES, REGISTER)[0]["not_run"] == 1
+
+
+def test_nothing_ran_gives_no_coverage_statement():
+    assert norm_coverage({}, [], REGISTER) == []
+    assert norm_coverage({}, RULES, REGISTER) == []
+    assert norm_coverage({"OTHER": {"pass": 3}}, RULES, REGISTER) == []
+
+
+def test_doc_status_and_coverage_are_copied():
+    doc = {"designation": "D", "status": "unverified", "coverage": "clause_register", "clauses": []}
+    reg = {"documents": [doc]}
+    row = norm_coverage({"R-1": {"pass": 1}}, [{"id": "R-1", "source": {"reference": "D"}}], reg)[0]
+    assert (row["status"], row["coverage"], row["clauses"]) == ("unverified", "clause_register", 0)
+
+
+# kz_fire cites СП РК 2.02-101-2022, which is not in the register: known gap, all 16 fire rules.
+KNOWN_UNREGISTERED = {"СП РК 2.02-101-2022"}
+
+
+def test_rule_references_are_register_designations():
+    designations = {d["designation"] for d in _register()["documents"]}
+    refs = {r.meta.source.reference for r in (*NORM_RULES, *FIRE_RULES, *MGN_RULES)}
+    assert refs - designations <= KNOWN_UNREGISTERED
+    assert sum(r.meta.source.reference in KNOWN_UNREGISTERED for r in FIRE_RULES) == 16

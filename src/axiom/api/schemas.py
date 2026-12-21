@@ -56,11 +56,14 @@ class GatePolicyIO(BaseModel):
 
 class NormCoverage(BaseModel):
     designation: str
+    status: str | None = None
+    coverage: str | None = None
     passed: int
     failed: int
     insufficient: int
     clauses: int
     implemented: int
+    not_run: int
     references: int
     needs_input: int
     not_covered: int

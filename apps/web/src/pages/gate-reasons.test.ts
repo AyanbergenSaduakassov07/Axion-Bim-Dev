@@ -66,14 +66,14 @@ for (const [lang, dict] of [["ru", ru], ["kk", kk]] as const) {
 }
 
 test("coverage totals are summed from the per-norm counts", () => {
-  const row = { designation: "N", passed: 4, failed: 1, insufficient: 2, clauses: 9, implemented: 2, references: 3, needs_input: 1, not_covered: 2, draft: true };
+  const row = { designation: "N", passed: 4, failed: 1, insufficient: 2, clauses: 9, implemented: 2, not_run: 1, references: 3, needs_input: 1, not_covered: 2, draft: true };
   assert.deepEqual(coverageTotals([row, { ...row, passed: 0, failed: 0, insufficient: 0, references: 0 }]),
-    { norms: 2, checks: 7, references: 3, needsInput: 2, notCovered: 4, draft: true });
+    { norms: 2, checks: 7, references: 3, notRun: 2, needsInput: 2, notCovered: 4, draft: true });
   assert.equal(coverageTotals([]).norms, 0);
 });
 
 test("coverage card wording is translated", () => {
-  for (const key of ["Norm coverage", "Not covered", "draft, not verified by a KZ specialist"]) {
+  for (const key of ["Norm coverage", "Not covered", "Norm", "Checks run", "Not run", "Implemented", "not catalogued", "KZ norms not checked", "draft, not verified by a KZ specialist"]) {
     assert.ok(ru[key], `ru: ${key}`);
     assert.ok(kk[key], `kk: ${key}`);
   }
