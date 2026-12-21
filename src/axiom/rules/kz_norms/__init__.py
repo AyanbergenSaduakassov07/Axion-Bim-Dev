@@ -57,6 +57,31 @@ NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
 
 
+FOLD_LIMIT = 10  # element ids kept as evidence in a folded insufficient_data finding
+
+
+def _fold(
+    model_id: int, meta: RuleMeta, rows: list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]
+) -> Finding:
+    """One finding for many elements missing the same input; ids of the first FOLD_LIMIT stay as evidence."""
+    element, result, use = rows[0]
+    if len(rows) == 1:
+        return _reported(model_id, meta, element, replace(result, evidence={**result.evidence, **use}))
+    ids = [row[0].GlobalId for row in rows[:FOLD_LIMIT]]
+    folded = replace(
+        result,
+        actual=f"{len(rows)} элементов",
+        message=f"{result.message} Затронуто элементов: {len(rows)}.",
+        evidence={
+            **result.evidence,
+            "count": len(rows),
+            "element_ids": ids,
+            "element_ids_truncated": len(rows) > FOLD_LIMIT,
+        },
+    )
+    return _reported(model_id, meta, None, folded)
+
+
 def _reported(model_id: int, meta: RuleMeta, element: entity_instance | None, result: CheckResult) -> Finding:
     source = meta.source
     citation = f"{source.reference}, {source.edition}, {source.clause}"
@@ -86,6 +111,7 @@ def _run_rule(
     findings: list[Finding] = []
     counts: Counter[str] = Counter()
     unmatched_buildings = set()
+    insufficient: dict[str, list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]] = {}
     unusable = not types or any(use["building_use"] is None for use in types.values())
     unplaced = any(parents[element] is None for element in elements)
     if unusable or unplaced:
@@ -122,9 +148,12 @@ def _run_rule(
         counts[result.status] += 1
         if result is UNMATCHED:
             unmatched_buildings.add(building)
+        elif result.status is CheckStatus.INSUFFICIENT_DATA:
+            insufficient.setdefault(result.issue_key, []).append((element, result, use))
         elif result.status in REPORTED:
             result = replace(result, evidence={**result.evidence, **use})
             findings.append(_reported(model_id, meta, element, result))
+    findings.extend(_fold(model_id, meta, rows) for rows in insufficient.values())
     if unmatched := counts[CheckStatus.NOT_EVALUATED]:
         uses = [use for building, use in types.items() if building in unmatched_buildings]
         evidence = uses[0] if len(uses) == 1 else {"building_uses": uses}
