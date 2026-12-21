@@ -26,6 +26,7 @@ from axiom.extract import extract, profile
 from axiom.findings import CheckStatus
 from axiom.ids import ids_version_mismatch
 from axiom.passport import read_passport
+from axiom.preflight import check_pilot
 from axiom.repo.db import get_engine, migrate
 from axiom.repo.tables import audit_log
 from axiom.rooms import check_programme, read_programme
@@ -174,6 +175,25 @@ def serve(
     from axiom.api import create_app  # noqa: PLC0415
 
     uvicorn.run(create_app(), host=host, port=port)
+
+
+@app.command()
+def doctor(
+    host: str = typer.Option("127.0.0.1", help="Bind address planned for the API server."),
+    backup_dir: Path | None = typer.Option(
+        None, help="Backup destination directory (default: <data dir>/backups)."
+    ),
+) -> None:
+    """Check if the configuration is ready for a pilot deployment."""
+    settings = load_settings()
+    failures = check_pilot(
+        settings, host, backup_dir if backup_dir is not None else settings.data_dir / "backups"
+    )
+    if failures:
+        for failure in failures:
+            typer.echo(failure, err=True)
+        raise typer.Exit(1)
+    typer.echo("Pilot preflight passed.")
 
 
 @app.command()
