@@ -112,15 +112,6 @@ CASES = (
     ),
     (
         PUBLIC,
-        "4.2.1.55",
-        "public",
-        "IfcSpace",
-        "StageOrServiceArea",
-        {"DispersedExitCount": 2},
-        {"DispersedExitCount": 1},
-    ),
-    (
-        PUBLIC,
         "4.2.2.1",
         "preschool",
         "IfcSpace",

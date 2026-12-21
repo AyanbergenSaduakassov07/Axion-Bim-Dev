@@ -375,16 +375,6 @@ RULES = (
     ),
     _declared_rule(
         PUBLIC_STANDARD,
-        "4.2.1.55",
-        "Не менее двух выходов со сцены и служебных зон",
-        PUBLIC_AND_MULTI,
-        "IfcSpace",
-        "StageOrServiceArea",
-        ("DispersedExitCount",),
-        _two_exits,
-    ),
-    _declared_rule(
-        PUBLIC_STANDARD,
         "4.2.2.1",
         "Не менее двух выходов из групповой ячейки, террасы, эксплуатируемой кровли",
         ("preschool",),
