@@ -352,6 +352,7 @@ documents:
       высотой не менее 0,6 м (на плоских кровлях – не менее 0,9 м).
     txt_line: 13091
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.2.9
     ifc_mapping: IfcRailing geometry relative to finished floor or stair nosings
     threshold: Height trigger ≥ 10 м; guard ≥ 0,6 м or ≥ 0,9 м on flat roof
   - id: СП РК 3.02-113-2014 4.2.10
@@ -508,6 +509,7 @@ documents:
       койку, но не более 4 коек в палате.
     txt_line: 13344
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.3.2.10
     ifc_mapping: IfcFurniture bed classification and IfcSpace ward boundaries
     threshold: ≤ 4 beds per ward; per-bed hygiene criteria apply
   - id: СП РК 3.02-113-2014 4.3.2.11
@@ -597,6 +599,7 @@ documents:
       .
     txt_line: 14624
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.3.6.12.15
     ifc_mapping: IfcSpace floor area and classified IfcFurniture/IfcMedicalDevice dental equipment
     threshold: ≥ 14 м² first chair and ≥ 7 м² per additional chair; ≥ 10 м² if additional chair has universal unit
   - id: СП РК 3.02-113-2014 4.3.6.17.2
@@ -629,6 +632,7 @@ documents:
       0,3 м от пола, в детских и психиатрических отделениях на высоте не менее 2,2 м от уровня пола.
     txt_line: 16541
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.5.6.8
     ifc_mapping: IfcLightFixture and IfcDoor, finished floor and ward classification
     threshold: Nightlight by each ward door ≥ 0,3 м high, or ≥ 2,2 м in children's and psychiatric departments
   - id: СП РК 3.02-113-2014 4.6.12
@@ -974,6 +978,7 @@ documents:
       выступающих конструкций должна быть не менее 2 м.
     txt_line: 5634
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-101-2012-4.4.3.16
     ifc_mapping: IfcStairFlight and IfcSlab LANDING geometry; use clear dimensions and the actual sequence of steps
     threshold: Width may be 0,9 м; headroom ≥ 2 м
   - id: СП РК 3.02-101-2012 4.4.3.17
@@ -1611,6 +1616,7 @@ documents:
       4.2.2.19 Промежуточная площадка в прямом марше лестницы должна иметь ширину не менее 1 м.
     txt_line: 5460
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.19
     ifc_mapping: IfcStairFlight and IfcSlab LANDING geometry; use clear dimensions and the actual sequence of steps
     threshold: Intermediate straight-flight landing ≥ 1 м wide
   - id: СП РК 3.02-107-2014 4.2.2.20
@@ -1631,6 +1637,7 @@ documents:
       зданий (за исключением главного фасада).
     txt_line: 5497
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.27
     ifc_mapping: IfcStair and building exterior perimeter
     threshold: External fire ladders ≤ 150 м apart excluding main façade
   - id: СП РК 3.02-107-2014 4.2.2.28
@@ -2532,6 +2539,7 @@ documents:
       технических, необходимо предусматривать поручни для взрослых (на высоте 0,85 м) и для детей (на высоте 0,5 м).
     txt_line: 3348
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-110-2012-4.4.4.4
     ifc_mapping: IfcRailing geometry relative to finished floor or stair nosings
     threshold: Guard ≥ 1,2 м and spacing ≤ 0,1 м; other conditions in clause
   - id: СП РК 3.02-110-2012 4.4.4.18
@@ -2569,6 +2577,7 @@ documents:
       минимальная ширина рампы не менее 1 м. Также рампы оборудуются барьерами высотой не менее 0,3 м.
     txt_line: 3908
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-110-2012-4.8.2
     ifc_mapping: IfcRampFlight and IfcRailing; use finish slip-resistance evidence where specified
     threshold: Clear ramp width ≥ 1 м and barriers ≥ 0,3 м
     note: The printed slope «6 мм» remains unresolved.
@@ -3285,6 +3294,7 @@ documents:
       выделенном помещении; - не менее 2,2 м в зонах, доступных обслуживающему персоналу.
     txt_line: 7687
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-102-2022-4.42
     ifc_mapping: IfcAlarm, IfcController or IfcDistributionControlElement classified as fire control equipment; measure
       to finished floor
     threshold: ≥ 1,5 м dedicated room; ≥ 2,2 м service-access zone
@@ -3296,6 +3306,7 @@ documents:
       материалов, должно быть не менее 1 м.
     txt_line: 7692
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-102-2022-4.43
     ifc_mapping: IfcDistributionControlElement and IfcCovering/IfcSlab geometry; require ceiling combustibility classification
     threshold: ≥ 1 м top clearance to combustible ceiling
   - id: СП РК 2.02-102-2022 4.44
@@ -3306,6 +3317,7 @@ documents:
       мм - при вертикальном расположении; - 200 мм - при горизонтальном расположении.
     txt_line: 7694
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-102-2022-4.44
     ifc_mapping: IfcDistributionControlElement fire automation equipment geometry; measure clear spacing
     threshold: ≥ 50 мм vertical or ≥ 200 мм horizontal
   - id: СП РК 2.02-102-2022 4.45
@@ -3467,6 +3479,7 @@ documents:
       Поперечный уклон
     txt_line: 3191
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.28
     ifc_mapping: IfcStairFlight and IfcSlab LANDING geometry; use clear dimensions and the actual sequence of steps
     threshold: Flight ≥ 1,35 м; treads ≥ 0,4 м exterior/0,3 м interior; risers ≤ 0,12/0,15 м; crossfall ≤ 2%
     additional_quotes:
@@ -3504,6 +3517,7 @@ documents:
       применение одиночных ступеней, которые должны заменяться пандусами.
     txt_line: 3210
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.31
     ifc_mapping: IfcStairFlight and IfcSlab LANDING geometry; use clear dimensions and the actual sequence of steps
     threshold: 3–12 steps per open flight; replace single steps with ramps
   - id: СП РК 3.06-101-2012 4.3.2.36
@@ -3567,6 +3581,7 @@ documents:
       кресла-коляски на 90° - не менее 1,2 м.
     txt_line: 3234
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.42
     ifc_mapping: IfcSpace and IfcDoor/IfcOpeningElement geometry; reconstruct usable route with physical obstructions
     threshold: Approach ≥ 0,9 м or ≥ 1,2 м with 90° turn
   - id: СП РК 3.06-101-2012 4.3.4.1
@@ -3918,6 +3933,7 @@ documents:
       6.7.6 При проектировании пандусов эксплуатируемой кровли максимальный уклон не должен превышать 10% [1].
     txt_line: 1385
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-37-2013-6.7.6
     ifc_mapping: IfcRampFlight and IfcSlab LANDING geometry; measure clear width, rise and horizontal run
     threshold: Occupied roof ramp slope ≤ 10%
   - id: СН РК 3.02-37-2013 6.7.7
@@ -3930,6 +3946,7 @@ documents:
       должны предусматриваться пешеходные дорожки с защитным покрытием кровли.
     txt_line: 1387
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-37-2013-6.7.7
     ifc_mapping: IfcRoof and IfcMaterialLayerSet/IfcCovering geometry for planting substrate
     threshold: Substrate ≥ 150 мм subject to planting type
   - id: СН РК 3.02-37-2013 7.2
@@ -3941,6 +3958,7 @@ documents:
       устройство аварийных сливов (сбросов воды) с порогом не более 150 мм при засорении воронок.
     txt_line: 1399
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-37-2013-7.2
     ifc_mapping: IfcRoof elevations and IfcWasteTerminal / drainage device overflow location
     threshold: Overflow threshold ≤ 150 мм at low point
   - id: СН РК 3.02-37-2013 7.3
@@ -3976,6 +3994,7 @@ documents:
       частей здания. Местное понижение кровли в местах установки воронок составляет 15 - 20 мм в радиусе 0,5 м.
     txt_line: 3913
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-137-2013-9.4
     ifc_mapping: IfcRoof geometry, parapets and classified drain IfcWasteTerminal geometry
     threshold: Axis ≥ 600 мм from projections; 15–20 мм depression within 0,5 м radius
   edition_timing: as_printed
@@ -4002,6 +4021,7 @@ documents:
       4.1.6 Прокладку трубопроводов следует предусматривать с уклоном не менее 0,002.
     txt_line: 4415
     checkable: ifc_geometry
+    implemented: KZ-NORM-4.01-101-2012-4.1.6
     ifc_mapping: IfcPipeSegment geometry and direction in internal water supply
     threshold: Slope ≥ 0,002
   - id: СП РК 4.01-101-2012 4.1.7
@@ -4075,6 +4095,7 @@ documents:
       воздуха следует проектировать с подъемом не менее 0,005 в направлении движения газовоздушной смеси.
     txt_line: 8376
     checkable: ifc_geometry
+    implemented: KZ-NORM-4.02-101-2012-7.10.17
     ifc_mapping: IfcDuctSegment axis and connected port flow directions, with system classification for applicable
       gas/air mixture
     threshold: Rise ≥ 0,005 with flow

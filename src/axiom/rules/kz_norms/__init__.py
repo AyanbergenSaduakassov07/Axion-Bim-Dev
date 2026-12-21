@@ -25,6 +25,7 @@ from . import (
     geometry6,
     geometry7,
     geometry8,
+    geometry10,
     healthcare,
     lighting,
     preschool,
@@ -58,7 +59,7 @@ _ELEMENT_RULES = (
     + geometry5.RULES
     + geometry6.RULES
 )
-NORM_RULES = _ELEMENT_RULES + geometry7.RULES + geometry8.RULES
+NORM_RULES = _ELEMENT_RULES + geometry7.RULES + geometry8.RULES + geometry10.RULES
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
 
@@ -215,8 +216,13 @@ def run_norms(
     parents = {element: parent_of(element) for elements in elements_for.values() for element in elements}
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
-    graph = cache(partial(build_graph, model))  # one space graph shared by the wave 7 and 8 rules
-    for rule in _ELEMENT_RULES + geometry7.rules_for(model, graph) + geometry8.rules_for(model, graph):
+    graph = cache(partial(build_graph, model))  # one space graph shared by the wave 7, 8 and 10 rules
+    for rule in (
+        _ELEMENT_RULES
+        + geometry7.rules_for(model, graph)
+        + geometry8.rules_for(model, graph)
+        + geometry10.rules_for(model, graph)
+    ):
         ifc_classes = rule.meta.applies_to
         elements = (
             elements_for[ifc_classes[0]]
