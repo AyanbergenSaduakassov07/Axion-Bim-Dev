@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-import multiprocessing
+import os
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import cast
@@ -23,6 +23,12 @@ from shapely.geometry.base import BaseGeometry
 log = logging.getLogger(__name__)
 
 
+def worker_threads() -> int:
+    """Tessellation threads: the cores this process may use (cgroup/affinity aware), at most 8."""
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    return min(cores, 8)
+
+
 class GeometryVolumes(dict[int, float]):
     """Volumes by STEP id, with companion surface areas from the same tessellation."""
 
@@ -37,9 +43,7 @@ def geometry_volumes(ifc_path: Path, step_ids: Iterable[int] | None = None) -> G
     include = [f.by_id(i) for i in step_ids] if step_ids is not None else f.by_type("IfcElement")
     if not include:
         return GeometryVolumes({}, {})
-    it = ifcopenshell.geom.iterator(
-        ifcopenshell.geom.settings(), f, multiprocessing.cpu_count(), include=include
-    )
+    it = ifcopenshell.geom.iterator(ifcopenshell.geom.settings(), f, worker_threads(), include=include)
     volumes: dict[int, float] = {}
     areas: dict[int, float] = {}
     if not it.initialize():
