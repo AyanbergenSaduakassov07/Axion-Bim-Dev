@@ -57,26 +57,31 @@ NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
 
 
-FOLD_LIMIT = 10  # element ids kept as evidence in a folded insufficient_data finding
+FOLD_LIMIT = 10  # element ids shown as a preview in a folded insufficient_data finding
 
 
 def _fold(
     model_id: int, meta: RuleMeta, rows: list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]
 ) -> Finding:
-    """One finding for many elements missing the same input; ids of the first FOLD_LIMIT stay as evidence."""
+    """One finding for many elements missing one input; all ids in evidence, FOLD_LIMIT as preview."""
     element, result, use = rows[0]
     if len(rows) == 1:
         return _reported(model_id, meta, element, replace(result, evidence={**result.evidence, **use}))
-    ids = [row[0].GlobalId for row in rows[:FOLD_LIMIT]]
+    uses: list[BuildingUseEvidence] = []
+    for row in rows:
+        if row[2] not in uses:
+            uses.append(row[2])
     folded = replace(
         result,
         actual=f"{len(rows)} элементов",
         message=f"{result.message} Затронуто элементов: {len(rows)}.",
         evidence={
             **result.evidence,
+            **(uses[0] if len(uses) == 1 else {"building_uses": uses}),
             "count": len(rows),
-            "element_ids": ids,
-            "element_ids_truncated": len(rows) > FOLD_LIMIT,
+            # full list: revision diff needs every element to tell "fixed" from "not evaluated"
+            "element_ids": [row[0].GlobalId for row in rows],
+            "element_ids_preview": [row[0].GlobalId for row in rows[:FOLD_LIMIT]],
         },
     )
     return _reported(model_id, meta, None, folded)

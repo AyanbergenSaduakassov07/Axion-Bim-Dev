@@ -29,8 +29,9 @@ def test_flood_folds_to_one_finding_with_count_and_first_ids() -> None:
     assert finding.status == "insufficient_data"
     assert finding.global_id is None
     assert finding.evidence["count"] == FOLD_LIMIT + 5
-    assert finding.evidence["element_ids"] == [d.GlobalId for d in doors[:FOLD_LIMIT]]
-    assert finding.evidence["element_ids_truncated"] is True
+    assert finding.evidence["element_ids"] == [d.GlobalId for d in doors]
+    assert finding.evidence["element_ids_preview"] == [d.GlobalId for d in doors[:FOLD_LIMIT]]
+    assert finding.evidence["building_use"] == "residential"
     assert output.counts[RULE] == {"insufficient_data": FOLD_LIMIT + 5}
 
 
@@ -40,7 +41,7 @@ def test_small_set_keeps_all_ids_untruncated() -> None:
     (finding,) = _rows(output)
     assert finding.evidence["count"] == 3
     assert finding.evidence["element_ids"] == [d.GlobalId for d in doors]
-    assert finding.evidence["element_ids_truncated"] is False
+    assert finding.evidence["element_ids_preview"] == finding.evidence["element_ids"]
 
 
 def test_single_element_row_stays_per_element() -> None:
