@@ -2465,6 +2465,10 @@ export interface components {
             };
             /** Building Use */
             building_use: string | null;
+            /** Building Use Declared */
+            building_use_declared?: string;
+            /** Building Use Occupancy */
+            building_use_occupancy?: string;
             /** Building Use Project */
             building_use_project?: string;
             /** Building Use Source */
@@ -2483,7 +2487,7 @@ export interface components {
             storeys: components["schemas"]["Spatial"][];
         };
         /** @enum {string} */
-        BuildingUse: "school" | "preschool" | "healthcare" | "residential" | "public" | "administrative";
+        BuildingUse: "school" | "preschool" | "healthcare" | "residential" | "public" | "administrative" | "multifunctional";
         /** CalculationFileOut */
         CalculationFileOut: {
             /** Calculation Id */

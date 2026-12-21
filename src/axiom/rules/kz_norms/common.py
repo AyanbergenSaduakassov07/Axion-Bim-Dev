@@ -31,7 +31,9 @@ SPACE_QTO = "Qto_SpaceBaseQuantities"
 UNMATCHED = CheckResult(CheckStatus.NOT_EVALUATED, "room_use:unknown")
 DRAFT = "черновик, не проверено"
 Measurement = tuple[float | None, str]
-type BuildingUse = Literal["school", "preschool", "healthcare", "residential", "public", "administrative"]
+type BuildingUse = Literal[
+    "school", "preschool", "healthcare", "residential", "public", "administrative", "multifunctional"
+]
 
 BUILDING_USES = {
     "school": ("school", "secondary education", "школа", "общеобразовательная школа", "мектеп"),
@@ -52,6 +54,15 @@ BUILDING_USES = {
     "residential": ("residential", "apartment building", "жилой дом", "жилое здание", "тұрғын үй"),
     "public": ("public building", "public", "общественное здание", "қоғамдық ғимарат"),
     "administrative": ("administrative", "office building", "административное здание", "әкімшілік ғимарат"),
+    "multifunctional": (
+        "multifunctional",
+        "multi functional",
+        "mixed use",
+        "многофункциональное здание",
+        "многофункциональный",
+        "многофункциональное",
+        "көпфункциялы",
+    ),
 }
 
 CLASSROOM = (
@@ -133,25 +144,57 @@ def matches(texts: tuple[str, ...], keywords: tuple[str, ...]) -> bool:
     return any(f" {word} " in text for word in keywords for text in texts)
 
 
+PUBLIC_SUBTYPES = {"school", "preschool", "healthcare", "administrative"}
+
+
+def _found(value: object) -> set[str]:
+    text = normalize(" ".join(value) if isinstance(value, (list, tuple)) else value)
+    found = {kind for kind, keywords in BUILDING_USES.items() if matches((text,), keywords)}
+    # 'public' is the parent category of its subtypes, so "Public school" is a school.
+    return found - {"public"} if found & PUBLIC_SUBTYPES else found
+
+
+def _structured(value: object) -> str | None:
+    found = _found(value)
+    if "multifunctional" in found or len(found) > 1:
+        return "multifunctional"
+    return next(iter(found), None)
+
+
+def _free_text(building: entity_instance) -> str | None:
+    # Free text is too loose to infer a mixed building: several uses mean no answer.
+    found = set().union(*(_found(v) for v in (building.ObjectType, building.Description)))
+    return next(iter(found)) if len(found) == 1 else None
+
+
 def object_type(building: entity_instance) -> str | None:
-    occupancy = get_pset(building, "Pset_BuildingCommon", "OccupancyType")
-    for texts in ((normalize(occupancy),), (normalize(building.ObjectType), normalize(building.Description))):
-        found = [kind for kind, keywords in BUILDING_USES.items() if matches(texts, keywords)]
-        if found:
-            return found[0] if len(found) == 1 else None
-    return None
+    return _candidates(building)[0]
+
+
+def _candidates(building: entity_instance) -> tuple[str | None, dict[str, str | None]]:
+    structured = {
+        "declared": _structured(get_pset(building, "Axiom_KzNorm", "BuildingUse")),
+        "occupancy": _structured(get_pset(building, "Pset_BuildingCommon", "OccupancyType")),
+    }
+    chosen = next((use for use in (*structured.values(), _free_text(building)) if use), None)
+    return chosen, structured
 
 
 class BuildingUseEvidence(TypedDict):
     building_use: str | None
     building_use_source: str | None
     building_use_project: NotRequired[str]
+    building_use_declared: NotRequired[str]
+    building_use_occupancy: NotRequired[str]
 
 
 def resolve_building_use(building: entity_instance, project_use: str | None = None) -> BuildingUseEvidence:
-    model_use = object_type(building)
+    model_use, structured = _candidates(building)
     if model_use is not None:
         evidence: BuildingUseEvidence = {"building_use": model_use, "building_use_source": "из модели"}
+        for name, use in structured.items():
+            if use is not None and use != model_use:
+                evidence[f"building_use_{name}"] = use  # type: ignore[literal-required]
         if project_use is not None and project_use != model_use:
             evidence["building_use_project"] = project_use
         return evidence

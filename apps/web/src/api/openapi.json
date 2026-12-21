@@ -1455,6 +1455,14 @@
             ],
             "title": "Building Use"
           },
+          "building_use_declared": {
+            "title": "Building Use Declared",
+            "type": "string"
+          },
+          "building_use_occupancy": {
+            "title": "Building Use Occupancy",
+            "type": "string"
+          },
           "building_use_project": {
             "title": "Building Use Project",
             "type": "string"
@@ -1525,7 +1533,8 @@
           "healthcare",
           "residential",
           "public",
-          "administrative"
+          "administrative",
+          "multifunctional"
         ],
         "type": "string"
       },

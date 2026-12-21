@@ -424,6 +424,7 @@ export const kk: Record<string, string> = {
   "Object type": "Нысан түрі",
   "Building use": "Ғимараттың мақсаты",
   "School": "Мектеп",
+  "Multifunctional building": "Көпфункциялы ғимарат",
   "Preschool": "Мектепке дейінгі мекеме",
   "Healthcare": "Медициналық мекеме",
   "Residential": "Тұрғын үй",

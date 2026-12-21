@@ -154,6 +154,7 @@ function StandardsPicker({ projectId, canWrite }: { projectId: number; canWrite:
     residential: t("Residential"),
     public: t("Public building"),
     administrative: t("Administrative building"),
+    multifunctional: t("Multifunctional building"),
   } satisfies Record<NonNullable<components["schemas"]["StandardsIn"]["building_use"]>, string>;
   const helpId = `building-use-help-${projectId}`;
   return (

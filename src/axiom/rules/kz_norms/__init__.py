@@ -123,6 +123,7 @@ def _run_rule(
     counts: Counter[str] = Counter()
     unmatched_buildings = set()
     insufficient: dict[str, list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]] = {}
+    mixed: set[entity_instance] = set()
     unusable = not types or any(use["building_use"] is None for use in types.values())
     unplaced = any(parents[element] is None for element in elements)
     if unusable or unplaced:
@@ -141,7 +142,11 @@ def _run_rule(
     for element in elements:
         building = parents[element]
         use = types.get(building)
-        if use is None or use["building_use"] not in object_types:
+        if use is None:
+            continue
+        if use["building_use"] not in object_types:
+            if use["building_use"] == "multifunctional":
+                mixed.add(building)
             continue
         try:
             result = check(element)
@@ -165,6 +170,16 @@ def _run_rule(
             result = replace(result, evidence={**result.evidence, **use})
             findings.append(_reported(model_id, meta, element, result))
     findings.extend(_fold(model_id, meta, rows) for rows in insufficient.values())
+    if mixed:
+        counts[CheckStatus.INSUFFICIENT_DATA] += 1
+        result = CheckResult(
+            CheckStatus.INSUFFICIENT_DATA,
+            "object_type:mixed",
+            expected="назначение зоны (mixed-use building: zone use needed)",
+            message="Не проверено. Mixed-use building: zone use needed.",
+            evidence={"missing_inputs": ["zone use"], **types[next(iter(mixed))]},
+        )
+        findings.append(_reported(model_id, meta, None, result))
     if unmatched := counts[CheckStatus.NOT_EVALUATED]:
         uses = [use for building, use in types.items() if building in unmatched_buildings]
         evidence = uses[0] if len(uses) == 1 else {"building_uses": uses}
