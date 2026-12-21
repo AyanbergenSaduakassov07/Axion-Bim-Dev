@@ -257,3 +257,14 @@ def test_malformed_files_still_extract(tmp_path):
         f"#{site.IsDecomposedBy[0].RelatedObjects[0].id()}",
     }
     assert snap.meta.units == {}
+
+
+@pytest.mark.parametrize("name", FIXTURES)
+def test_shared_rows_keep_exact_values(name, ifc_path):
+    # Rows are shared per distinct content; sharing must not merge 1, True and 1.0 or change a row.
+    snap = extract(ifc_path(name))
+    rows = [r for e in snap.elements for r in (*e.properties, *e.quantities)]
+    assert len({id(r) for r in rows}) < len(rows) or len(rows) < 2
+    for r in rows:
+        assert type(r)(**r.model_dump()) == r
+        assert all(type(getattr(r, f)) is type(v) for f, v in r.model_dump().items())
