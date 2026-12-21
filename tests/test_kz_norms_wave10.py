@@ -315,7 +315,9 @@ def test_alarm_unit_height(values: dict[str, Value], status: str) -> None:
         ("vertical", 0.05, "pass"),
         ("vertical", 0.04, "fail"),
         ("horizontal", 0.1, "fail"),
-        (None, 0.3, "insufficient_data"),
+        (None, 0.3, "pass"),  # meets the stricter limit whatever the arrangement
+        (None, 0.01, "fail"),  # misses both limits
+        (None, 0.1, "insufficient_data"),
     ],
 )
 def test_adjacent_alarm_units_depend_on_arrangement(
@@ -337,9 +339,11 @@ def test_adjacent_alarm_units_depend_on_arrangement(
         (2, 1, 24.0, "pass"),
         (2, 1, 21.0, "fail"),  # a universal unit raises the extra-chair area from 7 to 10 m2
         (2, None, 21.0, "insufficient_data"),
+        (1, None, 14.0, "pass"),  # no extra chairs, so the universal count cannot matter
+        (2, None, 24.0, "pass"),  # meets the 10 m2 per extra chair limit already
         (2, None, 20.0, "fail"),  # below the base area whatever the universal units
         (None, 0, 30.0, "insufficient_data"),
-        (2, 2, 40.0, "insufficient_data"),  # more universal chairs than additional chairs
+        (2, 2, 22.0, "insufficient_data"),  # more universal chairs than additional chairs
     ],
 )
 def test_dental_room_area(chairs: int | None, universal: int | None, area: float, status: str) -> None:
@@ -407,3 +411,44 @@ def test_rule_ids_are_registered_unique_and_implemented_once() -> None:
     for rule_id in ids:
         assert rows[rule_id].get("implemented") == rule_id
         assert rows[rule_id]["checkable"] == "ifc_geometry"
+
+
+@pytest.mark.parametrize(
+    ("clause", "ifc_class", "values"),
+    [
+        ("4.2.2.19", "IfcSlab", {"StraightFlightLanding": True, "ClearWidth": 0.1}),
+        ("4.2.2.27", "IfcBuilding", {"ExternalFireLadders": True, "MaxFireLadderSpacing": 500.0}),
+    ],
+)
+def test_public_only_rules_skip_residential(clause: str, ifc_class: str, values: dict[str, Value]) -> None:
+    model, building = _fixture("residential")
+    _declare(_element(building, ifc_class), values)
+    result = run_norms(model, 42)
+    assert not [f for f in result.findings if f.rule_id.endswith(f"-{clause}")]
+
+
+@pytest.mark.parametrize(
+    ("key", "ifc_class", "scope", "value", "status"),
+    [
+        ("SlopePercent", "IfcRamp", {"OccupiedRoofRamp": True}, -12.0, "fail"),
+        ("SlopePercent", "IfcRamp", {"OccupiedRoofRamp": True}, -8.0, "pass"),
+        ("PipeSlope", "IfcPipeSegment", {"PipeRunRequiresSlope": True}, -0.003, "pass"),
+        ("PipeSlope", "IfcPipeSegment", {"PipeRunRequiresSlope": True}, -0.001, "fail"),
+    ],
+)
+def test_negative_slope_compares_magnitude(
+    key: str, ifc_class: str, scope: dict[str, Value], value: float, status: str
+) -> None:
+    document, clause = (ROOF, "6.7.6") if key == "SlopePercent" else (WATER, "4.1.6")
+    assert _status("public", document, clause, ifc_class, {**scope, key: value}) == {status: 1}
+
+
+def test_negative_tread_crossfall_compares_magnitude() -> None:
+    values: dict[str, Value] = {
+        "AccessibleOpenStair": True,
+        "ClearWidth": 1.35,
+        "TreadLength": 0.4,
+        "RiserHeight": 0.12,
+        "TreadCrossfallPercent": -3,
+    }
+    assert _status("public", ACCESS, "4.3.2.28", "IfcStairFlight", values) == {"fail": 1}

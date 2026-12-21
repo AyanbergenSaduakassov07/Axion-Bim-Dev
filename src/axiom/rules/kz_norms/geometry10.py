@@ -18,6 +18,7 @@ from .common import (
     HEALTHCARE_STANDARD,
     PRESCHOOL_STANDARD,
     PUBLIC_STANDARD,
+    PUBLIC_TYPES,
     NormRule,
     dimension,
     floor_area,
@@ -58,6 +59,12 @@ def _number(element: entity_instance, key: str) -> Number:
     value = get_pset(element, INPUTS, key)
     source = f"{INPUTS}.{key}"
     return (value, source) if type(value) in (int, float) and math.isfinite(value) else (None, source)
+
+
+def _magnitude(element: entity_instance, key: str) -> Number:
+    """Like `_number`, but a slope declared against the direction of travel still counts by size."""
+    value, source = _number(element, key)
+    return (abs(value) if value is not None else None, source)
 
 
 def _count(element: entity_instance, key: str) -> Number:
@@ -111,7 +118,7 @@ def _open_stair_flight(flight: entity_instance) -> CheckResult:
     external = declared_bool(flight, "IsExternalStair")
     tread = declared_length(flight, "TreadLength", STAIR_PSET, STAIR_QTO)
     riser = declared_length(flight, "RiserHeight", STAIR_PSET, STAIR_QTO)
-    slope = dimension(_number(flight, "TreadCrossfallPercent"), "%", maximum=2)
+    slope = dimension(_magnitude(flight, "TreadCrossfallPercent"), "%", maximum=2)
     return checks(
         _len(flight, "ClearWidth", minimum=1.35, sets=(STAIR_PSET, STAIR_QTO)),
         _tiered(tread, 0.3, 0.4, external, "IsExternalStair"),
@@ -140,7 +147,7 @@ def _preschool_ramp(ramp: entity_instance) -> CheckResult:
 
 
 def _roof_ramp(ramp: entity_instance) -> CheckResult:
-    return dimension(_number(ramp, "SlopePercent"), "%", maximum=10)
+    return dimension(_magnitude(ramp, "SlopePercent"), "%", maximum=10)
 
 
 # guards, roofs, drainage
@@ -214,6 +221,8 @@ def _dental_room(space: entity_instance) -> CheckResult:
     universal, universal_source = _count(space, "UniversalUnitAdditionalChairs")
     if result.status is CheckStatus.FAIL:
         return result
+    if chairs == 1 or dimension(area, "м²", minimum=base + 3 * (chairs - 1)).status is CheckStatus.PASS:
+        return result  # the universal count cannot change the outcome
     if universal is None or universal > chairs - 1:
         return missing("property:unknown", universal_source)
     return dimension(area, "м²", minimum=base + 3 * universal)  # 10 m² instead of 7 m² per such chair
@@ -242,13 +251,12 @@ def _alarm_unit_height(unit: entity_instance) -> CheckResult:
 def _alarm_unit_spacing(unit: entity_instance) -> CheckResult:
     arrangement = get_pset(unit, INPUTS, "AdjacentArrangement")
     spacing = declared_length(unit, "AdjacentUnitSpacing")
-    if arrangement not in ("vertical", "horizontal"):
-        return missing("property:unknown", f"{INPUTS}.AdjacentArrangement")
-    return dimension(spacing, "м", minimum=0.05 if arrangement == "vertical" else 0.2)
+    hard = None if arrangement not in ("vertical", "horizontal") else arrangement == "horizontal"
+    return _tiered(spacing, 0.05, 0.2, hard, "AdjacentArrangement")
 
 
 def _pipe_slope(pipe: entity_instance) -> CheckResult:
-    return dimension(_number(pipe, "PipeSlope"), "", minimum=0.002)
+    return dimension(_magnitude(pipe, "PipeSlope"), "", minimum=0.002)
 
 
 def _duct_rise(duct: entity_instance) -> CheckResult:
@@ -280,7 +288,7 @@ RULES: tuple[NormRule, ...] = (
     ),
     rule(
         ACCESS_STANDARD,
-        "4.3.2.31",
+        "4.3.2.31",  # steps are counted as risers
         "Число ступеней в марше открытой лестницы",
         ACCESS_TYPES,
         "IfcStairFlight",
@@ -309,7 +317,7 @@ RULES: tuple[NormRule, ...] = (
         PUBLIC_STANDARD,
         "4.2.2.19",
         "Ширина промежуточной площадки прямого марша",
-        ACCESS_TYPES,
+        PUBLIC_TYPES,
         "IfcSlab",
         ("StraightFlightLanding", "ClearWidth"),
         _straight_landing,
@@ -318,7 +326,7 @@ RULES: tuple[NormRule, ...] = (
         PUBLIC_STANDARD,
         "4.2.2.27",
         "Расстояние между наружными пожарными лестницами",
-        ACCESS_TYPES,
+        PUBLIC_TYPES,
         "IfcBuilding",
         ("ExternalFireLadders", "MaxFireLadderSpacing"),
         _flagged("ExternalFireLadders", _ladder_spacing),

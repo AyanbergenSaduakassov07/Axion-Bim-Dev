@@ -32,7 +32,7 @@ a confirmed scope is `insufficient_data`; a confirmed measured failure wins over
 ## Limits of a pass
 
 - 4.3.2.31 counts `NumberOfRisers`; the quote counts steps.
-- 4.4.4.4 checks height and bar gap only; the adult and child handrail heights are cut off in the register quote and are not checked.
+- 4.4.4.4 checks guard height and bar gap only; handrail heights (adult 0,85 m, child 0,5 m) and sharp ends are not checked.
 - 4.8.2 does not check the ramp slope: the register quote reads "6 мм", which is not a slope.
 - 4.2.9 reads the roof type and building height from declarations on the railing.
 - 4.42 sets the 2,2 m and 1,5 m limits from `InServiceAccessZone`; the quote does not say how a dedicated room differs.
