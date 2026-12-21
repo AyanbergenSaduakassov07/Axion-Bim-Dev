@@ -39,9 +39,11 @@ def coverage_stats() -> dict[str, int]:
     return {
         "norm_documents": len(documents),
         "checkable_clauses": len(checkable),
-        # The register records implementation by rule ID.
+        # The register records implementation by rule ID. Implemented clauses whose
+        # checkable is needs_input are excluded on purpose: only machine-checkable ones count.
         "implemented_clauses": sum(bool(clause.get("implemented")) for clause in checkable),
-        "axiom_rules": len(builtin_rules()),
+        # +1: QTO-002 (plausibility) runs with geometry but is not in builtin_rules().
+        "axiom_rules": len(builtin_rules()) + 1,
         "bsi_rules": sum(map(len, bsi_rule_groups)),
         "kz_norm_rules": len(NORM_RULES),
         "kz_fire_rules": len(FIRE_RULES),
