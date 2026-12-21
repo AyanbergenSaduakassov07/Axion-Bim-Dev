@@ -46,13 +46,20 @@ def extract(path: str | Path) -> Snapshot:
     except ifcopenshell.Error as error:  # corrupt or truncated STEP, unknown schema
         raise ValueError(f"{path.name} is not a readable IFC file: {error}") from error
     length_scale = uu.calculate_unit_scale(f)
+    pool: dict = {}
     elements = tuple(
-        _element(f, el, length_scale)
+        _element(f, el, length_scale, pool)
         for el in f.by_type("IfcElement")
         if not any(el.is_a(c) for c in EXCLUDED_CLASSES)
     )
     log.info("extracted %d elements from %s", len(elements), path.name)
     return Snapshot(meta=_meta(f, path, length_scale), spatial=_spatial(f, length_scale), elements=elements)
+
+
+def _share(pool: dict, obj: PropertyValue | Quantity, *key: object) -> PropertyValue | Quantity:
+    """One frozen row per distinct content: arc.ifc has 2.8M property/quantity rows but only ~127k
+    distinct, so the snapshot shares them. `key` carries type and repr so 1, True and 1.0 stay apart."""
+    return pool.setdefault((type(obj), *key), obj)
 
 
 def _gid(el: ifcopenshell.entity_instance) -> str:
@@ -204,7 +211,7 @@ def _spatial(f: ifcopenshell.file, length_scale: float) -> tuple[SpatialNode, ..
     return tuple(nodes)
 
 
-def _element(f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scale: float) -> Element:
+def _element(f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scale: float, pool: dict) -> Element:
     container = ue.get_container(el)
     storey = ue.get_container(el, ifc_class="IfcBuildingStorey")
     parent = ue.get_aggregate(el)
@@ -227,8 +234,8 @@ def _element(f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scal
             for r in reps
             if r.is_a("IfcShapeRepresentation") and r.RepresentationIdentifier
         ),
-        properties=_properties(f, el),
-        quantities=_quantities(f, el),
+        properties=_properties(f, el, pool),
+        quantities=_quantities(f, el, pool),
         materials=_materials(el),
         classifications=_classifications(el),
         origin_m=_origin(el, length_scale),
@@ -253,15 +260,20 @@ def _origin(el: ifcopenshell.entity_instance, length_scale: float) -> tuple[floa
     return (round(float(x), 4), round(float(y), 4), round(float(z), 4))  # 0.1 mm: stable JSON
 
 
-def _properties(f: ifcopenshell.file, el: ifcopenshell.entity_instance) -> tuple[PropertyValue, ...]:
+def _properties(f: ifcopenshell.file, el: ifcopenshell.entity_instance, pool: dict) -> tuple[PropertyValue, ...]:
     out = []
     for pset_name, props in ue.get_psets(el, psets_only=True).items():
         units = _single_value_units(f, props.get("id"))
-        out.extend(
-            PropertyValue(pset=pset_name, name=k, value=_scalar(v), unit=units.get(k))
-            for k, v in props.items()
-            if k != "id"
-        )
+        for k, v in props.items():
+            if k != "id":
+                v = _scalar(v)
+                out.append(
+                    _share(
+                        pool,
+                        PropertyValue(pset=pset_name, name=k, value=v, unit=units.get(k)),
+                        pset_name, k, type(v), repr(v), units.get(k),
+                    )
+                )
     return tuple(out)
 
 
@@ -282,7 +294,7 @@ def _scalar(value: object) -> Scalar:
     return value if value is None or isinstance(value, str | int | float | bool) else str(value)
 
 
-def _quantities(f: ifcopenshell.file, el: ifcopenshell.entity_instance) -> tuple[Quantity, ...]:
+def _quantities(f: ifcopenshell.file, el: ifcopenshell.entity_instance, pool: dict) -> tuple[Quantity, ...]:
     out = []
     for qto_name, props in ue.get_psets(el, qtos_only=True).items():
         if qto_name is None:
@@ -293,15 +305,10 @@ def _quantities(f: ifcopenshell.file, el: ifcopenshell.entity_instance) -> tuple
                 continue
             value = float(q[3])  # attribute 3 is the measure on every simple quantity
             unit = uu.get_property_unit(q, f)
-            out.append(
-                Quantity(
-                    qto=qto_name,
-                    name=q.Name,
-                    value=value,
-                    unit=uu.get_full_unit_name(unit) if unit else None,
-                    si_value=value * uu.get_unit_scale(unit) if unit else value,
-                )
-            )
+            unit_name = uu.get_full_unit_name(unit) if unit else None
+            si_value = value * uu.get_unit_scale(unit) if unit else value
+            quantity = Quantity(qto=qto_name, name=q.Name, value=value, unit=unit_name, si_value=si_value)
+            out.append(_share(pool, quantity, qto_name, q.Name, repr(value), unit_name, repr(si_value)))
     return tuple(out)
 
 
