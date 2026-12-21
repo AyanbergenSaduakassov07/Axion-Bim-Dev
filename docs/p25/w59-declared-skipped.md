@@ -13,9 +13,9 @@ Done: 17 clauses as declared-property rules (`Axiom_KzNorm.*`, insufficient_data
 | СП РК 3.02-108-2013 4.2.7 (Table 2), 4.2.11 | Same: only the 0,8 м minimum is checked; Table 3 route limits not transcribed. |
 | СП РК 2.02-102-2022 4.46 | Exception conditions are qualitative; 4.45 takes one declared flag `SingleDetectorConditionsMet` for all of them. |
 | СН РК 2.02-01-2023 5.3.3 | Qualitative protection of egress routes, no explicit limit. |
-| СП РК 3.02-107-2014 4.2.2.32 route-length alternatives, СП РК 3.02-113-2014 4.2.10 functional-class list (Ф1.2, Ф3, Ф4.3) | Class list not read; the designer must confine the flag to qualifying storeys. |
+| СП РК 3.02-113-2014 4.2.10 functional classes | Declared as one flag `SingleExitFunctionalClassAllowed` (Ф1.2, Ф3 clinics, Ф4.3); the class itself is not read from the model. |
 | СП РК 3.02-110-2012 4.3.9 for buildings above 3 storeys | Clause is silent; reported not_applicable. |
 
 ## Declared-input conventions
 
-Counts and classes are plain numbers (fire resistance degree I-V as 1-5, structural class С0-С3 as 0-3, stairwell type Н1-Н3 as 1-3). Lengths, areas and loads carry the unit in the property name (`...M`, `...M2`, `...KN`, `...Lps`). Flags must be booleans, numbers must be int or float; any other type is treated as undeclared.
+Counts and classes are plain numbers (fire resistance degree I-V as 1-5, structural class С0-С3 as 0-3, stairwell type Н1-Н3 as 1-3). Lengths, areas and loads carry the unit in the property name (`...M`, `...M2`, `...KN`, `...Lps`). Coded values are range-checked (degree 1-5, structural class 0-3, stairwell type 1-3, integers only); out of range is undeclared. Structural class С0 passes the С1 limit (stricter). Flags must be booleans, numbers must be int or float; any other type is treated as undeclared.

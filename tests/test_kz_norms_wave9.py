@@ -40,6 +40,7 @@ CASES = (
             "StoreyPartAreaM2": 300.0,
             "SimultaneousOccupants": 20,
             "StairDoorsType2": True,
+            "SingleExitFunctionalClassAllowed": True,
         },
         {
             "StoreyExitCount": 0,
@@ -47,6 +48,7 @@ CASES = (
             "StoreyPartAreaM2": 300.1,
             "SimultaneousOccupants": 21,
             "StairDoorsType2": False,
+            "SingleExitFunctionalClassAllowed": False,
         },
     ),
     (
@@ -70,12 +72,14 @@ CASES = (
             "SmallestWindowHeightM": 1.2,
             "WindowOpeningAreaM2": 2.0,
             "CompartmentFloorAreaM2": 1000.0,
+            "WindowWellDistanceFromWallM": 0.7,
         },
         {
             "BasementWindowCount": 1,
             "SmallestWindowWidthM": 0.7,
             "SmallestWindowHeightM": 1.1,
             "WindowOpeningAreaM2": 1.9,
+            "WindowWellDistanceFromWallM": 0.6,
         },
     ),
     (
@@ -92,7 +96,6 @@ CASES = (
             "Type2Or3StairwellSharePercent": 50.0,
         },
         {
-            "StairwellTypeNumber": 4,
             "CorridorTypeApartmentBuilding": False,
             "StairwellHasAirPressurisation": False,
             "Type2Or3StairwellSharePercent": 51.0,
@@ -104,7 +107,7 @@ CASES = (
         "residential",
         "IfcBuilding",
         "ResidentialBuilding",
-        {"ResidentialBuildingClass": 3, "TopFloorLevelAboveGradeM": 14.0, "LiftCount": 1},
+        {"ResidentialBuildingClass": 3, "StoreyCount": 6, "TopFloorLevelAboveGradeM": 14.0, "LiftCount": 1},
         {"LiftCount": 0},
     ),
     (
@@ -184,8 +187,8 @@ CASES = (
         "4.4.2.9",
         "preschool",
         "IfcSpace",
-        "DayGroupBedroom",
-        {"AreaPerChildM2": 2.0, "BunkBedGuardHeightM": 0.3},
+        "UsesBunkOrFoldingBeds",
+        {"AreaPerChildM2": 2.0, "HasBunkBeds": True, "BunkBedGuardHeightM": 0.3},
         {"AreaPerChildM2": 1.9, "BunkBedGuardHeightM": 0.2},
     ),
     (
@@ -212,6 +215,7 @@ CASES = (
 OUT_OF_CASE = (
     (RESID, "4.2.27", {"BuildingStoreyCount": 9}),
     (RESID, "4.4.3.17", {"ResidentialBuildingClass": 2}),
+    (RESID, "4.4.3.17", {"StoreyCount": 5}),
     (PUBLIC, "4.2.2.32", {"FireResistanceDegree": 4}),
     (PRESCH, "4.3.2", {"FireResistanceDegree": 2}),
     (PRESCH, "4.3.9", {"StoreyCount": 4}),
@@ -325,3 +329,74 @@ def test_rule_ids_match_register() -> None:
             "IfcBuilding usage",
             *(f"Axiom_KzNorm.{key}" for key in (case[4], *case[5])),
         }
+
+
+# Certain failures are reported before the exception inputs are read.
+FAIL_FIRST = (
+    (
+        "4.2.10",
+        {"StoreyExitCount": 0},
+        ("BuildingHeightM", "StairDoorsType2", "SingleExitFunctionalClassAllowed"),
+    ),
+    ("4.45", {"FireDetectorCount": 0}, ("SingleDetectorConditionsMet",)),
+    ("4.3.9", {"FireResistanceDegree": 3}, ("StructuralFireHazardClassNumber",)),
+    (
+        "4.2.27",
+        {"CorridorTypeApartmentBuilding": False},
+        ("StairwellHasAirPressurisation", "Type2Or3StairwellSharePercent"),
+    ),
+    ("4.4.2.9", {"AreaPerChildM2": 1.0}, ("BunkBedGuardHeightM",)),
+)
+
+
+def _drop(element: entity_instance, keys: tuple[str, ...]) -> None:
+    pset = next(
+        r.RelatingPropertyDefinition
+        for r in element.IsDefinedBy
+        if r.RelatingPropertyDefinition.Name == "Axiom_KzNorm"
+    )
+    pset.HasProperties = tuple(p for p in pset.HasProperties if p.Name not in keys)
+
+
+@pytest.mark.parametrize(("clause", "bad", "drop"), FAIL_FIRST, ids=lambda v: str(v)[:24])
+def test_certain_failure_reported_without_exception_inputs(clause: str, bad: dict, drop: tuple) -> None:
+    case = next(c for c in CASES if c[1] == clause)
+    model, element = _element(case, bad)
+    _drop(element, drop)
+    assert run_norms(model, 1).counts[_id(case)] == {"fail": 1}
+
+
+@pytest.mark.parametrize(
+    ("clause", "bad"),
+    [
+        ("4.3.9", {"FireResistanceDegree": 6}),
+        ("4.3.9", {"FireResistanceDegree": 2.5}),
+        ("4.3.9", {"StructuralFireHazardClassNumber": 4}),
+        ("4.3.2", {"FireResistanceDegree": 0}),
+        ("4.2.2.32", {"FireResistanceDegree": 9}),
+        ("4.2.27", {"StairwellTypeNumber": 4}),
+    ],
+)
+def test_coded_value_out_of_range_is_insufficient(clause: str, bad: dict) -> None:
+    case = next(c for c in CASES if c[1] == clause)
+    model, _ = _element(case, bad)
+    assert run_norms(model, 1).counts[_id(case)] == {"insufficient_data": 1}
+
+
+def test_structural_class_c0_passes_for_three_storeys() -> None:
+    case = next(c for c in CASES if c[1] == "4.3.9")
+    model, _ = _element(case, {"StructuralFireHazardClassNumber": 0})
+    assert run_norms(model, 1).counts[_id(case)] == {"pass": 1}
+
+
+def test_single_exit_class_flag_is_required_and_decisive() -> None:
+    case = next(c for c in CASES if c[1] == "4.2.10")
+    model, _ = _element(case, {"SingleExitFunctionalClassAllowed": False})
+    assert run_norms(model, 1).counts[_id(case)] == {"fail": 1}
+
+
+def test_no_bunk_beds_needs_no_guard() -> None:
+    case = next(c for c in CASES if c[1] == "4.4.2.9")
+    model, element = _element(case, {"HasBunkBeds": False})
+    _drop(element, ("BunkBedGuardHeightM",))
+    assert run_norms(model, 1).counts[_id(case)] == {"pass": 1}

@@ -54,6 +54,14 @@ def _flags(element: entity_instance, *keys: str) -> list[bool]:
     return _read(element, keys, flags=True)
 
 
+def _coded(element: entity_instance, key: str, low: int, high: int) -> float:
+    """A coded class (degree I-V as 1-5, class С0-С3 as 0-3); out of range counts as undeclared."""
+    (value,) = _nums(element, key)
+    if value != int(value) or not low <= value <= high:
+        raise _Undeclared([f"{INPUTS}.{key}"])
+    return value
+
+
 def _verdict(ok: bool, expected: str, **declared: float) -> CheckResult:  # noqa: FBT001
     if ok:
         return PASS
@@ -98,18 +106,21 @@ def _hospital_exits(element: entity_instance) -> CheckResult:
     (exits,) = _nums(element, "StoreyExitCount")
     if exits >= 2:  # noqa: PLR2004
         return PASS
+    if exits < 1:
+        return _verdict(False, "≥ 2 выходов с этажа", exits=exits)
     height, area, people = _nums(element, "BuildingHeightM", "StoreyPartAreaM2", "SimultaneousOccupants")
-    (type2,) = _flags(element, "StairDoorsType2")
-    # shortcut: the functional-class list (Ф1.2, Ф3 clinics, Ф4.3) is not read, declare it in the brief
-    ok = exits >= 1 and height <= 15 and area <= 300 and people <= 20 and type2  # noqa: PLR2004
+    type2, class_ok = _flags(element, "StairDoorsType2", "SingleExitFunctionalClassAllowed")
+    ok = height <= 15 and area <= 300 and people <= 20 and type2 and class_ok  # noqa: PLR2004
     return _verdict(
         ok,
-        "≥ 2 выходов; один выход при высоте ≤ 15 м, площади ≤ 300 м², ≤ 20 чел. и дверях 2-го типа",
+        "≥ 2 выходов; один выход при высоте ≤ 15 м, площади ≤ 300 м², ≤ 20 чел., дверях 2-го типа "
+        "и классе Ф1.2, Ф3 (поликлиники) или Ф4.3",
         exits=exits,
         height_m=height,
         area_m2=area,
         occupants=people,
         stair_doors_type2=type2,
+        functional_class_allowed=class_ok,
     )
 
 
@@ -124,19 +135,21 @@ def _therapy_pool(element: entity_instance) -> CheckResult:
 
 
 def _stairwell_type(element: entity_instance) -> CheckResult:
-    storeys, kind = _nums(element, "BuildingStoreyCount", "StairwellTypeNumber")
+    (storeys,) = _nums(element, "BuildingStoreyCount")
     if storeys < 10:  # noqa: PLR2004
         return NOT_APPLICABLE
+    kind = _coded(element, "StairwellTypeNumber", 1, 3)
     if kind == 1:
         return PASS
-    (corridor, pressurised) = _flags(
-        element, "CorridorTypeApartmentBuilding", "StairwellHasAirPressurisation"
-    )
+    expected = "тип Н1; Н2/Н3 с подпором до 50 % лестничных клеток в коридорных домах"
+    (corridor,) = _flags(element, "CorridorTypeApartmentBuilding")
+    if not corridor:
+        return _verdict(False, expected, stairwell_type=kind, corridor_type=corridor)
+    (pressurised,) = _flags(element, "StairwellHasAirPressurisation")
     (share,) = _nums(element, "Type2Or3StairwellSharePercent")
-    ok = kind in {2, 3} and corridor and pressurised and share <= 50  # noqa: PLR2004
     return _verdict(
-        ok,
-        "тип Н1; Н2/Н3 с подпором до 50 % лестничных клеток в коридорных домах",
+        pressurised and share <= 50,  # noqa: PLR2004
+        expected,
         stairwell_type=kind,
         share_percent=share,
         corridor_type=corridor,
@@ -145,23 +158,25 @@ def _stairwell_type(element: entity_instance) -> CheckResult:
 
 
 def _basement_windows(element: entity_instance) -> CheckResult:
-    count, width, height, opening, floor = _nums(
+    count, width, height, opening, floor, well = _nums(
         element,
         "BasementWindowCount",
         "SmallestWindowWidthM",
         "SmallestWindowHeightM",
         "WindowOpeningAreaM2",
         "CompartmentFloorAreaM2",
+        "WindowWellDistanceFromWallM",
     )
-    ok = count >= 2 and width >= 0.75 and height >= 1.2 and opening >= 0.002 * floor  # noqa: PLR2004
+    ok = count >= 2 and width >= 0.75 and height >= 1.2 and opening >= 0.002 * floor and well >= 0.7  # noqa: PLR2004
     return _verdict(
         ok,
-        "≥ 2 окон ≥ 0,75 × 1,2 м и световой проем ≥ 0,2 % площади пола",
+        "≥ 2 окон ≥ 0,75 × 1,2 м, световой проем ≥ 0,2 % площади пола, приямок ≥ 0,7 м от стены",
         windows=count,
         width_m=width,
         height_m=height,
         opening_m2=opening,
         floor_m2=floor,
+        well_distance_m=well,
     )
 
 
@@ -169,6 +184,9 @@ def _residential_lifts(element: entity_instance) -> CheckResult:
     (kind,) = _nums(element, "ResidentialBuildingClass")
     if kind < 3:  # noqa: PLR2004
         return NOT_APPLICABLE  # classes I and II follow the design brief
+    (storeys,) = _nums(element, "StoreyCount")
+    if storeys <= 5:  # noqa: PLR2004
+        return NOT_APPLICABLE  # up to 5 storeys the design brief decides
     height, lifts = _nums(element, "TopFloorLevelAboveGradeM", "LiftCount")
     # shortcut: Annex Б lift-count table not applied, only "lifts are provided"
     return _verdict(
@@ -177,7 +195,8 @@ def _residential_lifts(element: entity_instance) -> CheckResult:
 
 
 def _dead_end(element: entity_instance) -> CheckResult:
-    degree, storeys = _nums(element, "FireResistanceDegree", "StoreyCount")
+    degree = _coded(element, "FireResistanceDegree", 1, 5)
+    (storeys,) = _nums(element, "StoreyCount")
     if not 1 <= degree <= 3 or storeys > 4:  # noqa: PLR2004
         return NOT_APPLICABLE  # outside the stated case
     people, route = _nums(element, "ServedOccupants", "RouteToFarStairM")
@@ -204,14 +223,18 @@ def _two_exits(element: entity_instance) -> CheckResult:
 
 
 def _preschool_resistance(element: entity_instance) -> CheckResult:
-    storeys, degree = _nums(element, "StoreyCount", "FireResistanceDegree")
+    (storeys,) = _nums(element, "StoreyCount")
     if storeys > 3:  # noqa: PLR2004
         return NOT_APPLICABLE
+    degree = _coded(element, "FireResistanceDegree", 1, 5)
     if storeys <= 2:  # noqa: PLR2004
         return _verdict(degree <= 3, "степень огнестойкости не ниже III", storeys=storeys, degree=degree)  # noqa: PLR2004
-    (hazard,) = _nums(element, "StructuralFireHazardClassNumber")
+    if degree > 2:  # noqa: PLR2004
+        return _verdict(False, "не ниже II степени и класс С1", storeys=storeys, degree=degree)
+    hazard = _coded(element, "StructuralFireHazardClassNumber", 0, 3)
+    # С0 is stricter than С1, so "принимается С1" is read as class С1 or better
     return _verdict(
-        degree <= 2 and hazard == 1,
+        hazard <= 1,
         "не ниже II степени и класс С1",  # noqa: PLR2004
         storeys=storeys,
         degree=degree,
@@ -220,7 +243,7 @@ def _preschool_resistance(element: entity_instance) -> CheckResult:
 
 
 def _preschool_water(element: entity_instance) -> CheckResult:
-    (degree,) = _nums(element, "FireResistanceDegree")
+    degree = _coded(element, "FireResistanceDegree", 1, 5)
     if degree != 3:  # noqa: PLR2004
         return NOT_APPLICABLE
     jets, flow = _nums(element, "InternalFireJetCount", "InternalFireJetFlowLps")
@@ -228,13 +251,15 @@ def _preschool_water(element: entity_instance) -> CheckResult:
 
 
 def _day_beds(element: entity_instance) -> CheckResult:
-    area, guard = _nums(element, "AreaPerChildM2", "BunkBedGuardHeightM")
-    return _verdict(
-        area >= 2 and guard >= 0.3,
-        "≥ 2 м² на ребенка, ограждение ≥ 0,3 м",
-        area_per_child_m2=area,
-        guard_m=guard,
-    )  # noqa: PLR2004
+    (area,) = _nums(element, "AreaPerChildM2")
+    (bunks,) = _flags(element, "HasBunkBeds")
+    expected = "≥ 2 м² на ребенка, ограждение двухъярусных кроватей ≥ 0,3 м"
+    if area < 2:  # noqa: PLR2004
+        return _verdict(False, expected, area_per_child_m2=area)
+    if not bunks:
+        return PASS
+    (guard,) = _nums(element, "BunkBedGuardHeightM")
+    return _verdict(guard >= 0.3, expected, area_per_child_m2=area, guard_m=guard)  # noqa: PLR2004
 
 
 def _nursery_yard(element: entity_instance) -> CheckResult:
@@ -256,6 +281,8 @@ def _detectors(element: entity_instance) -> CheckResult:
     (count,) = _nums(element, "FireDetectorCount")
     if count >= 2:  # noqa: PLR2004
         return PASS
+    if count < 1:
+        return _verdict(False, "≥ 2 извещателей (один — при условиях п. 4.46)", detectors=count)
     (single_ok,) = _flags(element, "SingleDetectorConditionsMet")  # all conditions of clause 4.46
     return _verdict(
         count == 1 and single_ok,
@@ -289,6 +316,7 @@ RULES = (
             "StoreyPartAreaM2",
             "SimultaneousOccupants",
             "StairDoorsType2",
+            "SingleExitFunctionalClassAllowed",
         ),
         _hospital_exits,
     ),
@@ -315,6 +343,7 @@ RULES = (
             "SmallestWindowHeightM",
             "WindowOpeningAreaM2",
             "CompartmentFloorAreaM2",
+            "WindowWellDistanceFromWallM",
         ),
         _basement_windows,
     ),
@@ -341,7 +370,7 @@ RULES = (
         ("residential",),
         "IfcBuilding",
         "ResidentialBuilding",
-        ("ResidentialBuildingClass", "TopFloorLevelAboveGradeM", "LiftCount"),
+        ("ResidentialBuildingClass", "StoreyCount", "TopFloorLevelAboveGradeM", "LiftCount"),
         _residential_lifts,
     ),
     _declared_rule(
@@ -430,8 +459,8 @@ RULES = (
         "Площадь и ограждение двухъярусных кроватей в дошкольных группах",
         ("preschool",),
         "IfcSpace",
-        "DayGroupBedroom",
-        ("AreaPerChildM2", "BunkBedGuardHeightM"),
+        "UsesBunkOrFoldingBeds",
+        ("AreaPerChildM2", "HasBunkBeds", "BunkBedGuardHeightM"),
         _day_beds,
     ),
     _declared_rule(
