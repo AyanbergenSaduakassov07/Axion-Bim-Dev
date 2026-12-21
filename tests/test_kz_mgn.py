@@ -166,7 +166,11 @@ def test_mgn_is_opt_in_and_has_no_effect_on_the_gate(tmp_path, ifc_path, fixture
     assert selected.counts["KZ-FIRE-001"]["fail"] == 1
     assert selected.mhi == default.mhi
     assert selected.completeness == default.completeness
-    assert gate.audit_gate(engine, selected.audit_run_id) == gate.audit_gate(engine, default.audit_run_id)
+    # The norm-coverage statement legitimately lists the extra pack; the verdict must not move.
+    without_coverage = lambda run_id: {  # noqa: E731
+        k: v for k, v in gate.audit_gate(engine, run_id).items() if k != "coverage"
+    }
+    assert without_coverage(selected.audit_run_id) == without_coverage(default.audit_run_id)
 
     standards.set_selection(engine, project_id, "KZ", "building")
     project_run = audits.run_audit(engine, revision, files_dir=files)
