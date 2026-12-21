@@ -16,7 +16,8 @@ COPY standards/ ./standards/
 RUN uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"
-ENV AXIOM_DATA_DIR="/data"
+ENV AXIOM_DATA_DIR="/data" \
+    AXIOM_HOST="0.0.0.0"
 
 RUN useradd --system --uid 10001 --no-create-home axiom && mkdir /data && chown axiom /data
 USER axiom

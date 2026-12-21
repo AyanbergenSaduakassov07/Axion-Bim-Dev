@@ -166,7 +166,9 @@ def user_export_log(
 
 @app.command()
 def serve(
-    host: str = typer.Option("127.0.0.1", help="Bind address; keep local unless behind a proxy."),
+    host: str = typer.Option(
+        "127.0.0.1", envvar="AXIOM_HOST", help="Bind address; keep local unless behind a proxy."
+    ),
     port: int = typer.Option(8000),
 ) -> None:
     """Run the HTTP API (docs at /docs) with the background job runner."""
@@ -179,7 +181,9 @@ def serve(
 
 @app.command()
 def doctor(
-    host: str = typer.Option("127.0.0.1", help="Bind address planned for the API server."),
+    host: str = typer.Option(
+        "127.0.0.1", envvar="AXIOM_HOST", help="Bind address planned for the API server."
+    ),
     backup_dir: Path | None = typer.Option(
         None, help="Backup destination directory (default: <data dir>/backups)."
     ),

@@ -83,7 +83,14 @@ def test_doctor_disk(pilot: Path, monkeypatch: pytest.MonkeyPatch, shortfall: in
 
 @pytest.mark.parametrize(
     ("egress", "opt_in", "passes"),
-    [("off", "", True), ("on", "1", True), ("on", "", False), ("on", "true", False)],
+    [
+        ("off", "", True),
+        ("on", "1", True),
+        ("on", "", False),
+        ("on", "true", True),
+        ("on", "on", True),
+        ("on", "0", False),
+    ],
 )
 def test_doctor_copilot(
     pilot: Path, monkeypatch: pytest.MonkeyPatch, egress: str, opt_in: str, passes: bool
@@ -104,3 +111,25 @@ def test_doctor_reports_each_failure(pilot: Path, monkeypatch: pytest.MonkeyPatc
     result = runner.invoke(app, ["doctor", "--host", "0.0.0.0"])
     assert result.exit_code == 1, result.output
     assert len(result.stderr.splitlines()) == 5
+
+
+def test_doctor_auth_off_with_public_allowed_hosts(pilot: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AXIOM_ALLOWED_HOSTS", "axiom.example.com")
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 1, result.output
+    assert "Authentication is off" in result.output
+
+
+def test_doctor_host_from_env(pilot: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AXIOM_HOST", "0.0.0.0")
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 1, result.output
+    assert "Authentication is off" in result.output
+
+
+def test_doctor_missing_backup_dir(pilot: Path) -> None:
+    (pilot / "backups").rmdir()
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 1, result.output
+    assert f"Backup directory does not exist at {str(pilot / 'backups')!r}; create it" in result.output
+    assert "not writable" not in result.output
