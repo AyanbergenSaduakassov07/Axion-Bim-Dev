@@ -52,3 +52,18 @@ export function clashReasonText(t: T, reason: string): string {
   if (code === "unsupported_classes") return t("Only classes the clash check does not compare were found: {classes}.", { classes });
   return reason;
 }
+
+/** Totals over the per-norm coverage the gate endpoint returns; the backend derives every count from the register. */
+export function coverageTotals(coverage: Gate["coverage"]) {
+  const sum = (key: "passed" | "failed" | "insufficient" | "references" | "not_run" | "needs_input" | "not_covered") =>
+    (coverage ?? []).reduce((n, c) => n + c[key], 0);
+  return {
+    norms: (coverage ?? []).length,
+    checks: sum("passed") + sum("failed") + sum("insufficient"),
+    references: sum("references"),
+    notRun: sum("not_run"),
+    needsInput: sum("needs_input"),
+    notCovered: sum("not_covered"),
+    draft: (coverage ?? []).some((c) => c.draft),
+  };
+}

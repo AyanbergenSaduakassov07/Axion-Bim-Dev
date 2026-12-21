@@ -16,6 +16,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, Cell
 from openpyxl.worksheet._write_only import WriteOnlyWorksheet
 
 from axiom.i18n import localize_finding, token, tr
+from axiom.report.sources import norm_coverage
 
 FORMAT_VERSION = "axiom-report/1"
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -77,7 +78,11 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
         return _xlsx(report)
     if fmt == "html":
         return _env.get_template("report.html.j2").render(
-            r=report, lang=lang, _=lambda text, **v: tr(lang, text, **v), tok=lambda v: token(lang, v)
+            r=report,
+            norm_cov=norm_coverage(report["counts"], report["rules"]),
+            lang=lang,
+            _=lambda text, **v: tr(lang, text, **v),
+            tok=lambda v: token(lang, v),
         )
     if fmt in ("bcf", "bcf21", "bcf21-grouped"):
         from axiom.report.bcf import to_bcf  # noqa: PLC0415 - loads bcf-client/xsdata only when asked

@@ -5,7 +5,13 @@ An unknown or unrecorded source stays None; nothing is inferred (P23 S0-b)."""
 from __future__ import annotations
 
 import re
+from collections import Counter
+from functools import cache
 from typing import Any
+
+import yaml
+
+from axiom.standards import standards_root
 
 AXIOM_GUIDANCE = "Axiom guidance"
 DRAFT = "draft, not verified by a specialist"
@@ -65,3 +71,73 @@ def by_rule(
     """rule id -> source view, for the rules frozen in an audit summary (unknown sources omitted)."""
     views = ((r["id"], source_view(r.get("source"), ids_name, packs)) for r in rules)
     return {rid: v for rid, v in views if v is not None}
+
+
+VERDICTS = ("pass", "fail", "warning", "insufficient_data")
+DRAFT_KZ = "draft, not verified by a KZ specialist"
+
+
+@cache
+def _register() -> dict[str, Any]:
+    return yaml.safe_load((standards_root() / "kz" / "norm-register.yaml").read_text(encoding="utf-8"))
+
+
+def norm_coverage(
+    counts: dict[str, dict[str, int]], rules: list[dict[str, Any]], register: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """Per register document: checks run in this audit and clauses by what is not checked.
+
+    Clause buckets are exclusive: implemented (its rule gave a verdict in this audit), not_run (a rule
+    is registered but produced no verdict), reference (no limit, never evaluated), needs_input (model
+    lacks the data), else not covered. `failed` includes warnings. No KZ rule ran at all: [].
+    """
+    register = register or _register()
+
+    def verdicts(rule_id: str) -> int:
+        c = counts.get(rule_id) or {}
+        return sum(c.get(k, 0) for k in VERDICTS)
+
+    ran: dict[str, Counter[str]] = {}
+    for rule in rules:
+        reference = (rule.get("source") or {}).get("reference")
+        ran.setdefault(reference, Counter()).update(counts.get(rule["id"], {}))
+    registered = {
+        row["implemented"] for d in register["documents"] for row in d["clauses"] if row.get("implemented")
+    }
+    if not any(verdicts(rid) for rid in registered) and not any(
+        ran.get(d["designation"]) and sum(ran[d["designation"]][k] for k in VERDICTS)
+        for d in register["documents"]
+    ):
+        return []
+    out = []
+    for doc in register["documents"]:
+        c = ran.get(doc["designation"], Counter())
+        bucket = Counter(
+            ("implemented" if verdicts(row["implemented"]) else "not_run")
+            if row.get("implemented")
+            else "references"
+            if row.get("coverage") == "reference"
+            else "needs_input"
+            if row.get("checkable") == "needs_input"
+            else "not_covered"
+            for row in doc["clauses"]
+        )
+        out.append(
+            {
+                "designation": doc["designation"],
+                "title": doc.get("title"),
+                "status": doc.get("status"),
+                "coverage": doc.get("coverage"),
+                "passed": c["pass"],
+                "failed": c["fail"] + c["warning"],
+                "insufficient": c["insufficient_data"],
+                "clauses": len(doc["clauses"]),
+                "implemented": bucket["implemented"],
+                "not_run": bucket["not_run"],
+                "references": bucket["references"],
+                "needs_input": bucket["needs_input"],
+                "not_covered": bucket["not_covered"],
+                "draft": register.get("review_status") == "draft" or doc.get("status") == "unverified",
+            }
+        )
+    return out

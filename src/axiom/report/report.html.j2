@@ -147,6 +147,32 @@
   {% endif %}
 </section>
 
+{% if norm_cov %}
+<section>
+  <h2>{{ _("Norm coverage") }}</h2>
+  <p class="muted">{{ _("Per norm: checks run in this audit, and register clauses by what is not checked. Implemented counts clauses whose rule gave a verdict in this audit; not run means a rule is registered but produced none. References have no limit and are never evaluated; needs-input clauses wait for data the model does not carry; not covered includes clauses out of scope.") }}
+    ({{ _("draft, not verified by a KZ specialist") }}).</p>
+  <table>
+    <thead><tr><th>{{ _("Norm") }}</th><th>{{ _("Checks run") }}</th><th>{{ _("Implemented") }}</th><th>{{ _("Not run") }}</th><th>{{ _("References (not evaluated)") }}</th><th>{{ _("Needs input") }}</th><th>{{ _("Not covered") }}</th><th>{{ _("Review") }}</th></tr></thead>
+    <tbody>
+    {% for n in norm_cov %}
+      <tr><td>{{ n.designation }}</td>
+        <td class="num">{{ n.passed + n.failed + n.insufficient }} ({{ n.passed }} {{ tok("pass") }} / {{ n.failed }} {{ tok("fail") }}/{{ tok("warning") }} / {{ n.insufficient }} {{ tok("insufficient_data") }})</td>
+        {% if n.clauses == 0 %}<td colspan="5">{{ _("not catalogued") }} ({{ n.status or "—" }})</td>
+        {% else %}<td class="num">{{ n.implemented }}/{{ n.clauses }}</td><td class="num">{{ n.not_run }}</td>
+        <td class="num">{{ n.references }}</td><td class="num">{{ n.needs_input }}</td><td class="num">{{ n.not_covered }}</td>{% endif %}
+        <td>{{ _("draft, not verified by a KZ specialist") if n.draft else "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<section>
+  <h2>{{ _("Norm coverage") }}</h2>
+  <p class="muted">{{ _("KZ norms not checked") }}</p>
+</section>
+{% endif %}
+
 <section>
   <h2>{{ _("Rule provenance") }}</h2>
   <table>

@@ -16,6 +16,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import issues as issue_repo
 from axiom.repo import projects as project_repo
+from axiom.report.sources import norm_coverage
 from axiom.rules.kz_fire import FIRE_RULE_IDS
 from axiom.rules.kz_mgn import MGN_RULE_IDS
 from axiom.rules.kz_norms import NORM_RULE_IDS
@@ -113,12 +114,12 @@ def blocking_finding_keys(
     return blocking_keys(triples, policy=policy, excluded=excluded)
 
 
-def for_audit(conn: Connection, audit) -> dict:
+def for_audit(conn: Connection, audit, summary: dict | None = None) -> dict:
     rev = repo.get_revision(conn, audit.revision_id)
     policy, waived = finding_policy(conn, rev)
     stored = delivery_findings(audit_repo.load_findings(conn, audit.id))
     findings = [(f.severity, f.status, f.identity_key) for f in stored]
-    summary = audit_repo.load_audit_summary(conn, audit.id)
+    summary = summary or audit_repo.load_audit_summary(conn, audit.id)
     has_ids = audit.ids_hash is not None or bool(summary.get("reproducibility", {}).get("packs"))
     ids_checked = has_ids and ids_evaluated(summary["counts"])
     mhi = summary["mhi"]
@@ -151,7 +152,9 @@ def audit_gate(engine: Engine, audit_run_id: int) -> dict:
         audit = repo.get_audit(conn, audit_run_id)
         if audit is None:
             raise LookupError(f"audit {audit_run_id} not found")
-        result = for_audit(conn, audit)
+        summary = audit_repo.load_audit_summary(conn, audit_run_id)
+        result = for_audit(conn, audit, summary)
+    result["coverage"] = norm_coverage(summary.get("counts") or {}, summary.get("rules") or [])
     if result["stage"] is None:
         result["reasons"].append({"code": "stage_unset"})
     return result

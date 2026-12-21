@@ -79,6 +79,14 @@ def test_html_is_self_contained_and_escaped(rev2_audit):
     assert "@import" not in html and "<script" not in html
 
 
+def test_html_states_how_much_of_each_norm_went_unchecked(rev2_audit):
+    engine, audit_id = rev2_audit
+    html = reports.render(reports.build(engine, audit_id), "html")
+    assert "Norm coverage" in html and "KZ norms not checked" in html  # fixture ran no KZ rule
+    ru = reports.render(reports.build(engine, audit_id), "html", "ru")
+    assert "Покрытие норм" in ru and "Нормы РК не проверялись" in ru
+
+
 def test_unknown_format_and_missing_audit_raise(rev2_audit):
     engine, audit_id = rev2_audit
     with pytest.raises(ValueError):
@@ -151,3 +159,32 @@ def test_html_shows_complete_checks(rev2_audit):
     report = reports.build(engine, aid)
     report["completeness"] = {"complete": True, "unresolved_rule_ids": []}
     assert "Required checks complete" in reports.render(report, "html")
+
+
+def test_html_coverage_table_shows_implemented_and_not_catalogued(rev2_audit, monkeypatch):
+    base = {
+        "title": None,
+        "coverage": None,
+        "passed": 1,
+        "failed": 0,
+        "insufficient": 0,
+        "references": 0,
+        "needs_input": 0,
+        "not_covered": 0,
+        "draft": True,
+    }
+    rows = [
+        {**base, "designation": "DOC-A", "status": None, "clauses": 4, "implemented": 1, "not_run": 2},
+        {
+            **base,
+            "designation": "DOC-B",
+            "status": "unverified",
+            "clauses": 0,
+            "implemented": 0,
+            "not_run": 0,
+        },
+    ]
+    monkeypatch.setattr("axiom.report.norm_coverage", lambda *a, **k: rows)
+    engine, audit_id = rev2_audit
+    html = reports.render(reports.build(engine, audit_id), "html")
+    assert "1/4" in html and "not catalogued (unverified)" in html and "fail/warning" in html
