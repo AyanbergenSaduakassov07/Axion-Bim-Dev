@@ -5376,6 +5376,14 @@
       "GateOut": {
         "description": "Delivery decision for one audit. `reasons` are machine-coded: {code, n | score, minimum}.",
         "properties": {
+          "coverage": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NormCoverage"
+            },
+            "title": "Coverage",
+            "type": "array"
+          },
           "decision": {
             "enum": [
               "accepted",
@@ -7776,6 +7784,64 @@
           "rz_rad"
         ],
         "title": "NodeDisplacement",
+        "type": "object"
+      },
+      "NormCoverage": {
+        "properties": {
+          "clauses": {
+            "title": "Clauses",
+            "type": "integer"
+          },
+          "designation": {
+            "title": "Designation",
+            "type": "string"
+          },
+          "draft": {
+            "title": "Draft",
+            "type": "boolean"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "implemented": {
+            "title": "Implemented",
+            "type": "integer"
+          },
+          "insufficient": {
+            "title": "Insufficient",
+            "type": "integer"
+          },
+          "needs_input": {
+            "title": "Needs Input",
+            "type": "integer"
+          },
+          "not_covered": {
+            "title": "Not Covered",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "references": {
+            "title": "References",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "designation",
+          "passed",
+          "failed",
+          "insufficient",
+          "clauses",
+          "implemented",
+          "references",
+          "needs_input",
+          "not_covered",
+          "draft"
+        ],
+        "title": "NormCoverage",
         "type": "object"
       },
       "Orientation": {

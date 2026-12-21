@@ -148,6 +148,23 @@
 </section>
 
 <section>
+  <h2>{{ _("Norm coverage") }}</h2>
+  <p class="muted">{{ _("Per norm: checks run in this audit, and register clauses by what is not checked. References have no limit and are never evaluated; needs-input clauses wait for data the model does not carry.") }}
+    ({{ _("draft, not verified by a KZ specialist") }}).</p>
+  <table>
+    <thead><tr><th>{{ _("Norm") }}</th><th>{{ _("Checks run") }}</th><th>{{ _("References (not evaluated)") }}</th><th>{{ _("Needs input") }}</th><th>{{ _("Not covered") }}</th><th>{{ _("Review") }}</th></tr></thead>
+    <tbody>
+    {% for n in norm_cov %}
+      <tr><td>{{ n.designation }}</td>
+        <td class="num">{{ n.passed + n.failed + n.insufficient }} ({{ n.passed }} {{ tok("pass") }} / {{ n.failed }} {{ tok("fail") }} / {{ n.insufficient }} {{ tok("insufficient_data") }})</td>
+        <td class="num">{{ n.references }}</td><td class="num">{{ n.needs_input }}</td><td class="num">{{ n.not_covered }}</td>
+        <td>{{ _("draft, not verified by a KZ specialist") if n.draft else "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
   <h2>{{ _("Rule provenance") }}</h2>
   <table>
     <thead><tr><th>{{ _("Rule") }}</th><th>{{ _("Rule source") }}</th><th>{{ _("Required inputs") }}</th></tr></thead>

@@ -79,6 +79,15 @@ def test_html_is_self_contained_and_escaped(rev2_audit):
     assert "@import" not in html and "<script" not in html
 
 
+def test_html_states_how_much_of_each_norm_went_unchecked(rev2_audit):
+    engine, audit_id = rev2_audit
+    html = reports.render(reports.build(engine, audit_id), "html")
+    assert "Norm coverage" in html and "СН РК 3.02-11-2011" in html
+    assert "draft, not verified by a KZ specialist" in html
+    ru = reports.render(reports.build(engine, audit_id), "html", "ru")
+    assert "Покрытие норм" in ru
+
+
 def test_unknown_format_and_missing_audit_raise(rev2_audit):
     engine, audit_id = rev2_audit
     with pytest.raises(ValueError):

@@ -3688,6 +3688,11 @@ export interface components {
          */
         GateOut: {
             /**
+             * Coverage
+             * @default []
+             */
+            coverage: components["schemas"]["NormCoverage"][];
+            /**
              * Decision
              * @enum {string}
              */
@@ -4434,6 +4439,29 @@ export interface components {
             ux_m: number;
             /** Uy M */
             uy_m: number;
+        };
+        /** NormCoverage */
+        NormCoverage: {
+            /** Clauses */
+            clauses: number;
+            /** Designation */
+            designation: string;
+            /** Draft */
+            draft: boolean;
+            /** Failed */
+            failed: number;
+            /** Implemented */
+            implemented: number;
+            /** Insufficient */
+            insufficient: number;
+            /** Needs Input */
+            needs_input: number;
+            /** Not Covered */
+            not_covered: number;
+            /** Passed */
+            passed: number;
+            /** References */
+            references: number;
         };
         /** Orientation */
         Orientation: {

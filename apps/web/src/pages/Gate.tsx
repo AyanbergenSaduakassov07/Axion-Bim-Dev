@@ -4,7 +4,7 @@ import type { Gate, GatePolicy } from "../api/client";
 import { useAuthorName, useCertificates, useGate, useGatePolicy, useIssueCertificate, useSetGatePolicy, useSetStage } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
 import { btn, fmt, input, Panel } from "../ui";
-import { decidableAfter, reasonText } from "./gate-reasons";
+import { coverageTotals, decidableAfter, reasonText } from "./gate-reasons";
 
 const BLOCK_SEVERITIES = ["critical", "high", "medium", "low"] as const;
 export const TONE: Record<Gate["decision"], string> = {
@@ -82,8 +82,37 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
         </ul>
       )}
       {!g.stage && g.schema_blocks && <p className="mt-2 text-xs text-muted">{t("Exporter schema where-rule findings block until the stage is set; at concept or design they are reported only.")}</p>}
+      <Coverage coverage={g.coverage} />
       <Certificate auditId={auditId} />
     </div>
+  );
+}
+
+/** How much of each norm went unchecked, from the register and this audit's counts. */
+function Coverage({ coverage }: { coverage: Gate["coverage"] }) {
+  const { t } = useT();
+  const c = coverageTotals(coverage);
+  if (!c.norms) return null;
+  return (
+    <details className="mt-2 text-xs text-muted" data-testid="norm-coverage">
+      <summary>
+        {t("Norm coverage")}: {t("{n} checks run", { n: c.checks })} · {t("References (not evaluated)")} {c.references} · {t("Needs input")} {c.needsInput} · {t("Not covered")} {c.notCovered}
+        {c.draft && ` · ${t("draft, not verified by a KZ specialist")}`}
+      </summary>
+      <table className="mt-1 w-full">
+        <tbody>
+          {coverage.map((n) => (
+            <tr key={n.designation}>
+              <td className="pr-2">{n.designation}</td>
+              <td>{n.passed + n.failed + n.insufficient}</td>
+              <td>{n.references}</td>
+              <td>{n.needs_input}</td>
+              <td>{n.not_covered}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
   );
 }
 

@@ -54,6 +54,19 @@ class GatePolicyIO(BaseModel):
     require_ids: bool
 
 
+class NormCoverage(BaseModel):
+    designation: str
+    passed: int
+    failed: int
+    insufficient: int
+    clauses: int
+    implemented: int
+    references: int
+    needs_input: int
+    not_covered: int
+    draft: bool
+
+
 class GateOut(BaseModel):
     """Delivery decision for one audit. `reasons` are machine-coded: {code, n | score, minimum}."""
 
@@ -64,6 +77,7 @@ class GateOut(BaseModel):
     stage: Stage | None = None  # whose policy was applied; None = project default
     schema_blocks: bool = True  # False at concept/design: exporter where-rule findings report only (P20/C2)
     schema_blocks: bool = True  # False at concept/design: schema where-rules are report-only
+    coverage: list[NormCoverage] = []  # per register norm: what ran and what is not checked
 
 
 class ProjectOut(BaseModel):
