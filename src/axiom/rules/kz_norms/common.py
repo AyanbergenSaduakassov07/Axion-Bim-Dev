@@ -31,7 +31,9 @@ SPACE_QTO = "Qto_SpaceBaseQuantities"
 UNMATCHED = CheckResult(CheckStatus.NOT_EVALUATED, "room_use:unknown")
 DRAFT = "черновик, не проверено"
 Measurement = tuple[float | None, str]
-type BuildingUse = Literal["school", "preschool", "healthcare", "residential", "public", "administrative"]
+type BuildingUse = Literal[
+    "school", "preschool", "healthcare", "residential", "public", "administrative", "multifunctional"
+]
 
 BUILDING_USES = {
     "school": ("school", "secondary education", "школа", "общеобразовательная школа", "мектеп"),
@@ -52,6 +54,15 @@ BUILDING_USES = {
     "residential": ("residential", "apartment building", "жилой дом", "жилое здание", "тұрғын үй"),
     "public": ("public building", "public", "общественное здание", "қоғамдық ғимарат"),
     "administrative": ("administrative", "office building", "административное здание", "әкімшілік ғимарат"),
+    "multifunctional": (
+        "multifunctional",
+        "multi functional",
+        "mixed use",
+        "многофункциональное здание",
+        "многофункциональный",
+        "многофункциональное",
+        "көпфункциялы",
+    ),
 }
 
 CLASSROOM = (
@@ -135,10 +146,18 @@ def matches(texts: tuple[str, ...], keywords: tuple[str, ...]) -> bool:
 
 def object_type(building: entity_instance) -> str | None:
     occupancy = get_pset(building, "Pset_BuildingCommon", "OccupancyType")
-    for texts in ((normalize(occupancy),), (normalize(building.ObjectType), normalize(building.Description))):
+    declared = get_pset(building, "Axiom_KzNorm", "BuildingUse")
+    sources = (
+        (occupancy,),
+        (declared,),
+        (building.ObjectType, building.Description),
+    )
+    for values in sources:
+        texts = tuple(normalize(" ".join(v) if isinstance(v, (list, tuple)) else v) for v in values)
         found = [kind for kind, keywords in BUILDING_USES.items() if matches(texts, keywords)]
         if found:
-            return found[0] if len(found) == 1 else None
+            # Several distinct declared uses are an explicit statement of a mixed building.
+            return found[0] if len(found) == 1 else "multifunctional"
     return None
 
 
