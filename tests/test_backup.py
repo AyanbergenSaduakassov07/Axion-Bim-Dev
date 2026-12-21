@@ -1,7 +1,9 @@
 import io
 import json
+import os
 import shutil
 import sqlite3
+import subprocess
 import tarfile
 from contextlib import closing
 from dataclasses import replace
@@ -13,7 +15,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import Engine
 from typer.testing import CliRunner
 
-from axiom.backup import backup, restore
+from axiom.backup import backup, restore, rotate_backups
 from axiom.cli import app
 from axiom.config import Settings
 from axiom.extract import file_sha256
@@ -161,3 +163,44 @@ def test_backup_and_restore_cli_migrates_older_database(source: Settings, tmp_pa
         assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == (
             ScriptDirectory.from_config(alembic_config()).get_current_head(),
         )
+
+
+def test_rotation_and_drill(source: Settings, tmp_path: Path) -> None:
+    engine = get_engine(source.db_url)
+    migrate(engine)
+    projects.create_project(engine, "Drill project")
+    engine.dispose()
+
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    created = []
+    for idx in range(4):
+        path = backups / f"axiom-{idx}.tar.gz"
+        backup(source, path)
+        os.utime(path, (1_700_000_000 + idx, 1_700_000_000 + idx))
+        created.append(path)
+
+    with pytest.raises(ValueError, match="at least 1"):
+        rotate_backups(backups, 0)
+
+    removed = rotate_backups(backups, 2)
+    assert removed == [created[1], created[0]]
+    assert sorted(p.name for p in backups.glob("*.tar.gz")) == ["axiom-2.tar.gz", "axiom-3.tar.gz"]
+
+    runner = CliRunner()
+    next_archive = backups / "axiom-4.tar.gz"
+    result = runner.invoke(
+        app,
+        ["backup", str(next_archive), "--keep", "2"],
+        env={"AXIOM_DATA_DIR": str(source.data_dir), "AXIOM_DB_URL": source.db_url},
+    )
+    assert result.exit_code == 0, result.output
+    assert sorted(p.name for p in backups.glob("*.tar.gz")) == ["axiom-3.tar.gz", "axiom-4.tar.gz"]
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "restore_drill.sh"
+    drill = subprocess.run(
+        ["bash", str(script), str(next_archive)], check=False, capture_output=True, text=True
+    )
+    assert drill.returncode == 0, drill.stderr + drill.stdout
+    assert "restore drill ok:" in drill.stdout
+    assert "projects=1" in drill.stdout

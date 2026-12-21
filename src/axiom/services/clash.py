@@ -504,7 +504,18 @@ def _shared_pairs(
     for done, job in enumerate(jobs):
         if on_progress is not None:
             on_progress(done, len(jobs))
-        outcomes.append(pair_rows(files[job.a_model], files[job.b_model], job, revision_ids))
+        try:
+            outcomes.append(pair_rows(files[job.a_model], files[job.b_model], job, revision_ids))
+        except TimeoutError:
+            log.warning(
+                "clash pair (%s, %s) timed out after %d/%d pairs", job.a_model, job.b_model, done, len(jobs)
+            )
+            if not any(not isinstance(o, str) for o in outcomes):
+                raise
+            outcomes.extend(
+                f"partial: timed out after {done} of {len(jobs)} pairs" for _ in range(len(jobs) - done)
+            )
+            break
     return outcomes
 
 

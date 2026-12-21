@@ -53,6 +53,22 @@ def backup(settings: Settings, out_path: Path) -> None:
         staged_archive.replace(out_path)
 
 
+def rotate_backups(directory: Path, keep: int) -> list[Path]:
+    """Delete older backup archives in `directory`, keeping the `keep` newest `*.tar.gz` files."""
+    if keep < 1:
+        raise ValueError("keep must be at least 1")
+    archives = sorted(
+        (p for p in Path(directory).glob("*.tar.gz") if p.is_file() and not p.is_symlink()),
+        key=lambda p: (p.stat().st_mtime_ns, p.name),
+        reverse=True,
+    )
+    removed: list[Path] = []
+    for stale in archives[keep:]:
+        stale.unlink()
+        removed.append(stale)
+    return removed
+
+
 def restore(in_path: Path, data_dir: Path) -> None:
     """Verify the archive before restoring it to an empty or new data directory."""
     data_dir = Path(data_dir)

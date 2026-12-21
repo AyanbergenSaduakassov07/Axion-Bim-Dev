@@ -20,6 +20,8 @@ from axiom.report.sources import norm_coverage
 from axiom.rules.kz_fire import FIRE_RULE_IDS
 from axiom.rules.kz_mgn import MGN_RULE_IDS
 from axiom.rules.kz_norms import NORM_RULE_IDS
+from axiom.rules.kz_norms.needs_input import NEEDS_INPUT_PREFIX
+from axiom.rules.kz_norms.reference import REFERENCE_PREFIX
 from axiom.rules.passport import REVIEW_PREFIXES
 from axiom.rules.property_consistency import PROPERTY_CONSISTENCY_PREFIX
 from axiom.score.gate import (
@@ -37,7 +39,12 @@ WAIVED_STATE = "accepted"  # issue state meaning "the reviewer takes this findin
 DeliveryStage = Literal["concept", "design", "construction", "handover", "working", "as_built", "unknown"]
 _STORED_STAGES = {"construction": "working", "handover": "as_built", "unknown": None}
 ADVISORY_RULE_IDS = MGN_RULE_IDS | FIRE_RULE_IDS | NORM_RULE_IDS
-ADVISORY_RULE_PREFIXES = (PROPERTY_CONSISTENCY_PREFIX, *REVIEW_PREFIXES)
+ADVISORY_RULE_PREFIXES = (
+    PROPERTY_CONSISTENCY_PREFIX,
+    *REVIEW_PREFIXES,
+    REFERENCE_PREFIX,
+    NEEDS_INPUT_PREFIX,
+)
 
 
 def _policy(project) -> GatePolicy:

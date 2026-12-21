@@ -18,7 +18,7 @@ from sqlalchemy import Engine
 
 from axiom import __version__
 from axiom.auth import Role
-from axiom.backup import backup, restore
+from axiom.backup import backup, restore, rotate_backups
 from axiom.bsdd import cache_filename, fetch_dictionary
 from axiom.config import load_settings
 from axiom.digest import to_markdown
@@ -250,10 +250,17 @@ def naming(
 
 
 @app.command("backup")
-def backup_command(out: Path) -> None:
+def backup_command(
+    out: Path,
+    keep: int | None = typer.Option(
+        None, "--keep", min=1, help="Keep only the N newest *.tar.gz archives in the output directory."
+    ),
+) -> None:
     """Back up the SQLite database and stored files to OUT.tar.gz."""
     try:
         backup(load_settings(), out)
+        if keep is not None:
+            rotate_backups(out.parent, keep)
     except (ValueError, OSError) as error:
         raise typer.BadParameter(str(error), param_hint="OUT") from error
 

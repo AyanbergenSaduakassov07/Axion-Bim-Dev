@@ -67,12 +67,7 @@ def test_doc_status_and_coverage_are_copied():
     assert (row["status"], row["coverage"], row["clauses"]) == ("unverified", "clause_register", 0)
 
 
-# kz_fire cites СП РК 2.02-101-2022, which is not in the register: known gap, all 16 fire rules.
-KNOWN_UNREGISTERED = {"СП РК 2.02-101-2022"}
-
-
 def test_rule_references_are_register_designations():
     designations = {d["designation"] for d in _register()["documents"]}
     refs = {r.meta.source.reference for r in (*NORM_RULES, *FIRE_RULES, *MGN_RULES)}
-    assert refs - designations <= KNOWN_UNREGISTERED
-    assert sum(r.meta.source.reference in KNOWN_UNREGISTERED for r in FIRE_RULES) == 16
+    assert refs <= designations

@@ -1,5 +1,7 @@
 # W62 — IFC audit engine: completion plan for an unsupervised pilot (2026-12-21)
 
+> **Status update (2026-12-21):** Packages #1 (claims guard), #3 (`axiom doctor`), #4 (coverage statement), #5 (`СП РК 2.02-101-2022` added to register as `source_unavailable`), #6 (`/livez` + `/health` counts + alert webhook), #7 (backup rotation `--keep` + `scripts/restore_drill.sh`), #8 (`needs_input_findings` + `reference_findings` wired into audits, excluded from gate), #9 (export presets), #10 (`docs/pilot/runbook.md`, `docs/pilot/scope.ru.md`, integrity-hash wording in `report.html.j2`), #11 (partial clash timeout handling in `_shared_pairs`), and #13 (`test_bsi_upstream.py` already present) are implemented. Register now has **41 documents**, **137 of 248 checkable clauses** implemented (waves 7–10 merged). Landing bSI counts updated to **71**. Remaining items require owner sign-offs, norm texts, live Revit/Archicad verification, or Wave 11+.
+
 Base: `main` 9ccd6e8. Goal (owner): the IFC audit engine is finished and safe to run in a pilot with nobody from
 Axiom in the room. All numbers below were measured on 9ccd6e8 unless marked **unknown**. In-flight lanes
 (`fold`, `flake2`, `w9`, `ref`, `mem`, `w7`, `w8-routes2`) are not merged yet. Their results change the KZ counts.

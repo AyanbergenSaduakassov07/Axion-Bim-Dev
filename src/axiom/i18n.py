@@ -116,6 +116,7 @@ RU: dict[str, str] = {
     "{n} required checks are unresolved: {rules}.": "Обязательных проверок без результата: {n}; правила: {rules}.",
     "Missing inputs": "Недостающие входные данные",
     "Evidence manifest SHA-256": "SHA-256 манифеста свидетельств",
+    "SHA-256 digests are integrity hashes, not electronic digital signatures (ЭЦП).": "Значения SHA-256 являются хешами целостности, а не электронной цифровой подписью (ЭЦП).",
     "Not checked": "Не проверено",
     "Unavailable input": "Недоступны входные данные",
     "Execution error": "Ошибка выполнения",

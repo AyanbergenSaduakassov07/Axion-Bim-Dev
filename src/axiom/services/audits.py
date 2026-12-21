@@ -28,6 +28,8 @@ from axiom.rules.engine import AuditOutput
 from axiom.rules.kz_fire import run_fire
 from axiom.rules.kz_mgn import MGN_PACK_ID, run_mgn
 from axiom.rules.kz_norms import run_norms
+from axiom.rules.kz_norms.needs_input import run_needs_input
+from axiom.rules.kz_norms.reference import run_reference
 from axiom.rules.lod_stage import run_lod_stage
 from axiom.rules.mvd import run_mvd
 from axiom.rules.openings import run_openings
@@ -116,6 +118,8 @@ def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
         out = _merge(out, run_mgn(ifc, model_id))
         out = _merge(out, run_fire(ifc, model_id))  # G-19, advisory like МГН
         out = _merge(out, run_norms(ifc, model_id, building_use=building_use))
+        out = _merge(out, run_reference(model_id))
+        out = _merge(out, run_needs_input(model_id))
         if revision and revision.stage == "working":
             out = _merge(out, run_lod_stage(ifc, model_id))
     if files_dir and ifc and ifc.exists():  # G-33: these checks are outside scoring

@@ -4278,3 +4278,17 @@ documents:
   coverage: bim_reference
   source_note: Title page reads СП РК 1.02-123-2025, after July 2024.
   edition_timing: post_snapshot
+- designation: СП РК 2.02-101-2022
+  title: Пожарная безопасность зданий и сооружений
+  edition: "2022, изм. по приказ №90-НҚ от 11.08.2026"
+  amendments_in_source:
+  - 2026-08-11 №90-НҚ
+  status: source_unavailable
+  file_stem: null
+  applies_to: [school, healthcare, residential, public, preschool, administrative, multifunctional]
+  clauses: []
+  coverage: inventory
+  source_note: >-
+    Cited by src/axiom/rules/kz_fire (16 advisory rules). Source metadata and sha256
+    fd7ee4d7020f0bf8a82e50d5184a0775dd196c575d733eb10ebec6595f93d8b3 are recorded in
+    standards/kz/sources.yaml (sp-rk-2.02-101-2022); local PDF extract is not present in data/sprk/.

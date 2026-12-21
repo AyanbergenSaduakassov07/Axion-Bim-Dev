@@ -211,7 +211,9 @@ def _spatial(f: ifcopenshell.file, length_scale: float) -> tuple[SpatialNode, ..
     return tuple(nodes)
 
 
-def _element(f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scale: float, pool: dict) -> Element:
+def _element(
+    f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scale: float, pool: dict
+) -> Element:
     container = ue.get_container(el)
     storey = ue.get_container(el, ifc_class="IfcBuildingStorey")
     parent = ue.get_aggregate(el)
@@ -260,18 +262,24 @@ def _origin(el: ifcopenshell.entity_instance, length_scale: float) -> tuple[floa
     return (round(float(x), 4), round(float(y), 4), round(float(z), 4))  # 0.1 mm: stable JSON
 
 
-def _properties(f: ifcopenshell.file, el: ifcopenshell.entity_instance, pool: dict) -> tuple[PropertyValue, ...]:
+def _properties(
+    f: ifcopenshell.file, el: ifcopenshell.entity_instance, pool: dict
+) -> tuple[PropertyValue, ...]:
     out = []
     for pset_name, props in ue.get_psets(el, psets_only=True).items():
         units = _single_value_units(f, props.get("id"))
-        for k, v in props.items():
+        for k, raw_val in props.items():
             if k != "id":
-                v = _scalar(v)
+                val = _scalar(raw_val)
                 out.append(
                     _share(
                         pool,
-                        PropertyValue(pset=pset_name, name=k, value=v, unit=units.get(k)),
-                        pset_name, k, type(v), repr(v), units.get(k),
+                        PropertyValue(pset=pset_name, name=k, value=val, unit=units.get(k)),
+                        pset_name,
+                        k,
+                        type(val),
+                        repr(val),
+                        units.get(k),
                     )
                 )
     return tuple(out)

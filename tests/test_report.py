@@ -188,3 +188,4 @@ def test_html_coverage_table_shows_implemented_and_not_catalogued(rev2_audit, mo
     engine, audit_id = rev2_audit
     html = reports.render(reports.build(engine, audit_id), "html")
     assert "1/4" in html and "not catalogued (unverified)" in html and "fail/warning" in html
+    assert "integrity hashes, not electronic digital signatures" in html

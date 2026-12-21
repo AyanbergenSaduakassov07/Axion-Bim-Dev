@@ -13,11 +13,13 @@ import yaml
 
 from axiom.findings import Category, CheckStatus, Finding, Severity
 from axiom.rules.bsi import _finding
-from axiom.rules.engine import CheckResult, RuleMeta, Scope
+from axiom.rules.engine import AuditOutput, CheckResult, RuleMeta, Scope, ruleset_version
 from axiom.rules.provenance import RuleSource
 from axiom.standards import standards_root
 
 from .common import DRAFT
+
+REFERENCE_PREFIX = "KZ-REF-"
 
 
 @cache
@@ -38,7 +40,7 @@ def _rows() -> tuple[tuple[RuleMeta, dict], ...]:
                 review="draft",
             )
             meta = RuleMeta(
-                f"KZ-REF-{slug}",
+                f"{REFERENCE_PREFIX}{slug}",
                 "1",
                 f"Справочное положение {clause}",
                 Category.GEOMETRY,
@@ -76,3 +78,11 @@ def reference_findings(model_id: int) -> tuple[Finding, ...]:
         )
         findings.append(_finding(model_id, meta, None, result))
     return tuple(findings)
+
+
+def run_reference(model_id: int) -> AuditOutput:
+    """Advisory AuditOutput listing reference register clauses (never evaluated, never a pass)."""
+    rows = _rows()
+    findings = reference_findings(model_id)
+    counts = {meta.id: {CheckStatus.NOT_EVALUATED.value: 1} for meta, _ in rows}
+    return AuditOutput(findings, counts, ruleset_version(()), tuple(meta for meta, _ in rows))

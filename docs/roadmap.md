@@ -39,7 +39,9 @@ The audit module freezes (bug fixes only) when all five hold; then CAD-to-BIM st
 
 Owner items outside the gate: KZ specialist sign-off of `standards/kz/norm-register.yaml` (G-22), audit-log export approval (G-52), pilot institute, ЭЦП.
 
-## CAD-to-BIM (started 2026-12-15)
+## CAD-to-BIM (started 2026-12-15; frozen as separate product 2026-12-21)
+
+CAD-to-BIM is a separate product (bug fixes only in `src/axiom/cad/` until the IFC audit engine ships). Full plan, interface contract and start gate: [cad-to-bim-product-plan.md](cad-to-bim-product-plan.md).
 
 Goal: turn a 2D plan into a reviewable IFC so the audit module can check projects that arrive as drawings.
 
