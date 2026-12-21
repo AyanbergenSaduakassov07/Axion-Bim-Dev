@@ -23,12 +23,14 @@ from . import (
     doors,
     geometry5,
     geometry6,
+    geometry7,
     geometry8,
     healthcare,
     lighting,
     preschool,
     properties,
     properties4,
+    properties9,
     public,
     residential,
     rooms,
@@ -39,7 +41,7 @@ from .common import DRAFT, UNMATCHED, BuildingUseEvidence, NormRule, resolve_bui
 
 log = logging.getLogger(__name__)
 
-NORM_RULES = (
+_ELEMENT_RULES = (
     school.RULES
     + preschool.RULES
     + healthcare.RULES
@@ -52,12 +54,43 @@ NORM_RULES = (
     + doors.RULES
     + properties.RULES
     + properties4.RULES
+    + properties9.RULES
     + geometry5.RULES
     + geometry6.RULES
-    + geometry8.RULES
 )
+NORM_RULES = _ELEMENT_RULES + geometry7.RULES + geometry8.RULES
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
+
+
+FOLD_LIMIT = 10  # element ids shown as a preview in a folded insufficient_data finding
+
+
+def _fold(
+    model_id: int, meta: RuleMeta, rows: list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]
+) -> Finding:
+    """One finding for many elements missing one input; all ids in evidence, FOLD_LIMIT as preview."""
+    element, result, use = rows[0]
+    if len(rows) == 1:
+        return _reported(model_id, meta, element, replace(result, evidence={**result.evidence, **use}))
+    uses: list[BuildingUseEvidence] = []
+    for row in rows:
+        if row[2] not in uses:
+            uses.append(row[2])
+    folded = replace(
+        result,
+        actual=f"{len(rows)} элементов",
+        message=f"{result.message} Затронуто элементов: {len(rows)}.",
+        evidence={
+            **result.evidence,
+            **(uses[0] if len(uses) == 1 else {"building_uses": uses}),
+            "count": len(rows),
+            # full list: revision diff needs every element to tell "fixed" from "not evaluated"
+            "element_ids": [row[0].GlobalId for row in rows],
+            "element_ids_preview": [row[0].GlobalId for row in rows[:FOLD_LIMIT]],
+        },
+    )
+    return _reported(model_id, meta, None, folded)
 
 
 def _reported(model_id: int, meta: RuleMeta, element: entity_instance | None, result: CheckResult) -> Finding:
@@ -89,6 +122,7 @@ def _run_rule(
     findings: list[Finding] = []
     counts: Counter[str] = Counter()
     unmatched_buildings = set()
+    insufficient: dict[str, list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]] = {}
     unusable = not types or any(use["building_use"] is None for use in types.values())
     unplaced = any(parents[element] is None for element in elements)
     if unusable or unplaced:
@@ -125,9 +159,12 @@ def _run_rule(
         counts[result.status] += 1
         if result is UNMATCHED:
             unmatched_buildings.add(building)
+        elif result.status is CheckStatus.INSUFFICIENT_DATA:
+            insufficient.setdefault(result.issue_key, []).append((element, result, use))
         elif result.status in REPORTED:
             result = replace(result, evidence={**result.evidence, **use})
             findings.append(_reported(model_id, meta, element, result))
+    findings.extend(_fold(model_id, meta, rows) for rows in insufficient.values())
     if unmatched := counts[CheckStatus.NOT_EVALUATED]:
         uses = [use for building, use in types.items() if building in unmatched_buildings]
         evidence = uses[0] if len(uses) == 1 else {"building_uses": uses}
@@ -163,11 +200,8 @@ def run_norms(
     parents = {element: parent_of(element) for elements in elements_for.values() for element in elements}
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
-    graph_for = cache(build_graph)
-    for registered_rule in NORM_RULES:
-        rule = registered_rule
-        if registered_rule is geometry8.PRESCHOOL_EXITS:
-            rule = registered_rule._replace(check=partial(geometry8.preschool_exits, graph_for=graph_for))
+    graph = cache(partial(build_graph, model))  # one space graph shared by the wave 7 and 8 rules
+    for rule in _ELEMENT_RULES + geometry7.rules_for(model, graph) + geometry8.rules_for(model, graph):
         ifc_classes = rule.meta.applies_to
         elements = (
             elements_for[ifc_classes[0]]

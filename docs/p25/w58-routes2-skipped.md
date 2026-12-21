@@ -11,15 +11,15 @@ element unevaluated. Missing evidence within a confirmed scope returns
 | Clause | Evidence required |
 | --- | --- |
 | СП РК 3.02-113-2014 4.2.14 | Mark each full ward corridor with `WardCorridor`. Declare `HasType2FirePartitions` and `MaxCorridorSectionLength`, including the sections at the ends. |
-| СП РК 3.02-107-2014 4.2.2.56 | For each `Corridor`, declare `CorridorLength` and whether it is a `WardCorridor`. Use the longest section, including both ends, for `MaxCorridorSectionLength`. For corridors over 60 m, declare `HasSelfClosingSectionDoors`. Ward corridors also require `HasType2FirePartitions`. |
-| СП РК 3.02-101-2012 4.2.30 | Mark residential balconies, loggias and galleries that provide an H1 air-zone passage with `H1AirZonePassage`. Declare the minimum clear width, guard height and door-axis spacing as `AirZoneClearWidth`, `AirZoneGuardHeight` and `AirZoneDoorAxisSpacing`. Record glazing with `AirZoneHasGlazing` and whether the served enclosure has any non-heating equipment with `StairwellHasOnlyHeatingEquipment`. |
-| СП РК 3.02-101-2012 4.2.32 | Mark each `ResidentialCorridorGallery`. Declare `MaxApartmentToStairLiftDistance`, `MaxStairLiftSpacing`, `MaxCorridorSectionLength` including both ends, and `HasSelfClosingSectionDoors`. Use distances along the designed route. |
+| СП РК 3.02-107-2014 4.2.2.56 | For each `Corridor`, declare `CorridorLength`. Set `WardCorridor` only on ward corridors; an absent flag means not a ward corridor, because 4.2.14 owns ward evidence. Use the longest section, including both ends, for `MaxCorridorSectionLength`. For corridors over 60 m, declare `HasSelfClosingSectionDoors`. Ward corridors also require `HasType2FirePartitions`. |
+| СП РК 3.02-101-2012 4.2.30 | Mark residential balconies, loggias and galleries that provide an H1 air-zone passage with `H1AirZonePassage`. Declare the minimum clear width, guard height and door-axis spacing as `AirZoneClearWidth`, `AirZoneGuardHeight` and `AirZoneDoorAxisSpacing`. Record glazing with `AirZoneHasGlazing`. The glazing ban covers balconies and loggias only, so set `AirZoneIsGallery` on galleries to skip it and whether the served enclosure has any non-heating equipment with `StairwellHasOnlyHeatingEquipment`. |
+| СП РК 3.02-101-2012 4.2.32 | Mark each `ResidentialCorridorGallery`. Declare `MaxApartmentToStairLiftDistance` and `MaxStairLiftSpacing`, which always apply. The 30 m partition checks (`MaxCorridorSectionLength` including both ends, `HasSelfClosingSectionDoors`) apply only to corridors longer than 30 m, so declare `CorridorLength`; set `IsGallery` to skip them for galleries. Use distances along the designed route. |
 | СП РК 3.02-101-2012 4.6.11 | Mark each applicable stairwell exit opening with `AccessibleStairwellOpening` on its door or unfilled opening. Provide the usable `ClearWidth`. |
 | СП РК 3.02-107-2014 4.1.12 | Use `ThroughPassageCase = vehicle` on a drive-through space with its minimum `ThroughClearWidth` and `ThroughClearHeight`. Use `stairwell_pair` on a space representing a pair of successive stairwell through-passages and give `StairwellThroughPassageSpacing`. |
 | СП РК 3.02-107-2014 4.2.2.63 | On the space representing the relevant stair door pair, set `SmokeFreeStairDoorPair` and declare `FireDesignBuildingHeight` and `StairDoorAxisSpacing`. |
 | СП РК 3.06-101-2012 4.3.2.2 | Set `AccessibleEntranceSurface` to `ramped_landing`, `entrance_landing` or `vestibule`. Declare `EntranceCrossfallPercent` for each and `EntranceClearWidth` and `EntranceClearDepth` for ramped entrance landings. |
 | СП РК 3.06-101-2012 4.3.2.39 | Mark a `FurnishedAccessiblePassage` and declare its narrowest `FurnishedPassageClearWidth` after equipment and furniture are in place. |
-| СП РК 3.02-107-2014 4.2.2.1 | Mark each preschool group unit, walking veranda, open terrace and occupied roof with `PreschoolDispersedExits`. The space graph counts routes to the exterior with no shared passage or intermediate space. Declare `ExitsAreDispersed` for the qualifying exits using project evidence. The quote gives no numeric spacing criterion. A count below two with unresolved links is insufficient data. |
+| СП РК 3.02-107-2014 4.2.2.1 | Mark each preschool group unit, walking veranda, open terrace and occupied roof with `PreschoolDispersedExits`. The space graph counts routes to the exterior with no shared passage or intermediate space. Declare `ExitsAreDispersed` for the qualifying exits using project evidence. The quote gives no numeric spacing criterion. The check fails only when the space has fewer than two distinct passages leading outside or to a space that reaches outside without it. Two passages into one corridor are two exits: with fewer than two disjoint routes they give insufficient data on `ExitsAreDispersed`, never a failure. A count below two with unresolved links is insufficient data. |
 
 A pass covers the tagged entities and the supplied evidence. The evaluator
 depends on the model author for a complete inventory, including a representative
@@ -44,3 +44,8 @@ relevant pair of passages or doors.
 
 See the Wave 7 skipped list and the full-coverage plan for other route-tracing
 clauses and clauses in the other buckets.
+
+## Known limits
+
+- 4.2.30 and the stairwell discharge checks read stairwell properties declared on the space. Heating-only equipment in the stairwell (`StairwellHasOnlyHeatingEquipment`) is a declaration, not a measurement.
+- 4.2.2.1 treats an external terrace or roof as a space tagged with `PreschoolDispersedExits`. Exits to an external terrace need an outside boundary or an external space in the graph, otherwise the count is a lower bound.

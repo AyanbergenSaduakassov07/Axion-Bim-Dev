@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from functools import partial
+from functools import cache, partial
 
 import ifcopenshell
 from ifcopenshell import entity_instance
@@ -13,7 +13,15 @@ from ifcopenshell.util.element import get_pset
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS, _greater
-from axiom.topology import SpaceGraph, build_graph, independent_exits
+from axiom.topology import (
+    OUTSIDE,
+    UNKNOWN,
+    Reach,
+    SpaceGraph,
+    build_graph,
+    independent_exits,
+    route_to_outside,
+)
 
 from .common import (
     ACCESS_STANDARD,
@@ -21,6 +29,7 @@ from .common import (
     PUBLIC_STANDARD,
     PUBLIC_TYPES,
     UNMATCHED,
+    NormRule,
     dimension,
     missing,
     rule,
@@ -56,10 +65,7 @@ def _public_sections(space: entity_instance) -> CheckResult:
             _maximum("MaxCorridorSectionLength", 60, space),
             _condition(space, "HasSelfClosingSectionDoors"),
         )
-    ward = declared_bool(space, "WardCorridor")
-    if ward is None:
-        return checks(ordinary, missing("property:unknown", f"{INPUTS}.WardCorridor"))
-    if ward:
+    if declared_bool(space, "WardCorridor"):  # an undeclared ward flag is not ward evidence: 4.2.14 owns it
         return checks(ordinary, _ward_sections(space))
     return ordinary if length is None or _greater(length, 60) else NOT_APPLICABLE
 
@@ -69,15 +75,26 @@ def _h1_passage(space: entity_instance) -> CheckResult:
         _minimum("AirZoneClearWidth", 1.2, space),
         _minimum("AirZoneGuardHeight", 1.2, space),
         _minimum("AirZoneDoorAxisSpacing", 2.2, space),
-        _condition(space, "AirZoneHasGlazing", False),
+        # the glazing ban names balconies and loggias only, not galleries
+        PASS if declared_bool(space, "AirZoneIsGallery") else _condition(space, "AirZoneHasGlazing", False),
         _condition(space, "StairwellHasOnlyHeatingEquipment"),
     )
 
 
 def _residential_corridor(space: entity_instance) -> CheckResult:
-    return checks(
+    distances = checks(
         _maximum("MaxApartmentToStairLiftDistance", 40, space),
         _maximum("MaxStairLiftSpacing", 80, space),
+    )
+    if declared_bool(space, "IsGallery"):  # the partition rule names corridors, not galleries
+        return distances
+    length, source = declared_length(space, "CorridorLength")
+    if length is None:
+        return checks(distances, missing("measurement:unknown", source))
+    if not _greater(length, 30):
+        return distances
+    return checks(
+        distances,
         _maximum("MaxCorridorSectionLength", 30, space),
         _condition(space, "HasSelfClosingSectionDoors"),
     )
@@ -126,17 +143,38 @@ def _entrance_surface(space: entity_instance) -> CheckResult:
     )
 
 
+def _exit_passages(graph: SpaceGraph, space_id: str) -> int:
+    """Distinct passages of the space whose far side is outside or reaches outside without this space."""
+    rest = SpaceGraph(
+        graph.spaces - {space_id},
+        tuple(edge for edge in graph.edges if space_id not in (edge.a, edge.b)),
+        graph.incomplete,
+    )
+    return len(
+        {
+            edge.element_id
+            for other, edge in graph.adjacency().get(space_id, ())
+            if other == OUTSIDE
+            or (other not in (UNKNOWN, space_id) and route_to_outside(rest, other).reach is Reach.YES)
+        }
+    )
+
+
 def preschool_exits(
-    space: entity_instance, *, graph_for: Callable[[ifcopenshell.file], SpaceGraph] = build_graph
+    space: entity_instance, *, graph_for: Callable[[entity_instance], SpaceGraph]
 ) -> CheckResult:
     scope = declared_bool(space, "PreschoolDispersedExits")
     if scope is None:
         return UNMATCHED
     if not scope:
         return NOT_APPLICABLE
-    count = independent_exits(graph_for(space.file), space.GlobalId)
+    graph = graph_for(space)
+    count = independent_exits(graph, space.GlobalId)
     if count.count >= 2:
         return _condition(space, "ExitsAreDispersed")
+    # two passages into one corridor are two exits: disjoint routes are stricter than the quote
+    if _exit_passages(graph, space.GlobalId) >= 2:
+        return missing("property:unknown", f"{INPUTS}.ExitsAreDispersed")
     if count.lower_bound:
         return missing("exits:unknown", BOUNDARIES)
     return CheckResult(
@@ -149,17 +187,19 @@ def preschool_exits(
     )
 
 
-PRESCHOOL_EXITS = rule(
-    PUBLIC_STANDARD,
-    "4.2.2.1",
-    "Два рассредоточенных выхода из помещений и площадок дошкольной организации",
-    ("preschool",),
-    "IfcSpace",
-    ("PreschoolDispersedExits", "ExitsAreDispersed", BOUNDARIES),
-    preschool_exits,
-)
+def _preschool_rule(graph_for: Callable[[entity_instance], SpaceGraph]) -> NormRule:
+    return rule(
+        PUBLIC_STANDARD,
+        "4.2.2.1",
+        "Два рассредоточенных выхода из помещений и площадок дошкольной организации",
+        ("preschool",),
+        "IfcSpace",
+        ("PreschoolDispersedExits", "ExitsAreDispersed", BOUNDARIES),
+        partial(preschool_exits, graph_for=graph_for),
+    )
 
-RULES = (
+
+_CORRIDOR_RULES = (
     rule(
         HEALTHCARE_STANDARD,
         "4.2.14",
@@ -197,6 +237,7 @@ RULES = (
             "AirZoneGuardHeight",
             "AirZoneDoorAxisSpacing",
             "AirZoneHasGlazing",
+            "AirZoneIsGallery",
             "StairwellHasOnlyHeatingEquipment",
         ),
         partial(_scoped, "H1AirZonePassage", _h1_passage),
@@ -209,6 +250,8 @@ RULES = (
         "IfcSpace",
         (
             "ResidentialCorridorGallery",
+            "IsGallery",
+            "CorridorLength",
             "MaxApartmentToStairLiftDistance",
             "MaxStairLiftSpacing",
             "MaxCorridorSectionLength",
@@ -261,5 +304,14 @@ RULES = (
         ("FurnishedAccessiblePassage", "FurnishedPassageClearWidth"),
         partial(_scoped, "FurnishedAccessiblePassage", partial(_minimum, "FurnishedPassageClearWidth", 1.2)),
     ),
-    PRESCHOOL_EXITS,
 )
+
+RULES = (*_CORRIDOR_RULES, _preschool_rule(lambda space: build_graph(space.file)))
+
+
+def rules_for(
+    model: ifcopenshell.file, graph: Callable[[], SpaceGraph] | None = None
+) -> tuple[NormRule, ...]:
+    """Rules bound to one cached graph of `model`, so the graph is rebuilt per run."""
+    shared = graph or cache(partial(build_graph, model))
+    return (*_CORRIDOR_RULES, _preschool_rule(lambda _space: shared()))

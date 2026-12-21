@@ -78,7 +78,13 @@ def _missing_hints(completeness: dict | None, stored) -> list[dict]:
         hint = {
             "rule_id": r["rule_id"],
             "outcome": r["code"],
-            "elements": len({f.global_id for f in rows if f.global_id}),
+            "elements": len(
+                {
+                    g
+                    for f in rows
+                    for g in ([f.global_id] if f.global_id else f.evidence.get("element_ids", []))
+                }
+            ),
         }
         truncated = next((f.evidence for f in rows if "assertions_total" in f.evidence), None)
         if truncated:

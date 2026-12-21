@@ -163,3 +163,21 @@ def test_step_ids_in_evidence_do_not_make_a_finding_changed():
 
     assert [e.event for e in classify([new], [[old]])] == ["persistent"]
     assert [e.event for e in classify([moved], [[old]])] == ["changed"]
+
+
+def _folded(*ids: str) -> Finding:
+    return _f("fold", gid=None).model_copy(
+        update={"status": "insufficient_data", "evidence": {"count": len(ids), "element_ids": list(ids)}}
+    )
+
+
+def test_folded_unresolved_row_blocks_only_its_elements():
+    # fail on g1 fixed while rule R is unresolved only on g2/g3: g1 was evaluated, so it is resolved
+    (e,) = classify([_folded("g2", "g3")], [[_f("k", gid="g1")]])
+    assert e.event == "resolved"
+    # a new fail on g2 (listed in the fold in base) stays uncertain, one on g1 is new
+    events = classify([_f("n1", gid="g1"), _f("n2", gid="g2")], [[_folded("g2", "g3")]])
+    assert {e.identity_key: e.event for e in events if e.identity_key.startswith("n")} == {
+        "n1": "new",
+        "n2": "uncertain",
+    }

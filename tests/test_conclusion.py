@@ -139,6 +139,14 @@ def test_elements_of_one_rule_group_into_one_remark() -> None:
     assert remark.element_count == 2
 
 
+def test_folded_needs_input_row_keeps_element_count_and_ids() -> None:
+    rule, key = FIXTURE["АР"]
+    folded = _finding(rule, key, "insufficient_data", gid=None, count=3, element_ids=["C", "A", "B"])
+    (line,) = _build([folded]).sections[0].needs_input
+    assert line.element_count == 3
+    assert line.global_ids == ["A", "B", "C"]
+
+
 def test_accessibility_inputs_remain_grouped_by_rule_and_issue() -> None:
     key = "СП РК 3.06-101-2012 4.3.2.14"
     findings = [

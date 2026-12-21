@@ -71,6 +71,8 @@ documents:
       нормативных документов, утвержденных в установленном порядке.
     txt_line: 1209
     checkable: ifc_property
+    coverage: out_of_scope
+    reason: Defers electrical, communications and fire-alarm requirements to other regulations and design documents, which the model does not carry.
     ifc_mapping: IfcSystem/IfcDistributionSystem, IfcRelAssignsToGroup and related equipment; require declared system
       function
     threshold: Automatic detection and alarm as specified in the fire regulation
@@ -92,6 +94,8 @@ documents:
       из развитой группы специализированных кабинетов, соответствующих конкретным профильным дисциплинам.
     txt_line: 1230
     checkable: ifc_property
+    coverage: out_of_scope
+    reason: Room groups and specialist classrooms depend on the school curriculum and room programme, which the model does not carry.
     ifc_mapping: Classify IfcSpace uses and assign learning and school-wide groups using IfcZone
     threshold: Both teaching and school-wide groups, plus specialised rooms for relevant high school subjects
   - id: СН РК 3.02-11-2011 5.4.2.3
@@ -115,7 +119,9 @@ documents:
       Гардеробные для обучающихся должны предусматриваться в соответствии с действующими нормативными документами
       (Изм.ред. – Приказ КДСиЖКХ от 05.03.2018 г. №45-НҚ).
     txt_line: 1245
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.TeacherCloakroom (scope), Axiom_KzNorm.TeacherCloakroomPlaces, Axiom_KzNorm.ClassCount
+    implemented: KZ-NORM-3.02-11-2011-5.4.2.7
     input: Class count and cloakroom capacity schedule
     threshold: ≥ 2 teacher cloakroom places per class
   - id: СН РК 3.02-11-2011 5.4.3.2
@@ -146,6 +152,7 @@ documents:
       в помещения центра через учебные секции не допускаются.
     txt_line: 1267
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-11-2011-5.4.3.6
     ifc_mapping: IfcSpace with room-use classification; test adjacency and connectivity through boundaries and openings
     threshold: 0 routes to school-wide centre through teaching sections
   - id: СН РК 3.02-11-2011 5.4.3.12
@@ -288,6 +295,8 @@ documents:
       для пешеходов, и не должны выступать на проезжую часть.
     txt_line: 3974
     checkable: ifc_geometry
+    coverage: out_of_scope
+    reason: Curb ramps at pedestrian crossings are site and street elements outside the building model.
     ifc_mapping: IfcSite, terrain/topography and relevant site space boundaries; use surveyed/design-grade geometry
     threshold: Curb ramps within pedestrian zone and clear of carriageway
   - id: СН РК 3.02-13-2014 5.7.7
@@ -356,7 +365,9 @@ documents:
       и при оборудовании выхода в лестничную клетку дверями 2-го типа (Изм.ред. – Приказ КДСиЖКХ от 14.06.2019 г.
       №98-НҚ).
     txt_line: 13094
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcBuildingStorey Axiom_KzNorm.StoreyInHealthcareBuilding (scope), Axiom_KzNorm.StoreyExitCount, Axiom_KzNorm.BuildingHeightM, Axiom_KzNorm.StoreyPartAreaM2, Axiom_KzNorm.SimultaneousOccupants, Axiom_KzNorm.StairDoorsType2, Axiom_KzNorm.SingleExitFunctionalClassAllowed
+    implemented: KZ-NORM-3.02-113-2014-4.2.10
     input: Design simultaneous occupant load and functional fire class for the exception; use IfcBuilding height,
       IfcSpace area and count independent exits
     threshold: ≥ 2 exits per floor; stated single-exit exception ≤ 15 м, ≤ 300 м² and ≤ 20 people with type-2 door
@@ -367,6 +378,7 @@ documents:
       4.2.12 Из каждой лестничной клетки должен быть предусмотрен выход непосредственно наружу или через вестибюль.
     txt_line: 13107
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.2.12
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Each stairwell discharges outside directly or through vestibule
   - id: СП РК 3.02-113-2014 4.2.14
@@ -454,7 +466,9 @@ documents:
       4.3.2.5* Высота залов лечебно-плавательных бассейнов с количеством пациентов 10 и более принимается не более
       4,2 м. (Изм.ред. – Приказ КДСиЖКХ от 09.07.2021 г. №98- НҚ)
     txt_line: 13294
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.TherapyPoolHall (scope), Axiom_KzNorm.SimultaneousPatientCount, Axiom_KzNorm.HallHeightM
+    implemented: KZ-NORM-3.02-113-2014-4.3.2.5
     input: Simultaneous patient count for therapy pool and hall section height
     threshold: ≤ 4,2 м for ≥ 10 patients
   - id: СП РК 3.02-113-2014 Таблица 1
@@ -728,6 +742,8 @@ documents:
       завершающих элементов здания (включая бельведеры, мезонины, смотровые площадки) с учетом технического и
     txt_line: 4508
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines how room, storey and building height are measured; states no limit.
     ifc_mapping: IfcSite design grade, IfcBuilding roof and upper occupied floor; distinguish general and egress height
       and apply the slope rule
     threshold: Purpose-specific vertical difference; no universal maximum
@@ -774,7 +790,8 @@ documents:
       позволять осуществлять подачу огнетушащего вещества из пеногенератора и удаление дыма с помощью дымососа (расстояние
       от стены здания до границы приямка должно быть не менее 0,7 м).
     txt_line: 5176
-    checkable: ifc_geometry
+    checkable: ifc_property
+    implemented: KZ-NORM-3.02-101-2012-4.2.14
     ifc_mapping: IfcWindow, basement window wells and classified IfcSpace floor area
     threshold: ≥ 2 windows each ≥ 0,75 м × 1,2 м; opening area by calculation with ≥ 0,2% of floor area; window well
       ≥ 0,7 м from wall to outer edge
@@ -856,6 +873,7 @@ documents:
       более 50% лестничных клеток типов Н2 или Н3 с подпором воздуха в случае пожара.
     txt_line: 5262
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-101-2012-4.2.27
     ifc_mapping: IfcSpace Н1/Н2/Н3 stairwell classification and IfcBuildingStorey count
     threshold: ≥ 10 floors → Н1; corridor-type option allows ≤ 50% Н2 or Н3 under stated conditions
   - id: СП РК 3.02-101-2012 4.2.30
@@ -968,7 +986,9 @@ documents:
       определяется заданием на проектирование. Допускается при обосновании не предусматривать лифты при надстройке
       существующих 5-ти этажных жилых зданий одним этажом. В зданиях, оборудованных
     txt_line: 5637
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcBuilding Axiom_KzNorm.ResidentialBuilding (scope), Axiom_KzNorm.ResidentialBuildingClass, Axiom_KzNorm.StoreyCount, Axiom_KzNorm.TopFloorLevelAboveGradeM, Axiom_KzNorm.LiftCount
+    implemented: KZ-NORM-3.02-101-2012-4.4.3.17
     input: Building class, design brief and calculated lift demand; compare IfcTransportElement and design top-floor
       level
     threshold: Class III–IV at ≥ 14 м per Annex Б; up to 5 storeys per brief, plus stated added-floor exception
@@ -1124,6 +1144,8 @@ documents:
       стен и перегородок на уровне пола (без учета плинтусов).
     txt_line: 7194
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines the room-area measurement method; states no limit.
     ifc_mapping: IfcSpace floor-plane polygon bounded by finished IfcWall and partition faces; omit skirting
     threshold: Published area method, no numeric limit
   - id: СП РК 3.02-101-2012 Прил. А А.2
@@ -1134,6 +1156,8 @@ documents:
       по внутреннему контуру (между стеной здания и ограждением) открытого помещения без учета площади, занятой ограждением.
     txt_line: 7197
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines the open-room (balcony, loggia, terrace) area method; states no limit.
     ifc_mapping: IfcSpace open-room polygon clipped between building wall and inside of IfcRailing; exclude railing
       footprint
     threshold: Published area method, no numeric limit
@@ -1145,6 +1169,8 @@ documents:
       с требованиями действующих нормативных документов по проектированию общественных зданий.
     txt_line: 7200
     checkable: ifc_geometry
+    coverage: reference
+    reason: Refers public-building rooms to the public-building area method; states no limit.
     ifc_mapping: Classify public-use IfcSpace within the residential IfcBuilding; apply the applicable public-building
       area method to that part
     threshold: Public-building area method by reference
@@ -1157,6 +1183,8 @@ documents:
       в площадь застройки.
     txt_line: 7203
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines the footprint (площадь застройки) method; states no limit.
     ifc_mapping: Horizontal cut of IfcBuilding enclosure at plinth level; close exterior contour with projections
       and include areas under supports and through-passages
     threshold: Published footprint method, no numeric limit
@@ -1191,6 +1219,8 @@ documents:
       на
     txt_line: 7216
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines how building volume is summed above and below the datum; states no limit.
     ifc_mapping: Close the exterior IfcBuilding envelope from the clean floor of each part, include enclosing construction
       and skylights, subtract listed exclusions; split volume at the design datum
     threshold: Split at ± 0,000
@@ -1207,6 +1237,8 @@ documents:
       кровля при подсчете общей площади здания приравнивается к площади террас.
     txt_line: 7224
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines which areas sum into the residential building area; states no limit.
     ifc_mapping: Aggregate useful residential IfcSpace, nonresidential space and common property; include occupied
       roof as terrace
     threshold: Published included-area sum, no numeric limit
@@ -1476,6 +1508,7 @@ documents:
       оркестровой ямы и сейфа скатанных декораций следует проектировать не менее двух.
     txt_line: 5273
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-107-2014-4.2.1.55
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 2 exits from listed stage and service areas
   - id: СП РК 3.02-107-2014 4.2.2.1
@@ -1698,7 +1731,9 @@ documents:
       4 этажей должна быть не более 125 чел. При этом, расстояние от дверей наиболее удаленных помещений до выхода
       в дальнюю лестничную клетку должно быть не более 100 м.
     txt_line: 5596
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.DeadEndCorridorOrHall (scope), Axiom_KzNorm.FireResistanceDegree, Axiom_KzNorm.StoreyCount, Axiom_KzNorm.ServedOccupants, Axiom_KzNorm.RouteToFarStairM
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.32
     input: Number served by dead-end, fire-resistance class, storey count and route to far stair
     threshold: ≤ 125 чел. and ≤ 100 м for the stated school/vocational case (I–III, ≤ 4 floors)
   - id: СП РК 3.02-107-2014 4.2.2.34
@@ -1708,7 +1743,9 @@ documents:
       4.2.2.34 Ширину эвакуационного выхода (двери) из залов без мест для зрителей следует определять по числу эвакуирующихся
       через выход людей согласно Таблице 10, но не менее 1,2 м в залах вместимостью более 50 чел.
     txt_line: 5664
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcDoor Axiom_KzNorm.HallExitDoor (scope), Axiom_KzNorm.HallOccupants, Axiom_KzNorm.ExitWidthM
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.34
     input: Hall occupant load and applicable table 10 cell, fire resistance, and served floor plan
     threshold: ≥ 1,2 м in halls with > 50 occupants, and table 10 capacity
   - id: СП РК 3.02-107-2014 4.2.2.35
@@ -1806,6 +1843,8 @@ documents:
       на уровне пола с учетом Б.5.
     txt_line: 7775
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines total-area aggregation and exclusions; states no limit.
     ifc_mapping: Sum interior enclosure floor polygons of IfcBuildingStorey, including listed secondary floors; count
       multistorey voids once; cut sloping exterior walls at floor level per Б.5
     threshold: Published total-area method, no numeric limit
@@ -1818,6 +1857,8 @@ documents:
       открытых лестниц и пандусов.
     txt_line: 7784
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines useful-area aggregation and exclusions; states no limit.
     ifc_mapping: Sum IfcSpace and internal balconies/mezzanines; exclude stairwells, lift shafts, open stairs and
       ramps; apply exclusions in Б.3–Б.4
     threshold: Published useful-area method, no numeric limit
@@ -1875,6 +1916,8 @@ documents:
       и ниже этой отметки (подземная часть).
     txt_line: 7810
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines how building volume is summed above and below the datum; states no limit.
     ifc_mapping: Enclosed external IfcBuilding solids above and below project zero, from each part's clean floor;
       include skylights and domes and subtract listed external features, voids and passages
     threshold: Split at ±0.00
@@ -1894,6 +1937,8 @@ documents:
       включаются в площадь застройки.
     txt_line: 7820
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines the footprint (площадь застройки) method; states no limit.
     ifc_mapping: Horizontal section along the outer IfcBuilding contour at plinth level including projections, under-building
       areas on supports and passages
     threshold: Published footprint method, no numeric limit
@@ -1918,6 +1963,8 @@ documents:
       Б.9* Высота здания определяется по СП РК 3.02-101. (Изм.ред. – Приказ КДСиЖКХ от 01.08.2018 г. №171-НҚ)
     txt_line: 7832
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defers the building-height method to СП РК 3.02-101; states no limit.
     ifc_mapping: IfcBuilding storey, roof and site design-grade elevations; select the purpose-specific vertical reference
       in СП РК 3.02-101-2012 §3.1
     threshold: Height method by reference
@@ -1929,6 +1976,8 @@ documents:
       зала кафетерия, площадей для дополнительных услуг покупателям.
     txt_line: 7834
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines retail-area aggregation by room use; states no limit.
     ifc_mapping: Sum classified IfcSpace areas for sales, order receipt/dispatch, cafeteria and additional customer
       services
     threshold: Published retail-area method, no numeric limit
@@ -1973,6 +2022,8 @@ documents:
       пределах внутренних поверхностей наружных стен на уровне пола.
     txt_line: 1053
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines total building area as the sum of all storey areas; states no limit.
     ifc_mapping: IfcBuildingStorey finished-floor enclosure polygons
     threshold: Sum all listed floor types within interior exterior wall faces
   - id: СН РК 3.02-08-2013 5.1.7
@@ -1983,6 +2034,8 @@ documents:
       помещений, измеряемой в пределах внутренних поверхностей наружных стен на уровне пола.
     txt_line: 1057
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines mansard-storey area as used plus unused area; states no limit.
     ifc_mapping: IfcSpace mansard polygons
     threshold: Include used and unused mansard areas to internal surface at floor level
   edition_timing: includes_post_snapshot_changes
@@ -2014,7 +2067,9 @@ documents:
       4.2.7 Ширина эвакуационного выхода из помещений и из коридора на лестничную клетку должна быть установлена в
       зависимости от числа эвакуируемых через этот выход (но не менее 0,8 м) и устанавливается согласно Таблице 2.
     txt_line: 2806
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcDoor Axiom_KzNorm.EvacuationExitDoor (scope), Axiom_KzNorm.ExitWidthM
+    implemented: KZ-NORM-3.02-108-2013-4.2.7
     input: Egress occupant load, exit widths and Table 2 classification
     threshold: Minimum 0,8 м and table-based capacity
   - id: СП РК 3.02-108-2013 4.2.9
@@ -2105,6 +2160,8 @@ documents:
       сторон пожарной техники, технических средств спасательных и медицинских служб.
     txt_line: 1097
     checkable: ifc_geometry
+    coverage: out_of_scope
+    reason: Fire-engine and rescue access from all sides depends on site roads and surroundings, which the building model does not carry.
     ifc_mapping: IfcSite drives, footpaths and building perimeter
     threshold: Clear service access on all sides
   - id: СН РК 3.02-09-2023 5.3.8
@@ -2250,7 +2307,9 @@ documents:
       4.2.2 Площадь групповой площадки для детей ясельного возраста принимают не менее 7,5 м 2 на 1 место. Игровые
       площадки для детей дошкольного возраста допускается размещать за пределами участка ОДВО общего типа.
     txt_line: 2749
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.NurseryGroupPlayYard (scope), Axiom_KzNorm.YardAreaM2, Axiom_KzNorm.PlaceCount
+    implemented: KZ-NORM-3.02-110-2012-4.2.2
     input: Nursery group capacity and assigned outdoor play-yard area
     threshold: ≥ 7,5 м² per place
   - id: СП РК 3.02-110-2012 4.2.3
@@ -2280,7 +2339,9 @@ documents:
       4.3.2 В зданиях ОДВО III степени огнестойкости внутренний противопожарный водопровод следует проектировать в
       количестве 2 струй с расходом воды не менее 2,5 л/сек.
     txt_line: 2889
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcBuilding Axiom_KzNorm.PreschoolBuilding (scope), Axiom_KzNorm.FireResistanceDegree, Axiom_KzNorm.InternalFireJetCount, Axiom_KzNorm.InternalFireJetFlowLps
+    implemented: KZ-NORM-3.02-110-2012-4.3.2
     input: Fire-resistance grade and hydraulic calculation for internal fire water
     threshold: 2 jets at ≥ 2,5 л/сек for grade III
   - id: СП РК 3.02-110-2012 4.3.3
@@ -2348,6 +2409,7 @@ documents:
       класс конструктивной пожарной опасности принимается «С1».
     txt_line: 2912
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-110-2012-4.3.9
     ifc_mapping: IfcBuildingStorey count and declared fire resistance/structural fire class
     threshold: One/two storeys ≥ III; three storeys ≥ II and С1
   - id: СП РК 3.02-110-2012 4.3.10
@@ -2424,7 +2486,9 @@ documents:
       кровати с твердым ложем при соблюдении нормы площади на 1 ребенка не менее 2 м2 и наличием ограждения двухъярусных
       кроватей высотой не менее 0,3 м от ложа.
     txt_line: 3228
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.UsesBunkOrFoldingBeds (scope), Axiom_KzNorm.AreaPerChildM2, Axiom_KzNorm.HasBunkBeds, Axiom_KzNorm.BunkBedGuardHeightM
+    implemented: KZ-NORM-3.02-110-2012-4.4.2.9
     input: Children per group, room area, bunk or folding-bed selection and guard geometry
     threshold: ≥ 2 м² per child and bunk guard ≥ 0,3 м above bed surface
   - id: СП РК 3.02-110-2012 4.4.3.8
@@ -2586,6 +2650,7 @@ documents:
       5.2.6 Эвакуационные выходы в технических подпольях должны быть обособлены от общих лестничных клеток здания.
     txt_line: 1559
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.2.6
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Crawl-space exits isolated from common stairwells
   - id: СН РК 2.02-01-2023 5.2.7
@@ -2595,6 +2660,7 @@ documents:
       5.2.7 Эвакуационные выходы в технических подпольях должны выходить непосредственно наружу.
     txt_line: 1561
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.2.7
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Crawl-space exits discharge directly outdoors
   - id: СН РК 2.02-01-2023 5.2.8
@@ -2932,6 +2998,7 @@ documents:
       отделенный от примыкающих коридоров перегородками с дверями.
     txt_line: 1653
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.31
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Direct exterior discharge or through a lobby separated from adjoining corridors by partitions with
       doors
@@ -2992,6 +3059,7 @@ documents:
       5.3.37 Выходы из лестничных клеток типа Н1, Н2, Н3 необходимо предусматривать наружу.
     txt_line: 1670
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.37
     ifc_mapping: IfcSpace/IfcDoor connectivity and classified stairwells Н1, Н2, Н3
     threshold: Exit outdoors
   - id: СН РК 2.02-01-2023 5.3.38
@@ -3042,6 +3110,7 @@ documents:
       из лестничных клеток, помимо выхода в вестибюль, должна выходить наружу.
     txt_line: 1679
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.42
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 1 direct outdoor exit when 2 stairwells discharge to a shared lobby
   - id: СН РК 2.02-01-2023 5.3.43
@@ -3053,6 +3122,7 @@ documents:
       клеток, с выходом непосредственно наружу должно быть на одну больше.
     txt_line: 1682
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.43
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 50% with additional direct outdoor discharge when > 2 stairwells share a lobby; round up when odd
   - id: СН РК 2.02-01-2023 5.3.44
@@ -3190,6 +3260,7 @@ documents:
       5.3.55 Пути эвакуации из помещений не выходящих в атриум запрещается прокладывать через атриум.
     txt_line: 1723
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.55
     ifc_mapping: IfcSpace adjacency graph with atrium and opening classification
     threshold: 0 egress paths through atrium from rooms without direct atrium access
   edition_timing: as_printed
@@ -3243,7 +3314,8 @@ documents:
     quote: >-
       4.45 В каждом защищаемом помещении должно быть установлено не менее двух пожарных извещателей.
     txt_line: 7700
-    checkable: ifc_geometry
+    checkable: ifc_property
+    implemented: KZ-NORM-2.02-102-2022-4.45
     ifc_mapping: IfcSensor with fire detection classification and IfcSpace protected room assignment
     threshold: ≥ 2 detectors per protected room unless 4.46 conditions all apply
   - id: СП РК 2.02-102-2022 4.46
@@ -3451,7 +3523,9 @@ documents:
     quote: >-
       4.3.2.37 Поручни и перила должны выдерживать горизонтальную и вертикальную силу не менее 1,3 кН.
     txt_line: 3224
-    checkable: needs_input
+    checkable: ifc_property
+    ifc_mapping: IfcRailing Axiom_KzNorm.HandrailOrGuard (scope), Axiom_KzNorm.HorizontalDesignLoadKN, Axiom_KzNorm.VerticalDesignLoadKN
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.37
     input: Handrail/guard design resistance or structural verification
     threshold: ≥ 1,3 кН horizontal and vertical force
   - id: СП РК 3.06-101-2012 4.3.2.38
@@ -4068,6 +4142,8 @@ documents:
       СТ РК ISO 16739.
     txt_line: 3141
     checkable: ifc_property
+    coverage: out_of_scope
+    reason: Concerns the authoring software's IFC export capability and the edition of СТ РК ISO 16739, which is not a property of the model.
     ifc_mapping: IFC FILE_SCHEMA and authoring tool export capability evidence
     threshold: СТ РК ISO 16739 exchange schema; software capability needs project evidence
   coverage: bim_reference
