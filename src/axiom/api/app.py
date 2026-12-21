@@ -80,9 +80,13 @@ def create_app(
     app.state.engine, app.state.settings, app.state.kinds = engine, settings, kinds
     app.state.sign_in_throttle = auth.SignInThrottle()
 
+    @app.get("/api/v1/livez")
+    def livez() -> dict[str, str]:
+        return {"status": "ok"}
+
     @app.get("/api/v1/health", dependencies=[Depends(current_user)])
     def health() -> dict[str, str | int]:
-        return {"status": "ok", "store_missing": app.state.store_missing}
+        return {"status": "ok", "store_missing": app.state.store_missing, **jobs.failure_counts(engine)}
 
     def enqueue(kind: str, payload: dict) -> int:
         job_id = jobs.enqueue(engine, kind, payload, kinds=kinds)
