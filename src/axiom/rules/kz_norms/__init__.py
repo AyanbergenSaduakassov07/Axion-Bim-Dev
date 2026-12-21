@@ -27,6 +27,7 @@ from . import (
     preschool,
     properties,
     properties4,
+    properties9,
     public,
     residential,
     rooms,
@@ -50,6 +51,7 @@ NORM_RULES = (
     + doors.RULES
     + properties.RULES
     + properties4.RULES
+    + properties9.RULES
     + geometry5.RULES
     + geometry6.RULES
 )
