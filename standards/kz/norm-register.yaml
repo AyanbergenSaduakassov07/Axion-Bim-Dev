@@ -370,6 +370,7 @@ documents:
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Each stairwell discharges outside directly or through vestibule
   - id: СП РК 3.02-113-2014 4.2.14
+    implemented: KZ-NORM-3.02-113-2014-4.2.14
     object_types: [healthcare]
     section: ПБ
     quote: >-
@@ -858,6 +859,7 @@ documents:
     ifc_mapping: IfcSpace Н1/Н2/Н3 stairwell classification and IfcBuildingStorey count
     threshold: ≥ 10 floors → Н1; corridor-type option allows ≤ 50% Н2 or Н3 under stated conditions
   - id: СП РК 3.02-101-2012 4.2.30
+    implemented: KZ-NORM-3.02-101-2012-4.2.30
     object_types: [residential]
     section: ПБ
     quote: >-
@@ -871,6 +873,7 @@ documents:
     ifc_mapping: IfcSpace balcony/loggia/gallery, IfcRailing, IfcOpeningElement axes
     threshold: ≥ 1,2 м passage and guard height; ≥ 2,2 м between door axes; no glazing over the transition
   - id: СП РК 3.02-101-2012 4.2.32
+    implemented: KZ-NORM-3.02-101-2012-4.2.32
     object_types: [residential]
     section: ПБ
     quote: >-
@@ -1102,6 +1105,7 @@ documents:
     threshold: ≥ 1,2 м to front of toilet per swing case
     implemented: KZ-NORM-3.02-101-2012-4.6.8
   - id: СП РК 3.02-101-2012 4.6.11
+    implemented: KZ-NORM-3.02-101-2012-4.6.11
     object_types: [residential]
     section: АР
     quote: >-
@@ -1453,6 +1457,7 @@ documents:
     threshold: Technical interspace with only specified services may be ≥ 1,6 м
     implemented: KZ-NORM-3.02-107-2014-4.1.11
   - id: СП РК 3.02-107-2014 4.1.12
+    implemented: KZ-NORM-3.02-107-2014-4.1.12
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
     quote: >-
@@ -1474,6 +1479,7 @@ documents:
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 2 exits from listed stage and service areas
   - id: СП РК 3.02-107-2014 4.2.2.1
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.1
     object_types: [preschool]
     section: ПБ
     quote: >-
@@ -1718,6 +1724,7 @@ documents:
     threshold: Retail aisles ≥ 1,4 / 1,6 / 2,0 / 2,5 м by bands at 100 / 150 / 400 м²
     implemented: KZ-NORM-3.02-107-2014-4.2.2.35
   - id: СП РК 3.02-107-2014 4.2.2.56
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.56
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
     quote: >-
@@ -1742,6 +1749,7 @@ documents:
     threshold: At floor difference > 1 м provide guard ≥ 0,9 м or equivalent protection
     implemented: KZ-NORM-3.02-107-2014-4.2.2.57
   - id: СП РК 3.02-107-2014 4.2.2.63
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.63
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
     quote: >-
@@ -3286,6 +3294,7 @@ documents:
     ifc_mapping: IfcSite, terrain/topography and relevant site space boundaries; use surveyed/design-grade geometry
     threshold: Provide curb ramps for pathway level difference > 20 мм
   - id: СП РК 3.06-101-2012 4.3.2.2
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.2
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
     quote: >-
@@ -3457,6 +3466,7 @@ documents:
     ifc_mapping: IfcSpace and IfcDoor/IfcOpeningElement geometry; reconstruct usable route with physical obstructions
     threshold: Accessible corridors ≥ 1,5 м; two wheelchairs ≥ 1,8 м
   - id: СП РК 3.06-101-2012 4.3.2.39
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.39
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
     quote: >-
