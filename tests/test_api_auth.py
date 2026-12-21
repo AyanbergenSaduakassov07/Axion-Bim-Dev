@@ -21,6 +21,7 @@ from tests.test_edits_service import _op
 V1 = "/api/v1"
 IDS = Path(__file__).resolve().parents[1] / "examples/ids/structural-basic.ids"
 PUBLIC = {
+    ("GET", f"{V1}/livez"),
     ("POST", f"{V1}/auth/login"),
     ("GET", f"{V1}/invites/{{code}}"),
     ("POST", f"{V1}/invites/{{code}}/accept"),

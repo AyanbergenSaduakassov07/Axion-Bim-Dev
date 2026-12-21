@@ -2,9 +2,21 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Engine, Row
+import json
+import logging
+import os
+from datetime import UTC, datetime
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+from sqlalchemy import Engine, Row, func, select, update
+from sqlalchemy.sql.elements import ColumnElement
 
 from axiom.repo import jobs as repo
+from axiom.repo.tables import jobs as job_rows
+
+log = logging.getLogger(__name__)
+WEBHOOK_TIMEOUT_S = 2
 
 # kind -> "module:function" run in the job child; only these targets can ever be imported there
 KINDS = {
@@ -50,11 +62,52 @@ def set_progress(engine: Engine, job_id: int, fraction: float) -> None:
         repo.set_progress(conn, job_id, fraction)
 
 
+def failure_counts(engine: Engine) -> dict[str, int]:
+    # shortcut: matches the persisted runner timeout message, until jobs store a structured failure code.
+    timeout = job_rows.c.error_message.startswith("exceeded the time limit of ")
+    statement = select(func.count(), func.count().filter(timeout)).where(job_rows.c.status == "error")
+    with engine.connect() as conn:
+        errors, timeouts = conn.execute(statement).one()
+    return {"job_errors": errors, "job_timeouts": timeouts}
+
+
 def finish(engine: Engine, job_id: int, *, result: dict | None = None, error: str | None = None) -> None:
+    if error:
+        _fail_jobs(engine, job_rows.c.id == job_id, error, result=result)
+        return
     with engine.begin() as conn:
         repo.finish(conn, job_id, result=result, error=error)
 
 
 def fail_orphans(engine: Engine) -> int:
+    return _fail_jobs(
+        engine, job_rows.c.status == "running", "interrupted: the server restarted while this job was running"
+    )
+
+
+def _fail_jobs(engine: Engine, match: ColumnElement[bool], error: str, *, result: dict | None = None) -> int:
+    values = {"status": "error", "error_message": error, "finished_at": datetime.now(UTC)}
+    if result is not None:
+        values["result_json"] = result
+    statement = update(job_rows).where(match, job_rows.c.status != "error").values(**values)
+    url = os.getenv("AXIOM_ALERT_WEBHOOK", "").strip()
     with engine.begin() as conn:
-        return repo.fail_running(conn, "interrupted: the server restarted while this job was running")
+        if not url:
+            return conn.execute(statement).rowcount
+        failed_ids = conn.execute(statement.returning(job_rows.c.id)).scalars().all()
+    for job_id in failed_ids:
+        try:
+            _send_error_webhook(url, job_id)
+        except Exception as exc:  # Delivery is best-effort and the URL may contain credentials.
+            log.warning("Job %s error webhook failed (%s)", job_id, type(exc).__name__)
+    return len(failed_ids)
+
+
+def _send_error_webhook(url: str, job_id: int) -> None:
+    target = urlsplit(url)
+    if target.scheme not in {"http", "https"} or not target.hostname:
+        raise ValueError("Expected an HTTP(S) webhook URL")
+    body = json.dumps({"job_id": job_id, "status": "error"}).encode("utf-8")
+    request = Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    with urlopen(request, timeout=WEBHOOK_TIMEOUT_S):  # noqa: S310 - URL comes from operator env
+        pass
