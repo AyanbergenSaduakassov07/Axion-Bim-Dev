@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections import Counter
 from dataclasses import replace
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
 import ifcopenshell
@@ -16,6 +16,7 @@ from axiom.findings import CheckStatus, Finding
 from axiom.rules.bsi import _finding
 from axiom.rules.engine import REPORTED, AuditOutput, CheckResult, Rule, RuleMeta, ruleset_version
 from axiom.rules.kz_fire.common import _containing_building
+from axiom.topology import build_graph
 
 from . import (
     accessibility,
@@ -23,6 +24,7 @@ from . import (
     geometry5,
     geometry6,
     geometry7,
+    geometry8,
     healthcare,
     lighting,
     preschool,
@@ -56,7 +58,7 @@ _ELEMENT_RULES = (
     + geometry5.RULES
     + geometry6.RULES
 )
-NORM_RULES = _ELEMENT_RULES + geometry7.RULES
+NORM_RULES = _ELEMENT_RULES + geometry7.RULES + geometry8.RULES
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
 
@@ -198,7 +200,8 @@ def run_norms(
     parents = {element: parent_of(element) for elements in elements_for.values() for element in elements}
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
-    for rule in _ELEMENT_RULES + geometry7.rules_for(model):
+    graph = cache(partial(build_graph, model))  # one space graph shared by the wave 7 and 8 rules
+    for rule in _ELEMENT_RULES + geometry7.rules_for(model, graph) + geometry8.rules_for(model, graph):
         ifc_classes = rule.meta.applies_to
         elements = (
             elements_for[ifc_classes[0]]

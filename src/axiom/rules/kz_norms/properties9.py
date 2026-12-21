@@ -217,11 +217,6 @@ def _exit_width(element: entity_instance) -> CheckResult:
     return _verdict(width >= 0.8, "ширина ≥ 0,8 м", width_m=width)  # noqa: PLR2004
 
 
-def _two_exits(element: entity_instance) -> CheckResult:
-    (exits,) = _nums(element, "DispersedExitCount")
-    return _verdict(exits >= 2, "≥ 2 рассредоточенных выходов", exits=exits)  # noqa: PLR2004
-
-
 def _preschool_resistance(element: entity_instance) -> CheckResult:
     (storeys,) = _nums(element, "StoreyCount")
     if storeys > 3:  # noqa: PLR2004
@@ -372,16 +367,6 @@ RULES = (
         "ResidentialBuilding",
         ("ResidentialBuildingClass", "StoreyCount", "TopFloorLevelAboveGradeM", "LiftCount"),
         _residential_lifts,
-    ),
-    _declared_rule(
-        PUBLIC_STANDARD,
-        "4.2.2.1",
-        "Не менее двух выходов из групповой ячейки, террасы, эксплуатируемой кровли",
-        ("preschool",),
-        "IfcSpace",
-        "GroupCellTerraceOrAccessibleRoof",
-        ("DispersedExitCount",),
-        _two_exits,
     ),
     _declared_rule(
         PUBLIC_STANDARD,

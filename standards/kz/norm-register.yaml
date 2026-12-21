@@ -120,6 +120,7 @@ documents:
       (Изм.ред. – Приказ КДСиЖКХ от 05.03.2018 г. №45-НҚ).
     txt_line: 1245
     checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.TeacherCloakroom (scope), Axiom_KzNorm.TeacherCloakroomPlaces, Axiom_KzNorm.ClassCount
     implemented: KZ-NORM-3.02-11-2011-5.4.2.7
     input: Class count and cloakroom capacity schedule
     threshold: ≥ 2 teacher cloakroom places per class
@@ -365,6 +366,7 @@ documents:
       №98-НҚ).
     txt_line: 13094
     checkable: ifc_property
+    ifc_mapping: IfcBuildingStorey Axiom_KzNorm.StoreyInHealthcareBuilding (scope), Axiom_KzNorm.StoreyExitCount, Axiom_KzNorm.BuildingHeightM, Axiom_KzNorm.StoreyPartAreaM2, Axiom_KzNorm.SimultaneousOccupants, Axiom_KzNorm.StairDoorsType2, Axiom_KzNorm.SingleExitFunctionalClassAllowed
     implemented: KZ-NORM-3.02-113-2014-4.2.10
     input: Design simultaneous occupant load and functional fire class for the exception; use IfcBuilding height,
       IfcSpace area and count independent exits
@@ -380,6 +382,7 @@ documents:
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Each stairwell discharges outside directly or through vestibule
   - id: СП РК 3.02-113-2014 4.2.14
+    implemented: KZ-NORM-3.02-113-2014-4.2.14
     object_types: [healthcare]
     section: ПБ
     quote: >-
@@ -464,6 +467,7 @@ documents:
       4,2 м. (Изм.ред. – Приказ КДСиЖКХ от 09.07.2021 г. №98- НҚ)
     txt_line: 13294
     checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.TherapyPoolHall (scope), Axiom_KzNorm.SimultaneousPatientCount, Axiom_KzNorm.HallHeightM
     implemented: KZ-NORM-3.02-113-2014-4.3.2.5
     input: Simultaneous patient count for therapy pool and hall section height
     threshold: ≤ 4,2 м for ≥ 10 patients
@@ -873,6 +877,7 @@ documents:
     ifc_mapping: IfcSpace Н1/Н2/Н3 stairwell classification and IfcBuildingStorey count
     threshold: ≥ 10 floors → Н1; corridor-type option allows ≤ 50% Н2 or Н3 under stated conditions
   - id: СП РК 3.02-101-2012 4.2.30
+    implemented: KZ-NORM-3.02-101-2012-4.2.30
     object_types: [residential]
     section: ПБ
     quote: >-
@@ -886,6 +891,7 @@ documents:
     ifc_mapping: IfcSpace balcony/loggia/gallery, IfcRailing, IfcOpeningElement axes
     threshold: ≥ 1,2 м passage and guard height; ≥ 2,2 м between door axes; no glazing over the transition
   - id: СП РК 3.02-101-2012 4.2.32
+    implemented: KZ-NORM-3.02-101-2012-4.2.32
     object_types: [residential]
     section: ПБ
     quote: >-
@@ -981,6 +987,7 @@ documents:
       существующих 5-ти этажных жилых зданий одним этажом. В зданиях, оборудованных
     txt_line: 5637
     checkable: ifc_property
+    ifc_mapping: IfcBuilding Axiom_KzNorm.ResidentialBuilding (scope), Axiom_KzNorm.ResidentialBuildingClass, Axiom_KzNorm.StoreyCount, Axiom_KzNorm.TopFloorLevelAboveGradeM, Axiom_KzNorm.LiftCount
     implemented: KZ-NORM-3.02-101-2012-4.4.3.17
     input: Building class, design brief and calculated lift demand; compare IfcTransportElement and design top-floor
       level
@@ -1118,6 +1125,7 @@ documents:
     threshold: ≥ 1,2 м to front of toilet per swing case
     implemented: KZ-NORM-3.02-101-2012-4.6.8
   - id: СП РК 3.02-101-2012 4.6.11
+    implemented: KZ-NORM-3.02-101-2012-4.6.11
     object_types: [residential]
     section: АР
     quote: >-
@@ -1481,6 +1489,7 @@ documents:
     threshold: Technical interspace with only specified services may be ≥ 1,6 м
     implemented: KZ-NORM-3.02-107-2014-4.1.11
   - id: СП РК 3.02-107-2014 4.1.12
+    implemented: KZ-NORM-3.02-107-2014-4.1.12
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
     quote: >-
@@ -1503,14 +1512,14 @@ documents:
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 2 exits from listed stage and service areas
   - id: СП РК 3.02-107-2014 4.2.2.1
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.1
     object_types: [preschool]
     section: ПБ
     quote: >-
       4.2.2.1 Из каждой групповой ячейки, прогулочной веранды, открытой террасы и с каждой эксплуатируемой кровли
       должно быть не менее двух рассредоточенных эвакуационных выходов.
     txt_line: 5372
-    checkable: ifc_property
-    implemented: KZ-NORM-3.02-107-2014-4.2.2.1
+    checkable: ifc_geometry
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 2 dispersed exits per group unit, veranda, open terrace or accessible roof
   - id: СП РК 3.02-107-2014 4.2.2.2
@@ -1723,6 +1732,7 @@ documents:
       в дальнюю лестничную клетку должно быть не более 100 м.
     txt_line: 5596
     checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.DeadEndCorridorOrHall (scope), Axiom_KzNorm.FireResistanceDegree, Axiom_KzNorm.StoreyCount, Axiom_KzNorm.ServedOccupants, Axiom_KzNorm.RouteToFarStairM
     implemented: KZ-NORM-3.02-107-2014-4.2.2.32
     input: Number served by dead-end, fire-resistance class, storey count and route to far stair
     threshold: ≤ 125 чел. and ≤ 100 м for the stated school/vocational case (I–III, ≤ 4 floors)
@@ -1734,6 +1744,7 @@ documents:
       через выход людей согласно Таблице 10, но не менее 1,2 м в залах вместимостью более 50 чел.
     txt_line: 5664
     checkable: ifc_property
+    ifc_mapping: IfcDoor Axiom_KzNorm.HallExitDoor (scope), Axiom_KzNorm.HallOccupants, Axiom_KzNorm.ExitWidthM
     implemented: KZ-NORM-3.02-107-2014-4.2.2.34
     input: Hall occupant load and applicable table 10 cell, fire resistance, and served floor plan
     threshold: ≥ 1,2 м in halls with > 50 occupants, and table 10 capacity
@@ -1750,6 +1761,7 @@ documents:
     threshold: Retail aisles ≥ 1,4 / 1,6 / 2,0 / 2,5 м by bands at 100 / 150 / 400 м²
     implemented: KZ-NORM-3.02-107-2014-4.2.2.35
   - id: СП РК 3.02-107-2014 4.2.2.56
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.56
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
     quote: >-
@@ -1774,6 +1786,7 @@ documents:
     threshold: At floor difference > 1 м provide guard ≥ 0,9 м or equivalent protection
     implemented: KZ-NORM-3.02-107-2014-4.2.2.57
   - id: СП РК 3.02-107-2014 4.2.2.63
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.63
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
     quote: >-
@@ -2055,6 +2068,7 @@ documents:
       зависимости от числа эвакуируемых через этот выход (но не менее 0,8 м) и устанавливается согласно Таблице 2.
     txt_line: 2806
     checkable: ifc_property
+    ifc_mapping: IfcDoor Axiom_KzNorm.EvacuationExitDoor (scope), Axiom_KzNorm.ExitWidthM
     implemented: KZ-NORM-3.02-108-2013-4.2.7
     input: Egress occupant load, exit widths and Table 2 classification
     threshold: Minimum 0,8 м and table-based capacity
@@ -2294,6 +2308,7 @@ documents:
       площадки для детей дошкольного возраста допускается размещать за пределами участка ОДВО общего типа.
     txt_line: 2749
     checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.NurseryGroupPlayYard (scope), Axiom_KzNorm.YardAreaM2, Axiom_KzNorm.PlaceCount
     implemented: KZ-NORM-3.02-110-2012-4.2.2
     input: Nursery group capacity and assigned outdoor play-yard area
     threshold: ≥ 7,5 м² per place
@@ -2325,6 +2340,7 @@ documents:
       количестве 2 струй с расходом воды не менее 2,5 л/сек.
     txt_line: 2889
     checkable: ifc_property
+    ifc_mapping: IfcBuilding Axiom_KzNorm.PreschoolBuilding (scope), Axiom_KzNorm.FireResistanceDegree, Axiom_KzNorm.InternalFireJetCount, Axiom_KzNorm.InternalFireJetFlowLps
     implemented: KZ-NORM-3.02-110-2012-4.3.2
     input: Fire-resistance grade and hydraulic calculation for internal fire water
     threshold: 2 jets at ≥ 2,5 л/сек for grade III
@@ -2471,6 +2487,7 @@ documents:
       кроватей высотой не менее 0,3 м от ложа.
     txt_line: 3228
     checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.UsesBunkOrFoldingBeds (scope), Axiom_KzNorm.AreaPerChildM2, Axiom_KzNorm.HasBunkBeds, Axiom_KzNorm.BunkBedGuardHeightM
     implemented: KZ-NORM-3.02-110-2012-4.4.2.9
     input: Children per group, room area, bunk or folding-bed selection and guard geometry
     threshold: ≥ 2 м² per child and bunk guard ≥ 0,3 м above bed surface
@@ -3349,6 +3366,7 @@ documents:
     ifc_mapping: IfcSite, terrain/topography and relevant site space boundaries; use surveyed/design-grade geometry
     threshold: Provide curb ramps for pathway level difference > 20 мм
   - id: СП РК 3.06-101-2012 4.3.2.2
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.2
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
     quote: >-
@@ -3506,6 +3524,7 @@ documents:
       4.3.2.37 Поручни и перила должны выдерживать горизонтальную и вертикальную силу не менее 1,3 кН.
     txt_line: 3224
     checkable: ifc_property
+    ifc_mapping: IfcRailing Axiom_KzNorm.HandrailOrGuard (scope), Axiom_KzNorm.HorizontalDesignLoadKN, Axiom_KzNorm.VerticalDesignLoadKN
     implemented: KZ-NORM-3.06-101-2012-4.3.2.37
     input: Handrail/guard design resistance or structural verification
     threshold: ≥ 1,3 кН horizontal and vertical force
@@ -3521,6 +3540,7 @@ documents:
     ifc_mapping: IfcSpace and IfcDoor/IfcOpeningElement geometry; reconstruct usable route with physical obstructions
     threshold: Accessible corridors ≥ 1,5 м; two wheelchairs ≥ 1,8 м
   - id: СП РК 3.06-101-2012 4.3.2.39
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.39
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
     quote: >-

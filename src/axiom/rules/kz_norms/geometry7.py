@@ -318,12 +318,9 @@ def _rules(graph_for: Callable[[entity_instance], SpaceGraph]) -> tuple[NormRule
     )
 
 
-def rules_for(model: file) -> tuple[NormRule, ...]:
-    @cache
-    def graph() -> SpaceGraph:
-        return build_graph(model)
-
-    return _rules(lambda _space: graph())
+def rules_for(model: file, graph: Callable[[], SpaceGraph] | None = None) -> tuple[NormRule, ...]:
+    shared = graph or cache(partial(build_graph, model))
+    return _rules(lambda _space: shared())
 
 
 RULES = _rules(lambda space: build_graph(space.file))
