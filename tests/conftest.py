@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import ifcopenshell.api.owner
 import pytest
 import yaml
 
@@ -55,3 +56,12 @@ def _memo_conformance(monkeypatch):
         return _CONFORMANCE[key]
 
     monkeypatch.setattr(schema_check, "validate_file", memo)
+
+
+@pytest.fixture(autouse=True)
+def _restore_owner_settings():
+    """IFC2X3 test models patch the global owner settings; leave them as found for other tests."""
+    settings = ifcopenshell.api.owner.settings
+    saved = (settings.get_user, settings.get_application)
+    yield
+    settings.get_user, settings.get_application = saved

@@ -12,15 +12,6 @@ from tests.test_missing_inputs import audit_env  # noqa: F401 - fixture
 API = ifcopenshell.api.run
 
 
-@pytest.fixture(autouse=True)
-def _restore_owner_settings():
-    """IFC2X3 models patch the global owner settings; leave them as found for other tests."""
-    settings = ifcopenshell.api.owner.settings
-    saved = (settings.get_user, settings.get_application)
-    yield
-    settings.get_user, settings.get_application = saved
-
-
 def _new(schema: str = "IFC4"):
     f = ifcopenshell.file(schema=schema)
     if schema == "IFC2X3":  # the API needs an owner history in IFC2X3
