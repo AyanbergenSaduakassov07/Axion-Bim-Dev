@@ -71,6 +71,8 @@ documents:
       нормативных документов, утвержденных в установленном порядке.
     txt_line: 1209
     checkable: ifc_property
+    coverage: out_of_scope
+    reason: Defers electrical, communications and fire-alarm requirements to other regulations and design documents, which the model does not carry.
     ifc_mapping: IfcSystem/IfcDistributionSystem, IfcRelAssignsToGroup and related equipment; require declared system
       function
     threshold: Automatic detection and alarm as specified in the fire regulation
@@ -92,6 +94,8 @@ documents:
       из развитой группы специализированных кабинетов, соответствующих конкретным профильным дисциплинам.
     txt_line: 1230
     checkable: ifc_property
+    coverage: out_of_scope
+    reason: Room groups and specialist classrooms depend on the school curriculum and room programme, which the model does not carry.
     ifc_mapping: Classify IfcSpace uses and assign learning and school-wide groups using IfcZone
     threshold: Both teaching and school-wide groups, plus specialised rooms for relevant high school subjects
   - id: СН РК 3.02-11-2011 5.4.2.3
@@ -288,6 +292,8 @@ documents:
       для пешеходов, и не должны выступать на проезжую часть.
     txt_line: 3974
     checkable: ifc_geometry
+    coverage: out_of_scope
+    reason: Curb ramps at pedestrian crossings are site and street elements outside the building model.
     ifc_mapping: IfcSite, terrain/topography and relevant site space boundaries; use surveyed/design-grade geometry
     threshold: Curb ramps within pedestrian zone and clear of carriageway
   - id: СН РК 3.02-13-2014 5.7.7
@@ -727,6 +733,8 @@ documents:
       завершающих элементов здания (включая бельведеры, мезонины, смотровые площадки) с учетом технического и
     txt_line: 4508
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines how room, storey and building height are measured; states no limit.
     ifc_mapping: IfcSite design grade, IfcBuilding roof and upper occupied floor; distinguish general and egress height
       and apply the slope rule
     threshold: Purpose-specific vertical difference; no universal maximum
@@ -1120,6 +1128,8 @@ documents:
       стен и перегородок на уровне пола (без учета плинтусов).
     txt_line: 7194
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines the room-area measurement method; states no limit.
     ifc_mapping: IfcSpace floor-plane polygon bounded by finished IfcWall and partition faces; omit skirting
     threshold: Published area method, no numeric limit
   - id: СП РК 3.02-101-2012 Прил. А А.2
@@ -1130,6 +1140,8 @@ documents:
       по внутреннему контуру (между стеной здания и ограждением) открытого помещения без учета площади, занятой ограждением.
     txt_line: 7197
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines the open-room (balcony, loggia, terrace) area method; states no limit.
     ifc_mapping: IfcSpace open-room polygon clipped between building wall and inside of IfcRailing; exclude railing
       footprint
     threshold: Published area method, no numeric limit
@@ -1141,6 +1153,8 @@ documents:
       с требованиями действующих нормативных документов по проектированию общественных зданий.
     txt_line: 7200
     checkable: ifc_geometry
+    coverage: reference
+    reason: Refers public-building rooms to the public-building area method; states no limit.
     ifc_mapping: Classify public-use IfcSpace within the residential IfcBuilding; apply the applicable public-building
       area method to that part
     threshold: Public-building area method by reference
@@ -1153,6 +1167,8 @@ documents:
       в площадь застройки.
     txt_line: 7203
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines the footprint (площадь застройки) method; states no limit.
     ifc_mapping: Horizontal cut of IfcBuilding enclosure at plinth level; close exterior contour with projections
       and include areas under supports and through-passages
     threshold: Published footprint method, no numeric limit
@@ -1187,6 +1203,8 @@ documents:
       на
     txt_line: 7216
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines how building volume is summed above and below the datum; states no limit.
     ifc_mapping: Close the exterior IfcBuilding envelope from the clean floor of each part, include enclosing construction
       and skylights, subtract listed exclusions; split volume at the design datum
     threshold: Split at ± 0,000
@@ -1203,6 +1221,8 @@ documents:
       кровля при подсчете общей площади здания приравнивается к площади террас.
     txt_line: 7224
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines which areas sum into the residential building area; states no limit.
     ifc_mapping: Aggregate useful residential IfcSpace, nonresidential space and common property; include occupied
       roof as terrace
     threshold: Published included-area sum, no numeric limit
@@ -1798,6 +1818,8 @@ documents:
       на уровне пола с учетом Б.5.
     txt_line: 7775
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines total-area aggregation and exclusions; states no limit.
     ifc_mapping: Sum interior enclosure floor polygons of IfcBuildingStorey, including listed secondary floors; count
       multistorey voids once; cut sloping exterior walls at floor level per Б.5
     threshold: Published total-area method, no numeric limit
@@ -1810,6 +1832,8 @@ documents:
       открытых лестниц и пандусов.
     txt_line: 7784
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines useful-area aggregation and exclusions; states no limit.
     ifc_mapping: Sum IfcSpace and internal balconies/mezzanines; exclude stairwells, lift shafts, open stairs and
       ramps; apply exclusions in Б.3–Б.4
     threshold: Published useful-area method, no numeric limit
@@ -1867,6 +1891,8 @@ documents:
       и ниже этой отметки (подземная часть).
     txt_line: 7810
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines how building volume is summed above and below the datum; states no limit.
     ifc_mapping: Enclosed external IfcBuilding solids above and below project zero, from each part's clean floor;
       include skylights and domes and subtract listed external features, voids and passages
     threshold: Split at ±0.00
@@ -1886,6 +1912,8 @@ documents:
       включаются в площадь застройки.
     txt_line: 7820
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines the footprint (площадь застройки) method; states no limit.
     ifc_mapping: Horizontal section along the outer IfcBuilding contour at plinth level including projections, under-building
       areas on supports and passages
     threshold: Published footprint method, no numeric limit
@@ -1910,6 +1938,8 @@ documents:
       Б.9* Высота здания определяется по СП РК 3.02-101. (Изм.ред. – Приказ КДСиЖКХ от 01.08.2018 г. №171-НҚ)
     txt_line: 7832
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defers the building-height method to СП РК 3.02-101; states no limit.
     ifc_mapping: IfcBuilding storey, roof and site design-grade elevations; select the purpose-specific vertical reference
       in СП РК 3.02-101-2012 §3.1
     threshold: Height method by reference
@@ -1921,6 +1951,8 @@ documents:
       зала кафетерия, площадей для дополнительных услуг покупателям.
     txt_line: 7834
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines retail-area aggregation by room use; states no limit.
     ifc_mapping: Sum classified IfcSpace areas for sales, order receipt/dispatch, cafeteria and additional customer
       services
     threshold: Published retail-area method, no numeric limit
@@ -1965,6 +1997,8 @@ documents:
       пределах внутренних поверхностей наружных стен на уровне пола.
     txt_line: 1053
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines total building area as the sum of all storey areas; states no limit.
     ifc_mapping: IfcBuildingStorey finished-floor enclosure polygons
     threshold: Sum all listed floor types within interior exterior wall faces
   - id: СН РК 3.02-08-2013 5.1.7
@@ -1975,6 +2009,8 @@ documents:
       помещений, измеряемой в пределах внутренних поверхностей наружных стен на уровне пола.
     txt_line: 1057
     checkable: ifc_geometry
+    coverage: reference
+    reason: Defines mansard-storey area as used plus unused area; states no limit.
     ifc_mapping: IfcSpace mansard polygons
     threshold: Include used and unused mansard areas to internal surface at floor level
   edition_timing: includes_post_snapshot_changes
@@ -2097,6 +2133,8 @@ documents:
       сторон пожарной техники, технических средств спасательных и медицинских служб.
     txt_line: 1097
     checkable: ifc_geometry
+    coverage: out_of_scope
+    reason: Fire-engine and rescue access from all sides depends on site roads and surroundings, which the building model does not carry.
     ifc_mapping: IfcSite drives, footpaths and building perimeter
     threshold: Clear service access on all sides
   - id: СН РК 3.02-09-2023 5.3.8
@@ -4058,6 +4096,8 @@ documents:
       СТ РК ISO 16739.
     txt_line: 3141
     checkable: ifc_property
+    coverage: out_of_scope
+    reason: Concerns the authoring software's IFC export capability and the edition of СТ РК ISO 16739, which is not a property of the model.
     ifc_mapping: IFC FILE_SCHEMA and authoring tool export capability evidence
     threshold: СТ РК ISO 16739 exchange schema; software capability needs project evidence
   coverage: bim_reference
