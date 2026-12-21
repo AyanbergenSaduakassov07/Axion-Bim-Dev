@@ -10,14 +10,8 @@ the right element. The designer fixes the model, exports IFC again, and Axiom ch
 
 ## The loop
 
-1. **Archicad → IFC.** *File › Save As…*, type *IFC*, and choose a translator. Use the IFC4 Reference View
-   translator if your version has one, otherwise Coordination View 2.0 (IFC2x3). In the translator settings
-   (*File › Interoperability › IFC › IFC Translators…*):
-   - export **zones as IfcSpace** (room checks, areas and the room programme need them);
-   - keep **IFC Global IDs** of elements (Archicad keeps them stable between exports by default; do not
-     reset them, or Axiom will show the elements as removed and added);
-   - include **base quantities**;
-   - export the **storey structure** as IfcBuildingStorey with the real storey names (ЭТ-1, ЭТ-2…).
+1. **Archicad → IFC.** *File › Save As…*, type *IFC*, and choose a translator using the
+   [settings below](#ifc-translator-settings).
 2. **Axiom.** Upload the IFC as the next revision of the model. It runs the audit and the comparison.
 3. **Axiom → BCF.** *Export report* › **BCF 2.1** (the safest choice for Archicad), or from the CLI:
    ```bash
@@ -29,6 +23,26 @@ the right element. The designer fixes the model, exports IFC again, and Axiom ch
    across revisions, so a new BCF export updates the same issues instead of adding duplicates.
 6. **Archicad → Axiom (optional).** Export the issues back from the Issue Organizer as BCF and use **Import BCF**
    on the model's issues page. Exported topics update their issues; comments go to the issue history.
+
+## IFC translator settings
+
+Open *File › Interoperability › IFC › IFC Translators…* and select a translator for export.
+
+| Setting | Value for Axiom exports |
+| --- | --- |
+| IFC schema and Model View Definition | Use **IFC4 Reference View** if available, otherwise **IFC2x3 Coordination View 2.0**. |
+| Zones | Include zones in the export scope and check that they appear as `IfcSpace` for room and area checks. |
+| Storeys | Check that the IFC contains the model's storeys as `IfcBuildingStorey` with their actual names (ЭТ-1, ЭТ-2…). |
+| IFC Global IDs | Retain existing IDs for revision matching and BCF. Select **Keep ARCHICAD IFC ID** where the translator offers it. |
+| Data Conversion › IFC Base Quantities | Enable to include the IFC quantity takeoffs. |
+| Data Conversion › IFC Space Boundaries | Enable to export `IfcRelSpaceBoundary` relations for zones. |
+| Property Mapping for Export | Map project values to the applicable `Axiom_KzNorm` properties on the documented IFC entities. Preserve property names, types and units, and include the mapped properties in **Export IFC Properties**. |
+
+Graphisoft documents [Data Conversion](https://help.graphisoft.com/AC/30/INT/Topics/121_IFC/121_IFC-42.html),
+[GlobalId retention](https://help.graphisoft.com/AC/23/INT/_AC23_Help/115_IFC/115_IFC-42.htm)
+and [custom property mapping](https://help.graphisoft.com/AC/30/INT/Topics/121_IFC/121_IFC-15.html).
+Use the [KZ norm register](standards/norm-register.md) and [declaration conventions](p25/w59-declared-skipped.md)
+for the project inputs.
 
 ## What changes compared with Revit
 
