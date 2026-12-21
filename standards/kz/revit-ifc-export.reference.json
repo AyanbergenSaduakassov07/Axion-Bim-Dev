@@ -1,19 +1,20 @@
 {
+  "importable": false,
   "usage": "Apply these settings in Revit under File > Export > IFC > Modify Setup. This annotated JSON is a manual setup reference.",
   "settings": {
     "IFCVersion": "IFC4RV",
     "StoreIFCGUID": true,
     "ExportBaseQuantities": true,
-    "SpaceBoundaries": 1,
-    "ExportUserDefinedPsets": true,
+    "SpaceBoundaries": 0,
+    "ExportUserDefinedPsets": false,
     "ExportUserDefinedPsetsFileName": null
   },
   "notes": {
     "IFCVersion": "Select IFC4 Reference View.",
     "StoreIFCGUID": "Store the IFC GUID in an element parameter after export to preserve identity across revisions.",
     "ExportBaseQuantities": "Include geometry-derived IFC base quantities.",
-    "SpaceBoundaries": "Select 1st level to export room and space boundaries. Confirm the relations in a sample IFC.",
-    "ExportUserDefinedPsets": "Export the applicable Axiom_KzNorm.* declarations under the Axiom_KzNorm property set. Preserve the documented IFC entity, property name, value type and units.",
+    "SpaceBoundaries": "Keep None. IfcRelSpaceBoundary is outside IFC4 Reference View 1.2, so Axiom MVD-002 warns if it is exported. When space-boundary checks matter, export IFC2x3 Coordination View 2.0 (or IFC4 Design Transfer View in Revit) with 1st level boundaries instead.",
+    "ExportUserDefinedPsets": "TODO: off until a mapping file exists. With no mapping file nothing is exported, so Axiom_KzNorm properties are not delivered by this preset. Author a TXT mapping for the Axiom_KzNorm.* declarations (preserve IFC entity, property name, value type and units), then enable this and set the file name.",
     "ExportUserDefinedPsetsFileName": "verify in Revit: select a project-specific TXT mapping where the exporter uses one, or configure the mappings in the property-set editor where available. The bundled revit-user-psets.txt covers IDS door and wall properties only."
   },
   "references": {
