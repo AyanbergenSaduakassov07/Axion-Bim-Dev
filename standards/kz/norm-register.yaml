@@ -146,6 +146,7 @@ documents:
       в помещения центра через учебные секции не допускаются.
     txt_line: 1267
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-11-2011-5.4.3.6
     ifc_mapping: IfcSpace with room-use classification; test adjacency and connectivity through boundaries and openings
     threshold: 0 routes to school-wide centre through teaching sections
   - id: СН РК 3.02-11-2011 5.4.3.12
@@ -367,6 +368,7 @@ documents:
       4.2.12 Из каждой лестничной клетки должен быть предусмотрен выход непосредственно наружу или через вестибюль.
     txt_line: 13107
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.2.12
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Each stairwell discharges outside directly or through vestibule
   - id: СП РК 3.02-113-2014 4.2.14
@@ -1471,6 +1473,7 @@ documents:
       оркестровой ямы и сейфа скатанных декораций следует проектировать не менее двух.
     txt_line: 5273
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-107-2014-4.2.1.55
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 2 exits from listed stage and service areas
   - id: СП РК 3.02-107-2014 4.2.2.1
@@ -2578,6 +2581,7 @@ documents:
       5.2.6 Эвакуационные выходы в технических подпольях должны быть обособлены от общих лестничных клеток здания.
     txt_line: 1559
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.2.6
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Crawl-space exits isolated from common stairwells
   - id: СН РК 2.02-01-2023 5.2.7
@@ -2587,6 +2591,7 @@ documents:
       5.2.7 Эвакуационные выходы в технических подпольях должны выходить непосредственно наружу.
     txt_line: 1561
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.2.7
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Crawl-space exits discharge directly outdoors
   - id: СН РК 2.02-01-2023 5.2.8
@@ -2924,6 +2929,7 @@ documents:
       отделенный от примыкающих коридоров перегородками с дверями.
     txt_line: 1653
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.31
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Direct exterior discharge or through a lobby separated from adjoining corridors by partitions with
       doors
@@ -2984,6 +2990,7 @@ documents:
       5.3.37 Выходы из лестничных клеток типа Н1, Н2, Н3 необходимо предусматривать наружу.
     txt_line: 1670
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.37
     ifc_mapping: IfcSpace/IfcDoor connectivity and classified stairwells Н1, Н2, Н3
     threshold: Exit outdoors
   - id: СН РК 2.02-01-2023 5.3.38
@@ -3034,6 +3041,7 @@ documents:
       из лестничных клеток, помимо выхода в вестибюль, должна выходить наружу.
     txt_line: 1679
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.42
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 1 direct outdoor exit when 2 stairwells discharge to a shared lobby
   - id: СН РК 2.02-01-2023 5.3.43
@@ -3045,6 +3053,7 @@ documents:
       клеток, с выходом непосредственно наружу должно быть на одну больше.
     txt_line: 1682
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.43
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 50% with additional direct outdoor discharge when > 2 stairwells share a lobby; round up when odd
   - id: СН РК 2.02-01-2023 5.3.44
@@ -3182,6 +3191,7 @@ documents:
       5.3.55 Пути эвакуации из помещений не выходящих в атриум запрещается прокладывать через атриум.
     txt_line: 1723
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.55
     ifc_mapping: IfcSpace adjacency graph with atrium and opening classification
     threshold: 0 egress paths through atrium from rooms without direct atrium access
   edition_timing: as_printed
