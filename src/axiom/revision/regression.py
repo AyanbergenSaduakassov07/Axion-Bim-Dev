@@ -178,7 +178,14 @@ def _rekey(finding: Finding, aliases: Mapping[str, str]) -> Finding:
 
 
 def _unresolved(findings: Iterable[Finding]) -> set[tuple[str, str | None]]:
-    return {(f.rule_id, f.global_id) for f in findings if f.status in UNRESOLVED}
+    out: set[tuple[str, str | None]] = set()
+    for f in findings:
+        if f.status not in UNRESOLVED:
+            continue
+        # a folded row (global_id None + element_ids) blocks only the elements it lists
+        ids = f.evidence.get("element_ids") if f.global_id is None else None
+        out.update((f.rule_id, gid) for gid in ids) if ids else out.add((f.rule_id, f.global_id))
+    return out
 
 
 def _blocked(f: Finding, unresolved: set[tuple[str, str | None]]) -> bool:

@@ -282,7 +282,9 @@ def _remark(group: list[Finding], rule: dict | None, key: str | None) -> Remark:
     src = (rule or {}).get("source") or {}
     document, clause = _citation(rule, first)
     needs_input = first.status not in ("fail", "warning")
-    ids = sorted({f.global_id for f in group if f.global_id})
+    ids = sorted(
+        {g for f in group for g in ([f.global_id] if f.global_id else f.evidence.get("element_ids", []))}
+    )
     required, measured = tr("ru", first.expected), tr("ru", first.actual)
     message = tr("ru", first.message) or ""
     return Remark(
@@ -294,7 +296,7 @@ def _remark(group: list[Finding], rule: dict | None, key: str | None) -> Remark:
         quote=row["quote"] if row else None,
         register_status=row["doc_status"] if row else None,
         global_ids=ids,
-        element_count=len(group),
+        element_count=sum(f.evidence.get("count", 1) if f.global_id is None else 1 for f in group),
         measured=measured,
         required=required,
         message=_needs_input_message(first, message, document) if needs_input else message,
