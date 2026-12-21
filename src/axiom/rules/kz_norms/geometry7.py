@@ -145,9 +145,14 @@ def _path_restrictions(
 ) -> CheckResult:
     if restriction == "direct":
         return PASS if path == (OUTSIDE,) else _fail("Непосредственно наружу", "Через помещения", route=path)
+    if restriction == "outside":
+        if path[-1] != OUTSIDE:
+            return _fail("Маршрут наружу", path[-1], route=path)
+        if path == (OUTSIDE,):
+            return PASS
+        # shortcut: 5.3.37 'наружу' read as unresolved for indirect routes, see w57-routes-skipped.md
+        return missing("route:classification", f"{INPUTS}.EgressRoutes (route {' '.join(path)})")
     adjacent = _adjacent(graph, start.GlobalId)
-    if restriction == "TeachingSection":
-        path = (start.GlobalId, *path)
     pending = False
     for sid in path:
         if sid == OUTSIDE or (restriction == "Atrium" and sid in adjacent):
@@ -174,18 +179,35 @@ def _designated_routes(graph: SpaceGraph, space: entity_instance, *, restriction
     start = space.GlobalId
     results = []
     for path in paths:
-        interior = path if school else path[:-1]
+        outside = restriction == "outside"
+        interior = path if school or (outside and path[-1] != OUTSIDE) else path[:-1]
         nodes = (start, *path)
         if not (
-            (school or path[-1] == OUTSIDE)
+            (school or outside or path[-1] == OUTSIDE)
             and set(interior) <= graph.spaces
             and len(set(nodes)) == len(nodes)
         ):
             results.append(missing("route:inventory", f"{INPUTS}.{key} (IfcSpace GlobalId)"))
-        elif any(right not in _adjacent(graph, left) for left, right in zip(nodes, nodes[1:], strict=False)):
-            results.append(_unknown(start))
+        elif (
+            k := next(
+                (
+                    i
+                    for i, (left, right) in enumerate(zip(nodes, nodes[1:], strict=False))
+                    if right not in _adjacent(graph, left)
+                ),
+                None,
+            )
+        ) is not None:
+            # the verified prefix can still prove a violation; the rest stays unknown
+            prefix = (
+                _path_restrictions(graph, space, path[:k], restriction)
+                if restriction not in ("direct", "outside")
+                else None
+            )
+            results.append(prefix if prefix and prefix.status is CheckStatus.FAIL else _unknown(start))
         else:
-            results.append(_path_restrictions(graph, space, path, restriction))
+            scan = path[:-1] if school else path  # 5.4.3.6 bars only passage through interior spaces
+            results.append(_path_restrictions(graph, space, scan, restriction))
     return checks(*results)
 
 
@@ -252,7 +274,7 @@ def _rules(graph_for: Callable[[entity_instance], SpaceGraph]) -> tuple[NormRule
             ACCESS_TYPES,
             "SmokeFreeStairwellDischarge",
             ("EgressRoutes",),
-            partial(_designated_routes, restriction="direct"),
+            partial(_designated_routes, restriction="outside"),
         ),
         (
             FIRE_STANDARD,

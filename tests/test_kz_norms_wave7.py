@@ -65,8 +65,9 @@ def _model(clause: str, scope: str, verdict: str) -> tuple[Builder, str]:
             props["EgressRoutes"] = OUTSIDE
         else:
             builder.door(start, middle)
-            builder.door(middle, external=True)
-            props["EgressRoutes"] = f"{middle.GlobalId} {OUTSIDE}"
+            builder.door(middle, external=clause == "5.2.7")
+            # 5.3.37 fail: the declared route ends in a space, not outside
+            props["EgressRoutes"] = f"{middle.GlobalId} {OUTSIDE}" if clause == "5.2.7" else middle.GlobalId
     else:
         end = builder.space("End")
         builder.door(start, middle)
@@ -77,13 +78,13 @@ def _model(clause: str, scope: str, verdict: str) -> tuple[Builder, str]:
         if clause == "5.4.3.6":
             props["TeachingSection"] = False
             props["SchoolCentreRoutes"] = f"{middle.GlobalId} {end.GlobalId}"
-            _pset(middle, INPUTS, TeachingSection=not good)
+            _pset(middle, INPUTS, TeachingSection=not good and not unknown)
             _pset(end, INPUTS, TeachingSection=False)
         else:
             builder.door(end, external=True)
             props["EgressRoutes"] = f"{middle.GlobalId} {end.GlobalId} {OUTSIDE}"
             flag = "CommonStairwell" if clause == "5.2.6" else "Atrium"
-            _pset(middle, INPUTS, **{flag: clause == "5.2.6" and not good})
+            _pset(middle, INPUTS, **{flag: clause == "5.2.6" and not good and not unknown})
             _pset(end, INPUTS, **{flag: clause == "5.3.55" and not good})
     _pset(start, INPUTS, **props)
     return builder, start.GlobalId
@@ -119,3 +120,46 @@ def test_two_confirmed_stage_exits_survive_incomplete_graph() -> None:
     builder.door()
     output = run_norms(builder.m, 1, building_use="public")
     assert output.counts["KZ-NORM-3.02-107-2014-4.2.1.55"].get("pass") == 1
+
+
+def test_stairwell_discharge_via_vestibule_to_outside_is_not_failed() -> None:
+    builder = Builder()
+    start, vestibule = builder.space("Stairwell"), builder.space("Vestibule")
+    builder.door(start, vestibule)
+    builder.door(vestibule, external=True)
+    _pset(start, INPUTS, SmokeFreeStairwellDischarge=True, EgressRoutes=f"{vestibule.GlobalId} {OUTSIDE}")
+    output = run_norms(builder.m, 1, building_use="public")
+    counts = output.counts[f"KZ-NORM-{FIRE}-5.3.37"]
+    assert not counts.get("fail")
+    assert counts.get("insufficient_data") == 1
+
+
+def test_prohibited_verified_prefix_fails_despite_broken_later_link() -> None:
+    builder = Builder()
+    start, middle, end = (builder.space(name) for name in ("Subject", "Intermediate", "End"))
+    builder.door(start, middle)
+    builder.door(middle)  # middle -> end is not verified
+    builder.door(end, external=True)
+    route = f"{middle.GlobalId} {end.GlobalId} {OUTSIDE}"
+    _pset(start, INPUTS, CrawlSpace=True, EgressRoutes=route)
+    _pset(middle, INPUTS, CommonStairwell=True)
+    output = run_norms(builder.m, 1, building_use="public")
+    assert output.counts[f"KZ-NORM-{FIRE}-5.2.6"].get("fail") == 1
+
+
+def test_teaching_centre_and_origin_are_not_passages() -> None:
+    builder = Builder()
+    start, middle, end = (builder.space(name) for name in ("Centre", "Corridor", "Origin"))
+    builder.door(start, middle)
+    builder.door(middle, end)
+    _pset(
+        start,
+        INPUTS,
+        SchoolCentre=True,
+        SchoolCentreRoutes=f"{middle.GlobalId} {end.GlobalId}",
+        TeachingSection=True,
+    )
+    _pset(middle, INPUTS, TeachingSection=False)
+    _pset(end, INPUTS, TeachingSection=True)
+    output = run_norms(builder.m, 1, building_use="school")
+    assert output.counts["KZ-NORM-3.02-11-2011-5.4.3.6"].get("pass") == 1
