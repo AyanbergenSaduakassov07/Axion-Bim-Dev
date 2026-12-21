@@ -1,0 +1,68 @@
+[
+  {
+    "id": "01",
+    "at": 0.35,
+    "text": "This starts with a drawing.",
+    "dur": 1.32
+  },
+  {
+    "id": "02",
+    "at": 3.15,
+    "text": "Axiom flags a missing fire rating, a unit error, and a door that's too narrow.",
+    "dur": 5.34
+  },
+  {
+    "id": "03",
+    "at": 9.15,
+    "text": "The coordinates are two hundred and ninety kilometres off.",
+    "dur": 2.88
+  },
+  {
+    "id": "04",
+    "at": 12.85,
+    "text": "Start with one sentence. Ask Claude Code, Codex, or Cursor to turn the CAD into a model.",
+    "dur": 7.4
+  },
+  {
+    "id": "05",
+    "at": 20.56,
+    "text": "It fixes the findings and builds five storeys in a single IFC model.",
+    "dur": 4.52
+  },
+  {
+    "id": "06",
+    "at": 25.68,
+    "text": "Axiom checks every element and shows you exactly where each finding came from.",
+    "dur": 4.54
+  },
+  {
+    "id": "07",
+    "at": 30.68,
+    "text": "Each revision gets a signed record and a hash you can verify later in the revision history.",
+    "dur": 5.28
+  },
+  {
+    "id": "08",
+    "at": 36.55,
+    "text": "At handover, the model becomes a digital twin.",
+    "dur": 3.06
+  },
+  {
+    "id": "09",
+    "at": 40.13,
+    "text": "Pick a floor, scrub through the day's temperatures, and follow the evidence down to one storey.",
+    "dur": 5.48
+  },
+  {
+    "id": "10",
+    "at": 48.3,
+    "text": "We built Axiom for Kazakhstan, with Order one-fourteen in mind.",
+    "dur": 4.18
+  },
+  {
+    "id": "11",
+    "at": 55.1,
+    "text": "Your agent builds it. Axiom proves it.",
+    "dur": 3.06
+  }
+]

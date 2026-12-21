@@ -1,0 +1,51 @@
+[
+  {
+    "id": "Launch", "seconds": 60, "width": 1920, "height": 1080,
+    "shots": [
+      { "scene": "hook", "at": 0 },
+      { "scene": "audit", "at": 3 },
+      { "scene": "agent", "at": 12.6, "wipe": "line" },
+      { "scene": "proof", "at": 25.5, "wipe": "scan" },
+      { "scene": "twin", "at": 36.38 },
+      { "scene": "montage", "at": 48 },
+      { "scene": "end", "at": 54 }
+    ]
+  },
+  {
+    "id": "Launch30", "seconds": 30, "width": 1080, "height": 1920,
+    "shots": [
+      { "scene": "hook", "at": 0 },
+      { "scene": "audit", "at": 2.2 },
+      { "scene": "agent", "at": 7.75, "wipe": "line" },
+      { "scene": "proof", "at": 12.66, "wipe": "scan" },
+      { "scene": "twin", "at": 17.58 },
+      { "scene": "montage", "at": 21.3 },
+      { "scene": "end", "at": 26 }
+    ],
+    "voices": [
+      { "id": "01", "at": 0.23 },
+      { "id": "02", "at": 2.33, "rate": 1.04 },
+      { "id": "05", "at": 7.96 },
+      { "id": "06", "at": 12.82 },
+      { "id": "08", "at": 17.78 },
+      { "id": "10", "at": 21.48 },
+      { "id": "11", "at": 26.53 }
+    ]
+  },
+  {
+    "id": "Launch15", "seconds": 15, "width": 1080, "height": 1920,
+    "shots": [
+      { "scene": "hook", "at": 0 },
+      { "scene": "audit", "at": 1.7 },
+      { "scene": "agent", "at": 3.3, "wipe": "line" },
+      { "scene": "proof", "at": 7.9, "wipe": "scan" },
+      { "scene": "twin", "at": 9.55 },
+      { "scene": "end", "at": 11.8 }
+    ],
+    "voices": [
+      { "id": "01", "at": 0.17 },
+      { "id": "05", "at": 3.43, "rate": 1.06 },
+      { "id": "11", "at": 11.94, "rate": 1.03 }
+    ]
+  }
+]

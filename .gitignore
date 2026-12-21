@@ -32,3 +32,4 @@ apps/web/tsconfig.tsbuildinfo
 
 # Demo models and database (third-party samples, not redistributed)
 /demo/
+apps/video/public/music.wav
