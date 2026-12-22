@@ -6452,6 +6452,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
           "error_message": {
             "anyOf": [
               {
@@ -6523,6 +6534,7 @@
           "progress",
           "result",
           "error_message",
+          "error_code",
           "created_at",
           "started_at",
           "finished_at"

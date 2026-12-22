@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from axiom.api import create_app
 from axiom.config import Settings
+from axiom.jobs.runner import ERROR_CODES
 from axiom.services.jobs import KINDS
 from tests.jobkinds import TEST_KINDS
 
@@ -101,6 +102,7 @@ def _assert_clean_outcome(c: TestClient, r) -> None:
         if job["status"] == "error":
             msg = job["error_message"]
             assert msg and not LEAK.search(msg), msg
+            assert job["error_code"] in ERROR_CODES, job
     else:
         err = r.json()["error"]
         assert re.fullmatch(r"[a-z_]+", err["code"]) and err["message"], err

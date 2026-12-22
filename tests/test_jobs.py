@@ -1,9 +1,11 @@
+import errno
 from dataclasses import replace
 
 import pytest
 
 from axiom.config import Settings
-from axiom.jobs import Runner
+from axiom.jobs import Runner, kinds
+from axiom.jobs.runner import ERROR_CODES, JobFailed
 from axiom.repo.db import get_engine, migrate
 from axiom.services import jobs
 from tests.jobkinds import TEST_KINDS
@@ -77,3 +79,58 @@ def test_a_file_that_cannot_be_ingested_keeps_its_conformance_evidence_on_the_jo
     assert job["status"] == "error" and job["error_message"]
     c = job["result"]["conformance"]
     assert c["source_sha256"] == sha and c["status"] == "error" and c["layers_checked"] == []
+
+
+def _code(env, kind, payload=None, **overrides):
+    engine, settings = env
+    job = _run(engine, replace(settings, **overrides), kind, payload or {})
+    assert job["status"] == "error"
+    assert job["error_code"] in ERROR_CODES
+    assert not any(x in f"{job['error_code']} {job['error_message']}" for x in ("/secret", "Traceback"))
+    return job["error_code"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "payload", "overrides", "code"),
+    [
+        ("sleep", {"s": 30}, {"job_timeout_s": 0.5}, "timeout"),
+        ("abort", {}, {}, "worker_crashed"),
+        ("over_memory", {"simulate": True}, {}, "out_of_memory"),
+        ("half_then_fail", {}, {}, "invalid_input"),
+        ("disk_full", {}, {}, "insufficient_disk_space"),
+        ("boom", {}, {}, "internal_error"),
+    ],
+)
+def test_failure_class_gets_a_stable_error_code(env, kind, payload, overrides, code):
+    assert _code(env, kind, payload, **overrides) == code
+
+
+def test_success_and_orphans_codes(env):
+    engine, settings = env
+    assert _run(engine, settings, "echo", {"x": 1})["error_code"] is None
+    job_id = jobs.enqueue(engine, "echo", {"x": 1}, kinds=TEST_KINDS)
+    jobs.claim_next(engine)
+    Runner(engine, settings, TEST_KINDS).recover()
+    assert jobs.get_job(engine, job_id)["error_code"] == "interrupted"
+
+
+@pytest.mark.parametrize(
+    ("exc", "conformance_status", "code"),
+    [
+        (ValueError("bad"), "unsupported", "unsupported_schema"),
+        (ValueError("bad"), "error", "unreadable_ifc"),
+        (RuntimeError("x"), "error", "unreadable_ifc"),
+        (RuntimeError("x"), "completed", "internal_error"),
+        (OSError(errno.ENOSPC, "full"), "completed", "insufficient_disk_space"),
+    ],
+)
+def test_ingest_failure_is_classified(monkeypatch, tmp_path, exc, conformance_status, code):
+    def fail(*_a, **_k):
+        raise exc
+
+    monkeypatch.setattr(kinds.revisions, "ingest", fail)
+    monkeypatch.setattr(kinds, "validate_file", lambda *_a, **_k: object())
+    monkeypatch.setattr(kinds, "conformance_record", lambda _r: {"status": conformance_status})
+    with pytest.raises(JobFailed) as e:
+        kinds._ingest(None, 1, tmp_path / "x.ifc", tmp_path)
+    assert e.value.code == code

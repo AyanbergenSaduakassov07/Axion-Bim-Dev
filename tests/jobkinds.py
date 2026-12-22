@@ -1,5 +1,6 @@
 """Test-only job kinds, imported by spawned job children (D-18)."""
 
+import errno
 import os
 import resource
 import time
@@ -38,6 +39,10 @@ def over_memory(payload: dict, settings: Settings) -> dict:
     return {}
 
 
+def disk_full(payload: dict, settings: Settings) -> dict:
+    raise OSError(errno.ENOSPC, "No space left on device", "/secret/path")
+
+
 def half_then_fail(payload: dict, settings: Settings) -> dict:
     progress.report(1, 2)
     raise ValueError("stopped after half")
@@ -45,5 +50,5 @@ def half_then_fail(payload: dict, settings: Settings) -> dict:
 
 TEST_KINDS = {
     k: f"tests.jobkinds:{k}"
-    for k in ("echo", "sleep", "abort", "boom", "exit_one", "over_memory", "half_then_fail")
+    for k in ("echo", "sleep", "abort", "boom", "exit_one", "over_memory", "half_then_fail", "disk_full")
 }

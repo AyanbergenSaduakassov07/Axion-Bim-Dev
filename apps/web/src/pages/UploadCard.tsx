@@ -231,7 +231,12 @@ export function JobStatus({ jobId, modelId, showAudit = false, onRetry }: JobSta
             {showAudit && <progress aria-label={t("Audit progress")} max={1} value={job?.progress || undefined} />}
           </div>
         )}
-        {job?.status === "error" && <ErrorState error={new Error(job.error_message ?? t("Processing failed."))} retry={onRetry} />}
+        {job?.status === "error" && (
+          <>
+            <ErrorState error={new Error(job.error_message ?? t("Processing failed."))} retry={onRetry} />
+            {job.error_code && <small className="text-xs text-muted font-mono">{job.error_code}</small>}
+          </>
+        )}
         {job?.status === "done" && result && revisionId != null && (
           <CompletedJob revisionId={revisionId} modelId={modelId} result={result} showAudit={showAudit} />
         )}

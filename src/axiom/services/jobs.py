@@ -46,6 +46,7 @@ def get_job(engine: Engine, job_id: int) -> dict | None:
         "progress": row.progress,
         "result": row.result_json,
         "error_message": row.error_message,
+        "error_code": row.error_code,
         "created_at": row.created_at,
         "started_at": row.started_at,
         "finished_at": row.finished_at,
@@ -71,9 +72,16 @@ def failure_counts(engine: Engine) -> dict[str, int]:
     return {"job_errors": errors, "job_timeouts": timeouts}
 
 
-def finish(engine: Engine, job_id: int, *, result: dict | None = None, error: str | None = None) -> None:
+def finish(
+    engine: Engine,
+    job_id: int,
+    *,
+    result: dict | None = None,
+    error: str | None = None,
+    error_code: str | None = None,
+) -> None:
     if error:
-        _fail_jobs(engine, job_rows.c.id == job_id, error, result=result)
+        _fail_jobs(engine, job_rows.c.id == job_id, error, result=result, code=error_code or "internal_error")
         return
     with engine.begin() as conn:
         repo.finish(conn, job_id, result=result, error=error)
@@ -81,12 +89,17 @@ def finish(engine: Engine, job_id: int, *, result: dict | None = None, error: st
 
 def fail_orphans(engine: Engine) -> int:
     return _fail_jobs(
-        engine, job_rows.c.status == "running", "interrupted: the server restarted while this job was running"
+        engine,
+        job_rows.c.status == "running",
+        "interrupted: the server restarted while this job was running",
+        code="interrupted",
     )
 
 
-def _fail_jobs(engine: Engine, match: ColumnElement[bool], error: str, *, result: dict | None = None) -> int:
-    values = {"status": "error", "error_message": error, "finished_at": datetime.now(UTC)}
+def _fail_jobs(
+    engine: Engine, match: ColumnElement[bool], error: str, *, code: str, result: dict | None = None
+) -> int:
+    values = {"status": "error", "error_message": error, "error_code": code, "finished_at": datetime.now(UTC)}
     if result is not None:
         values["result_json"] = result
     statement = update(job_rows).where(match, job_rows.c.status != "error").values(**values)

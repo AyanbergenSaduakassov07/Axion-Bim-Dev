@@ -15,7 +15,7 @@ const model: Model = {
   id: 4, project_id: 1, name: "Structure", section: null, created_at: "", concept: false,
 };
 const job: Job = {
-  id: 17, kind: "pipeline", status: "done", progress: 1, error_message: null,
+  id: 17, kind: "pipeline", status: "done", progress: 1, error_message: null, error_code: null,
   created_at: "", started_at: null, finished_at: null,
   result: { revision_id: 23, audit_run_id: 42, created: false, comparison_id: 11 },
 };

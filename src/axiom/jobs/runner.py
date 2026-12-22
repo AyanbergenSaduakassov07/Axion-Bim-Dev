@@ -6,6 +6,7 @@ user-safe message; the API process is never affected.
 
 from __future__ import annotations
 
+import errno
 import importlib
 import logging
 import multiprocessing as mp
@@ -26,14 +27,29 @@ from axiom.services import jobs
 
 log = logging.getLogger(__name__)
 GENERIC_ERROR = "processing failed; see the server log for details"
+DISK_ERROR = "there is not enough disk space to process this file"
+# Stable machine codes for `jobs.error_code`; clients branch on these, never on the message text.
+ERROR_CODES = frozenset(
+    {
+        "unreadable_ifc",
+        "unsupported_schema",
+        "timeout",
+        "out_of_memory",
+        "worker_crashed",
+        "insufficient_disk_space",
+        "invalid_input",
+        "interrupted",
+        "internal_error",
+    }
+)
 
 
 class JobFailed(Exception):
     """A failed job that still has evidence to keep: stored as the job result next to the message."""
 
-    def __init__(self, message: str, evidence: dict) -> None:
+    def __init__(self, message: str, evidence: dict, code: str = "internal_error") -> None:
         super().__init__(message)
-        self.evidence = evidence
+        self.evidence, self.code = evidence, code
 
 
 class Runner:
@@ -53,10 +69,10 @@ class Runner:
         job = jobs.claim_next(self.engine)
         if job is None:
             return False
-        result, error = _execute(self.kinds[job.kind], job.payload_json, self.settings, job.id)
+        result, error, code = _run(self.kinds[job.kind], job.payload_json, self.settings, job.id)
         if error:
-            log.error("job %s (%s) failed: %s", job.id, job.kind, error)
-        jobs.finish(self.engine, job.id, result=result, error=error)
+            log.error("job %s (%s) failed [%s]: %s", job.id, job.kind, code, error)
+        jobs.finish(self.engine, job.id, result=result, error=error, error_code=code)
         return True
 
     def start(self, poll_s: float = 1.0) -> None:
@@ -87,6 +103,13 @@ class Runner:
 def _execute(
     target: str, payload: dict, settings: Settings, job_id: int | None = None
 ) -> tuple[dict | None, str | None]:
+    result, error, _ = _run(target, payload, settings, job_id)
+    return result, error
+
+
+def _run(
+    target: str, payload: dict, settings: Settings, job_id: int | None = None
+) -> tuple[dict | None, str | None, str | None]:
     ctx = mp.get_context("spawn")  # fork is unsafe with threads and native libraries
     recv, send = ctx.Pipe(duplex=False)
     proc = ctx.Process(target=_child, args=(target, payload, settings, send, job_id), daemon=True)
@@ -96,14 +119,15 @@ def _execute(
         # poll() also returns on EOF, so a crashed child is noticed at once, not at the timeout
         if not recv.poll(settings.job_timeout_s):
             _kill_group(proc)
-            return None, f"exceeded the time limit of {settings.job_timeout_s:g} s"
+            return None, f"exceeded the time limit of {settings.job_timeout_s:g} s", "timeout"
         try:
-            status, value, evidence = recv.recv()
+            status, value, evidence, code = recv.recv()
         except EOFError:
             proc.join(5)
             log.error("job child exited with code %s", proc.exitcode)
-            return None, "the processing worker crashed (the file may be malformed or too large)"
-        return (value, None) if status == "ok" else (evidence, value)
+            crashed = "the processing worker crashed (the file may be malformed or too large)"
+            return None, crashed, "worker_crashed"
+        return (value, None, None) if status == "ok" else (evidence, value, code)
     finally:
         proc.join(5)
         if proc.is_alive():
@@ -131,19 +155,26 @@ def _child(
     try:
         module, func = target.split(":")
         result = getattr(importlib.import_module(module), func)(payload, settings)
-        conn.send(("ok", result, None))
+        conn.send(("ok", result, None, None))
     except JobFailed as e:
-        conn.send(("error", str(e), e.evidence))
+        conn.send(("error", str(e), e.evidence, e.code))
     except ValueError as e:  # our services raise ValueError with user-facing messages
         log.warning("job rejected: %s", e)
-        conn.send(("error", str(e), None))
+        conn.send(("error", str(e), None, "invalid_input"))
     except MemoryError:
-        conn.send(("error", "exceeded the memory limit", None))
-    except Exception:
+        conn.send(("error", "exceeded the memory limit", None, "out_of_memory"))
+    except Exception as e:
         log.exception("job failed")
-        conn.send(("error", GENERIC_ERROR, None))
+        conn.send(("error", *_unknown_failure(e)))
     finally:
         conn.close()
+
+
+def _unknown_failure(e: Exception) -> tuple[str, None, str]:
+    """(message, evidence, code) for an exception no handler claimed; never carries its text."""
+    if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+        return DISK_ERROR, None, "insufficient_disk_space"
+    return GENERIC_ERROR, None, "internal_error"
 
 
 def _store_progress(engine: Engine, job_id: int, fraction: float) -> None:
