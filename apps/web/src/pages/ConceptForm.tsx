@@ -100,7 +100,7 @@ export function ConceptForm({ projectId, onCreated }: { projectId: number; onCre
         <li>{t("No openings or roof.")}</li>
         <li>{t("Material not specified.")}</li>
         <li>{t("Slab sits below floor level (top of slab at 0.0 m).")}</li>
-        <li>{t("Concept only — not for construction. It cannot receive a delivery certificate.")}</li>
+        <li>{t("Concept only — not for construction. It cannot be frozen as a result record.")}</li>
       </ul>
       {m.isError && <ErrorState error={m.error} />}
       {m.data && <JobStatus jobId={m.data.job_id} modelId={m.data.model_id} />}

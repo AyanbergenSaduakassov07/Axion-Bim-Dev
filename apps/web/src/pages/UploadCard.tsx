@@ -3,12 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, FileUp, LoaderCircle } from "lucide-react";
 import { Link } from "react-router";
 import { unzip } from "three/addons/libs/fflate.module.js";
-import { postForm, type Gate, type IdsEntry, type Model } from "../api/client";
+import { postForm, type IdsEntry, type Model } from "../api/client";
 import { addIds, useGate, useIdsLibrary, useJob, useRevisions } from "../api/queries";
 import { useT, type T } from "../i18n";
 import { btn, btnPrimary, bytes, ErrorState, input, Panel } from "../ui";
 import { disciplineMismatch } from "./discipline";
-import { stageLabel, STAGES, TONE } from "./Gate";
+import { decisionLabel, stageLabel, STAGES, TONE } from "./Gate";
 
 const NONE = "";
 const NEW = "new";
@@ -104,6 +104,12 @@ export function UploadCard({ model, firstRevisionOnly = false }: UploadCardProps
           </button>
         </fieldset>
       </form>
+      {upload.isPending && (
+        <div role="status" className="space-y-1 text-sm text-muted">
+          <progress aria-label={t("Uploading…")} className="w-full" />
+          <p>{t("Uploading the file. Keep this tab open; processing can take a few minutes.")}</p>
+        </div>
+      )}
       {upload.isError && <ErrorState error={upload.error} />}
       {upload.data != null && <JobStatus jobId={upload.data} modelId={model.id} showAudit onRetry={upload.reset} />}
     </div>
@@ -233,8 +239,7 @@ export function JobStatus({ jobId, modelId, showAudit = false, onRetry }: JobSta
         )}
         {job?.status === "error" && (
           <>
-            <ErrorState error={new Error(job.error_message ?? t("Processing failed."))} retry={onRetry} />
-            {job.error_code && <small className="text-xs text-muted font-mono">{job.error_code}</small>}
+            <ErrorState error={Object.assign(new Error(job.error_message ?? t("Processing failed.")), { code: job.error_code ?? "" })} retry={onRetry} />
           </>
         )}
         {job?.status === "done" && result && revisionId != null && (
@@ -273,13 +278,6 @@ function CompletedJob({ revisionId, modelId, result, showAudit }: {
   );
 }
 
-const VERDICT_LABELS: Record<Gate["decision"], string> = {
-  accepted: "Pass",
-  accepted_with_comments: "Pass with comments",
-  rejected: "Fail",
-  undecided: "Undecided",
-};
-
 function AuditVerdict({ auditId }: { auditId: number }) {
   const { t } = useT();
   const gate = useGate(auditId);
@@ -289,8 +287,8 @@ function AuditVerdict({ auditId }: { auditId: number }) {
   const count = reasons.find((reason) => reason.code === "blocking_findings")?.n as number | undefined;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span>{t("Delivery decision")}</span>
-      <span className={`rounded border px-2 py-0.5 font-semibold ${TONE[decision]}`}>{t(VERDICT_LABELS[decision])}</span>
+      <span>{t("Automated information check result (not an acceptance decision)")}</span>
+      <span className={`rounded border px-2 py-0.5 font-semibold ${TONE[decision]}`}>{decisionLabel(t, decision)}</span>
       <span>{t("Blocking findings: {count}", { count: count ?? 0 })}</span>
     </div>
   );

@@ -210,7 +210,7 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   try {
     res = await fetch(url, { ...init, headers });
   } catch {
-    throw new ApiError(0, "network", "The Axiom API is not reachable. Is `axiom serve` running?");
+    throw new ApiError(0, "network", "The server is not reachable.");
   }
   if (res.ok && token) accepted = true;
   if (res.status === 401 && !signInNeeded) {

@@ -21,18 +21,21 @@ export function stageLabel(t: T, s: string): string {
 }
 
 export function decisionLabel(t: T, d: Gate["decision"]): string {
-  if (d === "accepted") return t("Accepted");
-  if (d === "accepted_with_comments") return t("Accepted with comments");
-  if (d === "rejected") return t("Rejected");
-  return t("Not decided");
+  if (d === "accepted") return t("No blocking findings");
+  if (d === "accepted_with_comments") return t("Findings, none blocking");
+  if (d === "rejected") return t("Blocking findings");
+  return t("Not enough data to assess");
 }
 
 export function DecisionBadge({ decision, testId, size = "px-1.5 text-xs" }: {
   decision: Gate["decision"]; testId?: string; size?: string;
 }) {
   const { t } = useT();
-  return <span className={`inline-block rounded border ${size} ${TONE[decision]}`} data-testid={testId}>
-    {decisionLabel(t, decision)}
+  return <span className="inline-flex flex-col items-start">
+    <span className={`inline-block rounded border ${size} ${TONE[decision]}`} data-testid={testId}>
+      {decisionLabel(t, decision)}
+    </span>
+    <small className="text-[11px] text-muted">{t("Automated check, not a decision")}</small>
   </span>;
 }
 
@@ -45,7 +48,7 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
   return (
     <div className="rounded border border-line bg-panel px-4 py-3" data-testid="gate">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs text-muted">{t("Delivery decision")}</span>
+        <span className="text-xs text-muted">{t("Automated information check result (not an acceptance decision)")}</span>
         <DecisionBadge decision={g.decision} testId="gate-decision" size="px-2 py-0.5 text-sm font-semibold" />
         <span className="text-xs text-muted">
           {t("Policy: MHI ≥ {minimum}, blocking from {severity}", { minimum: fmt(g.policy.min_score, 0), severity: tokenLabel(t, g.policy.block_severity) })}
@@ -82,11 +85,14 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
         </ul>
       )}
       {!g.stage && g.schema_blocks && <p className="mt-2 text-xs text-muted">{t("Exporter schema where-rule findings block until the stage is set; at concept or design they are reported only.")}</p>}
+      {advisoryKz(g.coverage) > 0 && <p className="mt-2 text-xs text-muted" data-testid="kz-advisory">{t("{n} KZ-norm findings are advisory and do not affect the result: the norm register is not verified by a KZ specialist.", { n: advisoryKz(g.coverage) })}</p>}
       <Coverage coverage={g.coverage} />
       <Certificate auditId={auditId} />
     </div>
   );
 }
+
+const advisoryKz = (coverage: Gate["coverage"]) => coverage.reduce((s, n) => s + n.failed, 0);
 
 /** How much of each norm went unchecked, from the register and this audit's counts. */
 function Coverage({ coverage }: { coverage: Gate["coverage"] }) {
@@ -131,6 +137,7 @@ function Coverage({ coverage }: { coverage: Gate["coverage"] }) {
           ))}
         </tbody>
       </table>
+      <p className="mt-1">{t("Declared by the designer, not verified against geometry")}: {t("Checks marked Axiom_KzNorm rest on flags set by the model author.")}</p>
     </details>
   );
 }
@@ -144,15 +151,16 @@ function Certificate({ auditId }: { auditId: number }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="certificate">
       <button className={btn} disabled={!name || issue.isPending} title={name ? undefined : t("Enter your name in an issue first")} onClick={() => issue.mutate(name)}>
-        {t("Issue certificate")}
+        {t("Freeze check result")}
       </button>
       {last && (
         <span>
-          {t("Issued {date} by {name}: {decision}", { date: String(last.payload.issued_at).slice(0, 10), name: String(last.payload.issued_by), decision: decisionLabel(t, last.payload.decision as Gate["decision"]) })}{" "}
+          {t("Recorded {date} by {name}: {decision}", { date: String(last.payload.issued_at).slice(0, 10), name: String(last.payload.issued_by), decision: decisionLabel(t, last.payload.decision as Gate["decision"]) })}{" "}
           · <code title={last.sha256}>sha256 {last.sha256.slice(0, 12)}</code>
-          {!last.valid && <span className="font-medium text-sev-critical"> · {t("edited after issue")}</span>}
+          {!last.valid && <span className="font-medium text-sev-critical"> · {t("edited after recording")}</span>}
         </span>
       )}
+      <span>{t("Result record")}. {t("Not an electronic digital signature (ЭЦП): this is only a SHA-256 checksum of the check result.")}</span>
       {issue.isError && <span role="alert" className="text-sev-critical">{t("Could not save")}</span>}
     </div>
   );

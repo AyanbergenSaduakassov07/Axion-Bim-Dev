@@ -172,7 +172,9 @@ function RevisionStats({ r, decision }: { r: RevisionSummary; decision: Revision
         <Stat label={t("Revision")} value={`r${r.seq}`} sub={`${r.schema_name} · ${bytes(r.file_size)}`} />
         <Stat label={t("Elements")} value={String(elements)} sub={t("{n} classes", { n: counts.length })} />
         <Stat label={t("Health index")} value={fmt(mhi?.score)} sub={<>
-          {t("{n}% of checks ran", { n: fmt(mhi?.coverage, 0) })}
+          {mhi?.score != null && mhi.coverage != null
+            ? t("Index {score} of 100 over {covered}% of checks run; {rest}% not checked", { score: fmt(mhi.score), covered: fmt(mhi.coverage, 0), rest: fmt(100 - mhi.coverage, 0) })
+            : t("{n}% of checks ran", { n: fmt(mhi?.coverage, 0) })}
           {decision && <div className="mt-1"><DecisionBadge decision={decision} /></div>}
         </>} />
         <Stat label={t("Findings")} value={findings.data ? String(findings.data.reduce((s, g) => s + g.n, 0)) : "—"} sub={t("reported")} />

@@ -13,13 +13,18 @@ const KEY = "axiom.lang";
 
 function initialLang(): Lang {
   try {
+    const asked = new URLSearchParams(window.location.search).get("lang");
+    if (LANGS.includes(asked as Lang)) return asked as Lang;
+  } catch {
+    // no window.location (tests): fall through
+  }
+  try {
     const saved = localStorage.getItem(KEY);
     if (LANGS.includes(saved as Lang)) return saved as Lang;
   } catch {
-    // storage blocked (private mode): fall through to the browser language
+    // storage blocked (private mode): fall through to the default
   }
-  const nav = navigator.language.toLowerCase();
-  return nav.startsWith("kk") ? "kk" : nav.startsWith("ru") ? "ru" : "en";
+  return "ru"; // pilot users are Russian-speaking; ?lang=en|kk or the switcher overrides
 }
 
 let active: Lang = "en";
