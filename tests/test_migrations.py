@@ -4,7 +4,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import inspect, select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from axiom.repo import calculations, pages  # noqa: F401 - register tables for metadata comparison
@@ -160,3 +160,22 @@ def test_clash_depth_columns_round_trip(tmp_path: Path) -> None:
             (command.upgrade if present else command.downgrade)(config, revision)
             columns = {c["name"] for c in inspect(conn).get_columns("clash_runs")}
             assert ({"a_classes", "b_classes"} <= columns) is present
+
+
+def test_job_error_code_round_trips_existing_rows(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    config = alembic_config(engine)
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0035")
+        conn.execute(
+            text(
+                "INSERT INTO jobs (kind, payload_json, status, progress, error_message)"
+                " VALUES ('pipeline', '{}', 'error', 0, 'old failure')"
+            )
+        )
+        command.upgrade(config, "0036")
+        assert conn.execute(text("SELECT error_code FROM jobs")).scalar() is None
+        command.downgrade(config, "0035")
+        assert "error_code" not in {c["name"] for c in inspect(conn).get_columns("jobs")}
+        assert conn.execute(text("SELECT error_message FROM jobs")).scalar() == "old failure"

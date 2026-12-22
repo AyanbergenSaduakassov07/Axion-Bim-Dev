@@ -8,7 +8,7 @@ from pathlib import Path
 from axiom.config import Settings
 from axiom.conformance import validate_file
 from axiom.jobs import progress
-from axiom.jobs.runner import GENERIC_ERROR, JobFailed
+from axiom.jobs.runner import JobFailed, _unknown_failure
 from axiom.repo.db import get_engine
 from axiom.schema_check import TIMEOUT_S, conformance_record
 from axiom.services import analysis, audits, clash, comparisons, gate, revisions
@@ -55,9 +55,13 @@ def _ingest(engine, model_id: int, src: Path, files: Path) -> revisions.IngestRe
         raise
     except Exception as e:
         log.exception("ingest failed for %s", src.name)
-        message = str(e) if isinstance(e, ValueError) else GENERIC_ERROR
-        evidence = {"conformance": conformance_record(validate_file(src, timeout_s=TIMEOUT_S))}
-        raise JobFailed(message, evidence) from e
+        conformance = conformance_record(validate_file(src, timeout_s=TIMEOUT_S))
+        message, _, code = _unknown_failure(e)
+        if isinstance(e, ValueError):
+            message = str(e)
+        if code == "internal_error" and (isinstance(e, ValueError) or conformance["status"] != "completed"):
+            code = "unsupported_schema" if conformance["status"] == "unsupported" else "unreadable_ifc"
+        raise JobFailed(message, {"conformance": conformance}, code) from e
 
 
 def compare(payload: dict, settings: Settings) -> dict:

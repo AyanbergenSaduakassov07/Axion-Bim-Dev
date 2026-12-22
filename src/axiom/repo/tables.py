@@ -282,6 +282,7 @@ jobs = Table(
     Column("progress", Float, nullable=False, default=0.0),
     Column("result_json", JSON),
     Column("error_message", Text),  # user-safe; full detail goes to the server log only
+    Column("error_code", String),  # stable snake_case failure class; null unless status is error
     _created(),
     Column("started_at", DateTime(timezone=True)),
     Column("finished_at", DateTime(timezone=True)),

@@ -291,6 +291,7 @@ class JobOut(BaseModel):
     progress: float
     result: dict[str, Any] | None
     error_message: str | None
+    error_code: str | None
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
