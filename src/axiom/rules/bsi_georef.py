@@ -249,12 +249,9 @@ def _grf004(model: file) -> Iterable[_Result]:
                 if name in _epsg_codes()
                 else _fail("crs:Name", "a code from the EPSG dataset", name, "Name is not an EPSG code"),
             )
-        checks = [("GeodeticDatum", "geodetic datum")]
-        if crs.is_a("IfcProjectedCRS"):
-            checks.append(("VerticalDatum", "vertical datum"))
-        for attribute, kind in checks:
-            if result := _datum_result(crs, attribute, kind):
-                yield result
+        # VerticalDatum is judged by GRF007 alone, so one bad value is one finding
+        if result := _datum_result(crs, "GeodeticDatum", "geodetic datum"):
+            yield result
 
 
 def _crs(value: str) -> CRS | None:
@@ -330,7 +327,7 @@ _PORTED = (
     (
         "GRF004",
         "Valid-EPSG-prefix-in-coordinate-reference-system",
-        "An EPSG: CRS name is an EPSG code; geodetic and vertical datums identify a datum of that kind.",
+        "An EPSG: CRS name is an EPSG code; the geodetic datum identifies a geodetic datum.",
         _grf004,
     ),
     (
