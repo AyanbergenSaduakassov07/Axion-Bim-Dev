@@ -337,8 +337,8 @@
         },
         "head": 100.0,
         "requirement_sets": [
-          "b4bf06909a59",
-          "b4bf06909a59"
+          "45c22623462c",
+          "45c22623462c"
         ]
       },
       "ruleset_mismatch": false,
@@ -1420,7 +1420,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.12-10",
+    "config_version": "2026.12-11",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -1901,11 +1901,11 @@
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.12-10"
+    "scoring_config": "2026.12-11"
   },
   "requirement_set": {
-    "config": "2026.12-10",
-    "id": "b4bf06909a59",
+    "config": "2026.12-11",
+    "id": "45c22623462c",
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset": "4ac54f9372cc721a"
@@ -2553,7 +2553,7 @@
     {
       "applies_to": [],
       "category": "spatial",
-      "description": "An EPSG: CRS name is an EPSG code; geodetic and vertical datums identify a datum of that kind.",
+      "description": "An EPSG: CRS name is an EPSG code; the geodetic datum identifies a geodetic datum.",
       "dimension": "spatial",
       "id": "bSI-GRF004",
       "name": "Valid EPSG prefix in coordinate reference system",

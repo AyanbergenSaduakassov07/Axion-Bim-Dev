@@ -143,7 +143,7 @@ def test_georef_registry_provenance_scoring_and_empty_population(tmp_path: Path,
 @pytest.mark.parametrize(
     ("name", "datum", "vertical", "status"),
     [
-        ("EPSG:32642", "EPSG:4326", "EPSG:5705", {"pass": 3}),  # UTM 42N, WGS 84, Baltic 1977 height
+        ("EPSG:32642", "EPSG:4326", "EPSG:5705", {"pass": 2}),  # UTM 42N, WGS 84; vertical datum is GRF007 only
         (
             "EPSG:32642",
             "EPSG:6326",
@@ -224,3 +224,10 @@ def test_map_conversion_scale_reflects_units(
     crs = model.createIfcProjectedCRS(crs_name)
     model.createIfcMapConversion(_context(model), crs, 0.0, 0.0, 0.0, None, None, scale)
     assert _run(tmp_path, model).counts["bSI-GRF005"] == {status: 1}
+
+
+def test_bad_vertical_datum_is_one_finding(tmp_path: Path) -> None:
+    model = file(schema="IFC4")
+    model.createIfcProjectedCRS("EPSG:32642", None, "EPSG:4326", "EPSG:32642")
+    out = _run(tmp_path, model)
+    assert [f.rule_id for f in out.findings if f.rule_id.startswith("bSI-GRF")] == ["bSI-GRF007"]
