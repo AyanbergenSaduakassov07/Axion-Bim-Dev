@@ -168,6 +168,11 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
         <div className="text-4xl font-semibold" data-testid="mhi-score">
           {fmt(mhi.score)}
         </div>
+        {mhi.score != null && mhi.coverage != null && (
+          <div className="text-xs text-muted" data-testid="mhi-headline">
+            {t("Index {score} of 100 over {covered}% of checks run; {rest}% not checked", { score: fmt(mhi.score), covered: fmt(mhi.coverage, 0), rest: fmt(100 - mhi.coverage, 0) })}
+          </div>
+        )}
         {mhi.score_low != null && mhi.score_high != null && mhi.score_high - mhi.score_low >= 0.05 && (
           <div className="text-xs text-muted" data-testid="mhi-interval">
             {t("range {low}–{high} if unchecked items fail or pass", { low: fmt(mhi.score_low), high: fmt(mhi.score_high) })}

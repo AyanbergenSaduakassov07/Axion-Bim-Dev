@@ -16,6 +16,7 @@ import { useSyncExternalStore } from "react";
 import { auth, type ApiError } from "./api/client";
 import { useModels, useRevision } from "./api/queries";
 import { LANGS, locale, tokenLabel, useT } from "./i18n";
+import { codeText, errorCode } from "./errors";
 import { STATUS } from "./status";
 import { SignIn } from "./pages/SignIn";
 import { clearCache } from "./viewer/cache";
@@ -54,7 +55,7 @@ export function Severity({ value }: { value: string }) {
 export function ConceptBadge() {
   const { t } = useT();
   return (
-    <span className="rounded border border-sev-high px-1.5 py-0.5 text-xs font-medium text-sev-high" title={t("Concept only — not for construction. It cannot receive a delivery certificate.")}>
+    <span className="rounded border border-sev-high px-1.5 py-0.5 text-xs font-medium text-sev-high" title={t("Concept only — not for construction. It cannot be frozen as a result record.")}>
       {t("Concept only")}
     </span>
   );
@@ -120,7 +121,13 @@ export function ErrorState({ error, retry }: { error: Error; retry?: () => void 
     <div role="alert" className="flex items-start gap-2 text-sm">
       <CircleX size={16} className="mt-0.5 shrink-0 text-sev-critical" aria-hidden />
       <div className="space-y-2">
-        <p>{roleDenied(error) ? t("Your role in this project does not allow this.") : error.message}</p>
+        <p>{roleDenied(error) ? t("Your role in this project does not allow this.") : (codeText(t, errorCode(error)) ?? error.message)}</p>
+        {!roleDenied(error) && codeText(t, errorCode(error)) && (
+          <details className="text-xs text-muted">
+            <summary>{t("Details")}</summary>
+            <code>{errorCode(error)}: {error.message}</code>
+          </details>
+        )}
         {retry && (
           <button className={btn} onClick={retry}>
             <RotateCw size={14} aria-hidden /> {t("Retry")}
@@ -172,7 +179,7 @@ export function Shell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
         {t("Skip to content")}
       </a>
-      <header className="flex h-11 items-center gap-5 bg-ink px-4 text-ink-fg">
+      <header className="flex min-h-11 items-center gap-5 bg-ink px-4 text-ink-fg">
         <Link to="/" className="flex items-center gap-2 text-[15px] font-medium tracking-tight" aria-label="Axiom Labs">
           <svg viewBox="0 0 64 64" className="size-5" aria-hidden="true">
             <path d="M26 8 L38 2 L60 54 L48 60 Z" fill="var(--color-hv)" />
@@ -207,7 +214,11 @@ export function Shell() {
             </button>
           ))}
         </div>
+        {lang === "kk" && <span className="max-w-xs text-[11px] leading-tight text-ink-muted" data-testid="kk-draft-notice">{t("Kazakh text is machine-drafted and awaits review by a native speaker.")}</span>}
       </header>
+      <p role="note" data-testid="result-banner" className="border-b border-line bg-raised px-4 py-1.5 text-xs text-muted">
+        {t("Result of an automated check of the information in the model. It is not an expert conclusion, an acceptance decision or confirmation of building safety. KZ norm clauses are a draft not verified by a KZ specialist; some results rest on data declared by the designer.")}
+      </p>
       <main id="main" className="flex-1 p-4">
         {signInNeeded && !publicPage ? <SignIn /> : <Outlet />}
       </main>

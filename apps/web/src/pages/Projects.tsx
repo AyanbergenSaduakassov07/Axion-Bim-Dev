@@ -95,11 +95,11 @@ export function Projects() {
         <dl className="grid grid-cols-2 overflow-hidden rounded-md border border-line bg-panel md:grid-cols-4">
           <Figure label={t("Projects")} value={fmt(cards.length, 0)} />
           <Figure label={t("Models")} value={fmt(sum((d) => d.models.length), 0)} />
-          <Figure label={t("Deliveries accepted")} value={`${fmt(sum(accepted), 0)} / ${fmt(sum(audited), 0)}`} />
-          <Figure label={t("Deliveries rejected")} value={fmt(sum(rejected), 0)} alert={(sum(rejected) ?? 0) > 0} />
+          <Figure label={t("Deliveries without blocking findings")} value={`${fmt(sum(accepted), 0)} / ${fmt(sum(audited), 0)}`} />
+          <Figure label={t("Deliveries with blocking findings")} value={fmt(sum(rejected), 0)} alert={(sum(rejected) ?? 0) > 0} />
         </dl>
       )}
-      <Q q={q} empty={(d) => d.length === 0 && t("No projects yet. Create one above.")}>
+      <Q q={q} empty={(d) => d.length === 0 && <Quickstart />}>
         {() => (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("All projects")}>
             {cards.map((c) => (
@@ -141,7 +141,7 @@ function ProjectCard({ c: { project: p, d } }: { c: Card }) {
         <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-line pt-3 text-sm">
           <Mini label={t("Models")} value={d ? fmt(d.models.length, 0) : "—"} />
           <Mini label={t("Health index")} value={fmt(mhi)} />
-          <Mini label={t("Accepted")} value={d ? `${accepted(d)} / ${audited(d)}` : "—"} alert={!!d && rejected(d) > 0} />
+          <Mini label={t("No blocking findings")} value={d ? `${accepted(d)} / ${audited(d)}` : "—"} alert={!!d && rejected(d) > 0} />
         </dl>
       </div>
       <ArrowUpRight size={16} aria-hidden className="absolute top-4 right-4 text-muted transition-colors group-hover:text-accent" />
@@ -155,5 +155,18 @@ function Mini({ label, value, alert }: { label: string; value: string; alert?: b
       <dt className="text-xs text-muted">{label}</dt>
       <dd className={`text-xl font-light tabular-nums ${alert ? "text-sev-critical" : ""}`}>{value}</dd>
     </div>
+  );
+}
+
+/** First-run empty state: three steps from nothing to a first result. */
+function Quickstart() {
+  const { t } = useT();
+  return (
+    <span className="mx-auto block max-w-md space-y-1 text-left" data-testid="quickstart">
+      <strong className="block text-sm font-medium text-fg">{t("How to start")}</strong>
+      <span className="block">{t("1. Create a project above.")}</span>
+      <span className="block">{t("2. Open it and add a model (a file in IFC format).")}</span>
+      <span className="block">{t("3. Upload the file and open the result: the findings and what was not checked.")}</span>
+    </span>
   );
 }

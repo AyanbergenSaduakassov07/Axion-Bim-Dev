@@ -10,7 +10,15 @@ export const AUTH_DB_URL = "sqlite:///.e2e-auth/data/axiom.db"; // relative to t
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
-  use: { trace: "retain-on-failure", colorScheme: "dark" },
+  // the UI defaults to Russian; specs assert English text, so pin it per origin
+  use: {
+    trace: "retain-on-failure",
+    colorScheme: "dark",
+    storageState: {
+      cookies: [],
+      origins: [WEB_PORT, AUTH_WEB_PORT].map((port) => ({ origin: `http://127.0.0.1:${port}`, localStorage: [{ name: "axiom.lang", value: "en" }] })),
+    },
+  },
   projects: [
     { name: "auth-off", testIgnore: ["auth-server.spec.ts", "team.spec.ts"], use: { baseURL: `http://127.0.0.1:${WEB_PORT}` } },
     { name: "auth-on", testMatch: ["auth-server.spec.ts", "team.spec.ts"], use: { baseURL: `http://127.0.0.1:${AUTH_WEB_PORT}` } },

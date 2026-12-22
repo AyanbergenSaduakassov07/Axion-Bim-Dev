@@ -40,10 +40,10 @@ test("completed uploads show the job's gate decision and its blocking count", as
   client.setQueryData(["job", job.id], job);
   client.setQueryData(["revision", 23], { latest_audit_id: 99 });
   const cases: [Gate["decision"], string, number][] = [
-    ["accepted", "Pass", 0],
-    ["accepted_with_comments", "Pass with comments", 0],
-    ["rejected", "Fail", 2],
-    ["undecided", "Undecided", 0],
+    ["accepted", "No blocking findings", 0],
+    ["accepted_with_comments", "Findings, none blocking", 0],
+    ["rejected", "Blocking findings", 2],
+    ["undecided", "Not enough data to assess", 0],
   ];
   for (const [decision, label, count] of cases) {
     client.setQueryData(["gate", 42], {

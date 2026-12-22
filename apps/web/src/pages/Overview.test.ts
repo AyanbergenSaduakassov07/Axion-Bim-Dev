@@ -30,7 +30,7 @@ test("the timeline and MHI card show the gate decision even for a stored blocked
     ),
   ));
 
-  assert.match(html, /data-testid="timeline-decision">Not decided/);
-  assert.match(html, /Health index<\/dt>.*100% of checks ran.*>Not decided/);
+  assert.match(html, /data-testid="timeline-decision">Not enough data to assess/);
+  assert.match(html, /Health index<\/dt>.*100% of checks run.*>Not enough data to assess/);
   assert.doesNotMatch(html, /Score withheld/);
 });

@@ -12,7 +12,7 @@ const STATUS_TONE = {
 export function PrecheckCard({ auditId }: { auditId: number }) {
   const { t } = useT();
   const precheck = usePrecheck(auditId);
-  const statusLabel = { ok: t("OK"), issues: t("Issues found"), not_checked: t("Not checked") };
+  const statusLabel = { ok: t("No issues found"), issues: t("Issues found"), not_checked: t("Not checked") };
   return (
     <Panel title={t("Pre-check for Госэкспертиза (СП РК 1.02-117)")}>
       <Q q={precheck} rows={4}>

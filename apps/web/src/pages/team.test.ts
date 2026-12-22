@@ -8,7 +8,7 @@ const t = (s: string) => s;
 test("login errors never say which credential was wrong", () => {
   assert.equal(loginError(new ApiError(401, "invalid_credentials", "x"), t), "Wrong name or password.");
   assert.match(loginError(new ApiError(429, "too_many_attempts", "x"), t), /Too many sign-in attempts/);
-  assert.equal(loginError(new ApiError(0, "network", "API down"), t), "API down");
+  assert.equal(loginError(new ApiError(0, "network", "API down"), t), "The server is not reachable. Tell your administrator.");
 });
 
 test("invite errors map 404, 409 and 422", () => {

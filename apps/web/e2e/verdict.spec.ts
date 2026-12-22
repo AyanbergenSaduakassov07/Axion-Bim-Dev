@@ -10,17 +10,17 @@ const API = "/api/v1";
 
 type Decision = "accepted" | "accepted_with_comments" | "rejected" | "undecided";
 const LABEL: Record<Decision, string> = {
-  accepted: "Accepted",
-  accepted_with_comments: "Accepted with comments",
-  rejected: "Rejected",
-  undecided: "Not decided",
+  accepted: "No blocking findings",
+  accepted_with_comments: "Findings, none blocking",
+  rejected: "Blocking findings",
+  undecided: "Not enough data to assess",
 };
-// Exact HTML report banner wording: tok(decision)|capitalize in report.html.j2, so "Undecided" differs from the UI's "Not decided".
+// Exact HTML report banner wording: tok(decision)|capitalize in report.html.j2, same wording as the UI.
 const BANNER: Record<Decision, string> = {
-  accepted: "Accepted",
-  accepted_with_comments: "Accepted with comments",
-  rejected: "Rejected",
-  undecided: "Undecided",
+  accepted: "No blocking findings",
+  accepted_with_comments: "Findings, none blocking",
+  rejected: "Blocking findings",
+  undecided: "Not enough data to assess",
 };
 
 async function json<T>(r: ReturnType<APIRequestContext["get"]>): Promise<T> {
@@ -69,7 +69,7 @@ async function expectOneVerdict(page: Page, request: APIRequestContext, ids: { p
   if (expected === "accepted") await expect(page.getByText(/Critical findings:/)).toHaveCount(0);
   // HTML report
   const html = await (await request.post(`${API}/audits/${auditId}/reports?format=html`)).text();
-  const banner = /<h2>Delivery decision<\/h2>\s*<div class="banner"><b>([^<]*)<\/b>/.exec(html)?.[1];
+  const banner = /<h2>Automated information check result[^<]*<\/h2>\s*<div class="banner"><b>([^<]*)<\/b>/.exec(html)?.[1];
   expect(banner).toBe(BANNER[expected]);
   // certificate: frozen payload and the UI line after issuing
   const cert = await json<{ payload: { decision: Decision } }>(request.post(`${API}/audits/${auditId}/certificates`, { data: { issued_by: "verdict-e2e" } }));

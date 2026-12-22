@@ -12,6 +12,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Sign-in failures: one sentence for wrong credentials (never which half was wrong), one for the throttle. */
 export function loginError(e: unknown, t: T): string {
   if (isApi(e) && e.status === 401) return t("Wrong name or password.");
+  if (isApi(e) && e.code === "network") return t("The server is not reachable. Tell your administrator.");
   if (isApi(e) && e.status === 429) return t("Too many sign-in attempts. Wait a minute and try again.");
   return message(e);
 }

@@ -10,7 +10,7 @@ test("perfect partial score keeps an undecided gate and exposes missing inputs a
   const cases = JSON.parse(readFileSync(CASES, "utf8"));
   await page.goto(`/revisions/${cases.incomplete}/quality`);
   await expect(page.getByTestId("mhi-score")).toHaveText("100.0");
-  await expect(page.getByTestId("gate-decision")).toHaveText("Not decided");
+  await expect(page.getByTestId("gate-decision")).toHaveText("Not enough data to assess");
   await expect(page.getByTestId("check-completeness")).toContainText("Unresolved rules: IFC-SCHEMA, SPA-001");
   await expect(page.getByText(`Evidence manifest SHA-256: ${cases.manifest}`)).toBeVisible();
   await page.getByRole("combobox", { name: "Status" }).selectOption("insufficient_data");
@@ -30,7 +30,7 @@ test("historical audit requires a rerun and identifies unavailable source proven
   const cases = JSON.parse(readFileSync(CASES, "utf8"));
   await page.goto(`/revisions/${cases.legacy}/quality`);
   await expect(page.getByTestId("check-completeness")).toContainText("Legacy audit — rerun required");
-  await expect(page.getByTestId("gate-decision")).toHaveText("Not decided");
+  await expect(page.getByTestId("gate-decision")).toHaveText("Not enough data to assess");
   const list = page.getByRole("list", { name: "Findings" });
   await list.getByRole("button", { expanded: false }).first().click();
   await list.getByRole("row").first().press("Enter");

@@ -34,7 +34,7 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   // rev1 golden: MAT-001 on C2, C3 + IDS STR-COL material facet on C2, C3
   await expect(page.getByTestId("finding-count")).toHaveText("4 of 4 findings");
   await expect(page.getByTestId("mhi-score")).toHaveText("95.3"); // moved with the wave 17 bSI rule ports, not advisory rules
-  await expect(page.getByTestId("gate-decision")).toHaveText("Accepted with comments"); // open high findings, none critical
+  await expect(page.getByTestId("gate-decision")).toHaveText("Findings, none blocking"); // open high findings, none critical
   await expect(page.getByText("Requirements checked: structural-basic")).toBeVisible(); // library name, not a hash
 
   const list = page.getByRole("list", { name: "Findings" });
@@ -45,10 +45,10 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   // issue history (D-41): a state change is recorded and listed with the name typed by the user
   await detail.getByLabel("Your name").fill("E2E reviewer");
   await detail.getByLabel("Your name").blur();
-  // the name just typed enables the certificate at once, with no other change in between (2026-11-11 user test)
+  // the name just typed enables the freeze button at once, with no other change in between (2026-11-11 user test)
   const certificate = page.getByTestId("certificate");
-  await certificate.getByRole("button", { name: "Issue certificate" }).click();
-  await expect(certificate).toContainText("by E2E reviewer: Accepted with comments");
+  await certificate.getByRole("button", { name: "Freeze check result" }).click();
+  await expect(certificate).toContainText("by E2E reviewer: Findings, none blocking");
   await detail.getByRole("combobox", { name: "State", exact: true }).selectOption("disputed");
   await detail.getByText("History").press("Enter"); // keyboard: the toggle can sit below the side panel fold
   await expect(detail.getByText("State: open → disputed · E2E reviewer")).toBeVisible();
@@ -117,8 +117,8 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
 
   // project page: decision per timeline row and for the whole project (D-38, D-39)
   await page.goto(projectUrl);
-  await expect(page.getByTestId("timeline-decision")).toHaveText("Accepted with comments");
-  await expect(page.getByTestId("project-decision")).toHaveText("Accepted with comments");
+  await expect(page.getByTestId("timeline-decision")).toHaveText("Findings, none blocking");
+  await expect(page.getByTestId("project-decision")).toHaveText("Findings, none blocking");
   if (SHOTS) {
     await expect(page.getByText("Elements by class")).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/overview.png`, fullPage: true });
