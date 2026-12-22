@@ -1,0 +1,81 @@
+# Axiom BIM onboarding for checking institutions
+
+Use this guide to run a self-hosted pilot and review an IFC delivery independently. Axiom checks IFC information quality and completeness against the configured delivery policy. The [README](../../README.md) records readiness for a supervised pilot with one design institute. Independent operation of the software is a pilot exercise. Keep official decisions in your institution's qualified review process.
+
+## Prerequisites
+
+- A single host in your institution's approved environment, with Docker Engine and Docker Compose, the Axiom source checkout, and access to the images and packages required to build it.
+- An approved hostname that resolves from reviewers' browsers, a TLS certificate they trust, and a backup destination writable by the API container's UID 10001. Allow space for the SQLite database, IFC files and backups. Preflight requires at least twice the upload limit free on the IFC storage filesystem.
+- A non-sensitive IFC export for the first run and, if the project requires IDS, the client's Information Delivery Specification as an `.ids` file. IFC2X3, IFC4 and IFC4X3 are supported. The upload screen recommends IFC4 Reference View for a first export from Revit or Archicad.
+
+## Install and start
+
+Run from the repository root. Follow the [TLS deployment guide](deploy-tls.md) to set the hostname in the Caddy configuration and choose a certificate. Set `AXIOM_ALLOWED_HOSTS` in the Compose `.env` to that same hostname, without a scheme or port. The supplied TLS override sets `AXIOM_AUTH=on` and passes the allowlist to the API.
+
+In your local [TLS Compose configuration](../../deploy/docker-compose.tls.yml), add the following entries to the existing `api.environment` list and add an `api.volumes` entry mounting your approved host backup directory at `/backups`. The quota and egress settings must reach the container's environment.
+
+```yaml
+- AXIOM_PROJECT_QUOTA_MB=2048
+- AXIOM_COPILOT_EGRESS=off
+```
+
+The 2048 MB quota is the example from the [operator runbook](runbook.md). Set a positive value that fits your storage budget. The default `AXIOM_MAX_UPLOAD_MB` is 500. If you change it, configure the API and align the upload limits in both the TLS proxy and the bundled web nginx. Base Compose sets `AXIOM_DATA_DIR=/data` on the persistent `axiom-data` volume. By default, `AXIOM_DB_URL` resolves to the SQLite database at `/data/axiom.db`.
+
+```bash
+docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml build
+docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml run --rm --no-deps api axiom doctor --host 0.0.0.0 --backup-dir /backups
+docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml up -d
+```
+
+Proceed to startup after preflight passes. Check the HTTPS redirect and HSTS as described in the [TLS deployment guide](deploy-tls.md). Keep the web and API ports bound to loopback and use the HTTPS proxy as the browser entry point. The unauthenticated liveness endpoint is `GET /api/v1/livez`.
+
+Create the first reviewer account, replacing `pilot-reviewer` with the chosen username. The password command prompts interactively.
+
+```bash
+docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api axiom user add pilot-reviewer
+docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api axiom user passwd pilot-reviewer
+```
+
+## First project and upload
+
+1. Sign in at the configured HTTPS address. In **Projects**, enter a project name and select **Create project**.
+2. Under **Models**, enter a name for one discipline, such as Architecture, select the section if applicable, and select **Create model**.
+3. Drop the `.ifc` or `.ifczip` file into the upload area. Select the delivery **Stage**, using **Unknown (strict)** if it is unknown. Select the applicable IDS from the project library or upload a new `.ids` file. Check the project gate policy before interpreting the result. If the policy requires IDS, at least one applicable IDS check must reach a verdict.
+4. Select **Upload and audit**. When the job completes, select **Open findings** to see the revision's **Quality Center**. Inspect the delivery decision, its reasons and the individual findings. To check a corrected export, select **Upload revision** for the same model.
+
+## Read the delivery verdict
+
+| Verdict | What it means for the reviewed delivery |
+| --- | --- |
+| `accepted` | The evaluated delivery meets the configured gate with sufficient evidence and no findings or score comments that affect the decision. |
+| `accepted_with_comments` | The evaluated delivery meets the gate, with findings, waivers or an advisory Model Health Index (MHI) score below the project minimum to review. |
+| `rejected` | At least one open failure blocks acceptance under the policy. Review the blocking findings, correct the source model or delivery inputs, and audit the next revision. |
+| `undecided` | The gate lacks sufficient evidence to accept the delivery. Reasons can include missing IDS evaluation, missing score, low check coverage or unresolved required checks. |
+
+`insufficient_data` is a check outcome. One or more inputs needed for that check are missing, so it supplies neither a pass nor a fail. A missing required check can keep the delivery undecided. When shown, **Decidable after** lists affected rules and what prevented a decision, such as required data missing on a count of elements, a check that did not run successfully, or truncated evidence. Use the rule and finding details to identify what to supply or investigate, then audit again. An advisory KZ check with missing inputs still needs human review where relevant.
+
+## Kazakhstan norm checks and known limits
+
+The current register contains **41 norm documents**, and Axiom implements **153 of 248 checkable clauses**. It runs advisory IFC-based checks, including selected accessibility and fire provisions where the model supplies the necessary evidence. A check can return pass, fail, not applicable or insufficient data. Coverage depends on the clause, building use and model data. Use the clause reference and finding evidence when reviewing an item. [README coverage and status](../../README.md), [Russian pilot scope](scope.ru.md).
+
+The register is draft and awaits verification by a Kazakhstan specialist. The checks cover only implemented clauses and their modeled inputs. Structural design and safety, legal compliance, official Госэкспертиза conclusions, and review of DWG drawings or scanned PDFs remain outside this workflow. Manifest and acceptance-certificate SHA-256 digests verify integrity. The pilot has no electronic digital signature (ЭЦП). Machine-drafted Russian and Kazakh translations await native review. Cross-check wording against the source clause before citing it. [Russian pilot scope](scope.ru.md), [Kazakh pilot scope](scope.kk.md), [rollout status](../../README.md).
+
+## Data handling and recovery
+
+IFC files are stored by content hash, while project metadata and check results are stored in SQLite. The default pilot keeps files, results and metadata on the host. Keep Copilot egress off. Leave `AXIOM_ALERT_WEBHOOK` unset unless your institution approves the destination for job-failure notifications. Manual bSDD dictionary downloads require outbound access. Limit access to project members and handle raw models, backups and exports under your institution's data policy. [Russian pilot scope](scope.ru.md).
+
+Use the dedicated backup mount so archives survive loss of the application data volume. Schedule daily backups and test a restore weekly using the [operator runbook](runbook.md). For the Compose setup above, create a backup with:
+
+```bash
+docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec -T api axiom backup "/backups/axiom-$(date +%F).tar.gz" --keep 14
+```
+
+## Export findings and reports
+
+In the revision's **Quality Center**, open **Export report**. Choose **Printable HTML** for review or printing, **Findings CSV (Excel)** or **Findings XLSX (Excel)** for tabular review, or **JSON** for processing. For coordination, choose the BCF version your receiving tool supports. The menu includes BCF 3.0, BCF 2.1 and grouped BCF 2.1 (one issue per rule). Open the BCF against the same model revision in the receiving tool. [Revit workflow](../revit.md).
+
+## Report a problem
+
+For an operational failure, record the Axiom version or checkout revision, project/model/revision IDs as appropriate, the job ID if available, the timestamp, IFC schema and file size, the steps to reproduce, and the exact error. For a disputed finding, include the rule ID, clause reference, delivery stage, IDS used, expected result and a redacted excerpt of the evidence. Check **Decidable after** for missing-input details you can include.
+
+For general bugs, use the repository's issue tracker with a non-sensitive reproduction. Use your institution's approved private channel for client material and keep credentials, project files and unredacted reports out of public issues. Report security vulnerabilities privately using the repository's Security tab. [Contributing](../../CONTRIBUTING.md), [security reporting](../../SECURITY.md).
