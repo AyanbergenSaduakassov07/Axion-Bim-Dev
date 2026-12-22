@@ -283,6 +283,7 @@ jobs = Table(
     Column("result_json", JSON),
     Column("error_message", Text),  # user-safe; full detail goes to the server log only
     Column("error_code", String),  # stable snake_case failure class; null unless status is error
+    Column("user_id", Integer, index=True),  # who queued it; no FK, jobs outlive users
     _created(),
     Column("started_at", DateTime(timezone=True)),
     Column("finished_at", DateTime(timezone=True)),

@@ -682,7 +682,8 @@ class Coordination(BaseModel):
 
 
 class CertificateIn(BaseModel):
-    issued_by: str = Field(min_length=1, max_length=120)  # as entered; no login yet
+    # Ignored when sign-in is on (the issuer is the authenticated user); a free-text label when it is off.
+    issued_by: str | None = Field(default=None, min_length=1, max_length=120)
 
 
 class CertificateOut(BaseModel):

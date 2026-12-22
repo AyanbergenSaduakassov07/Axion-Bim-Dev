@@ -40,10 +40,11 @@ from axiom.repo.db import get_engine, migrate
 from axiom.repo.revisions import AmbiguousGlobalId
 from axiom.services import auth, jobs
 from axiom.services.analysis import NotABeam
-from axiom.services.certificates import ConceptNotCertifiable
+from axiom.services.certificates import ConceptNotCertifiable, GateUndecided
 from axiom.services.concepts import ConceptConflict
 from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
 from axiom.services.edits import EditConflict
+from axiom.services.jobs import JobLimitError
 from axiom.services.store_check import check_store
 from axiom.services.uploads import InsufficientDiskError, QuotaExceededError, TooLargeError
 
@@ -88,8 +89,16 @@ def create_app(
     def health() -> dict[str, str | int]:
         return {"status": "ok", "store_missing": app.state.store_missing, **jobs.failure_counts(engine)}
 
-    def enqueue(kind: str, payload: dict) -> int:
-        job_id = jobs.enqueue(engine, kind, payload, kinds=kinds)
+    def enqueue(kind: str, payload: dict, user_id: int | None = None) -> int:
+        job_id = jobs.enqueue(
+            engine,
+            kind,
+            payload,
+            kinds=kinds,
+            user_id=user_id,
+            max_active=settings.max_user_jobs,
+            max_per_hour=settings.max_user_uploads_per_hour,
+        )
         runner.wake()
         return job_id
 
@@ -238,6 +247,14 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ConceptNotCertifiable)
     async def concept_not_certifiable(_: Request, e: ConceptNotCertifiable) -> JSONResponse:
         return _error(409, "concept_not_certifiable", str(e))
+
+    @app.exception_handler(JobLimitError)
+    async def job_limit(_: Request, e: JobLimitError) -> JSONResponse:
+        return _error(429, e.code, str(e))
+
+    @app.exception_handler(GateUndecided)
+    async def gate_undecided(_: Request, e: GateUndecided) -> JSONResponse:
+        return _error(409, "gate_undecided", str(e))
 
     @app.exception_handler(ValueError)
     async def invalid(_: Request, e: ValueError) -> JSONResponse:

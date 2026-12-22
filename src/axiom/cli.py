@@ -26,7 +26,7 @@ from axiom.extract import extract, profile
 from axiom.findings import CheckStatus
 from axiom.ids import ids_version_mismatch
 from axiom.passport import read_passport
-from axiom.preflight import check_pilot
+from axiom.preflight import check_bind, check_pilot
 from axiom.repo.db import get_engine, migrate
 from axiom.repo.tables import audit_log
 from axiom.rooms import check_programme, read_programme
@@ -180,7 +180,18 @@ def serve(
 
     from axiom.api import create_app  # noqa: PLC0415
 
-    uvicorn.run(create_app(), host=host, port=port)
+    settings = load_settings()
+    if failures := check_bind(settings, host):
+        for failure in failures:
+            typer.echo(failure, err=True)
+        raise typer.Exit(1)
+    if settings.auth and not settings.trusted_proxies:
+        typer.echo(
+            "warning: AXIOM_TRUSTED_PROXIES is unset; behind a reverse proxy all users share one sign-in "
+            "throttle budget (the proxy IP).",
+            err=True,
+        )
+    uvicorn.run(create_app(settings), host=host, port=port)
 
 
 @app.command()

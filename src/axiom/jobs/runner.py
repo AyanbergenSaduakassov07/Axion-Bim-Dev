@@ -23,7 +23,7 @@ from sqlalchemy import Engine
 from axiom.config import Settings
 from axiom.jobs import progress
 from axiom.repo.db import get_engine
-from axiom.services import jobs
+from axiom.services import jobs, uploads
 
 log = logging.getLogger(__name__)
 GENERIC_ERROR = "processing failed; see the server log for details"
@@ -74,6 +74,9 @@ class Runner:
         if error:
             log.error("job %s (%s) failed [%s]: %s", job.id, job.kind, code, error)
         jobs.finish(self.engine, job.id, result=result, error=error, error_code=code)
+        sha = job.payload_json.get("file_sha256") if isinstance(job.payload_json, dict) else None
+        if error and job.kind == "pipeline" and sha:  # a failed upload keeps no orphan blob
+            uploads.discard_unused_blob(self.engine, self.settings, sha)
         return True
 
     def start(self, poll_s: float = 1.0) -> None:

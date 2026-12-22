@@ -102,12 +102,15 @@ def set_password(
     keep_token_sha256: str | None = None,
 ) -> bool:
     u, t = users.c, api_tokens.c
+    had_password = conn.execute(select(u.password_hash).where(u.id == user_id)).scalar() is not None
     stmt = users.update().where(u.id == user_id).values(password_hash=password_hash)
     if previous_hash is not None:
         stmt = stmt.where(u.password_hash == previous_hash, u.disabled_at.is_(None))
     if not conn.execute(stmt).rowcount:
         return False
-    conditions = (t.user_id == user_id, t.kind == "session")
+    conditions = (t.user_id == user_id,)
+    if not had_password:  # first password on an invited account is not a change: keep its API tokens
+        conditions += (t.kind == "session",)
     if keep_token_sha256 is not None:
         conditions += (t.token_sha256 != keep_token_sha256,)
     revoke_matching_tokens(conn, *conditions)

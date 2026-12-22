@@ -8,6 +8,8 @@ import logging
 import re
 import threading
 import uuid
+import zipfile
+import zlib
 from pathlib import Path
 from typing import BinaryIO
 
@@ -19,6 +21,8 @@ from axiom.ids import load_ids
 from axiom.preflight import _free_upload_bytes
 from axiom.repo import browse as browse_repo
 from axiom.repo import comparisons as audit_repo
+from axiom.repo import jobs as jobs_repo
+from axiom.repo import projects as projects_repo
 from axiom.repo import revisions
 from axiom.services import browse, gate, jobs
 
@@ -26,6 +30,8 @@ IFC_MAGIC = b"ISO-10303-21;"
 FILE_SCHEMA = re.compile(rb"FILE_SCHEMA\s*\(\s*\(\s*'([A-Za-z0-9_]+)'")
 HEADER_BYTES = 64 * 1024
 CHUNK = 1024 * 1024
+IFCZIP_MAX_ENTRIES = 16
+IFCZIP_MAX_RATIO = 100  # STEP text compresses ~10-30x; far beyond that is a bomb
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 DISK_MESSAGE = "There is not enough disk space to store this upload."
 log = logging.getLogger(__name__)
@@ -59,23 +65,53 @@ def accept_revision(
     ids_hash: str | None = None,
     geometry: bool = False,
     kinds: dict[str, str] = jobs.KINDS,
+    user_id: int | None = None,
 ) -> int:
     """Validate + store an IFC upload and enqueue the pipeline job. Returns the job id."""
     project_id = browse.get_model(engine, model_id)["project_id"]
+    limits = {"max_active": settings.max_user_jobs, "max_per_hour": settings.max_user_uploads_per_hour}
+    jobs.check_capacity(engine, user_id, kind="pipeline", **limits)  # before any bytes are stored
     if ids_hash is not None and not (
         SHA256.match(ids_hash) and (settings.files_dir / f"{ids_hash}.ids").exists()
     ):
         raise ValueError("unknown ids_hash; upload the IDS file first")
     sha = store_ifc(engine, settings, project_id, src, filename)
-    payload = pipeline_payload(model_id, sha, ids_hash, geometry) | {
-        "stage": stage,
-        "suitability": (suitability or "").strip() or None,
-        "revision_code": (revision_code or "").strip() or None,
-    }
-    return jobs.enqueue(engine, "pipeline", payload, kinds=kinds)
+    payload = (
+        pipeline_payload(model_id, sha, ids_hash, geometry)
+        | {
+            "stage": stage,
+            "suitability": (suitability or "").strip() or None,
+            "revision_code": (revision_code or "").strip() or None,
+            "project_id": project_id,  # with `bytes`: counts toward the quota until the job ends
+            "bytes": (settings.files_dir / f"{sha}.ifc").stat().st_size,
+            "orig_name": Path(filename.replace("\\", "/")).name[:200],
+        }
+    )
+    try:
+        return jobs.enqueue(engine, "pipeline", payload, kinds=kinds, user_id=user_id, **limits)
+    except BaseException:
+        discard_unused_blob(engine, settings, sha)  # a refused upload must not leave its blob behind
+        raise
 
 
-def reaudit(engine: Engine, revision_id: int, *, kinds: dict[str, str] = jobs.KINDS) -> int:
+def discard_unused_blob(engine: Engine, settings: Settings, sha: str) -> None:
+    """Delete the stored IFC when no revision and no waiting job refers to it (failed or refused uploads)."""
+    with engine.connect() as conn:
+        if projects_repo.shas_in_use(conn, {sha}) or any(
+            p.get("file_sha256") == sha for p in jobs_repo.active_pipeline_payloads(conn)
+        ):
+            return
+    (settings.files_dir / f"{sha}.ifc").unlink(missing_ok=True)
+
+
+def reaudit(
+    engine: Engine,
+    revision_id: int,
+    *,
+    kinds: dict[str, str] = jobs.KINDS,
+    user_id: int | None = None,
+    settings: Settings | None = None,
+) -> int:
     """Queue a fresh audit of a stored revision with the IDS and geometry setting of its latest audit; the
     pipeline job runs the project's current packs. Returns the job id."""
     with engine.connect() as conn:
@@ -87,12 +123,20 @@ def reaudit(engine: Engine, revision_id: int, *, kinds: dict[str, str] = jobs.KI
     payload = pipeline_payload(
         rev.model_id, rev.file_sha256, last and last.ids_hash, bool(repro.get("geometry"))
     )
-    return jobs.enqueue(engine, "pipeline", payload, kinds=kinds)
+    caps = {"max_active": settings.max_user_jobs} if settings else {}
+    return jobs.enqueue(engine, "pipeline", payload, kinds=kinds, user_id=user_id, **caps)
 
 
 def store_ifc(engine: Engine, settings: Settings, project_id: int, src: BinaryIO, filename: str) -> str:
     """Validate an IFC upload against the header and project quota, store it by hash. Returns the sha256."""
-    tmp, sha = _receive(src, filename, ".ifc", settings)
+    if filename.lower().endswith(".ifczip"):
+        zipped, _ = _receive(src, filename, ".ifczip", settings)
+        try:
+            tmp, sha = _extract_ifczip(zipped, settings)
+        finally:
+            zipped.unlink(missing_ok=True)
+    else:
+        tmp, sha = _receive(src, filename, ".ifc", settings)
     try:
         if not _has_step_header(tmp):
             raise ValueError("not an IFC file: missing the ISO-10303-21 header")
@@ -164,11 +208,57 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
     return tmp, digest.hexdigest()
 
 
+def _extract_ifczip(archive: Path, settings: Settings) -> tuple[Path, str]:
+    """Stream the one .ifc out of an .ifczip. The member name is never used as a path; entry count, ratio and
+    uncompressed size are capped, and the size is enforced while reading, not from the zip's own header."""
+    limit = settings.max_upload_mb * 1024 * 1024
+    too_big = f"the .ifczip expands beyond the {settings.max_upload_mb} MB limit"
+    try:
+        with zipfile.ZipFile(archive) as zf:
+            members = zf.infolist()
+            if len(members) > IFCZIP_MAX_ENTRIES:
+                raise ValueError(f"the .ifczip has more than {IFCZIP_MAX_ENTRIES} entries")
+            ifcs = [m for m in members if m.filename.lower().endswith(".ifc") and not m.is_dir()]
+            if len(ifcs) != 1:
+                raise ValueError("the .ifczip must contain exactly one .ifc file")
+            (member,) = ifcs
+            parts = member.filename.replace("\\", "/").split("/")
+            if member.filename.startswith(("/", "\\")) or ".." in parts:
+                raise ValueError("the .ifczip contains an unsafe file path")
+            if member.flag_bits & 0x1:
+                raise ValueError("encrypted .ifczip files are not supported")
+            if member.file_size > limit or member.file_size > IFCZIP_MAX_RATIO * max(member.compress_size, 1):
+                raise TooLargeError(f"the .ifczip expands beyond the {settings.max_upload_mb} MB limit")
+            tmp = settings.files_dir / f".upload-{uuid.uuid4().hex}.part"
+            digest, size = hashlib.sha256(), 0
+            try:
+                with zf.open(member) as inner, tmp.open("wb") as out:
+                    while chunk := inner.read(CHUNK):
+                        size += len(chunk)
+                        if size > limit:
+                            raise TooLargeError(too_big)
+                        digest.update(chunk)
+                        out.write(chunk)
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError) as e:
+        raise ValueError("not a readable .ifczip archive; export a plain .ifc instead") from e
+    return tmp, digest.hexdigest()
+
+
 def _check_quota(engine: Engine, settings: Settings, project_id: int, size: int) -> None:
     if settings.project_quota_mb <= 0:
         return
     with engine.connect() as conn:
         stored = revisions.project_bytes(conn, project_id)
+        # Uploads still waiting for their job count too, so a burst of unreadable files cannot outrun the
+        # quota. (A job that is already ingesting is briefly counted twice: conservative.)
+        stored += sum(
+            p.get("bytes", 0)
+            for p in jobs_repo.active_pipeline_payloads(conn)
+            if p.get("project_id") == project_id
+        )
     if stored + size > settings.project_quota_mb * 1024 * 1024:
         raise QuotaExceededError(f"upload would exceed the project's {settings.project_quota_mb} MB quota")
 

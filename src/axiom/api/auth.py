@@ -58,6 +58,12 @@ class BearerRoute(APIRoute):
         return handle
 
 
+def requester_id(request: Request) -> int | None:
+    """Id of the signed-in user making this request (None when sign-in is off)."""
+    user = getattr(request.state, "user", None)
+    return user.id if user is not None else None
+
+
 CurrentUser = Annotated[User | None, Depends(current_user)]
 
 

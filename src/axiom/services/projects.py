@@ -6,6 +6,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 
 from axiom.repo import browse as browse_repo
+from axiom.repo import jobs as jobs_repo
 from axiom.repo import projects as repo
 from axiom.services.browse import model_out
 
@@ -55,13 +56,35 @@ def ensure_model(engine: Engine, project_name: str, model_name: str) -> int:
         return repo.insert_model(conn, project_id, model_name)
 
 
+def _project_jobs(conn, project_id: int) -> tuple[list[int], set[str]]:
+    """Ids of the jobs (any state but running) whose payload points into the project."""
+    models_, revs = repo.scope_ids(conn, project_id)
+    found, shas = [], set()
+    for job in jobs_repo.all_jobs(conn):
+        p = job.payload_json if isinstance(job.payload_json, dict) else {}
+        if (
+            p.get("model_id") in models_
+            or p.get("project_id") == project_id
+            or {p.get("revision_id"), p.get("head_revision_id"), p.get("base_revision_id")} & revs
+        ):
+            found.append(job.id)
+            if p.get("file_sha256"):
+                shas.add(p["file_sha256"])
+    return found, shas
+
+
 def delete_project(engine: Engine, files_dir: Path, project_id: int) -> None:
     """Delete the project, then the stored files (IFC and sidecars) no other project's revision uses."""
     with engine.begin() as conn:
         shas = repo.project_file_shas(conn, project_id)
+        ids = repo.ids_hashes(conn, project_id)
+        stale_jobs, queued_shas = _project_jobs(conn, project_id)
+        shas |= queued_shas
         if not repo.delete_project(conn, project_id):
             raise LookupError(f"project {project_id} not found")
+        jobs_repo.delete_where(conn, stale_jobs)
         orphans = shas - repo.shas_in_use(conn, shas)
+        orphans |= ids - repo.ids_hashes_in_use(conn, ids)
     for sha in orphans:
         for path in files_dir.glob(f"{sha}.*"):
             try:

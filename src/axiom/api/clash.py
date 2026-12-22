@@ -17,7 +17,7 @@ from pydantic import (
     model_validator,
 )
 
-from axiom.api.auth import AUTH_RESPONSES, BearerRoute, CurrentUser, require
+from axiom.api.auth import AUTH_RESPONSES, BearerRoute, CurrentUser, requester_id, require
 from axiom.api.routes import MAX_PAGE, Accepted, Db
 from axiom.api.schemas import IssueState
 from axiom.clash import MAX_CLEARANCE_M, check_clearance
@@ -223,7 +223,7 @@ def request_clash_run(request: Request, db: Db, project_id: int, body: ClashRunI
         raise HTTPException(400, str(e)) from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    return {"job_id": request.app.state.enqueue("clash", payload)}
+    return {"job_id": request.app.state.enqueue("clash", payload, user_id=requester_id(request))}
 
 
 @router.get(

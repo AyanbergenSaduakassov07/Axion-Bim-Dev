@@ -89,6 +89,7 @@ def test_certificate_freezes_stored_evidence_and_detects_payload_mutation(
     engine, _, files = env
     run = audits.run_audit(engine, _ingest(env, ifc_path("clean")), files_dir=files)
     summary = audits.load_audit_summary(engine, run.audit_run_id)
+    gate.set_policy(engine, 1, GatePolicy(require_ids=False))  # an undecided gate cannot be certified
     cert = certificates.issue(engine, run.audit_run_id, issued_by="reviewer")
     assert cert["payload"]["completeness"] == summary["completeness"]
     assert cert["payload"]["evidence_manifest_sha256"] == summary["evidence_manifest"]["sha256"]
@@ -125,6 +126,7 @@ def test_service_comparison_cannot_resolve_a_schema_defect_when_evaluation_is_lo
 def test_legacy_summary_requires_rerun_without_rewriting_its_certificate(env: Env, ifc_path: IfcPath) -> None:
     engine, _, files = env
     run = audits.run_audit(engine, _ingest(env, ifc_path("clean")), files_dir=files)
+    gate.set_policy(engine, 1, GatePolicy(require_ids=False))  # an undecided gate cannot be certified
     cert = certificates.issue(engine, run.audit_run_id, issued_by="reviewer")
     summary = audits.load_audit_summary(engine, run.audit_run_id)
     legacy = {k: v for k, v in summary.items() if k not in {"completeness", "scoring_config"}}

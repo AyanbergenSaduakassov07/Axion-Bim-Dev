@@ -94,6 +94,7 @@ def test_service_gate_on_a_legacy_audit_requires_a_rerun(audit_env):  # noqa: F8
 def test_certificate_freezes_completeness_and_the_manifest_hash(audit_env):  # noqa: F811
     engine, rev, files = audit_env
     aid = audits.run_audit(engine, rev, files_dir=files).audit_run_id
+    gate.set_policy(engine, 1, GatePolicy(require_ids=False))  # an undecided gate cannot be certified
     cert = certificates.issue(engine, aid, "tester")
     p = cert["payload"]
     summary = audits.load_audit_summary(engine, aid)

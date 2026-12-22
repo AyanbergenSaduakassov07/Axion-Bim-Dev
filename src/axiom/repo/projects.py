@@ -3,7 +3,7 @@
 from sqlalchemy import Connection, Row, delete, insert, select, update
 from sqlalchemy.dialects.sqlite import insert as upsert
 
-from axiom.repo.tables import gate_policies, models, projects, revisions
+from axiom.repo.tables import audit_runs, gate_policies, models, project_ids, projects, revisions
 
 
 def insert_project(conn: Connection, name: str) -> int:
@@ -159,3 +159,30 @@ def shas_in_use(conn: Connection, shas: set[str]) -> set[str]:
 def delete_project(conn: Connection, project_id: int) -> bool:
     """Models, revisions, audits, findings, clashes, issues and members go with it (ON DELETE CASCADE)."""
     return conn.execute(delete(projects).where(projects.c.id == project_id)).rowcount > 0
+
+
+def scope_ids(conn: Connection, project_id: int) -> tuple[set[int], set[int]]:
+    """(model ids, revision ids) of the project, for finding the jobs that refer to it."""
+    model_ids = set(conn.execute(select(models.c.id).where(models.c.project_id == project_id)).scalars())
+    rev_ids = set(
+        conn.execute(select(revisions.c.id).where(revisions.c.model_id.in_(model_ids or {-1}))).scalars()
+    )
+    return model_ids, rev_ids
+
+
+def ids_hashes(conn: Connection, project_id: int) -> set[str]:
+    """IDS files the project's library and audits refer to."""
+    lib = select(project_ids.c.ids_hash).where(project_ids.c.project_id == project_id)
+    used = (
+        select(audit_runs.c.ids_hash)
+        .join(revisions, revisions.c.id == audit_runs.c.revision_id)
+        .join(models, models.c.id == revisions.c.model_id)
+        .where(models.c.project_id == project_id)
+    )
+    return {h for h in (*conn.execute(lib).scalars(), *conn.execute(used).scalars()) if h}
+
+
+def ids_hashes_in_use(conn: Connection, hashes: set[str]) -> set[str]:
+    lib = conn.execute(select(project_ids.c.ids_hash).where(project_ids.c.ids_hash.in_(hashes))).scalars()
+    used = conn.execute(select(audit_runs.c.ids_hash).where(audit_runs.c.ids_hash.in_(hashes))).scalars()
+    return {*lib, *used}

@@ -173,7 +173,7 @@ def test_change_password_revokes_other_sessions(client: TestClient) -> None:
     )
     assert client.get(f"{V1}/me", headers=other).status_code == 401
     assert client.get(f"{V1}/me", headers=headers).status_code == 200
-    assert client.get(f"{V1}/me", headers=api_headers).status_code == 200
+    assert client.get(f"{V1}/me", headers=api_headers).status_code == 401  # API tokens die with the password
     assert _login(client).status_code == 401
     assert _login(client, password=NEW_PASSWORD).status_code == 200
 
