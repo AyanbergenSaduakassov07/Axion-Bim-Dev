@@ -5,7 +5,7 @@ from __future__ import annotations
 from ifcopenshell import entity_instance
 
 from axiom.rules.engine import CheckResult
-from axiom.rules.kz_fire.common import PASS, _greater
+from axiom.rules.kz_fire.common import NOT_APPLICABLE, _greater
 
 from .common import ACCESS_STANDARD, PRESCHOOL_STANDARD, NormRule, dimension, missing, rule
 from .geometry6 import _condition
@@ -19,9 +19,6 @@ SMOKE_FREE_HEIGHT = 28  # м, СН РК 3.02-07-2014 5.4.3.9
 
 
 def _swing(door: entity_instance) -> CheckResult:
-    opens = declared_bool(door, "OpensInEgressDirection")
-    if opens is None:
-        return missing("property:unknown", f"{INPUTS}.OpensInEgressDirection")
     occupants, _ = _number(door, "SimultaneousOccupants")
     storage, _ = _number(door, "StorageRoomArea")
     # an exemption is claimed by declaring it; an undeclared one does not apply
@@ -30,12 +27,17 @@ def _swing(door: entity_instance) -> CheckResult:
         or (occupants is not None and not _greater(occupants, 15))
         or (storage is not None and not _greater(storage, 200))
     )
-    return PASS if opens or exempt else _condition(door, "OpensInEgressDirection")
+    if exempt:
+        return NOT_APPLICABLE
+    return _condition(door, "OpensInEgressDirection")
 
 
 def _preschool_daylight(space: entity_instance) -> CheckResult:
     ratio = dimension(_number(space, "DaylightNonUniformity"), ": 1", maximum=5)
-    if not declared_bool(space, "GroupRoom"):
+    group = declared_bool(space, "GroupRoom")
+    if group is None:
+        return checks(ratio, missing("property:unknown", f"{INPUTS}.GroupRoom"))
+    if not group:
         return ratio
     return checks(ratio, dimension(_number(space, "OpenableWindowPercent"), "%", minimum=50))
 
@@ -55,7 +57,10 @@ def _smoke_free(space: entity_instance) -> CheckResult:
         results.append(measurement_missing(height))
     elif not _greater(SMOKE_FREE_HEIGHT, height[0]):
         results.append(_condition(space, "SmokeFree"))
-    if declared_bool(space, "SmokeFree"):
+    smoke_free = declared_bool(space, "SmokeFree")
+    if smoke_free is None:
+        results.append(missing("property:unknown", f"{INPUTS}.SmokeFree"))
+    elif smoke_free:
         results += [
             _condition(space, "EntranceViaLiftHall", expected=False),
             _condition(space, "InInternalCornerOfWall", expected=False),

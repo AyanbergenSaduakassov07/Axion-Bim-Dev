@@ -278,8 +278,9 @@ def _horizontal_unit_factors(crs: CRS | None) -> set[float]:
 
 
 def _grf005(model: file) -> Iterable[_Result]:
-    """Upstream divides the CRS unit by the project unit (1000 for a mm project on a metre CRS) and the
-    feature is industry practice, so it reports a warning; kept as upstream for parity."""
+    """Expected map-conversion scale is the quotient project_factor / crs_factor (1000 for a mm project on a
+    metre CRS); an unset scale (1.0) is compared as the CRS factor against the project factor. Industry
+    practice leaves it unset, so the finding is a warning."""
     if _schema(model) not in ("IFC4", "IFC4X3") or not _has_entity(model, "IfcMapConversion"):
         return
     project_factor = calculate_unit_scale(model, "LENGTHUNIT")

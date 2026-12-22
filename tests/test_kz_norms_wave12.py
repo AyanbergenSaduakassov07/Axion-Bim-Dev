@@ -263,13 +263,13 @@ def test_sloped_ceiling_bands(values: dict[str, Value], status: str) -> None:
 @pytest.mark.parametrize(
     ("values", "status"),
     [
-        ({"SanitaryRoom": True}, "pass"),
-        ({"SimultaneousOccupants": 15}, "pass"),
+        ({"SanitaryRoom": True}, "not_applicable"),
+        ({"SimultaneousOccupants": 15}, "not_applicable"),
         ({"SimultaneousOccupants": 16}, "fail"),
-        ({"StorageRoomArea": 200}, "pass"),
+        ({"StorageRoomArea": 200}, "not_applicable"),
         ({"StorageRoomArea": 201}, "fail"),
-        ({"OpensToType3StairLanding": True}, "pass"),
-        ({"FireClassF13": True}, "pass"),
+        ({"OpensToType3StairLanding": True}, "not_applicable"),
+        ({"FireClassF13": True}, "not_applicable"),
     ],
 )
 def test_door_swing_exemptions(values: dict[str, Value], status: str) -> None:
@@ -277,10 +277,19 @@ def test_door_swing_exemptions(values: dict[str, Value], status: str) -> None:
     assert _status("residential", HOME, "4.2.22", "IfcDoor", scope) == {status: 1}
 
 
+def test_door_swing_undeclared_direction_needs_input_unless_exempt() -> None:
+    scope: dict[str, Value] = {"EgressExitDoor": True}
+    assert _status("residential", HOME, "4.2.22", "IfcDoor", scope) == {"insufficient_data": 1}
+    assert _status("residential", HOME, "4.2.22", "IfcDoor", {**scope, "SanitaryRoom": True}) == {
+        "not_applicable": 1
+    }
+
+
 @pytest.mark.parametrize(
     ("values", "status"),
     [
-        ({"BuildingHeight": 27.9}, "pass"),
+        ({"BuildingHeight": 27.9}, "insufficient_data"),
+        ({"BuildingHeight": 27.9, "SmokeFree": False}, "pass"),
         ({"BuildingHeight": 28.0}, "insufficient_data"),
         ({"BuildingHeight": 28.0, "SmokeFree": True, "EntranceViaLiftHall": False}, "insufficient_data"),
         (
@@ -306,6 +315,11 @@ def test_door_swing_exemptions(values: dict[str, Value], status: str) -> None:
 def test_smoke_free_stairwell(values: dict[str, Value], status: str) -> None:
     scope: dict[str, Value] = {"StairwellSmokeScope": True, **values}
     assert _status("public", FIRE, "5.4.3.9", "IfcSpace", scope) == {status: 1}
+
+
+def test_group_room_undeclared_is_insufficient_data() -> None:
+    values: dict[str, Value] = {"PreschoolMainRoom": True, "DaylightNonUniformity": 5}
+    assert _status("preschool", PRESCHOOL, "4.4.4.19", "IfcSpace", values) == {"insufficient_data": 1}
 
 
 def test_group_room_needs_openable_share() -> None:
