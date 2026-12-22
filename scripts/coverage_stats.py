@@ -36,12 +36,16 @@ def coverage_stats() -> dict[str, int]:
         BSI_REPRESENTATION_RULES,
         BSI_SEMANTICS_RULES,
     )
+    implemented = [clause for clause in checkable if clause.get("implemented")]
     return {
         "norm_documents": len(documents),
         "checkable_clauses": len(checkable),
         # The register records implementation by rule ID. Implemented clauses whose
         # checkable is needs_input are excluded on purpose: only machine-checkable ones count.
-        "implemented_clauses": sum(bool(clause.get("implemented")) for clause in checkable),
+        "implemented_clauses": len(implemented),
+        # basis: see docs/standards/norm-register.md ("Clause basis").
+        "derived_clauses": sum(clause.get("basis") == "derived" for clause in implemented),
+        "declared_clauses": sum(clause.get("basis") == "declared" for clause in implemented),
         # +1: QTO-002 (plausibility) runs with geometry but is not in builtin_rules().
         "axiom_rules": len(builtin_rules()) + 1,
         "bsi_rules": sum(map(len, bsi_rule_groups)),
