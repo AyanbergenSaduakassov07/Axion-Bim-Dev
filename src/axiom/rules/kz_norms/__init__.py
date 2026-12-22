@@ -27,12 +27,14 @@ from . import (
     geometry8,
     geometry10,
     geometry11,
+    geometry12,
     healthcare,
     lighting,
     preschool,
     properties,
     properties4,
     properties9,
+    properties12,
     public,
     residential,
     rooms,
@@ -57,10 +59,18 @@ _ELEMENT_RULES = (
     + properties.RULES
     + properties4.RULES
     + properties9.RULES
+    + properties12.RULES
     + geometry5.RULES
     + geometry6.RULES
 )
-NORM_RULES = _ELEMENT_RULES + geometry7.RULES + geometry8.RULES + geometry10.RULES + geometry11.RULES
+NORM_RULES = (
+    _ELEMENT_RULES
+    + geometry7.RULES
+    + geometry8.RULES
+    + geometry10.RULES
+    + geometry11.RULES
+    + geometry12.RULES
+)
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
 
@@ -224,6 +234,7 @@ def run_norms(
         + geometry8.rules_for(model, graph)
         + geometry10.rules_for(model, graph)
         + geometry11.rules_for(model, graph)
+        + geometry12.rules_for(model, graph)
     ):
         ifc_classes = rule.meta.applies_to
         elements = (

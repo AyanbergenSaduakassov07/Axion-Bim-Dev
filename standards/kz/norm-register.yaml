@@ -402,6 +402,7 @@ documents:
       стен лечебных корпусов, а для остальных зданий - в соответствии с требованиями СП РК 3.01-101.
     txt_line: 13163
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.3.1.10
     ifc_mapping: IfcSite drive geometry and exterior IfcBuilding perimeter
     threshold: Drive on both longitudinal sides at 5–8 м from walls of stated healthcare buildings
   - id: СП РК 3.02-113-2014 4.3.1.14
@@ -422,6 +423,7 @@ documents:
       длиной не менее 6 м.
     txt_line: 13218
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.3.1.25
     ifc_mapping: IfcSite, terrain/topography and relevant site space boundaries; use surveyed/design-grade geometry
     threshold: At 3–6% grade provide level sections ≥ 6 м long at intervals ≤ 100 м
   - id: СП РК 3.02-113-2014 4.3.2.1
@@ -841,6 +843,7 @@ documents:
       типа.
     txt_line: 5219
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-101-2012-4.2.22
     ifc_mapping: IfcDoorType.OperationType and swing geometry; use class, occupancy and area for exceptions
     threshold: Doors swing in egress direction except listed cases
   - id: СП РК 3.02-101-2012 4.2.25
@@ -853,6 +856,7 @@ documents:
       иметь аварийный выход в соответствии с требованиями действующих нормативных документов по пожарной безопасности.
     txt_line: 5248
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-101-2012-4.2.25
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: ≥ 2 exits where apartment floor/section area > 500 м²; stated emergency exit rule for dwellings > 15
       м
@@ -868,6 +872,7 @@ documents:
       3-го типа
     txt_line: 5254
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-101-2012-4.2.26
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Up to 9 storeys and ≥ 500 м² → ≥ 2 type-1 stairs; other branch and emergency exit provisions in quote
     additional_quotes:
@@ -1081,6 +1086,7 @@ documents:
       быть не более чем на 50% площади помещения.
     txt_line: 5847
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-101-2012-4.4.4.24
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: Headroom ≥ 1,6 м at 30–45° or ≥ 1,9 м from 45°; headroom < 2,5 м in ≤ 50% of room
   - id: СП РК 3.02-101-2012 4.4.4.25
@@ -1392,6 +1398,7 @@ documents:
       отделенные на высоту одного этажа глухой противопожарной перегородкой 1-го типа.
     txt_line: 2009
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-07-2014-5.3.2.5
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Separate below-grade discharge with type-1 solid partition over one storey
   - id: СН РК 3.02-07-2014 5.4.3.9
@@ -1404,6 +1411,7 @@ documents:
       клапанов определяют расчетом.
     txt_line: 2239
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-07-2014-5.4.3.9
     ifc_mapping: IfcRelAssociatesClassification on the element/system for the KZ type; FireRating on applicable IFC
       common property sets where rating is required
     threshold: Non-smoke stairwells from 28 м; listed access and siting restrictions
@@ -2356,6 +2364,7 @@ documents:
       в физическом и умственном развитии, предусматривают не менее 2,2 гектаров.
     txt_line: 2754
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-110-2012-4.2.3
     ifc_mapping: IfcSite, terrain/topography and relevant site space boundaries; use surveyed/design-grade geometry
     threshold: ≥ 2,2 hectares for specified special-education sites
   - id: СП РК 3.02-110-2012 4.2.4
@@ -2596,6 +2605,7 @@ documents:
       блоками с поворотным устройством, обеспечивающими естественное проветривание.
     txt_line: 3447
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-110-2012-4.4.4.19
     ifc_mapping: IfcWindow type with declared openable transom or pivot; count classified group-room openings
     threshold: ≥ 50% of openings with specified operating configuration
     note: 'Daylight uniformity (≤ 5 : 1) requires a calculation.'
@@ -2906,6 +2916,7 @@ documents:
       лестницей 2-го типа со вторым этажом.
     txt_line: 1621
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.17
     ifc_mapping: IfcSpace boundary graph, IfcStair and storey assignment; require declared stair type
     threshold: No basement/plinth stair discharging into stated vestibule
   - id: СН РК 2.02-01-2023 5.3.18
@@ -2925,6 +2936,7 @@ documents:
       5.3.19 Лестницы 3-го типа должны иметь лестничные площадки на уровне эвакуационных выходов.
     txt_line: 1625
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.19
     ifc_mapping: IfcSlab LANDING and IfcDoor opening elevations
     threshold: Landing at each egress exit level of type 3 stair
   - id: СН РК 2.02-01-2023 5.3.20
@@ -3058,6 +3070,7 @@ documents:
       5.3.32 Лестничные клетки типа Л1, должны иметь остекленные проемы на каждом этаже.
     txt_line: 1656
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.32
     ifc_mapping: IfcWindow/IfcOpeningElement glazing and IfcBuildingStorey served by classified Л1 stair
     threshold: Glazed opening on every storey
   - id: СН РК 2.02-01-2023 5.3.33
@@ -3068,6 +3081,7 @@ documents:
       шахту на всю высоту лестничной клетки.
     txt_line: 1658
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.33
     ifc_mapping: IfcRoof, IfcWindow, IfcStairFlight and IfcSpace skylight shaft
     threshold: Glazed roof openings with flight clearance or full-height light shaft in Л2 stairs
   - id: СН РК 2.02-01-2023 5.3.34
@@ -3419,6 +3433,7 @@ documents:
       текстурой поверхности).
     txt_line: 2932
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.06-101-2012-4.3.1.11
     ifc_mapping: IfcSite, terrain/topography and relevant site space boundaries; use surveyed/design-grade geometry
     threshold: Provide curb ramps for pathway level difference > 20 мм
   - id: СП РК 3.06-101-2012 4.3.2.2
@@ -3484,6 +3499,7 @@ documents:
       менее REI 60, а ограждающих конструкций помещений пандусов - не менее R 120.
     txt_line: 3174
     checkable: ifc_property
+    implemented: KZ-NORM-3.06-101-2012-4.3.2.23
     ifc_mapping: IfcRamp and IfcWall fire rating/classification and declared material reaction to fire
     threshold: Non-combustible ramp, ≥ REI 60 / enclosure ≥ R 120
   - id: СП РК 3.06-101-2012 4.3.2.24
