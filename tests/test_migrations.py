@@ -179,3 +179,48 @@ def test_job_error_code_round_trips_existing_rows(tmp_path: Path) -> None:
         command.downgrade(config, "0035")
         assert "error_code" not in {c["name"] for c in inspect(conn).get_columns("jobs")}
         assert conn.execute(text("SELECT error_message FROM jobs")).scalar() == "old failure"
+
+
+def test_job_error_code_backfill_maps_only_exact_legacy_messages(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    config = alembic_config(engine)
+    unsupported = '{"conformance": {"status": "unsupported"}}'
+    legacy = [
+        ("exceeded the time limit of 600 s", None, "timeout"),
+        ("the processing worker crashed (the file may be malformed or too large)", None, "worker_crashed"),
+        ("exceeded the memory limit", None, "out_of_memory"),
+        ("there is not enough disk space to process this file", None, "insufficient_disk_space"),
+        ("interrupted: the server restarted while this job was running", None, "interrupted"),
+        ("a.ifc is not a readable IFC file: boom", '{"conformance": {"status": "error"}}', "unreadable_ifc"),
+        ("a.ifc is not a readable IFC file: boom", unsupported, "unsupported_schema"),
+        ("processing failed; see the server log for details", None, None),
+        ("something nobody emits", None, None),
+    ]
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0036")
+        for i, (message, result, _) in enumerate(legacy):
+            conn.execute(
+                text(
+                    "INSERT INTO jobs (id, kind, payload_json, status, progress, error_message, result_json)"
+                    " VALUES (:id, 'pipeline', '{}', 'error', 0, :m, :r)"
+                ),
+                {"id": i + 1, "m": message, "r": result},
+            )
+        conn.execute(  # already coded rows and non-error rows are left alone
+            text(
+                "INSERT INTO jobs (id, kind, payload_json, status, progress, error_message, error_code)"
+                " VALUES (100, 'pipeline', '{}', 'error', 0, 'exceeded the memory limit', 'internal_error'),"
+                " (101, 'pipeline', '{}', 'done', 1, NULL, NULL)"
+            )
+        )
+
+        def codes() -> dict[int, str | None]:
+            return dict(conn.execute(text("SELECT id, error_code FROM jobs")).all())
+
+        command.upgrade(config, "0037")
+        expected = {i + 1: code for i, (_, _, code) in enumerate(legacy)} | {100: "internal_error", 101: None}
+        assert codes() == expected
+        command.downgrade(config, "0036")
+        command.upgrade(config, "0037")  # idempotent: a second pass changes nothing
+        assert codes() == expected
