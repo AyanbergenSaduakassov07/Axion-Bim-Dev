@@ -149,3 +149,49 @@ def test_finished_upload_reservation_is_remeasured_for_the_next(tmp_path, monkey
     finally:
         uploads.CHUNK = 1024 * 1024
     assert uploads._reserved[0] == 0
+
+
+def _disk_probe(settings, total):
+    """Free space as the OS reports it: total minus the bytes really on disk in files_dir."""
+    return lambda _d: total - sum(p.stat().st_size for p in settings.files_dir.glob(".upload-*"))
+
+
+def _second_upload_during_first(tmp_path, monkeypatch, second_size):
+    """A writes 3000 B (reserves 6000) while B of second_size runs; 10000 B free."""
+    settings = Settings(data_dir=tmp_path, db_url=f"sqlite:///{tmp_path / 'a.db'}")
+    monkeypatch.setattr(uploads, "CHUNK", 1000)
+    real_open = Path.open  # unbuffered, so stat() sees every chunk like the OS free-space figure would
+    monkeypatch.setattr(
+        Path,
+        "open",
+        lambda p, mode="r", *a, **k: (
+            real_open(p, mode, buffering=0) if mode == "wb" else real_open(p, mode, *a, **k)
+        ),
+    )
+    monkeypatch.setattr(uploads, "_free_upload_bytes", _disk_probe(settings, 10_000))
+    outcome = {}
+
+    class First(BytesIO):
+        reads = 0
+
+        def read(self, n=-1):
+            First.reads += 1
+            if First.reads == 4:  # A has three chunks on disk
+                try:
+                    uploads._receive(BytesIO(b"y" * second_size), "b.ifc", ".ifc", settings)
+                    outcome["b"] = "ok"
+                except uploads.InsufficientDiskError:
+                    outcome["b"] = "refused"
+            return super().read(n)
+
+    uploads._receive(First(b"x" * 3000), "a.ifc", ".ifc", settings)
+    assert uploads._reserved[0] == 0 and uploads._written[0] == 0
+    return outcome["b"]
+
+
+def test_two_uploads_cost_2x_each_not_3x(tmp_path, monkeypatch):
+    assert _second_upload_during_first(tmp_path, monkeypatch, 2000) == "ok"  # 6000 + 4000 <= 10000
+
+
+def test_two_uploads_truly_exceeding_free_space_are_refused(tmp_path, monkeypatch):
+    assert _second_upload_during_first(tmp_path, monkeypatch, 2500) == "refused"  # 6000 + 5000 > 10000

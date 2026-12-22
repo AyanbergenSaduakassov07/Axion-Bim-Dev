@@ -31,6 +31,7 @@ DISK_MESSAGE = "There is not enough disk space to store this upload."
 log = logging.getLogger(__name__)
 _reserve_lock = threading.Lock()
 _reserved = [0]  # bytes of free space claimed by in-flight uploads (2x their received size)
+_written = [0]  # bytes all in-flight uploads have written (already missing from the measured free space)
 
 
 class TooLargeError(ValueError):
@@ -128,7 +129,7 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
     settings.files_dir.mkdir(parents=True, exist_ok=True)
     tmp = settings.files_dir / f".upload-{uuid.uuid4().hex}.part"
     digest, size = hashlib.sha256(), 0
-    held = 0  # this upload's share of _reserved
+    held = mine = 0  # this upload's share of _reserved and of _written
     try:
         with tmp.open("wb") as out:
             while chunk := src.read(CHUNK):
@@ -136,11 +137,13 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
                 if size > limit:
                     raise TooLargeError(f"file exceeds the {settings.max_upload_mb} MB upload limit")
                 with _reserve_lock:  # re-measure: finished uploads leave files behind
-                    free = _free_upload_bytes(settings.files_dir) + size - len(chunk)  # + our own bytes
+                    free = _free_upload_bytes(settings.files_dir) + _written[0]  # add back in-flight bytes
                     if free - (_reserved[0] - held) < 2 * size:
                         raise InsufficientDiskError(DISK_MESSAGE)
                     _reserved[0] += 2 * size - held
                     held = 2 * size
+                    _written[0] += len(chunk)
+                    mine += len(chunk)
                 digest.update(chunk)
                 out.write(chunk)
     except OSError as e:
@@ -157,6 +160,7 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
     finally:
         with _reserve_lock:
             _reserved[0] -= held
+            _written[0] -= mine
     return tmp, digest.hexdigest()
 
 
