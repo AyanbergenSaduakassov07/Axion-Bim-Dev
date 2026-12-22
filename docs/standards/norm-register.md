@@ -10,7 +10,9 @@ Each document status refers to the intended July 2024 ЕГФНТД catalogue sna
 
 | Document entries | Clause rows | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 40 | 300 | 186 | 51 | 62 | 1 | 35 |
+| 40 | 300 | 186 | 51 | 62 | 1 | 191 |
+
+The per-document Implemented columns below date from the first wave (35 in total) and are not kept in step. The YAML register and `scripts/coverage_stats.py` are authoritative.
 
 For each profile, add the documents in **Shared checks** to its table. Counts in the profile tables are scoped to that object type. Shared requirements and generic public-building clauses can occur in several profiles, so count each register row once for the overall total. **Total** counts source rows, with continuations kept under the originating clause.
 
