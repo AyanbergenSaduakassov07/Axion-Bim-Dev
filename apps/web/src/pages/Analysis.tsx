@@ -117,7 +117,7 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
 
   useEffect(() => {
     if (job?.status !== "done" && job?.status !== "error") return;
-    setJobId(undefined);
+    if (job.status === "done") setJobId(undefined);
     qc.invalidateQueries({ queryKey: ["analysis-runs", revisionId] });
   }, [job, revisionId, qc]);
 
@@ -141,7 +141,7 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
     };
     start.mutate(body, { onSuccess: (r) => setJobId(r.job_id) });
   };
-  const busy = start.isPending || jobId != null;
+  const busy = start.isPending || (jobId != null && job?.status !== "error");
 
   return (
     <Panel>
@@ -186,7 +186,12 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
           </button>
         </form>
         {start.isError && <ErrorState error={start.error} />}
-        {job?.status === "error" && <p className="text-sev-critical">{job.error_message ?? t("The beam check failed.")}</p>}
+        {job?.status === "error" && (
+          <>
+            <p className="text-sev-critical">{job.error_message ?? t("The beam check failed.")}</p>
+            {job.error_code && <small className="text-xs text-muted font-mono">{job.error_code}</small>}
+          </>
+        )}
         {runs.isError && <ErrorState error={runs.error} retry={() => runs.refetch()} />}
         {latest && <RunResult run={latest} />}
       </div>
