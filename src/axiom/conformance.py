@@ -6,6 +6,7 @@ found in the layers that ran", never "valid IFC". See docs/validation-adapter-de
 
 from __future__ import annotations
 
+import errno
 import json
 import multiprocessing
 import re
@@ -120,12 +121,16 @@ def _subprocess(payload: dict, settings: Settings) -> tuple[dict | None, str | N
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
+            if proc.returncode == errno.ENOSPC:
+                raise OSError(errno.ENOSPC, "could not write validator result")
             if proc.returncode != 0:
                 return None, "the processing worker crashed (the file may be malformed or too large)"
             return json.loads(result.read_text()), None
         except subprocess.TimeoutExpired:
             return None, f"exceeded the time limit of {settings.job_timeout_s:g} s"
         except (OSError, json.JSONDecodeError) as e:
+            if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+                raise
             return None, f"validator result unavailable: {e}"
 
 
@@ -261,4 +266,10 @@ if __name__ == "__main__":
     child_settings = Settings(data_dir=Path(source).parent, db_url="", job_mem_mb=int(memory))
     _limit_memory(child_settings.job_mem_mb)
     child_payload = {"path": source, "express_rules": bool(int(express))}
-    Path(target).write_text(json.dumps(_worker(child_payload, child_settings)))
+    result = json.dumps(_worker(child_payload, child_settings))
+    try:
+        Path(target).write_text(result)
+    except OSError as e:
+        if e.errno == errno.ENOSPC:
+            sys.exit(errno.ENOSPC)
+        raise

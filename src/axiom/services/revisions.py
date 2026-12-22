@@ -6,6 +6,7 @@ import logging
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from sqlalchemy import Engine
 
@@ -29,9 +30,11 @@ def store_file(path: Path, files_dir: Path, sha256: str, suffix: str = ".ifc") -
     dest = files_dir / f"{sha256}{suffix}"
     if not dest.exists():
         files_dir.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(".part")
-        shutil.copyfile(path, tmp)
-        tmp.replace(dest)  # atomic: a crash never leaves a truncated file under the final name
+        with NamedTemporaryFile(dir=files_dir, suffix=".part", delete_on_close=False) as temp:
+            tmp = Path(temp.name)
+            temp.close()
+            shutil.copyfile(path, tmp)
+            tmp.replace(dest)  # atomic: publish only the complete file
     return dest
 
 
