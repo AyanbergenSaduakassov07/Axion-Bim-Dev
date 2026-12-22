@@ -1,11 +1,12 @@
 """Known-answer IFC inputs for the wave 12 declared-scope checks."""
 
+import ifcopenshell.api
 import pytest
 import yaml
 from ifcopenshell import entity_instance
 
 from axiom.rules.kz_norms import NORM_RULES, geometry12, properties12, run_norms
-from tests.test_kz_mgn import _pset
+from tests.test_kz_mgn import _element, _pset
 from tests.test_kz_norms import REGISTER, _fixture, _part
 
 ACCESS = "3.06-101-2012"
@@ -341,3 +342,62 @@ def test_other_building_uses_are_skipped() -> None:
     _declare(building, {"HealthcareFireRoads": True, "FireRoadMinDistance": 1.0})
     result = run_norms(model, 42)
     assert not [f for f in result.findings if f.rule_id == f"KZ-NORM-{HEALTH}-4.3.1.10"]
+
+
+SITE_CASES = [case for case in CASES if case[3] == "IfcBuilding"]
+assert len(SITE_CASES) == 4  # 4.3.1.10, 4.3.1.25, 4.2.3, 4.3.1.11
+
+
+def _site_model(
+    use: str, buildings: int, *, with_site: bool = True
+) -> tuple[ifcopenshell.file, entity_instance | None, *tuple[entity_instance, ...]]:
+    model, first = _fixture(use)
+    site = _element(model, "IfcSite") if with_site else None
+    placed = [first]
+    for _ in range(buildings - 1):
+        extra = _element(model, "IfcBuilding")
+        _pset(extra, "Pset_BuildingCommon", OccupancyType=use)
+        placed.append(extra)
+    if site is not None:
+        ifcopenshell.api.run("aggregate.assign_object", model, products=placed, relating_object=site)
+    return model, site, *placed
+
+
+@pytest.mark.parametrize("case", SITE_CASES, ids=[c[1] for c in SITE_CASES])
+@pytest.mark.parametrize("where", ["site", "building", "last_building"])
+@pytest.mark.parametrize("status", ["pass", "fail"])
+def test_site_rule_once_per_site(case: Case, where: str, status: str) -> None:
+    document, clause, use, _, scope, key, limit, bad = case
+    model, site, *buildings = _site_model(use, 2)
+    holder = {"site": site, "building": buildings[0], "last_building": buildings[-1]}[where]
+    _declare(holder, {**scope, key: limit if status == "pass" else bad})
+    output = run_norms(model, 7)
+    assert output.counts[f"KZ-NORM-{document}-{clause}"] == {status: 1}
+    rule_id = f"KZ-NORM-{document}-{clause}"
+    assert sum(f.rule_id == rule_id for f in output.findings) == (status == "fail")
+
+
+@pytest.mark.parametrize("case", SITE_CASES, ids=[c[1] for c in SITE_CASES])
+def test_site_flag_false_or_missing(case: Case) -> None:
+    document, clause, use, _, scope, key, limit, _ = case
+    model, site, *buildings = _site_model(use, 2)
+    assert run_norms(model, 7).counts[f"KZ-NORM-{document}-{clause}"] == {"not_evaluated": 1}
+    off = {name: False for name, value in scope.items() if value is True}
+    _declare(site, {**scope, **off, key: limit})
+    assert run_norms(model, 7).counts[f"KZ-NORM-{document}-{clause}"] == {"not_applicable": 1}
+
+
+@pytest.mark.parametrize("case", SITE_CASES, ids=[c[1] for c in SITE_CASES])
+def test_building_without_site_still_checked(case: Case) -> None:
+    document, clause, use, _, scope, key, limit, bad = case
+    model, _, *buildings = _site_model(use, 2, with_site=False)
+    _declare(buildings[0], {**scope, key: bad})
+    assert run_norms(model, 7).counts[f"KZ-NORM-{document}-{clause}"] == {"fail": 1}
+
+
+def test_site_flag_wins_over_building_flag() -> None:
+    document, clause, use, _, scope, key, limit, bad = SITE_CASES[0]
+    model, site, building, _ = _site_model(use, 2)
+    _declare(site, {**scope, key: limit})
+    _declare(building, {**scope, key: bad})
+    assert run_norms(model, 7).counts[f"KZ-NORM-{document}-{clause}"] == {"pass": 1}

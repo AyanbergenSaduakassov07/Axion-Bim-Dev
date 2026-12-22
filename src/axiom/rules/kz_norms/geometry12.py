@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ifcopenshell import entity_instance
+from ifcopenshell.util.element import get_parent
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
@@ -22,6 +23,46 @@ PEDESTRIAN_STANDARD = ("СП РК 3.06-101-2012", "Нұр-Сұлтан 2019, о�
 PRESCHOOL_SITE_AREA = 2.2  # га, СП РК 3.02-110-2012 4.2.3
 PATH_STEP = 0.02  # м, СП РК 3.06-101-2012 4.3.1.11
 AREA_LIMIT = 500  # м², СП РК 3.02-101-2012 4.2.25 and 4.2.26
+
+
+def _site_of(building: entity_instance) -> entity_instance | None:
+    parent = get_parent(building)
+    while parent is not None and not parent.is_a("IfcSite"):
+        parent = get_parent(parent)
+    return parent
+
+
+def site_representatives(
+    buildings: tuple[entity_instance, ...], uses: dict[entity_instance, dict], rule: NormRule
+) -> tuple[entity_instance, ...]:
+    """One building per IfcSite (site-less buildings form one group).
+
+    Preference: use matches the rule, then the building declares the rule flag, then lowest id.
+    """
+    groups: dict[entity_instance | None, list[entity_instance]] = {}
+    for building in sorted(buildings, key=lambda item: item.id()):
+        groups.setdefault(_site_of(building), []).append(building)
+    flag = rule.check.flag  # type: ignore[attr-defined]
+
+    def rank(building: entity_instance) -> int:
+        matches = uses.get(building, {}).get("building_use") in rule.object_types
+        return 2 * matches + (declared_bool(building, flag) is not None)
+
+    return tuple(max(group, key=rank) for group in groups.values())  # max keeps the first of equals
+
+
+def _on_site(
+    flag: str, check: Callable[[entity_instance], CheckResult]
+) -> Callable[[entity_instance], CheckResult]:
+    """Read the declarations from the IfcSite when it declares the flag, else from the building."""
+
+    def run(building: entity_instance) -> CheckResult:
+        site = _site_of(building)
+        holder = site if site is not None and declared_bool(site, flag) is not None else building
+        return _flagged(flag, check)(holder)
+
+    run.flag = flag  # type: ignore[attr-defined]
+    return run
 
 
 def _all(*items: tuple[str, bool]) -> Callable[[entity_instance], CheckResult]:
@@ -113,7 +154,7 @@ RULES: tuple[NormRule, ...] = (
         ("healthcare",),
         "IfcBuilding",
         ("HealthcareFireRoads", "RoadsOnBothLongSides", "FireRoadMinDistance", "FireRoadMaxDistance"),
-        _flagged("HealthcareFireRoads", _fire_road),
+        _on_site("HealthcareFireRoads", _fire_road),
     ),
     rule(
         HEALTHCARE_STANDARD,
@@ -122,7 +163,7 @@ RULES: tuple[NormRule, ...] = (
         ("healthcare",),
         "IfcBuilding",
         ("SitePath3To6Percent", "LevelSectionLength", "LevelSectionInterval"),
-        _flagged("SitePath3To6Percent", _level_sections),
+        _on_site("SitePath3To6Percent", _level_sections),
     ),
     rule(
         PRESCHOOL_STANDARD,
@@ -131,7 +172,7 @@ RULES: tuple[NormRule, ...] = (
         ("preschool",),
         "IfcBuilding",
         ("SpecialCorrectionalSite", "SiteAreaHectares"),
-        _flagged("SpecialCorrectionalSite", _special_school_site),
+        _on_site("SpecialCorrectionalSite", _special_school_site),
     ),
     rule(
         PEDESTRIAN_STANDARD,
@@ -140,7 +181,7 @@ RULES: tuple[NormRule, ...] = (
         EVAC_TYPES,
         "IfcBuilding",
         ("SitePedestrianPath", "PathLevelDifference", "HasPathRamp"),
-        _flagged("SitePedestrianPath", _path_ramp),
+        _on_site("SitePedestrianPath", _path_ramp),
     ),
     rule(
         RESIDENTIAL_STANDARD,
@@ -222,9 +263,13 @@ RULES: tuple[NormRule, ...] = (
 )
 
 
+# rules judged once per site
+SITE_RULE_IDS = frozenset(r.meta.id for r in RULES if r.meta.applies_to == ("IfcBuilding",))
+
+
 def rules_for(model: object = None, graph: object = None) -> tuple[NormRule, ...]:
     """Same entry point as the graph-based waves; these rules need no space graph."""
     return RULES
 
 
-__all__ = ["FIRE_STANDARD", "RULES", "declared_bool", "rules_for"]
+__all__ = ["FIRE_STANDARD", "RULES", "SITE_RULE_IDS", "declared_bool", "rules_for"]

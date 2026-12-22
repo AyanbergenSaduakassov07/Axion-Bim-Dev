@@ -245,6 +245,8 @@ def run_norms(
             if len(ifc_classes) == 1
             else tuple(element for ifc_class in ifc_classes for element in elements_for[ifc_class])
         )
+        if rule.meta.id in geometry12.SITE_RULE_IDS:
+            elements = geometry12.site_representatives(elements, types, rule)
         tally, reported = _run_rule(rule, model_id, elements, types, parents)
         counts[rule.meta.id] = tally
         findings.extend(reported)
