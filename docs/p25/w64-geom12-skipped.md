@@ -34,8 +34,10 @@ failure wins over missing data.
 - 4.3.2.23: the enclosure rating is a declared value on the ramp, not read from walls.
 - 5.4.3.9: the fan, shaft and valve sizing sentence is a calculation and is not checked.
 - 5.3.2.5, 5.3.17, 5.3.19, 5.3.32, 5.3.33: declared conditions; Axiom does not trace discharge, landings or glazing.
-- 4.3.1.10, 4.3.1.25, 4.3.1.11, 4.2.3 attach to the `IfcBuilding` because an `IfcSite` sits above the building
-  and is not placed in a building use.
+- 4.3.1.10, 4.3.1.25, 4.3.1.11, 4.2.3 are site-level: each is evaluated once per `IfcSite` (buildings without a
+  site count as one group), on one representative building (use matches the rule, then declares the flag, then
+  lowest id). The `Axiom_KzNorm` flag and values are read from the `IfcSite` when it declares the flag, otherwise
+  from that building. The finding is attached to the representative building.
 
 ## Not done
 
