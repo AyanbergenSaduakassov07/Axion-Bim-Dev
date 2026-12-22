@@ -23,6 +23,13 @@ log = logging.getLogger(__name__)
 _PSET_SCHEMAS = frozenset({"IFC2X3", "IFC4", "IFC4X3"})
 _QTO_SCHEMAS = frozenset({"IFC4", "IFC4X3"})
 _PSET_PREFIX = re.compile(r"^[Pp][Ss][Ee][Tt]")
+# Type roots are named differently, and IFC2X3 door and window styles derive from IfcTypeProduct.
+_TYPE_ALIASES = {
+    "IfcProduct": ("IfcTypeProduct",),
+    "IfcObject": ("IfcTypeObject",),
+    "IfcElement": ("IfcDoorStyle", "IfcWindowStyle"),
+    "IfcBuildingElement": ("IfcDoorStyle", "IfcWindowStyle"),
+}
 _TYPE_EXCLUDED = {
     "PSET_OCCURRENCEDRIVEN": "IfcObject",
     "PSET_PERFORMANCEDRIVEN": "IfcPerformanceHistory",
@@ -103,7 +110,13 @@ def _attachment_checks(inst: entity_instance, definition: dict[str, str]) -> Ite
             predefined
             for allowed, predefined in applicability
             if _is(owner, allowed)
-            or (typed and (_is(owner, f"{allowed}Type") or _is(owner, f"{allowed}Style")))
+            or (
+                typed
+                and any(
+                    _is(owner, name)
+                    for name in (f"{allowed}Type", f"{allowed}Style", *_TYPE_ALIASES.get(allowed, ()))
+                )
+            )
         }
         if not matches:
             yield _fail(

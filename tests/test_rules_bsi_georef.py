@@ -144,9 +144,24 @@ def test_georef_registry_provenance_scoring_and_empty_population(tmp_path: Path,
     ("name", "datum", "vertical", "status"),
     [
         ("EPSG:32642", "EPSG:4326", "EPSG:5705", {"pass": 3}),  # UTM 42N, WGS 84, Baltic 1977 height
-        ("EPSG:32642", "EPSG:6326", None, {"pass": 1, "fail": 1}),  # datum code, not a CRS: upstream fails it
+        (
+            "EPSG:32642",
+            "EPSG:6326",
+            None,
+            {"pass": 2},
+        ),  # a datum code identifies a geodetic datum (bSI 981a206)
+        ("EPSG:32642", "EPSG:32642", None, {"pass": 1, "fail": 1}),  # a projected CRS is not a datum
+        ("EPSG:32642", "EPSG:5705", None, {"pass": 1, "fail": 1}),  # a vertical code is the wrong kind
         ("EPSG:999999", None, None, {"fail": 1}),
-        ("Local grid", "WGS84", None, {"not_applicable": 1}),  # only values starting with EPSG: are checked
+        ("Local grid", "WGS84", None, {"pass": 1}),  # a known datum name; the Name needs no EPSG prefix
+        ("Local grid", "Euref89", None, {"pass": 1}),  # documented example name
+        ("Local grid", "Nowhere datum", None, {"not_applicable": 1}),  # unknown name: no verdict
+        (
+            "Local grid",
+            "North American Vertical Datum 1988",
+            None,
+            {"fail": 1},
+        ),  # a vertical datum name in the geodetic field
     ],
 )
 def test_epsg_codes_exist_in_the_dataset(
@@ -159,10 +174,30 @@ def test_epsg_codes_exist_in_the_dataset(
 
 @pytest.mark.parametrize(
     ("vertical", "status"),
-    [("EPSG:5705", "pass"), ("EPSG:9705", "pass"), ("EPSG:32642", "fail"), ("EPSG:999999", "not_applicable")],
-    ids=["vertical", "compound", "projected", "unknown-code"],
+    [
+        ("EPSG:5705", "pass"),
+        ("5941: NN2000", "pass"),
+        ("EPSG:9705", "fail"),
+        ("EPSG:32642", "fail"),
+        ("EPSG:999999", "fail"),
+        ("EPSG 5705", "pass"),
+        ("EPSG-5705", "fail"),
+        ("WGS84", "fail"),
+        ("Nowhere datum", "not_applicable"),
+    ],
+    ids=[
+        "vertical",
+        "code-first",
+        "compound",
+        "projected",
+        "unknown-code",
+        "spaced",
+        "malformed",
+        "geodetic-name",
+        "unknown",
+    ],
 )
-def test_vertical_datum_has_a_vertical_component(tmp_path: Path, vertical: str, status: str) -> None:
+def test_vertical_datum_identifies_a_vertical_datum(tmp_path: Path, vertical: str, status: str) -> None:
     model = file(schema="IFC4")
     model.createIfcProjectedCRS("EPSG:32642", None, None, vertical)
     assert _run(tmp_path, model).counts["bSI-GRF007"] == {status: 1}
@@ -173,8 +208,8 @@ def test_vertical_datum_has_a_vertical_component(tmp_path: Path, vertical: str, 
     [
         (None, "EPSG:32642", None, "pass"),  # metre project on a metre CRS
         ("MILLI", "EPSG:32642", None, "warning"),
-        ("MILLI", "EPSG:32642", 1000.0, "pass"),  # upstream quotient: CRS unit / project unit
-        ("MILLI", "EPSG:32642", 0.001, "warning"),
+        ("MILLI", "EPSG:32642", 0.001, "pass"),  # bSI 981a206 quotient: project unit / CRS unit
+        ("MILLI", "EPSG:32642", 1000.0, "warning"),
         (None, "EPSG:2227", None, "warning"),  # California zone 3 in US survey feet
         (None, "WKT", None, "warning"),  # no unique horizontal unit can be read
     ],

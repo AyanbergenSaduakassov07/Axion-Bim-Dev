@@ -232,9 +232,11 @@ def _deprecated_items(model: file, schema: str) -> Iterable[_Result]:
                 key = (inst.id(), attr)
                 if key in reported:
                     continue
-                if value := _get(inst, attr):
+                if (
+                    value := _get(inst, attr)
+                ) is not None:  # `is ^null^` since bSI 981a206: "", 0 and .F. are values
                     reported.add(key)
-                    yield _deprecated_finding(inst, attr, f"empty {attr}", value)
+                    yield _deprecated_finding(inst, attr, f"unset {attr}", value)
     for kind, attr, *values in _DEPRECATED_VALUES[schema]:
         for inst in _instances(model, kind):
             value = _get(inst, attr)
@@ -243,6 +245,12 @@ def _deprecated_items(model: file, schema: str) -> Iterable[_Result]:
     for pset in _instances(model, "IfcPropertySet"):
         if pset.Name == "Pset_Draughting":
             yield _deprecated_finding(pset, "pset", "a nondeprecated property set", pset.Name)
+
+
+def _presence(model: file, *, entity: str, schemas: tuple[str, ...]) -> Iterable[_Result]:
+    """RFT000 / TAS000: the only step, "contains information on the selected functional part", cannot fail."""
+    if _schema(model) in schemas and _has_entity(model, entity) and (found := model.by_type(entity)):
+        yield found[0], PASS
 
 
 def _ifc101(model: file | str) -> Iterable[_Result]:
@@ -505,6 +513,13 @@ _PORTS: tuple[tuple[str, str, Category, _Check], ...] = (
     ("IFC101", "Only-official-ifc-versions-allowed", Category.METADATA, _ifc101),
     ("IFC102", "Absence-of-deprecated-entities", Category.METADATA, _ifc102),
     ("IFC106", "Resource-entities-should-be-referenced-by-rooted-entity", Category.METADATA, _ifc106),
+    ("RFT000", "Referents", Category.SPATIAL, partial(_presence, entity="IfcReferent", schemas=("IFC4X3",))),
+    (
+        "TAS000",
+        "Tessellated-Geometry",
+        Category.GEOMETRY,
+        partial(_presence, entity="IfcTessellatedItem", schemas=_MODERN_SCHEMAS),
+    ),
     ("OJT001", "Object-predefined-type", Category.CLASSIFICATION, _ojt001),
     ("OJP001", "Relative-placement-for-elements-aggregated-to-another-element", Category.SPATIAL, _ojp001),
     (

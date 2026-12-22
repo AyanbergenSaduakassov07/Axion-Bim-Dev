@@ -201,7 +201,8 @@ def _swe001(model: file, valid: bool) -> None:
 def test_representation_known_answers(
     tmp_path: Path, rule: str, build: Callable[[file, bool], None], bad_status: str, valid: bool
 ) -> None:
-    model = ifcopenshell.file(schema="IFC4X3")
+    # GEM002 is IFC2X3-only since bSI 981a206
+    model = ifcopenshell.file(schema="IFC2X3" if rule == "GEM002" else "IFC4X3")
     build(model, valid)
     output = _run(tmp_path, model)
     rule_id = f"bSI-{rule}"

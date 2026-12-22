@@ -41,6 +41,8 @@ log = logging.getLogger(__name__)
 
 
 def _gem002(model: file) -> Iterable[_Result]:
+    if _schema(model) != "IFC2X3":  # upstream scenarios are gated on IFC2X3 since bSI 981a206
+        return
     for space in model.by_type("IfcSpace"):
         reps = tuple(_representations(space))
         body_types = {rep.RepresentationType for rep in reps if rep.RepresentationIdentifier == "Body"}
@@ -277,7 +279,7 @@ _ALIGNMENT_VIEW_EXCLUDED = frozenset((
     "IfcBoundaryNodeConditionWarping", "IfcBoundedSurface", "IfcBoxedHalfSpace", "IfcCShapeProfileDef",
     "IfcCenterLineProfileDef", "IfcCircleHollowProfileDef", "IfcCircleProfileDef", "IfcComplexProperty",
     "IfcComplexPropertyTemplate", "IfcCompositeCurveOnSurface", "IfcCompositeCurveSegment",
-    "IfcConnectedFaceSet", "IfcConnectionCurveGeometry", "IfcConnectionPointEccentricity",
+    "IfcConnectionCurveGeometry", "IfcConnectionPointEccentricity",
     "IfcConnectionPointGeometry", "IfcConnectionSurfaceGeometry", "IfcConnectionVolumeGeometry",
     "IfcConstraint", "IfcContextDependentUnit", "IfcCostItem", "IfcCostSchedule", "IfcCsgPrimitive3D",
     "IfcCsgSolid", "IfcCurrencyRelationship", "IfcCurveBoundedPlane", "IfcCurveBoundedSurface",
@@ -287,16 +289,16 @@ _ALIGNMENT_VIEW_EXCLUDED = frozenset((
     "IfcDoorPanelProperties", "IfcDraughtingPreDefinedColour", "IfcDraughtingPreDefinedCurveFont",
     "IfcEdge", "IfcEdgeCurve", "IfcEdgeLoop", "IfcElementarySurface", "IfcEllipse", "IfcEllipseProfileDef",
     "IfcExternalReferenceRelationship", "IfcExternallyDefinedHatchStyle",
-    "IfcExternallyDefinedSurfaceStyle", "IfcExternallyDefinedTextFont", "IfcExtrudedAreaSolid",
-    "IfcExtrudedAreaSolidTapered", "IfcFace", "IfcFaceBasedSurfaceModel", "IfcFaceBound",
-    "IfcFaceOuterBound", "IfcFaceSurface", "IfcFacetedBrepWithVoids", "IfcFailureConnectionCondition",
+    "IfcExternallyDefinedSurfaceStyle", "IfcExternallyDefinedTextFont",
+    "IfcExtrudedAreaSolidTapered", "IfcFaceBasedSurfaceModel",
+    "IfcFaceSurface", "IfcFacetedBrepWithVoids", "IfcFailureConnectionCondition",
     "IfcFillAreaStyleTiles", "IfcFixedReferenceSweptAreaSolid", "IfcGeomodel", "IfcGeoslice",
     "IfcGridPlacement", "IfcHalfSpaceSolid", "IfcIShapeProfileDef", "IfcIndexedPolygonalTextureMap",
     "IfcIntersectionCurve", "IfcIrregularTimeSeries", "IfcIrregularTimeSeriesValue", "IfcLShapeProfileDef",
     "IfcLagTime", "IfcLibraryInformation", "IfcLibraryReference", "IfcLightDistributionData",
     "IfcLightIntensityDistribution", "IfcLightSource", "IfcLightSourceAmbient",
     "IfcLightSourceDirectional", "IfcLightSourceGoniometric", "IfcLightSourcePositional",
-    "IfcLightSourceSpot", "IfcLoop", "IfcMaterialClassificationRelationship",
+    "IfcLightSourceSpot", "IfcMapConversionScaled", "IfcMaterialClassificationRelationship",
     "IfcMaterialDefinitionRepresentation", "IfcMaterialLayerSetUsage", "IfcMaterialLayerWithOffsets",
     "IfcMaterialList", "IfcMaterialProfileSetUsage", "IfcMaterialProfileSetUsageTapering",
     "IfcMaterialProfileWithOffsets", "IfcMaterialRelationship", "IfcMaterialUsageDefinition", "IfcMetric",
@@ -304,8 +306,8 @@ _ALIGNMENT_VIEW_EXCLUDED = frozenset((
     "IfcOffsetCurve3D", "IfcOffsetCurveByDistances", "IfcOpenShell", "IfcOrganizationRelationship",
     "IfcOrientedEdge", "IfcOuterBoundaryCurve", "IfcParameterizedProfileDef", "IfcPath", "IfcPcurve",
     "IfcPerformanceHistory", "IfcPermeableCoveringProperties", "IfcPhysicalComplexQuantity",
-    "IfcPixelTexture", "IfcPlanarBox", "IfcPlanarExtent", "IfcPlane", "IfcPointOnCurve",
-    "IfcPointOnSurface", "IfcPolyLoop", "IfcPolygonalBoundedHalfSpace", "IfcPreDefinedColour",
+    "IfcPixelTexture", "IfcPlanarBox", "IfcPlane", "IfcPointOnCurve",
+    "IfcPointOnSurface", "IfcPolygonalBoundedHalfSpace", "IfcPreDefinedColour",
     "IfcPreDefinedCurveFont", "IfcPreDefinedProperties", "IfcPreDefinedPropertySet",
     "IfcPresentationLayerWithStyle", "IfcProfileProperties", "IfcPropertyDependencyRelationship",
     "IfcPropertyReferenceValue", "IfcQuantityNumber", "IfcRationalBSplineCurveWithKnots",
@@ -323,8 +325,8 @@ _ALIGNMENT_VIEW_EXCLUDED = frozenset((
     "IfcRelServicesBuildings", "IfcRelSpaceBoundary", "IfcRelSpaceBoundary1stLevel",
     "IfcRelSpaceBoundary2ndLevel", "IfcReparametrisedCompositeCurveSegment",
     "IfcResourceApprovalRelationship", "IfcResourceConstraintRelationship", "IfcResourceLevelRelationship",
-    "IfcRevolvedAreaSolid", "IfcRevolvedAreaSolidTapered", "IfcRightCircularCone",
-    "IfcRightCircularCylinder", "IfcRoundedRectangleProfileDef", "IfcSchedulingTime", "IfcSeamCurve",
+    "IfcRevolvedAreaSolidTapered", "IfcRightCircularCone",
+    "IfcRightCircularCylinder", "IfcRoundedRectangleProfileDef", "IfcSeamCurve",
     "IfcSectionProperties", "IfcSectionReinforcementProperties", "IfcSectionedSpine", "IfcShapeAspect",
     "IfcShellBasedSurfaceModel", "IfcSimplePropertyTemplate", "IfcSlippageConnectionCondition",
     "IfcSphere", "IfcSphericalSurface", "IfcStructuralAction", "IfcStructuralActivity",
@@ -342,10 +344,10 @@ _ALIGNMENT_VIEW_EXCLUDED = frozenset((
     "IfcSurfaceOfLinearExtrusion", "IfcSurfaceOfRevolution", "IfcSurfaceReinforcementArea",
     "IfcSurfaceStyleLighting", "IfcSurfaceStyleRefraction", "IfcSurfaceStyleWithTextures",
     "IfcSweptDiskSolidPolygonal", "IfcSweptSurface", "IfcTShapeProfileDef", "IfcTable", "IfcTableColumn",
-    "IfcTableRow", "IfcTaskTimeRecurring", "IfcTextLiteralWithExtent", "IfcTextureCoordinateGenerator",
+    "IfcTableRow", "IfcTaskTimeRecurring", "IfcTextureCoordinateGenerator",
     "IfcTextureCoordinateIndices", "IfcTextureCoordinateIndicesWithVoids", "IfcTextureMap",
     "IfcTextureVertex", "IfcTimePeriod", "IfcTimeSeries", "IfcTimeSeriesValue",
-    "IfcTopologicalRepresentationItem", "IfcTopologyRepresentation", "IfcToroidalSurface",
+    "IfcTopologyRepresentation", "IfcToroidalSurface",
     "IfcTrapeziumProfileDef", "IfcTriangulatedIrregularNetwork", "IfcTrimmedCurve", "IfcUShapeProfileDef",
     "IfcVertex", "IfcVertexLoop", "IfcVertexPoint", "IfcVirtualGridIntersection", "IfcWallStandardCase",
     "IfcWindowLiningProperties", "IfcWindowPanelProperties", "IfcWorkCalendar", "IfcWorkPlan",

@@ -6,14 +6,19 @@ GRF004, GRF005 and GRF007 use the pyproj EPSG database, as upstream does (G-18).
 
 from __future__ import annotations
 
+import csv
+import re
 from collections.abc import Iterable
 from functools import cache
+from importlib.resources import files
 from math import isclose
 
 from ifcopenshell import entity_instance, file
 from ifcopenshell.util.unit import calculate_unit_scale
 from pyproj import CRS
-from pyproj.database import query_crs_info
+from pyproj.crs import Datum
+from pyproj.database import get_codes, query_crs_info
+from pyproj.enums import PJType
 from pyproj.exceptions import CRSError
 
 from axiom.findings import Category
@@ -141,27 +146,115 @@ def _epsg_codes() -> frozenset[str]:
     return frozenset(f"EPSG:{crs.code}" for crs in query_crs_info(auth_name="EPSG"))
 
 
-def _epsg_values(model: file) -> Iterable[tuple[entity_instance, str, str]]:
-    for crs in model.by_type("IfcCoordinateReferenceSystem"):
-        attributes = ("Name", "GeodeticDatum", *(("VerticalDatum",) if crs.is_a("IfcProjectedCRS") else ()))
-        for attribute in attributes:
-            value = _get(crs, attribute)
-            if isinstance(value, str) and value.startswith("EPSG:"):
-                yield crs, attribute, value
+# A datum field may hold the datum (EPSG:5109) or a CRS built directly on it (EPSG:5709): both are accepted.
+# Deprecated codes are accepted: the step checks what a code identifies, not whether it is current.
+_DATUM_TYPES = {
+    "geodetic datum": (PJType.GEODETIC_REFERENCE_FRAME, PJType.GEOGRAPHIC_2D_CRS, PJType.GEOGRAPHIC_3D_CRS),
+    "vertical datum": (PJType.VERTICAL_REFERENCE_FRAME, PJType.VERTICAL_CRS),
+}
+# Names the IFC 4.3 documentation uses as examples that EPSG does not know as a datum name or alias.
+_DOCUMENTED_NAMES = {"geodetic datum": frozenset({"euref89"}), "vertical datum": frozenset()}
+_OTHER = {"geodetic datum": "vertical datum", "vertical datum": "geodetic datum"}
+_EPSG_CODE = re.compile(r"(?i)\s*EPSG\s*:?\s*(\d+)\b")
+_CODE_FIRST = re.compile(r"\s*(\d{4,6})\s*:")  # "5941: NN2000 (Norway18B)"
+
+
+def _normalise(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+@cache
+def _csmap_keys() -> frozenset[str]:
+    """Normalised CS-MAP geodetic datum keys (data/bsi/csmap_datum_keys.csv, verbatim from bSI)."""
+    with (
+        files("axiom.rules")
+        .joinpath("data", "bsi", "csmap_datum_keys.csv")
+        .open(encoding="utf-8", newline="") as f
+    ):
+        return frozenset(
+            _normalise(row["key"]) for row in csv.DictReader(line for line in f if line[0] != "#")
+        )
+
+
+@cache
+def _datum_codes(kind: str) -> frozenset[str]:
+    return frozenset(c for t in _DATUM_TYPES[kind] for c in get_codes("EPSG", t, allow_deprecated=True))
+
+
+@cache
+def _datum_names(kind: str) -> dict[str, tuple[str, str]]:
+    """Normalised exact EPSG datum / datum-CRS name -> (code, name); only exact names, never fuzzy matches."""
+    index: dict[str, tuple[str, str]] = {}
+    for pj_type in _DATUM_TYPES[kind]:
+        if "REFERENCE_FRAME" in pj_type.name:
+            for code in get_codes("EPSG", pj_type, allow_deprecated=True):
+                try:
+                    name = Datum.from_epsg(int(code)).name
+                except CRSError:
+                    continue
+                index.setdefault(_normalise(name), (code, name))
+        else:
+            for info in query_crs_info(auth_name="EPSG", pj_types=[pj_type], allow_deprecated=True):
+                index.setdefault(_normalise(info.name), (info.code, info.name))
+    return index
+
+
+_UNJUDGED = "unjudged"
+
+
+def _datum_problem(value: str, kind: str) -> str | None:
+    """None when the value identifies `kind`; a message when it does not; _UNJUDGED for unknown names."""
+    text = value.strip()
+    match = _EPSG_CODE.match(text) or _CODE_FIRST.match(text)
+    if text.upper().startswith("EPSG") or match:
+        if not match:
+            return f"{value} is not of the form EPSG:<code>"
+        return None if match[1] in _datum_codes(kind) else f"{value} does not identify a {kind}"
+    key = _normalise(text)
+    if key in _datum_names(kind) or key in _DOCUMENTED_NAMES[kind]:
+        return None
+    other = _OTHER[kind]
+    if key in _datum_names(other) or key in _DOCUMENTED_NAMES[other]:
+        return f"{value} names a {other}, not a {kind}"
+    if key in _csmap_keys():
+        return (
+            None
+            if kind == "geodetic datum"
+            else f"{value} is the CS-MAP key of a geodetic datum, not a {kind}"
+        )
+    return _UNJUDGED  # a name neither EPSG, the IFC documentation nor CS-MAP knows: no verdict
+
+
+def _datum_result(crs: entity_instance, attribute: str, kind: str) -> _Result | None:
+    value = _get(crs, attribute)
+    if not isinstance(value, str):
+        return None
+    problem = _datum_problem(value, kind)
+    if problem == _UNJUDGED:
+        return None
+    if problem is None:
+        return crs, PASS
+    return crs, _fail(f"crs:{attribute}", f"a {kind} (EPSG code or name)", value, problem)
 
 
 def _grf004(model: file) -> Iterable[_Result]:
     if _schema(model) not in ("IFC4", "IFC4X3"):
         return
-    for crs, attribute, value in _epsg_values(model):
-        yield (
-            crs,
-            PASS
-            if value in _epsg_codes()
-            else _fail(
-                f"crs:{attribute}", "a code from the EPSG dataset", value, f"{attribute} is not an EPSG code"
-            ),
-        )
+    for crs in model.by_type("IfcCoordinateReferenceSystem"):
+        name = _get(crs, "Name")
+        if isinstance(name, str) and name.startswith("EPSG:"):
+            yield (
+                crs,
+                PASS
+                if name in _epsg_codes()
+                else _fail("crs:Name", "a code from the EPSG dataset", name, "Name is not an EPSG code"),
+            )
+        checks = [("GeodeticDatum", "geodetic datum")]
+        if crs.is_a("IfcProjectedCRS"):
+            checks.append(("VerticalDatum", "vertical datum"))
+        for attribute, kind in checks:
+            if result := _datum_result(crs, attribute, kind):
+                yield result
 
 
 def _crs(value: str) -> CRS | None:
@@ -202,7 +295,7 @@ def _grf005(model: file) -> Iterable[_Result]:
             continue
         (crs_factor,) = factors
         scale = _get(conversion, "Scale") or 1.0
-        expected = crs_factor / project_factor if scale != 1.0 else project_factor
+        expected = project_factor / crs_factor if scale != 1.0 else project_factor
         actual = scale if scale != 1.0 else crs_factor
         if isclose(expected, actual, abs_tol=0.0, rel_tol=1e-9):
             yield conversion, PASS
@@ -216,17 +309,8 @@ def _grf007(model: file) -> Iterable[_Result]:
     if _schema(model) not in ("IFC4", "IFC4X3"):
         return
     for crs in model.by_type("IfcProjectedCRS"):
-        value = _get(crs, "VerticalDatum")
-        if value not in _epsg_codes():
-            continue
-        vertical = CRS.from_string(value)
-        yield (
-            crs,
-            PASS
-            if vertical.is_compound or vertical.is_vertical
-            else _fail("crs:vertical_datum", "a vertical or compound CRS", vertical.type_name,
-                       "VerticalDatum does not refer to a CRS with a vertical component"),
-        )  # fmt: skip
+        if result := _datum_result(crs, "VerticalDatum", "vertical datum"):
+            yield result
 
 
 _PORTED = (
@@ -245,7 +329,7 @@ _PORTED = (
     (
         "GRF004",
         "Valid-EPSG-prefix-in-coordinate-reference-system",
-        "A CRS name or datum starting with EPSG: refers to a code in the EPSG dataset.",
+        "An EPSG: CRS name is an EPSG code; geodetic and vertical datums identify a datum of that kind.",
         _grf004,
     ),
     (
@@ -263,7 +347,7 @@ _PORTED = (
     (
         "GRF007",
         "valid-vertical-datum-crs-type",
-        "An EPSG vertical datum of a projected CRS is a vertical or compound CRS.",
+        "The vertical datum of a projected CRS identifies a vertical datum (EPSG code or name).",
         _grf007,
     ),
     (

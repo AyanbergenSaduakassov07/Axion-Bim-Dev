@@ -28,7 +28,7 @@ from axiom.rules.provenance import RuleSource
 
 log = logging.getLogger(__name__)
 
-PINNED_SHA = "893f8275049b8960c3ce0c7379b4b57aefeaa8f9"
+PINNED_SHA = "981a20665ea362847b6e8c68d38038a32daef5ae"
 _BASE = f"https://github.com/buildingSMART/ifc-gherkin-rules/blob/{PINNED_SHA}/features/rules"
 PASS = CheckResult(CheckStatus.PASS)
 

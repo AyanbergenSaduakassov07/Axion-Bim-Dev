@@ -2,7 +2,7 @@
 # Pset_*Common / Qto_*BaseQuantities entries that buildingSMART publishes for IFC4. It encodes no national or
 # project requirement: it only says where a value lives in a model, never what the value must be.
 # "verified" means the pset/qto and property name exist in the pinned bSI definitions
-# (src/axiom/rules/data/bsi/IFC4/, ifc-gherkin-rules 893f827); tests/test_vocab.py re-checks every path.
+# (src/axiom/rules/data/bsi/IFC4/, ifc-gherkin-rules 981a206); tests/test_vocab.py re-checks every path.
 # IFC2X3 exports carry the Pset_*Common sets but usually not Qto_* sets, so quantity fields read as missing there.
 # ru/kk labels are working translations, checked for terminology and consistency on 2026-12-02 (kk lists both the
 # bare and the genitive izafet form, e.g. қабырға/қабырғаның ұзындығы); a native-speaking engineer has not reviewed them yet.

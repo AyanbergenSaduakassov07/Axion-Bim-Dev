@@ -195,3 +195,27 @@ def test_every_pinned_definition_parses():
         if _members(schema, name, row["property_definitions"]) is None
     ]
     assert bad == []
+
+
+@pytest.mark.parametrize("schema", ["IFC2X3", "IFC4"])
+def test_door_style_accepts_element_property_sets(tmp_path: Path, schema: str) -> None:
+    # bSI 981a206: IfcElement applicability also covers IfcDoorStyle / IfcWindowStyle.
+    model = file(schema=schema)
+    style = _root(
+        model,
+        "DoorStyle" if schema == "IFC2X3" else "DoorType",
+        **(
+            {
+                "OperationType": "SINGLE_SWING_LEFT",
+                "ConstructionType": "ALUMINIUM",
+                "ParameterTakesPrecedence": False,
+                "Sizeable": False,
+            }
+            if schema == "IFC2X3"
+            else {"PredefinedType": "DOOR"}
+        ),
+    )
+    member = model.create_entity("IfcPropertySingleValue", Name="ArticleNumber")
+    pset = _root(model, "PropertySet", Name="Pset_ManufacturerTypeInformation", HasProperties=[member])
+    _root(model, "RelDefinesByProperties", RelatedObjects=[style], RelatingPropertyDefinition=pset)
+    assert _run(tmp_path, model).counts["bSI-PSE001"] == {"pass": 1}
