@@ -77,7 +77,8 @@ def _user_engine() -> Engine:
 def _user_id(engine: Engine, name: str) -> int:
     user_id = auth_service.user_id_for_name(engine, name)
     if user_id is None:
-        raise typer.BadParameter("User not found", param_hint="NAME")
+        typer.echo(f"Error: no such user: {name}", err=True)
+        raise typer.Exit(1)
     return user_id
 
 
@@ -95,7 +96,10 @@ def user_add(name: str) -> None:
     try:
         typer.echo(auth_service.create_user(engine, name))
     except ValueError as error:
-        raise typer.BadParameter(str(error), param_hint="NAME") from error
+        if "already exists" not in str(error):
+            raise typer.BadParameter(str(error), param_hint="NAME") from error
+        typer.echo(f"Error: user {name} already exists", err=True)
+        raise typer.Exit(1) from error
 
 
 @user_app.command("token")

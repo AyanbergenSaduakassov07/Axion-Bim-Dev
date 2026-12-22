@@ -22,6 +22,10 @@
 | Timeouts | >= 900 s | Jobs time out at 900 s; a shorter proxy timeout cuts long requests. |
 | Host header | passed through unchanged | Otherwise `AXIOM_ALLOWED_HOSTS` rejects the request (`invalid_host`). |
 
+## Sign-in throttling behind the proxy
+
+The API throttles sign-ins per client IP. Behind this proxy chain (Caddy, then the `web` nginx) the direct peer is the `web` container, so all users share one budget. Set `AXIOM_TRUSTED_PROXIES` in `.env` to the Compose network range (find it with `docker network inspect <project>_default`, for example `172.18.0.0/16`; comma-separate several IPs or CIDRs). The API then reads the client address from `X-Forwarded-For`, but only when the direct peer is in that list, so a client cannot spoof it. Never trust a public range. Empty (the default) keeps the direct peer address. `axiom doctor` rejects entries that are not an IP or CIDR.
+
 The inner `web` nginx has the default 60 s `proxy_read_timeout` for `/api/`. Jobs are polled, but if a slow endpoint returns 504, raise it in `apps/web/nginx.conf`.
 
 ## Certificates

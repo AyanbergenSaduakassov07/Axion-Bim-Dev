@@ -20,6 +20,7 @@ class Settings:
     copilot_egress: bool = False
     auth: bool = False
     project_quota_mb: int = 0
+    trusted_proxies: tuple[str, ...] = ()  # IPs/CIDRs allowed to set X-Forwarded-For
 
     @property
     def files_dir(self) -> Path:
@@ -29,6 +30,7 @@ class Settings:
 def load_settings() -> Settings:
     data_dir = Path(os.environ.get("AXIOM_DATA_DIR", "data"))
     hosts = os.environ.get("AXIOM_ALLOWED_HOSTS", "").strip()  # "" from docker-compose = default
+    proxies = os.environ.get("AXIOM_TRUSTED_PROXIES", "")
     return Settings(
         data_dir=data_dir,
         db_url=os.environ.get("AXIOM_DB_URL", f"sqlite:///{data_dir / 'axiom.db'}"),
@@ -39,4 +41,5 @@ def load_settings() -> Settings:
         copilot_egress=os.environ.get("AXIOM_COPILOT_EGRESS", "").strip().lower() in {"on", "1", "true"},
         auth=os.environ.get("AXIOM_AUTH", "").strip().lower() in {"on", "1", "true"},
         project_quota_mb=int(os.environ.get("AXIOM_PROJECT_QUOTA_MB", "0")),
+        trusted_proxies=tuple(p.strip() for p in proxies.split(",") if p.strip()),
     )

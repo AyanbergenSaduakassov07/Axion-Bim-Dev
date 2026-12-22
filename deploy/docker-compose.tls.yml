@@ -6,6 +6,7 @@ services:
     environment:
       - AXIOM_AUTH=on
       - AXIOM_ALLOWED_HOSTS=${AXIOM_ALLOWED_HOSTS:?set AXIOM_ALLOWED_HOSTS to the public hostname}
+      - AXIOM_TRUSTED_PROXIES=${AXIOM_TRUSTED_PROXIES:-}
 
   proxy:
     image: caddy:2
