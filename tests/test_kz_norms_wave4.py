@@ -100,14 +100,7 @@ CASES: tuple[Case, ...] = (
             "OpensTowardNearestExit": True,
         },
     ),
-    (
-        FIRE,
-        "5.3.51",
-        "residential",
-        "IfcDoor",
-        {"CommonCorridorStairwellOrLiftLobbyDoor": True},
-        {CLOSER: True, "HasRebateSeals": True},
-    ),
+    # 5.3.51: see test_kz_norms_audit1222.py (a FAIL needs a stairwell or lobby flag)
 )
 
 

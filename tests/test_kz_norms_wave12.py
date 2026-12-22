@@ -239,7 +239,10 @@ def test_storey_exit_count(values: dict[str, Value], status: str) -> None:
     [
         ({"BuildingStoreyCount": 10, "ApartmentAreaOnStorey": 900.0}, "not_applicable"),
         # below 500 m2 the corridor-end type-3 stair exits are also required
-        ({"BuildingStoreyCount": 9, "ApartmentAreaOnStorey": 499.9, "Type1StairExitCount": 1}, "insufficient_data"),
+        (
+            {"BuildingStoreyCount": 9, "ApartmentAreaOnStorey": 499.9, "Type1StairExitCount": 1},
+            "insufficient_data",
+        ),
         (
             {
                 "BuildingStoreyCount": 9,
@@ -262,7 +265,10 @@ def test_gallery_corridor_stairs(values: dict[str, Value], status: str) -> None:
     [
         ({"AreaBelow2_5mPercent": 50}, "pass"),
         ({"AreaBelow2_5mPercent": 51}, "fail"),
-        ({"AreaBelow2_5mPercent": 40, "CeilingSlopeAngle": 45, "MinUsableHeight": 0.5}, "pass"),  # low eaves are no failure
+        (
+            {"AreaBelow2_5mPercent": 40, "CeilingSlopeAngle": 45, "MinUsableHeight": 0.5},
+            "pass",
+        ),  # low eaves are no failure
         ({}, "insufficient_data"),
     ],
 )

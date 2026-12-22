@@ -6,10 +6,11 @@ from ifcopenshell import entity_instance
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
+from axiom.rules.kz_fire.common import NOT_APPLICABLE
 
 from .common import PRESCHOOL_STANDARD, dimension
 from .doors import FIRE_STANDARD
-from .measure import INPUTS, declared_length
+from .measure import INPUTS, declared_bool, declared_length
 from .properties import ALL_USES, SCHOOL, SCHOOL_STANDARD, SELF_CLOSING, _missing_properties, _property_rule
 
 HEALTHCARE_SN = ("СН РК 3.02-13-2014", "Астана 2026, официальное издание")
@@ -52,6 +53,35 @@ def _roof_egress_covering(element: entity_instance) -> CheckResult:
             evidence={**result.evidence, "passage_width_source": passage_source},
         )
     return result
+
+
+_LOBBY_DOOR = _property_rule(
+    FIRE_STANDARD,
+    "5.3.51",
+    "Самозакрывание и уплотнения дверей лестничных клеток и лифтовых холлов",
+    ALL_USES,
+    "IfcDoor",
+    when={"CommonCorridorStairwellOrLiftLobbyDoor": True},
+    require={SELF_CLOSING: True, "HasRebateSeals": True},
+)
+def _flag(name: str) -> str:
+    return f"{INPUTS}.{name}"
+
+
+SCOPE_FLAGS = ("StairwellDoorToCommonCorridor", "PressurisedLiftLobbyDoor")
+
+
+def _stairwell_or_pressurised_lobby(door: entity_instance) -> CheckResult:
+    """The quote's lift-lobby wording is garbled: a FAIL needs a stairwell or pressurised-lobby door."""
+    result = _LOBBY_DOOR.check(door)
+    if result.status is not CheckStatus.FAIL:
+        return result
+    flags = [declared_bool(door, flag) for flag in SCOPE_FLAGS]
+    if True in flags:
+        return result
+    if all(flag is False for flag in flags):
+        return NOT_APPLICABLE
+    return _missing_properties(list(map(_flag, SCOPE_FLAGS)))
 
 
 RULES = (
@@ -156,13 +186,10 @@ RULES = (
             "OpensTowardNearestExit": True,
         },
     ),
-    _property_rule(
-        FIRE_STANDARD,
-        "5.3.51",
-        "Самозакрывание и уплотнения дверей лестничных клеток и лифтовых холлов",
-        ALL_USES,
-        "IfcDoor",
-        when={"CommonCorridorStairwellOrLiftLobbyDoor": True},
-        require={SELF_CLOSING: True, "HasRebateSeals": True},
+    _LOBBY_DOOR._replace(
+        meta=replace(
+            _LOBBY_DOOR.meta, required_inputs=(*_LOBBY_DOOR.meta.required_inputs, *map(_flag, SCOPE_FLAGS))
+        ),
+        check=_stairwell_or_pressurised_lobby,
     ),
 )

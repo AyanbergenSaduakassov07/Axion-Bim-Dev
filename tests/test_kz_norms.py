@@ -228,7 +228,10 @@ def test_preschool_daylight_opening_ratio(passes: bool) -> None:
         _boundary(room, window, external=True)  # duplicate links must not double the glass area
     _quantity(room, "Qto_SpaceBaseQuantities", "NetFloorArea", 15)
     _quantity(window, "Qto_WindowBaseQuantities", "GlazedArea", 3.0 if passes else 2.99)
-    _run_result(model, "KZ-NORM-3.02-110-2012-4.4.4.18", room, passes)
+    if passes:  # the световой коэффициент is met, the КЕО part of the clause stays undecided
+        assert run_norms(model, 42).counts["KZ-NORM-3.02-110-2012-4.4.4.18"] == {"insufficient_data": 1}
+    else:
+        _run_result(model, "KZ-NORM-3.02-110-2012-4.4.4.18", room, passes)
 
 
 @pytest.mark.parametrize("passes", [True, False])

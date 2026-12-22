@@ -227,7 +227,9 @@ def _ids(case: tuple, suffix: str) -> str:
 def test_pass() -> None:
     for case in CASES:
         model, _ = _element(case, {})
-        assert run_norms(model, 1).counts[_id(case)] == {"pass": 1}, case[:2]
+        # Tables 10 and 2 are not in the register, so these clauses can fail but never pass here
+        expected = {"insufficient_data": 1} if case[1] in ("4.2.2.34", "4.2.7") else {"pass": 1}
+        assert run_norms(model, 1).counts[_id(case)] == expected, case[:2]
 
 
 def test_fail_per_property() -> None:

@@ -2,7 +2,6 @@
 
 import ifcopenshell.api
 import ifcopenshell.guid
-import pytest
 
 from axiom.rules.kz_norms import run_norms
 from tests.test_kz_mgn import _pset
@@ -30,7 +29,10 @@ def declare(element: object, **values: object) -> None:
     _pset(
         element,
         INPUTS,
-        **{k: model.createIfcLengthMeasure(v * 1000) if isinstance(v, float) else v for k, v in values.items()},
+        **{
+            k: model.createIfcLengthMeasure(v * 1000) if isinstance(v, float) else v
+            for k, v in values.items()
+        },
     )
 
 
@@ -57,7 +59,14 @@ def one(use: str, doc: str, clause: str, ifc_class: str, **values: object) -> di
 def test_small_storey_needs_emergency_exit_flag() -> None:
     scope = {"ResidentialStoreyExits": True, "ApartmentAreaOnStorey": 400}
     assert one("residential", "home", "4.2.25", "IfcBuildingStorey", **scope) == {"insufficient_data": 1}
-    ok = one("residential", "home", "4.2.25", "IfcBuildingStorey", **scope, EmergencyExitsForApartmentsAbove15m=True)
+    ok = one(
+        "residential",
+        "home",
+        "4.2.25",
+        "IfcBuildingStorey",
+        **scope,
+        EmergencyExitsForApartmentsAbove15m=True,
+    )
     assert ok == {"pass": 1}
 
 
@@ -86,7 +95,9 @@ def test_clinical_room_minimum_depth_by_class() -> None:
     base = {"DaylitClinicalRoom": True, "RoomWidth": 3.0, "RoomDepth": 4.0, "OneSidedDaylight": True}
     assert one("healthcare", "health", "4.3.2.9", "IfcSpace", **base) == {"insufficient_data": 1}
     assert one("healthcare", "health", "4.3.2.9", "IfcSpace", **base, RoomDepthClass="general") == {"pass": 1}
-    assert one("healthcare", "health", "4.3.2.9", "IfcSpace", **base, RoomDepthClass="specialist") == {"fail": 1}
+    assert one("healthcare", "health", "4.3.2.9", "IfcSpace", **base, RoomDepthClass="specialist") == {
+        "fail": 1
+    }
 
 
 def test_l1_window_area_adds_up_per_storey() -> None:
@@ -105,7 +116,9 @@ def test_ward_corridor_up_to_42_m_needs_no_partitions() -> None:
     assert one("healthcare", "health", "4.2.14", "IfcSpace", **scope, CorridorLength=30.0) == {"pass": 1}
     long = {**scope, "CorridorLength": 50.0}
     assert one("healthcare", "health", "4.2.14", "IfcSpace", **long) == {"insufficient_data": 1}
-    assert one("healthcare", "health", "4.2.14", "IfcSpace", **long, MaxCorridorSectionLength=45.0) == {"fail": 1}
+    assert one("healthcare", "health", "4.2.14", "IfcSpace", **long, MaxCorridorSectionLength=45.0) == {
+        "fail": 1
+    }
 
 
 def test_porch_needs_canopy_over_steps() -> None:
@@ -122,3 +135,99 @@ def test_porch_needs_canopy_over_steps() -> None:
     assert counts(model, "home", "4.4.2.13") == {"fail": 1}
     _pset(stair, INPUTS, HasCanopyOverSteps=True)
     assert counts(model, "home", "4.4.2.13") == {"pass": 1}
+
+
+def test_straight_landing_reads_depth_along_travel_not_lateral_width() -> None:
+    scope = {"StraightFlightLanding": True}
+
+    def landing(**values: object) -> dict[str, int]:
+        model, building = _fixture("public")
+        slab = _part(building, "IfcSlab")
+        slab.PredefinedType = "LANDING"
+        _pset(slab, INPUTS, **scope, **{k: model.createIfcLengthMeasure(v) for k, v in values.items()})
+        return counts(model, "public", "4.2.2.19")
+
+    assert landing(ClearWidth=1500) == {"insufficient_data": 1}  # lateral width is no evidence
+    assert landing(ClearDepth=900) == {"fail": 1}
+    assert landing(ClearDepth=1000) == {"pass": 1}
+
+
+def test_residential_flight_of_0_9_m_is_not_failed_for_width() -> None:
+    values = {"CommonStairFlight": True, "Headroom": 2.0, "ClearWidth": 0.5}
+    assert one("residential", "home", "4.4.3.16", "IfcStairFlight", **values) == {"pass": 1}
+    assert one("residential", "home", "4.4.3.16", "IfcStairFlight", **{**values, "Headroom": 1.9}) == {
+        "fail": 1
+    }
+
+
+def test_preschool_guard_needs_the_rest_of_the_clause() -> None:
+    values = {"PreschoolGuard": True, "GuardHeight": 1.2, "VerticalGuardGap": 0.1}
+    assert one("preschool", "pre", "4.4.4.4", "IfcRailing", **values) == {"insufficient_data": 1}
+    rest = {
+        "HasHorizontalGuardDivisions": False,
+        "NoSharpTopElements": True,
+        "StairHandrailsAt0_85mAnd0_5m": True,
+    }
+    assert one("preschool", "pre", "4.4.4.4", "IfcRailing", **values, **rest) == {"pass": 1}
+    assert one(
+        "preschool", "pre", "4.4.4.4", "IfcRailing", **values, **{**rest, "NoSharpTopElements": False}
+    ) == {"fail": 1}
+
+
+def test_bath_height_uses_declared_complex_capacity() -> None:
+    def room(**values: object) -> dict[str, int]:
+        model, building = _fixture("public")
+        space = _part(building, "IfcSpace", "основное помещение бани")
+        _quantity(space, "Qto_SpaceBaseQuantities", "FinishCeilingHeight", 3400)
+        _pset(space, "Pset_SpaceOccupancyRequirements", OccupancyNumber=10)  # one room: no evidence
+        if values:
+            _pset(space, INPUTS, **values)
+        return counts(model, "public", "4.1.6")
+
+    assert room() == {"insufficient_data": 1}
+    assert room(BathComplexCapacity=50) == {"pass": 1}
+    assert room(BathComplexCapacity=100) == {"fail": 1}  # 3,4 m < 3,6 m for 100 places or more
+
+
+def raw(use: str, doc: str, clause: str, ifc_class: str, **values: object) -> dict[str, int]:
+    """Plain numbers, as the property-based rules read them."""
+    model, building = _fixture(use)
+    _pset(_part(building, ifc_class), INPUTS, **values)
+    return counts(model, doc, clause)
+
+
+def test_exit_width_tables_are_never_passed_without_the_table() -> None:
+    hall = {"HallExitDoor": True, "HallOccupants": 80.0, "ExitWidthM": 1.5}
+    assert raw("public", "public", "4.2.2.34", "IfcDoor", **hall) == {"insufficient_data": 1}
+    assert raw("public", "public", "4.2.2.34", "IfcDoor", **{**hall, "ExitWidthM": 1.1}) == {"fail": 1}
+    exit_ = {"EvacuationExitDoor": True, "ExitWidthM": 1.2}
+    assert raw("administrative", "admin", "4.2.7", "IfcDoor", **exit_) == {"insufficient_data": 1}
+    assert raw("administrative", "admin", "4.2.7", "IfcDoor", **{**exit_, "ExitWidthM": 0.7}) == {"fail": 1}
+
+
+def test_stairwell_door_fail_needs_a_stairwell_or_pressurised_lobby_flag() -> None:
+    def door(**values: object) -> dict[str, int]:
+        model, building = _fixture("residential")
+        element = _part(building, "IfcDoor")
+        _pset(element, "Pset_DoorCommon", SelfClosing=True)
+        _pset(element, INPUTS, CommonCorridorStairwellOrLiftLobbyDoor=True, HasRebateSeals=False, **values)
+        return counts(model, "evac", "5.3.51")
+
+    assert door() == {"insufficient_data": 1}
+    assert door(StairwellDoorToCommonCorridor=True) == {"fail": 1}
+    assert door(PressurisedLiftLobbyDoor=True) == {"fail": 1}
+    assert door(StairwellDoorToCommonCorridor=False, PressurisedLiftLobbyDoor=False) == {"not_applicable": 1}
+
+
+def test_concierge_needs_wc_and_no_sleeping_place() -> None:
+    def room(**values: object) -> dict[str, int]:
+        model, building = _fixture("residential")
+        space = _part(building, "IfcSpace", "Консьерж")
+        space.LongName = "Рабочее помещение консьержа"
+        _quantity(space, "Qto_SpaceBaseQuantities", "NetFloorArea", 4.0)
+        _pset(space, INPUTS, HousingClass="III", **values)
+        return counts(model, "home", "4.4.2.5")
+
+    assert room() == {"insufficient_data": 1}
+    assert room(HasWCWithSinkEnteredFromWorkRoom=True, HasSleepingPlace=False) == {"pass": 1}
+    assert room(HasWCWithSinkEnteredFromWorkRoom=True, HasSleepingPlace=True) == {"fail": 1}

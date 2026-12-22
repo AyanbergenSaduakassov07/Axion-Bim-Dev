@@ -145,7 +145,9 @@ def _place(building: entity_instance, ifc_class: str) -> entity_instance:
     storey = _part(building, "IfcBuildingStorey")
     window = _part(building, ifc_class)
     ifcopenshell.api.run("aggregate.unassign_object", building.file, products=[window])
-    ifcopenshell.api.run("spatial.assign_container", building.file, products=[window], relating_structure=storey)
+    ifcopenshell.api.run(
+        "spatial.assign_container", building.file, products=[window], relating_structure=storey
+    )
     return window
 
 
