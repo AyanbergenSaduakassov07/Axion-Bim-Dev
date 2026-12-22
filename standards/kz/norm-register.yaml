@@ -1415,7 +1415,7 @@ documents:
       3. Лифты грузоподъемностью 630 кг или 1000 кг должны иметь габариты кабины минимум 2,1 м x 1,1 м.
     txt_line: 7303
     checkable: ifc_geometry
-    implemented: KZ-NORM-3.02-101-2012-Прил. Б Таблица Б.1 прим. 3
+    implemented: KZ-NORM-3.02-101-2012-annex-b-table-b1-note-3
     basis: declared
     ifc_mapping: IfcTransportElement ELEVATOR and IfcDoor geometry; identify serviced storeys and modelled cabin clearances
     threshold: Cabin minimum 2,1 м × 1,1 м for 630 кг or 1000 кг lifts

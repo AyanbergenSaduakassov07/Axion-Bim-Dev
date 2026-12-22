@@ -9,7 +9,7 @@ from ifcopenshell import entity_instance
 from ifcopenshell.util.element import get_parent, get_parts
 
 from axiom.findings import CheckStatus
-from axiom.rules.engine import CheckResult
+from axiom.rules.engine import REPORTED, CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS, _greater
 
 from .common import HEALTHCARE_STANDARD, PRESCHOOL_STANDARD, NormRule, dimension, rule
@@ -39,7 +39,8 @@ def site_representatives(
     """Buildings to judge: one per IfcSite when the site declares the flag, else every declaring one.
 
     Site-less buildings form one group. A group where nothing declares the flag keeps one building
-    (use matches the rule, then lowest id) so the gap is reported once. Declared failures are never dropped.
+    (use matches the rule, then lowest id) so the gap is reported once.
+    When the site declares the flag, its value supersedes building-level ones; `_on_site` warns on conflict.
     """
     groups: dict[entity_instance | None, list[entity_instance]] = {}
     for building in sorted(buildings, key=lambda item: item.id()):
@@ -60,6 +61,10 @@ def site_representatives(
     return tuple(chosen)
 
 
+def _outcome(result: CheckResult) -> tuple[CheckStatus, str | None]:
+    return result.status, result.actual
+
+
 def _on_site(
     flag: str, check: Callable[[entity_instance], CheckResult]
 ) -> Callable[[entity_instance], CheckResult]:
@@ -69,13 +74,25 @@ def _on_site(
         site = _site_of(building)
         holder = site if site is not None and declared_bool(site, flag) is not None else building
         result = _flagged(flag, check)(holder)
-        if holder is site and any(
-            declared_bool(other, flag) is not None
-            for other in get_parts(site)
-            if other.is_a("IfcBuilding")
-        ):
-            note = "site-level value used; building-level declarations of the same flag were ignored"
-            result = replace(result, evidence={**result.evidence, "note": note})
+        if holder is site:
+            judged = _flagged(flag, check)
+            conflicts = [
+                other
+                for other in get_parts(site)
+                if other.is_a("IfcBuilding")
+                and declared_bool(other, flag) is not None
+                and _outcome(judged(other)) != _outcome(result)
+            ]
+            if conflicts:
+                note = (
+                    "building-level declaration conflicts with the site-level one; "
+                    f"site-level value used ({result.status.value})"
+                )
+                if result.status not in REPORTED:  # a pass would hide the conflict
+                    result = replace(
+                        result, status=CheckStatus.WARNING, issue_key="site:conflict", message=note
+                    )
+                result = replace(result, evidence={**result.evidence, "note": note})
         return result
 
     run.flag = flag  # type: ignore[attr-defined]

@@ -445,4 +445,25 @@ def test_site_flag_wins_over_building_flag() -> None:
     model, site, building, _ = _site_model(use, 2)
     _declare(site, {**scope, key: limit})
     _declare(building, {**scope, key: bad})
+    # the site's passing value decides; the override is surfaced as a warning, never a building fail
+    assert run_norms(model, 7).counts[f"KZ-NORM-{document}-{clause}"] == {"warning": 1}
+
+
+def test_conflicting_building_declaration_is_reported() -> None:
+    document, clause, use, _, scope, key, limit, bad = SITE_CASES[0]
+    rule_id = f"KZ-NORM-{document}-{clause}"
+    model, site, building, _ = _site_model(use, 2)
+    _declare(site, {**scope, key: limit})
+    _declare(building, {**scope, key: bad})
+    output = run_norms(model, 7)
+    assert output.counts[rule_id] == {"warning": 1}
+    (finding,) = [f for f in output.findings if f.rule_id == rule_id]
+    assert "conflicts with the site-level" in str(finding.evidence)
+
+
+def test_agreeing_building_declaration_is_not_a_conflict() -> None:
+    document, clause, use, _, scope, key, limit, _ = SITE_CASES[0]
+    model, site, building, _ = _site_model(use, 2)
+    _declare(site, {**scope, key: limit})
+    _declare(building, {**scope, key: limit})
     assert run_norms(model, 7).counts[f"KZ-NORM-{document}-{clause}"] == {"pass": 1}

@@ -109,7 +109,11 @@ def rule(  # noqa: PLR0917 - positional table of register columns
     check: Callable[[entity_instance], CheckResult],
 ) -> NormRule:
     document, edition = standard
-    slug = {"Таблица 1": "table-1", "Таблица 2": "table-2"}.get(clause, clause)
+    slug = {
+        "Таблица 1": "table-1",
+        "Таблица 2": "table-2",
+        "Прил. Б Таблица Б.1 прим. 3": "annex-b-table-b1-note-3",
+    }.get(clause, clause)
     meta = RuleMeta(
         f"KZ-NORM-{document.split()[-1]}-{slug}",
         "1",
