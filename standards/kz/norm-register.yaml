@@ -57,6 +57,7 @@ documents:
       к мастерским, в который нет выходов из классов, учебных кабинетов и лабораторий.
     txt_line: 1190
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-11-2011-5.3.10
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Additional workshop exit outdoors through insulated vestibule or via dedicated corridor without classroom
       exits
@@ -166,6 +167,7 @@ documents:
       организацией при них дополнительных раздевалок, душевых и санузлов.
     txt_line: 1293
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-11-2011-5.4.3.12
     ifc_mapping: IfcSpace with room-use classification; test adjacency and connectivity through boundaries and openings
     threshold: No sport access through teaching sections; gym entrance from changing rooms or dedicated corridor
   - id: СН РК 3.02-11-2011 5.4.3.14
@@ -219,6 +221,7 @@ documents:
       части помещения, удаленной от окон.
     txt_line: 1517
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-11-2011-5.6.3.5
     ifc_mapping: IfcLightFixture positions, IfcWindow and external wall geometry; circuit zoning requires declared
       circuit assignments
     threshold: Rows parallel to exterior window walls; independent switching by row
@@ -285,6 +288,7 @@ documents:
       5.7.4 Для больных, передвигающихся на колясках, оборудуются пандусы.
     txt_line: 3971
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-13-2014-5.7.4
     ifc_mapping: IfcRampFlight and IfcSlab LANDING geometry; measure clear width, rise and horizontal run
     threshold: Provide ramps for wheelchair users
   - id: СН РК 3.02-13-2014 5.7.6
@@ -555,6 +559,7 @@ documents:
       в торцовых стенах зданий и в световых карманах (холлах).
     txt_line: 13375
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.3.2.13
     ifc_mapping: IfcSpace floor contour and adjacent IfcWindow/IfcOpeningElement geometry; classify light openings
       and verify their effective area
     threshold: Natural light from end windows and light pockets
@@ -702,6 +707,7 @@ documents:
       были изолированы от жилой части здания.
     txt_line: 1128
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-01-2023-5.2.14
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Separately located evacuation and other entrances for built-in rooms
   edition_timing: includes_post_snapshot_changes
@@ -1386,6 +1392,7 @@ documents:
       изданий следует отделять от других помещений противопожарными стенами (перегородками).
     txt_line: 1929
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-07-2014-5.3.1.30
     ifc_mapping: IfcRelAssociatesClassification on the element/system for the KZ type; FireRating on applicable IFC
       common property sets where rating is required
     threshold: Fire doors and separating fire construction for specified storage
@@ -2409,6 +2416,7 @@ documents:
       в притворах для обеспечения выходов из каждой групповой ячейки в разные отсеки коридора.
     txt_line: 2895
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-110-2012-4.3.4
     ifc_mapping: Pset_DoorCommon.SelfClosing, declared smoke seals and IfcSpace/IfcDoor egress graph
     threshold: Corridor divided to connect each group to different sections
   - id: СП РК 3.02-110-2012 4.3.5
@@ -2465,6 +2473,7 @@ documents:
       противопожарными перегородками I типа и перекрытиями III типа.
     txt_line: 2916
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-110-2012-4.3.10
     ifc_mapping: IfcRelAssociatesClassification on the element/system for the KZ type; FireRating on applicable IFC
       common property sets where rating is required
     threshold: Type I fire partitions and type III floors in integrated/shared buildings
@@ -2727,6 +2736,7 @@ documents:
       и пожарных кранов.
     txt_line: 1563
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.2.8
     ifc_mapping: IfcSpace corridor and obstruction geometry; qualify pipes by conveyed medium and cabinets by use
     threshold: No obstructing equipment below 2 м; specified pipes and cabinets prohibited
   - id: СН РК 2.02-01-2023 5.2.9
@@ -2796,6 +2806,7 @@ documents:
       5.3.6 Эвакуационные пути запрещено прокладывать через лифтовые шахты и эскалаторы.
     txt_line: 1586
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.6
     ifc_mapping: IfcSpace shaft geometry, IfcTransportElement and the escape-route graph
     threshold: 0 egress routes through lift shafts or escalators
   - id: СН РК 2.02-01-2023 5.3.7
@@ -2851,6 +2862,7 @@ documents:
       должна быть от пола до перекрытия, покрытия.
     txt_line: 1600
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.11
     ifc_mapping: IfcWall/IfcCurtainWall and IfcSlab/IfcRoof geometry at classified routes
     threshold: Protection extends from floor to slab or roof
   - id: СН РК 2.02-01-2023 5.3.12
@@ -2861,6 +2873,7 @@ documents:
       участкам наружных стен.
     txt_line: 1602
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.12
     ifc_mapping: IfcWall and IfcOpeningElement; find junctions with external walls
     threshold: 0 junctions at non-solid external wall sections
   - id: СН РК 2.02-01-2023 5.3.13
@@ -2872,6 +2885,7 @@ documents:
       над подвесными потолками и под фальшполами.
     txt_line: 1604
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.13
     ifc_mapping: IfcWall, IfcOpeningElement, IfcRelFillsElement, IfcCovering; include ceiling and raised-floor voids
     threshold: 0 unfilled openings in required separating walls
   - id: СН РК 2.02-01-2023 5.3.14
@@ -2957,6 +2971,7 @@ documents:
       А и Б должна быть незадымляемой типа Н1.
     txt_line: 1629
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.21
     ifc_mapping: IfcSpace stairwell type and building fire category via IfcRelAssociatesClassification
     threshold: Single stairwell in Ф5 categories А or Б requires Н1
   - id: СН РК 2.02-01-2023 5.3.22
@@ -2966,6 +2981,7 @@ documents:
       5.3.22 В зданиях высотой более 28 м необходимо предусматривать незадымляемые лестничные клетки типа H1.
     txt_line: 1631
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.22
     ifc_mapping: IfcSpace stairwell type (KZ Н1 classification), IfcBuilding design height per fire context
     threshold: Н1 for buildings > 28 м
   - id: СН РК 2.02-01-2023 5.3.23
@@ -2976,6 +2992,7 @@ documents:
       Г, Д высотой более 28 м должна быть незадымляемой типа Н1.
     txt_line: 1633
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.23
     ifc_mapping: IfcSpace stairwell type and building fire category via IfcRelAssociatesClassification
     threshold: Single stairwell in applicable Ф5 categories and height > 28 м requires Н1
   - id: СН РК 2.02-01-2023 5.3.24
@@ -3104,6 +3121,7 @@ documents:
       выходы из грузовых лифтов и грузовых подъемников.
     txt_line: 1661
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.35
     ifc_mapping: IfcPipeSegment system media, IfcCableSegment wiring class, cabinet function and IfcTransportElement
       usage classification
     threshold: 0 prohibited installations or goods-lift exits
@@ -3145,6 +3163,7 @@ documents:
       5.3.39 Оборудование в лестничных клетках необходимо размещать так, чтобы оно не препятствовало эвакуации.
     txt_line: 1674
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.39
     ifc_mapping: IfcSpace and IfcDoor/IfcOpeningElement geometry; reconstruct usable route with physical obstructions
     threshold: Equipment layout permits unobstructed escape
   - id: СН РК 2.02-01-2023 5.3.40
@@ -3315,6 +3334,7 @@ documents:
       двери лестничных клеток, двери (люки) коммуникационных шахт должны быть противопожарными.
     txt_line: 1720
     checkable: ifc_property
+    implemented: KZ-NORM-2.02-01-2023-5.3.54
     ifc_mapping: Pset_DoorCommon.FireRating and glazed/access hatch classification; related spaces and building design
       height
     threshold: Fire-rated doors/hatches as listed at > 50 м
