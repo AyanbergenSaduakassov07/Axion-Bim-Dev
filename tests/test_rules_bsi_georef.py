@@ -143,7 +143,7 @@ def test_georef_registry_provenance_scoring_and_empty_population(tmp_path: Path,
 @pytest.mark.parametrize(
     ("name", "datum", "vertical", "status"),
     [
-        ("EPSG:32642", "EPSG:4326", "EPSG:5705", {"pass": 2}),  # UTM 42N, WGS 84; vertical datum is GRF007 only
+        ("EPSG:32642", "EPSG:4326", "EPSG:5705", {"pass": 2}),  # vertical datum is GRF007 only
         (
             "EPSG:32642",
             "EPSG:6326",
