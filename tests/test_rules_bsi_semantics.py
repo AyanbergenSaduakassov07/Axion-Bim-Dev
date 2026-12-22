@@ -218,3 +218,37 @@ def test_deprecated_inherited_attribute_is_reported_once_with_stable_identity(tm
         findings.append(finding)
     assert findings[0].step_id != findings[1].step_id
     assert findings[0].identity_key == findings[1].identity_key
+
+
+@pytest.mark.parametrize(("value", "status"), [(None, "pass"), (0.0, "fail")], ids=["unset", "zero"])
+def test_deprecated_attribute_set_to_any_value_fails(tmp_path: Path, value: object, status: str) -> None:
+    # bSI 981a206 tests `is ^null^`, not `is empty`: 0. is a value.
+    model = file(schema="IFC4X3")
+    _root(model, "BuildingStorey", Elevation=value)
+    assert _run(tmp_path, model).counts["bSI-IFC102"] == {status: 1}
+
+
+@pytest.mark.parametrize(
+    ("rid", "schema", "cls", "attrs", "present"),
+    [
+        ("RFT000", "IFC4X3", "Referent", {"PredefinedType": "KILOPOINT"}, True),
+        ("RFT000", "IFC4X3", "Wall", {}, False),
+        ("RFT000", "IFC4", "Wall", {}, False),
+        ("TAS000", "IFC4", "TriangulatedFaceSet", {}, True),
+        ("TAS000", "IFC4X3", "Wall", {}, False),
+        ("TAS000", "IFC2X3", "Wall", {}, False),
+    ],
+)
+def test_functional_part_activation_rules(  # noqa: PLR0917
+    tmp_path: Path, rid: str, schema: str, cls: str, attrs: dict, present: bool
+) -> None:
+    model = file(schema=schema)
+    if cls == "TriangulatedFaceSet":
+        model.create_entity(
+            "IfcTriangulatedFaceSet",
+            Coordinates=model.createIfcCartesianPointList3D([(0.0, 0.0, 0.0)]),
+            CoordIndex=[(1, 1, 1)],
+        )
+    else:
+        _root(model, cls, **attrs)
+    assert _run(tmp_path, model).counts[f"bSI-{rid}"] == {("pass" if present else "not_applicable"): 1}
