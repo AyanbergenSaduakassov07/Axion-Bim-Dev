@@ -90,7 +90,7 @@ def test_gate_endpoint_follows_policy_and_waivers(client, ifc_path):  # noqa: F8
     assert c.put(f"{V1}/projects/{pid}/gate-policy", json=policy | {"min_score": 101}).status_code == 422
     assert c.get(f"{V1}/audits/999/gate").status_code == 404
     html = c.post(f"{V1}/audits/{aid}/reports", params={"format": "html"}).text
-    assert "Delivery decision" in html and "Accepted with comments" in html
+    assert "Automated information check result" in html and "Findings, none blocking" in html
 
 
 def test_revision_blocked_follows_live_waivers_and_reaudit_snapshots_them(client, ifc_path):  # noqa: F811
