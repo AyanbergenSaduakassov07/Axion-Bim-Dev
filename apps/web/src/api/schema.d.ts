@@ -2075,6 +2075,11 @@ export interface components {
             idealization_confirmed?: boolean | null;
             /** Loads */
             loads?: components["schemas"]["LoadIn"][] | null;
+            /**
+             * Material Class
+             * @description Declared material. The strength ratio sigma/f_y is computed for steel only.
+             */
+            material_class?: ("steel" | "other") | null;
             /** Support End */
             support_end?: "roller" | null;
             /** Support Start */

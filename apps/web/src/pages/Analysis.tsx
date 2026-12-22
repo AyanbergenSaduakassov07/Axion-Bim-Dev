@@ -3,6 +3,7 @@ import { FileText } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { download, type AnalysisRun, type AnalysisRunIn } from "../api/client";
 import { useAnalysisRuns, useJob, useRunAnalysis } from "../api/queries";
+import { ratioText, selfWeightBlock } from "../beam";
 import { useT } from "../i18n";
 import { btn, btnPrimary, date, ErrorState, fmt, input, Panel } from "../ui";
 
@@ -52,11 +53,11 @@ function RunResult({ run }: { run: AnalysisRun }) {
       [t("Max shear, kN"), fmt(r.max_shear_n == null ? null : r.max_shear_n / 1e3, 3)],
       [t("Bending stress σ = M/W, MPa"), mpa(r.bending_stress_pa)],
       [t("Shear stress τ, MPa"), mpa(r.shear_stress_pa)],
-      [t("σ / f_y (no partial factors)"), r.bending_utilisation == null ? t("not computed") : fmt(r.bending_utilisation, 3)],
+      [t("σ / f_y (no partial factors)"), r.bending_utilisation == null ? t("not computed") : ratioText(r.bending_utilisation)],
       [t("Max deflection, mm"), fmt(r.max_deflection_m * 1e3, 3)],
-      [t("assumed L/250 (common default; set by the project)") + ", mm", fmt(r.deflection_limit_m == null ? null : r.deflection_limit_m * 1e3, 3)],
+      [t("assumed L/250 (placeholder constant, pending_source; not a project setting)") + ", mm", fmt(r.deflection_limit_m == null ? null : r.deflection_limit_m * 1e3, 3)],
       [t("Limit source"), r.deflection_limit_source ?? "pending_source"],
-      [t("Deflection / limit"), fmt(r.deflection_ratio, 3)],
+      [t("Deflection / limit"), r.deflection_ratio == null ? t("not computed") : ratioText(r.deflection_ratio)],
     );
   }
   return (
@@ -77,6 +78,11 @@ function RunResult({ run }: { run: AnalysisRun }) {
           </div>
         ))}
       </dl>
+      {r && (
+        <p className="text-sev-critical" data-testid="analysis-caution">
+          {t("σ / f_y and deflection ratios: no lateral-torsional, local or shear buckling check; no partial safety factor γ_M.")}
+        </p>
+      )}
       {r && (r.assumptions ?? []).length > 0 && (
         <div>
           <div className="text-muted">{t("Assumptions")}</div>
@@ -106,6 +112,9 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
   const [factor, setFactor] = useState("");
   const [slsFactor, setSlsFactor] = useState("");
   const [fyMpa, setFyMpa] = useState("");
+  const [swFactor, setSwFactor] = useState("");
+  const [swSls, setSwSls] = useState("");
+  const [material, setMaterial] = useState<"" | "steel" | "other">("");
   const [confirmed, setConfirmed] = useState(false);
   const [selfWeightFor, setSelfWeightFor] = useState<string>();
   const [jobId, setJobId] = useState<number>();
@@ -114,6 +123,13 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
   const selfWeight = latest?.self_weight;
   const beamKey = `${revisionId}:${globalId}`;
   const includeSelfWeight = selfWeightFor === beamKey;
+  const slsStated = num(slsFactor, 1) != null;
+  const swBlock = selfWeightBlock({
+    included: confirmed && includeSelfWeight && !!selfWeight,
+    factor: num(swFactor, 1),
+    slsStated,
+    sls: num(swSls, 1),
+  });
 
   useEffect(() => {
     if (job?.status !== "done" && job?.status !== "error") return;
@@ -123,17 +139,18 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (swBlock) return;
     const manualLoad = { udl_n_per_m: num(udl, 1e3), factor: num(factor, 1), sls_factor: num(slsFactor, 1) };
     const loads: LoadIn[] = Object.values(manualLoad).every((v) => v == null) ? [] : [manualLoad];
     if (confirmed && includeSelfWeight && selfWeight) {
-      // the self-weight takes the SLS factor 1 whenever the user states SLS factors
-      loads.push({ udl_n_per_m: selfWeight.udl_n_per_m, factor: 1, sls_factor: manualLoad.sls_factor == null ? undefined : 1 });
+      loads.push({ udl_n_per_m: selfWeight.udl_n_per_m, factor: num(swFactor, 1), sls_factor: slsStated ? num(swSls, 1) : undefined });
     }
     const body = {
       beam_global_id: globalId,
       e_pa: num(eGpa, 1e9),
       i_m4: num(iCm4, 1e-8),
       fy_pa: num(fyMpa, 1e6),
+      material_class: material || undefined,
       support_start: "pin" as const,
       support_end: "roller" as const,
       idealization_confirmed: confirmed || undefined,
@@ -157,6 +174,14 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
             <NumberField label={t("Load factor")} value={factor} onChange={setFactor} />
             <NumberField label={t("f_y, MPa")} value={fyMpa} onChange={setFyMpa} />
             <NumberField label={t("SLS factor (deflection)")} value={slsFactor} onChange={setSlsFactor} />
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              {t("Material")}
+              <select className={`${input} w-full text-fg`} value={material} onChange={(e) => setMaterial(e.target.value as typeof material)}>
+                <option value="">{t("Not stated")}</option>
+                <option value="steel">{t("Steel")}</option>
+                <option value="other">{t("Other (concrete, timber, ...)")}</option>
+              </select>
+            </label>
           </div>
           <p className="text-xs text-muted">{t("Leave E and I blank to use IFC values. I is taken about the horizontal bending axis derived from the beam placement; if that cannot be derived, enter it.")}</p>
           <p className="text-xs text-muted">{t("No load combinations are applied: enter the loads and factors you want checked. Without SLS factors, deflection uses the load factor.")}</p>
@@ -174,14 +199,25 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
                 onChange={(e) => setSelfWeightFor(e.target.checked ? beamKey : undefined)}
               />
               <span>
-                {t("Add self-weight ({load} kN/m, factor 1)", { load: fmt(selfWeight.udl_n_per_m / 1e3, 3) })}
+                {t("Add self-weight ({load} kN/m)", { load: fmt(selfWeight.udl_n_per_m / 1e3, 3) })}
                 <SourceLabel source={selfWeight.source} />
               </span>
             </label>
           ) : !latest && (
             <p className="text-xs text-muted">{t("Run the beam check to look for IFC self-weight.")}</p>
           )}
-          <button className={btnPrimary} type="submit" disabled={busy}>
+          {confirmed && includeSelfWeight && selfWeight && (
+            <div className="grid grid-cols-2 gap-2">
+              <NumberField label={t("Self-weight factor")} value={swFactor} onChange={setSwFactor} />
+              {slsStated && <NumberField label={t("Self-weight SLS factor")} value={swSls} onChange={setSwSls} />}
+            </div>
+          )}
+          {swBlock && (
+            <p role="alert" className="text-xs text-sev-critical">
+              {swBlock === "factor" ? t("Enter the self-weight factor before running the check.") : t("Enter the self-weight SLS factor before running the check.")}
+            </p>
+          )}
+          <button className={btnPrimary} type="submit" disabled={busy || !!swBlock}>
             {busy ? t("Checking…") : t("Run beam check")}
           </button>
         </form>

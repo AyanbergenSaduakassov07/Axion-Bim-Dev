@@ -69,7 +69,14 @@ def test_i_section_known_answer() -> None:
         FlangeThickness=20.0,
     )
 
-    run = _run(model, beam, e_pa=200e9, fy_pa=355e6, loads=[{"udl_n_per_m": 20e3, "factor": 1.0}])
+    run = _run(
+        model,
+        beam,
+        e_pa=200e9,
+        fy_pa=355e6,
+        material_class="steel",
+        loads=[{"udl_n_per_m": 20e3, "factor": 1.0}],
+    )
 
     r = run["result_json"]
     assert run["outcome"] == "done"
@@ -157,7 +164,11 @@ def test_every_result_names_its_assumptions_and_the_pending_limit_source() -> No
     r = _run(model, beam, i_m4=8e-5)["result_json"]
 
     assert r["label"] == "Engineering aid, not a code check"
-    assert r["deflection_limit_label"] == LIMIT_LABEL == "assumed L/250 (common default; set by the project)"
+    assert (
+        r["deflection_limit_label"]
+        == LIMIT_LABEL
+        == "assumed L/250 (placeholder constant, pending_source; not a project setting)"
+    )
     assert r["deflection_limit_source"] == PENDING_SOURCE
     text = " | ".join(r["assumptions"])
     assert "simply supported" in text and "linear elastic" in text

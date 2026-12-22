@@ -52,7 +52,7 @@ def test_rectangle_polyline_equals_rectangular_formulas() -> None:
 
 def test_non_rectangular_outline_has_no_shear_and_says_why() -> None:
     model, beam = _beam_model()
-    _set_profile(model, beam, [(-150, -300), (150, -300), (150, 300), (0, 300), (-150, 0)])
+    _set_profile(model, beam, [(-150, -300), (150, -300), (100, 300), (-100, 300)])  # symmetric trapezoid
 
     d = derive_beam_inputs(model, beam)
 
@@ -114,7 +114,7 @@ def test_t_section_uses_the_centroid_and_the_far_fibre() -> None:
     assert d["w_m3"].value == pytest.approx(4.46509e-4, rel=1e-5)
 
 
-def test_l_section_inertia_and_product_of_inertia() -> None:
+def test_l_section_product_of_inertia_and_refusal() -> None:
     """L 100 x 100, legs 20 thick: vertical leg x 0..20, y 0..100; horizontal leg x 20..100, y 0..20 (mm).
 
     A = 2000 + 1600 = 3600;  x_c = y_c = (2000*10 + 1600*60)/3600 = 32.2222
@@ -133,8 +133,13 @@ def test_l_section_inertia_and_product_of_inertia() -> None:
     _set_profile(model, beam, l_pts)
     d = derive_beam_inputs(model, beam)
 
-    assert d["i_m4"].value == pytest.approx(3.14222e-6, rel=1e-5)
-    assert d["w_m3"].value == pytest.approx(3.14222e-6 / 0.0677778, rel=1e-5)
+    assert d["a_m2"].value == pytest.approx(3.6e-3)
+    # Ixy is nonzero, so Ix about the geometric axis would overstate the stiffness (audit HIGH-1)
+    assert (
+        d["section_reason"].evidence
+        == "unsymmetric section: bending about a non-principal axis is not supported"
+    )
+    assert "i_m4" not in d and "w_m3" not in d
 
 
 @pytest.mark.parametrize("void_reversed", [False, True])

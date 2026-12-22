@@ -252,6 +252,22 @@
             ],
             "title": "Loads"
           },
+          "material_class": {
+            "anyOf": [
+              {
+                "enum": [
+                  "steel",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declared material. The strength ratio sigma/f_y is computed for steel only.",
+            "title": "Material Class"
+          },
           "support_end": {
             "anyOf": [
               {

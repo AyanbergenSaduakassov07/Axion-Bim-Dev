@@ -147,6 +147,8 @@ UNSUPPORTED_PROFILE_REASON = "beam profile shape is not supported"
 NON_HORIZONTAL_REASON = "the beam is not horizontal"
 NO_BODY_REASON = "beam has no single Body representation"
 SEVERAL_SOLIDS_REASON = "beam body has several solids; built-up or split sections are not supported"
+UNSYMMETRIC_REASON = "unsymmetric section: bending about a non-principal axis is not supported"
+UNSYMMETRIC_TOLERANCE = 1e-6  # |I_hv| / sqrt(Ix*Iy); polygon round-off is far below this
 MAPPED_SCALE_REASON = "non-uniform or invalid mapped scale not supported"
 
 
@@ -184,6 +186,9 @@ def _section_inputs(
     evidence = f"{profile.is_a()} #{profile.id()}"
     note = "fillets_ignored" if profile.is_a() == "IfcIShapeProfileDef" else None
     result = {"a_m2": IfcValue(section.area, evidence, note)}
+    if abs(section.ixy) > UNSYMMETRIC_TOLERANCE * (section.ix * section.iy) ** 0.5:
+        # shortcut: only the section own Ixy is tested; a symmetric section rolled off-axis is not caught
+        return result | {"section_reason": IfcValue(0.0, UNSYMMETRIC_REASON)}
     if up is None:
         return result  # never fall back to the stronger axis
     if max(abs(up[0]), abs(up[1])) < VERTICAL:

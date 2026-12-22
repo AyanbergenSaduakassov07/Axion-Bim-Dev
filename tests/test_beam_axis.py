@@ -4,7 +4,7 @@ from math import cos, radians, sin, sqrt
 
 import pytest
 
-from axiom.beam_inputs import _polygon_moments, derive_beam_inputs
+from axiom.beam_inputs import derive_beam_inputs
 from tests.test_beam_inputs import _beam_model, _swept_solid
 from tests.test_beam_sections import _rect, _set_profile
 
@@ -35,26 +35,18 @@ def test_rectangle_rolled_30_degrees_uses_mohr_transform() -> None:
     assert "shear_area_m2" not in d
 
 
-def test_l_section_rolled_matches_rotating_the_polygon() -> None:
-    """L 100 x 100 x 20 (Ixy = -1.777778e6 mm^4) rolled 25 deg: I equals Ix of the polygon rotated.
-
-    The roll maps profile point (x, y) to height y_w = x sin(25) + y cos(25); I = integral y_w^2 dA is the
-    Ix of the rotated polygon, computed with the unrotated formulas about its own centroid.
-    """
+def test_l_section_rolled_off_principal_axes_is_refused() -> None:
+    """L 100 x 100 x 20 rolled 25 deg: the horizontal axis is not principal (product of inertia about the
+    horizontal/vertical frame is nonzero), so no I is derived."""
     l_pts: Pts = [(0, 0), (100, 0), (100, 20), (20, 20), (20, 100), (0, 100)]
-    theta = radians(25)
-    rotated = [(x * cos(theta) - y * sin(theta), x * sin(theta) + y * cos(theta)) for x, y in l_pts]
-    area, sx, _, ixx, _, _ = _polygon_moments(rotated)
-    expected_i = (ixx - sx**2 / area) * 1e-12
-    expected_c = (max(y for _, y in rotated) - sx / area) * 1e-3
     model, beam = _beam_model()
     _set_profile(model, beam, l_pts)
     _roll(model, beam, 25)
 
     d = derive_beam_inputs(model, beam)
 
-    assert d["i_m4"].value == pytest.approx(expected_i, rel=1e-6)
-    assert d["w_m3"].value == pytest.approx(expected_i / expected_c, rel=1e-6)
+    assert d["section_reason"].evidence.startswith("unsymmetric section")
+    assert "i_m4" not in d
 
 
 @pytest.mark.parametrize(

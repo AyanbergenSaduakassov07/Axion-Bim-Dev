@@ -13,7 +13,15 @@ from pathlib import Path
 import ifcopenshell
 from sqlalchemy import Engine
 
-from axiom.beam_analysis import METHOD_VERSION, BeamInputError, Load, assumptions, check_beam, solve_beam
+from axiom.beam_analysis import (
+    METHOD_VERSION,
+    BeamInputError,
+    Load,
+    assumptions,
+    check_beam,
+    check_material_range,
+    solve_beam,
+)
 from axiom.beam_inputs import IfcValue, derive_beam_inputs
 from axiom.extract.beam_span import SpanUnavailable, extract_beam_span
 from axiom.repo import analysis as repo
@@ -22,7 +30,8 @@ from axiom.repo import revisions as rev_repo
 
 NOT_FOR_DESIGN = "Not for design — unverified analysis"
 _SCALARS = ("e_pa", "i_m4", "support_start", "support_end")
-_USER_OPTIONAL = ("w_m3", "fy_pa")
+_USER_OPTIONAL = ("w_m3", "fy_pa", "material_class")
+NO_LOAD_REASON = "no load: the total factored load is zero"
 AXIS_UNKNOWN = "the bending axis cannot be derived from the beam placement; enter I about the bending axis"
 MISSING_INPUTS_REASON = "required beam inputs are missing"
 
@@ -146,7 +155,10 @@ def _evaluate(ifc: ifcopenshell.file, global_id: str, inputs: dict) -> dict:
     if missing:
         out.setdefault("reason", MISSING_INPUTS_REASON)
         return {**out, "outcome": "insufficient_data", "missing_json": sorted(missing)}
+    if sum(x["udl_n_per_m"] * x["factor"] for x in inputs["loads"]) == 0:
+        return {**out, "outcome": "insufficient_data", "reason": NO_LOAD_REASON, "missing_json": ["loads"]}
     try:
+        check_material_range(inputs["e_pa"], inputs.get("fy_pa"))
         result = _solve(span.span_m, inputs)
     except BeamInputError as e:
         return {**out, "outcome": "rejected", "reason": f"invalid input {e.field}: {e}"}
@@ -168,12 +180,15 @@ def _solve(span_m: float, inputs: dict) -> dict:
                 span_m, inputs["e_pa"], inputs["i_m4"], *args, sls_loads
             ).max_deflection_m,
         )
-    checks = check_beam(result, inputs.get("w_m3"), inputs.get("shear_area_m2"), inputs.get("fy_pa"))
+    steel = inputs.get("material_class") == "steel"
+    checks = check_beam(
+        result, inputs.get("w_m3"), inputs.get("shear_area_m2"), inputs.get("fy_pa"), steel=steel
+    )
     return {
         **asdict(result),
         **asdict(checks),
         "assumptions": [
-            *assumptions(inputs["input_sources"], sls_separate=sls),
+            *assumptions(inputs["input_sources"], sls_separate=sls, steel=steel),
             *([f"shear stress not computed: {inputs['shear_note']}"] if inputs.get("shear_note") else []),
         ],
     }
