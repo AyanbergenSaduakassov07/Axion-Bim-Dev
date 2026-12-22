@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
+import logging
 import re
 import uuid
 from pathlib import Path
@@ -13,6 +15,7 @@ from sqlalchemy import Engine
 
 from axiom.config import Settings
 from axiom.ids import load_ids
+from axiom.preflight import _free_upload_bytes
 from axiom.repo import browse as browse_repo
 from axiom.repo import comparisons as audit_repo
 from axiom.repo import revisions
@@ -23,10 +26,16 @@ FILE_SCHEMA = re.compile(rb"FILE_SCHEMA\s*\(\s*\(\s*'([A-Za-z0-9_]+)'")
 HEADER_BYTES = 64 * 1024
 CHUNK = 1024 * 1024
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+DISK_MESSAGE = "There is not enough disk space to store this upload."
+log = logging.getLogger(__name__)
 
 
 class TooLargeError(ValueError):
     pass
+
+
+class InsufficientDiskError(Exception):
+    """The data dir cannot hold the upload with 2x headroom (HTTP 507)."""
 
 
 class QuotaExceededError(TooLargeError):
@@ -122,9 +131,19 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
                 size += len(chunk)
                 if size > limit:
                     raise TooLargeError(f"file exceeds the {settings.max_upload_mb} MB upload limit")
+                if _free_upload_bytes(settings.files_dir) < 2 * size:
+                    raise InsufficientDiskError(DISK_MESSAGE)
                 digest.update(chunk)
                 out.write(chunk)
-    except BaseException:
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        if e.errno != errno.ENOSPC:
+            raise
+        log.warning("upload rejected: disk full while writing %s", filename)
+        raise InsufficientDiskError(DISK_MESSAGE) from e
+    except BaseException as e:
+        if isinstance(e, InsufficientDiskError):
+            log.warning("upload rejected: free disk below 2x upload size (%s)", filename)
         tmp.unlink(missing_ok=True)
         raise
     return tmp, digest.hexdigest()
