@@ -10,7 +10,7 @@ Text quirk: two clauses are numbered 7.2 (the first, on completeness per the К�
 
 ## 2. Requirements and Axiom status
 
-Status legend. `checks today`: Axiom does this now; code path named and verified by `git grep` on 2026-12-02 (rows 7.2.2, 8.1 (2), Б.1 13 and 15 re-verified 2026-12-04). `can check`: no code yet; what it needs and size (S < 1 day, M a few days, L a week or more or needs texts we don't have). `process`: organisational or manual; not checkable in a model.
+Status legend. `checks today`: Axiom does this now; code path named and verified by `git grep` on 2026-12-02 (rows 7.2.2, 8.1 (2), Б.1 13 and 15 re-verified 2026-12-04). `insufficient_data` (G-11): the 117 text itself decides nothing for the item (it states a function, no value, table or threshold), so Axiom reports it as undecided and names the input under "Decidable after" (D-59 convention), never as passed. Closed 2026-12-22. `process`: organisational or manual; not checkable in a model.
 
 ### 2.1 Normative clauses (sections 1–8, Annex А)
 
@@ -20,7 +20,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 1.4 | Outside the exclusive competence of КВЭ the document is a recommendation (рекомендательный характер) | `process` |
 | 3.5, 5.1 | ИМКВЭ must contain the models in IFC **and** native format; they are the basis of the drawings (исходный формат, графическая часть ЭТЭО/ЭПСД) | `process` — Axiom reads IFC only; presence of the native file is a portal completeness item |
 | 3.17 | Electronic documents are signed with ЭЦП (электронная цифровая подпись) | `process` |
-| 3.18 Примечание, 3.20 Примечание 2 | Model detail matches the life-cycle stage and the task (степень детализации, соответствующая стадии ЖЦ) | `can check` (M): stage-specific IDS packs. Today the KZ ИТЗ pack v0.2 is one pack for stages `design, working` because СП РК 1.02-114 Прил. Е is one table for П/РП/РД; the stage split needs a source |
+| 3.18 Примечание, 3.20 Примечание 2 | Model detail matches the life-cycle stage and the task (степень детализации, соответствующая стадии ЖЦ) | `insufficient_data`. Today the KZ ИТЗ pack v0.2 is one pack for stages `design, working` because СП РК 1.02-114 Прил. Е is one table for П/РП/РД. Decidable after: a source text (or the Gosexpertiza checklist, G-11) that gives a per-stage detail table, then stage-specific IDS packs (M) |
 | 7.1 | Upload of documents and models through the КВЭ Portal, or via the customer's system integrated with it (Портал, Order 670) | `process` — Axiom has no Portal/Qportal connector (owner action 2 in plan.md) |
 | 7.2 (first) | Completeness and composition of ИМКВЭ per the КВЭ rules, Order 299 (комплектность и состав; from 1 Jul 2026 Order 240) | `process` |
 | 7.2 (second) | At acceptance, models are checked for correctness against ТИМСО requirements (проверка корректности ЭМ СО) | `checks today` (umbrella): the audit + gate pipeline; detailed rows below |
@@ -33,9 +33,9 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 7.2.4 | Extra attributes allowed per the design assignment (дополнительные характеристики) | `checks today`: customer IDS files run through the same IDS engine |
 | 7.3 | On nonconformity at acceptance: refusal notice, return without review, listing what is missing (отказ в приеме … с указанием недостающих материалов) | `checks today` (the decision input): gate decision accepted / accepted_with_comments / undecided / rejected per model and project (`src/axiom/coordination.py` `DECISION_RANK`, `worst_decision`) with the findings list in JSON/CSV/HTML/BCF reports. Sending the notice is `process` |
 | 8.1 (1) | Control of correctness of the supplied model file (контроль корректности предоставленного файла) | `checks today`: `conformance.py`, bSI rules, GEO-001 body representation, GEO-002 GlobalId unique, GEO-003 stray placement, SPA-001 spatial containment (`builtin.py`) |
-| 8.1 (2) | Check against norms: rooms, openings, clashes, intersections (проверка помещений, проемов, коллизий) | Clashes: `checks today` — hard and clearance clashes, within and across models (`src/axiom/clash/__init__.py`, `src/axiom/services/clash.py`); objects in front of doors and windows (`openings` mode, `src/axiom/clash/openings.py`); room counts and areas against a customer programme (`axiom rooms`, `src/axiom/rooms.py`). Rooms and openings against norm values: `can check` (L) — needs the room/opening rules from building codes (СП РК texts not in the repo) encoded per object type |
+| 8.1 (2) | Check against norms: rooms, openings, clashes, intersections (проверка помещений, проемов, коллизий) | Clashes: `checks today` — hard and clearance clashes, within and across models (`src/axiom/clash/__init__.py`, `src/axiom/services/clash.py`); objects in front of doors and windows (`openings` mode, `src/axiom/clash/openings.py`); room counts and areas against a customer programme (`axiom rooms`, `src/axiom/rooms.py`). Rooms and openings against norm values: `insufficient_data`. Decidable after: the room/opening rules from building codes (СП РК texts not in the repo) are supplied and encoded per object type (L) |
 | 8.1 (3) | Visual assessment: property data, distance measurement, ergonomics, emergency safety (визуальная оценка) | `process` (expert judgement). Supported by the web viewer: property inspection, measure, section (`apps/web/src/viewer/`) |
-| 8.1 (4) | Drawings match the models (соответствие графической части проекта представленным ЭМ СО) | `can check` (L): Axiom does not ingest drawings (PDF/DWG) |
+| 8.1 (4) | Drawings match the models (соответствие графической части проекта представленным ЭМ СО) | `insufficient_data`. Decidable after: drawings (PDF/DWG) can be ingested and mapped to model views; Axiom ingests neither today (L) |
 | 8.1 (5) | Other necessary checks (иные необходимые проверки) | `process` |
 | 8.2, 8.2.1 | Experts issue motivated remarks; customer fixes them within the КВЭ deadlines (мотивированные замечания) | `process`; supported: BCF 3.0/2.1 export `src/axiom/report/bcf.py`, BCF import `src/axiom/report/bcf_import.py` |
 | 8.3, 8.4 | Duration and the form of the expert conclusion follow Orders 299 and 305 (from 1 Jul 2026: Orders 240 and 225, see [kz-expert-conclusion-form.md](kz-expert-conclusion-form.md)) | `process` |
@@ -58,15 +58,15 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 | 8 | Split model into elements (walls, doors, windows) | recommended | `checks today`: element-level extraction and explorer |
 | 9 | Show selected elements only | mandatory | `checks today`: `isolate()` in `viewer.ts` |
 | 10 | Intersection (clash) check | mandatory | `checks today`: `src/axiom/clash/` |
-| 11 | Intersection under modification/animation | recommended | `can check` (L): 4D, out of scope |
+| 11 | Intersection under modification/animation | recommended | `insufficient_data`. Decidable after: a 4D schedule/animation input exists; out of scope today (L) |
 | 12 | Permissible distance (offset) check | mandatory | `checks today`: clearance clashes up to `MAX_CLEARANCE_M = 2.0` m (`clash/__init__.py`) |
 | 13 | Objects in front of door/window openings | recommended | `checks today`: clash mode `openings` (`src/axiom/clash/openings.py`) boxes both faces of each IfcDoor (1.0 m deep) and IfcWindow (0.3 m) and reports elements inside; host wall and co-fillings excluded. Fixed depths, not swing arcs |
 | 14 | Consistency of properties between objects | mandatory | `checks today` with project-configured advisory comparisons on IFC pairs in `src/axiom/rules/property_consistency.py`. See the [customer example](#24-project-property-consistency-example). |
 | 15 | Room programme: counts per type/name/category, total area in range | recommended | `checks today`: `axiom rooms MODEL.ifc --programme rooms.csv` (`src/axiom/rooms.py`) matches IfcSpace Name/LongName globs and checks count and NetFloorArea (else GrossFloorArea) ranges; in the app via Overview → Room programme (`POST /api/v1/revisions/{id}/rooms`) |
-| 16 | Required number of objects in rooms | recommended | `can check` (M): element-in-space relation plus a per-room-type table |
-| 17 | Architectural vs structural model match (walls, slabs, stairs, openings) | recommended | `can check` (L) |
+| 16 | Required number of objects in rooms | recommended | `insufficient_data`. Decidable after: a per-room-type table of required objects is supplied (norm text or customer ИТЗ); the element-in-space relation is available (M) |
+| 17 | Architectural vs structural model match (walls, slabs, stairs, openings) | recommended | `insufficient_data`. Decidable after: Gosexpertiza states the match criteria and tolerances (G-11); 117 gives none (L) |
 | 18 | Accessibility for low-mobility groups (МГН) | mandatory | `checks today` (partial, advisory with the KZ building pack). `src/axiom/rules/kz_mgn.py` applies СП РК 3.06-101-2012 §§4.3.2.4 and 4.3.2.14 (0.90 m clear width for doors marked accessible in IFC, with overall width as an upper bound), §4.3.2.22 (1.20 m ramp flight clear width), and §4.3.2.30 (5% longitudinal slope from a plane-angle property or a straight 3D axis). Constrained-site eligibility for the 8% allowance requires review. Manual checks include accessible route continuity and evacuation widths (§4.2.3), sports wheelchair allowances (§4.3.2.4), entrance and ramp landings (§§4.3.2.2, 4.3.2.21), thresholds (§4.3.2.5), tactile cues (§§4.3.2.3, 4.3.2.19, 4.3.2.21, 4.3.2.32), spiral ramp exceptions (§4.3.2.20), and handrails (§§4.3.2.25, 4.3.2.33–4.3.2.37). |
-| 19 | Evacuation path length | recommended | `can check` (L): no code today |
+| 19 | Evacuation path length | recommended | `insufficient_data`. Decidable after: the evacuation-length norm values (СП РК text not in the repo) are supplied and an egress route model exists (L) |
 | 20 | Visualise check results | mandatory | `checks today`: findings focus in `apps/web/src/pages/Quality.tsx`, BCF viewpoints |
 | 21 | Report forms: BCF; XLSX | BCF mandatory, XLSX recommended | `checks today`: BCF (`src/axiom/report/bcf.py`) and XLSX findings report with summary (`src/axiom/report/__init__.py`). |
 | 22 | Export of volumes and quantities | mandatory | `checks today`: `axiom quantities`, `quantities/export.py` (CSV), JSON |
@@ -76,7 +76,7 @@ Status legend. `checks today`: Axiom does this now; code path named and verified
 
 ### 2.3 Counts
 
-| | checks today | can check | process |
+| | checks today | insufficient_data | process |
 |---|---|---|---|
 | 2.1 normative (25 rows) | 12 | 2 | 11 |
 | 2.2 Annex Б (25 items) | 21 | 4 | 0 |

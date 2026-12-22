@@ -271,3 +271,17 @@ def test_base_grid_reads_the_stored_ifc_for_legacy_snapshots(client: TestClient,
     grid = next(c for c in result["checks"] if c["check"] == "base_grid")
     assert grid["status"] == "warning"
     assert grid["actual"]["Base"]["has_grid_axes"] is None
+
+
+def test_117_map_undecidable_items_are_insufficient_data_with_decidable_after():
+    """G-11: the six items the 117 text cannot decide stay undecided and name their missing input."""
+    doc = (Path(__file__).parent.parent / "docs/standards/kz-sp-rk-1.02-117.md").read_text(encoding="utf-8")
+    assert "`can check`" not in doc
+    rows = [
+        line
+        for line in doc.splitlines()
+        if line.startswith(("| 3.18 ", "| 8.1 (2)", "| 8.1 (4)", "| 11 |", "| 16 |", "| 17 |", "| 19 |"))
+    ]
+    assert len(rows) == 7  # 8.1 (2) carries two parts, counted as checks today
+    assert all("Decidable after:" in row for row in rows)
+    assert sum("`insufficient_data`" in row for row in rows) == 7
