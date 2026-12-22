@@ -501,6 +501,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace plan geometry and IfcWindow orientation; classify clinical room type
     threshold: One-sided daylight depth ≤ 6 м; minimum depth 5 / 4,5 / 3,5 м by stated use; width/depth ≥ 0,5
+    implemented: KZ-NORM-3.02-113-2014-4.3.2.9
   - id: СП РК 3.02-113-2014 4.3.2.10
     object_types: [healthcare]
     section: АР
@@ -773,6 +774,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcBuilding through-passages and site route envelope
     threshold: Clear width ≥ 3,5 м; height ≥ 4,25 м; interval 300 м along inner perimeter
+    implemented: KZ-NORM-3.02-101-2012-4.1.6
   - id: СП РК 3.02-101-2012 4.2.13
     object_types: [residential]
     section: ПБ
@@ -784,6 +786,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace compartment floor contours and fire partition classification
     threshold: Non-sectional compartments ≤ 500 м²; sectional buildings split at section lines
+    implemented: KZ-NORM-3.02-101-2012-4.2.13
   - id: СП РК 3.02-101-2012 4.2.14
     object_types: [residential]
     section: ПБ
@@ -943,6 +946,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcWindow opening-sash geometry and IfcBuildingStorey associated with classified Л1 stairwell
     threshold: Openable sash area ≥ 1,2 м² per storey; exception per clause
+    implemented: KZ-NORM-3.02-101-2012-4.4.3.3
   - id: СП РК 3.02-101-2012 Таблица 6
     object_types: [residential]
     section: АР
@@ -970,6 +974,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcRoof/IfcWindow, IfcStairFlight and IfcSpace shaft geometry
     threshold: Roof light ≥ 4 м² and flight gap ≥ 0,7 м, or shaft area ≥ 2 м²
+    implemented: KZ-NORM-3.02-101-2012-4.4.3.7
   - id: СП РК 3.02-101-2012 4.4.3.16
     object_types: [residential]
     section: АР
@@ -1422,6 +1427,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace geometry and Qto_SpaceBaseQuantities.NetFloorArea; verify the finished floor contour
     threshold: Reduction ≤ 5%; for rooms built into residential houses ≤ 15%
+    implemented: KZ-NORM-3.02-107-2014-4.1.4
   - id: СП РК 3.02-107-2014 4.1.6
     implemented: KZ-NORM-3.02-107-2014-4.1.6
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
@@ -1590,6 +1596,7 @@ documents:
         креслах-колясках – от 1:10 до 1:12. Примечание – Требования настоящего пункта не распространяются на проектирование
         проходов со ступенями между рядами мест в зрительных залах, спортивных сооружениях и аудиториях.
       txt_line: 5437
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.15
   - id: СП РК 3.02-107-2014 4.2.2.18
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
@@ -2090,6 +2097,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcDoor opening and IfcStairFlight geometry
     threshold: Accessible workforce case exit ≥ 0,9 м and stair ≥ 1,2 м
+    implemented: KZ-NORM-3.02-108-2013-4.2.9
   - id: СП РК 3.02-108-2013 4.2.11
     object_types: [administrative]
     section: ПБ
@@ -2485,6 +2493,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcFurniture bed geometry and IfcWindow arrangement
     threshold: ≥ 0,5 м between bed rows and ≥ 0,2 м between headboards
+    implemented: KZ-NORM-3.02-110-2012-4.4.2.8
   - id: СП РК 3.02-110-2012 4.4.2.9
     object_types: [preschool]
     section: АР
@@ -2762,6 +2771,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcStair and IfcStairFlight geometry; classify geometry of the escape flight
     threshold: 0 spiral stairs on egress routes
+    implemented: KZ-NORM-2.02-01-2023-5.3.7
   - id: СН РК 2.02-01-2023 5.3.8
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2980,6 +2990,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace external air zone and envelope geometry to Н1 stair
     threshold: Open external crossing
+    implemented: KZ-NORM-2.02-01-2023-5.3.28
   - id: СН РК 2.02-01-2023 5.3.29
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2990,6 +3001,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace external air zone and exterior façade geometry
     threshold: 0 external air zone crossings in internal corners
+    implemented: KZ-NORM-2.02-01-2023-5.3.29
   - id: СН РК 2.02-01-2023 5.3.30
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2999,6 +3011,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcRailing bordering classified Н1 external air zone
     threshold: Provide guarding
+    implemented: KZ-NORM-2.02-01-2023-5.3.30
   - id: СН РК 2.02-01-2023 5.3.31
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3039,6 +3052,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcRailing geometry relative to finished floor or stair nosings
     threshold: Guarding on escape stairs
+    implemented: KZ-NORM-2.02-01-2023-5.3.34
   - id: СН РК 2.02-01-2023 5.3.35
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3061,6 +3075,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace and stairwell boundaries
     threshold: 0 rooms built into stairwells
+    implemented: KZ-NORM-2.02-01-2023-5.3.36
   - id: СН РК 2.02-01-2023 5.3.37
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3655,6 +3670,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace room use and external wall extent
     threshold: Width ≥ 3,0 / 3,3 / 3,4 м by functional case and depth per quote
+    implemented: KZ-NORM-3.06-101-2012-4.3.5.7
   - id: СП РК 3.06-101-2012 4.3.6.9
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
