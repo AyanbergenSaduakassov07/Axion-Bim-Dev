@@ -154,7 +154,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
 
   useEffect(() => {
     if (job?.status !== "done" && job?.status !== "error") return;
-    setJobId(undefined);
+    if (job.status === "done") setJobId(undefined);
     const id = (job.result as { clash_run_id?: number } | null)?.clash_run_id;
     if (id != null) setSelected(id);
     qc.invalidateQueries({ queryKey: ["clash-runs", projectId] });
@@ -184,7 +184,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
       };
     start.mutate(body, { onSuccess });
   };
-  const busy = start.isPending || jobId != null;
+  const busy = start.isPending || (jobId != null && job?.status !== "error");
   const pct = job?.status === "running" ? Math.round(job.progress * 100) : 0; // G-32: per model pair
   const checkingLabel = pct > 0 ? t("Checking clashes… {n}%", { n: pct }) : t("Checking clashes…");
   const noPairs = mode === "zones" ? !zoneRun
@@ -322,7 +322,12 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
           </>
         )}
         {start.isError && <ErrorState error={start.error} />}
-        {job?.status === "error" && <p className="text-sev-critical">{job.error_message ?? t("The clash check failed.")}</p>}
+        {job?.status === "error" && (
+          <>
+            <p className="text-sev-critical">{job.error_message ?? t("The clash check failed.")}</p>
+            {job.error_code && <small className="text-xs text-muted font-mono">{job.error_code}</small>}
+          </>
+        )}
         {runs.isError && <ErrorState error={runs.error} retry={() => runs.refetch()} />}
         {run && (
           <div className="space-y-2">
