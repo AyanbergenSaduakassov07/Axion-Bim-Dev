@@ -38,6 +38,9 @@ class AnalysisRunIn(BaseModel):
     i_m4: Positive = Field(None, description="Second moment of area about the bending axis, m⁴.")
     w_m3: Positive = Field(None, description="Elastic section modulus about the bending axis, m³.")
     fy_pa: Positive = Field(None, description="Yield strength f_y, Pa. Unknown stays pending_source.")
+    material_class: Literal["steel", "other"] | None = Field(
+        None, description="Declared material. The strength ratio sigma/f_y is computed for steel only."
+    )
     support_start: Literal["pin"] | None = None
     support_end: Literal["roller"] | None = None
     idealization_confirmed: bool | None = Field(

@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import math
 from html import escape
 
-from axiom.beam_analysis import LABEL
+from axiom.beam_analysis import BUCKLING_CAVEAT, LABEL
 
 _STYLE = (
     "body{font:14px system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#111}"
     ".warn{border:2px solid #b00;color:#b00;padding:8px 12px;font-weight:600}"
     "td,th{text-align:left;padding:3px 12px 3px 0;vertical-align:top}"
 )
+
+
+def ratio_text(x: float) -> str:
+    """Three decimals that never round a ratio across 1 (1.0004 shows 1.001, 0.9996 shows 0.999)."""
+    text = f"{x:.3f}"
+    if x > 1 and float(text) <= 1:
+        return f"{math.ceil(x * 1000) / 1000:.3f}"
+    if x < 1 and float(text) >= 1:
+        return f"{math.floor(x * 1000) / 1000:.3f}"
+    return text
 
 
 def _rows(pairs: list[tuple[str, object]]) -> str:
@@ -46,10 +57,14 @@ def _checks(r: dict) -> list[tuple[str, object]]:
         ("Max shear V", f"{r['max_shear_n'] / 1e3:.3f} kN"),
         ("Bending stress σ = M/W", _mpa(r["bending_stress_pa"])),
         ("Shear stress τ", _mpa(r["shear_stress_pa"])),
-        ("σ / f_y (no partial factors)", "not computed (f_y unknown)" if ratio is None else f"{ratio:.3f}"),
+        (
+            "σ / f_y (no partial factors)",
+            "not computed (f_y unknown or material not steel)" if ratio is None else ratio_text(ratio),
+        ),
         ("Deflection limit", f"{r['deflection_limit_m'] * 1e3:.3f} mm, {r['deflection_limit_label']}"),
         ("Limit source", r["deflection_limit_source"]),
-        ("Deflection / limit", f"{r['deflection_ratio']:.3f}"),
+        ("Deflection / limit", ratio_text(r["deflection_ratio"])),
+        ("Caution", BUCKLING_CAVEAT),
     ]
 
 

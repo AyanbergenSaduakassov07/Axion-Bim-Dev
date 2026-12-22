@@ -66,3 +66,12 @@ Codex ran out of quota after drafting the C1 tests (2026-11-21); Claude implemen
 - **Readings recorded (review LOWs):** `idealization_confirmed=false` and `loads=[]` mean "not confirmed / none given" and are stored as `insufficient_data`, not 422; numeric output stays blocked either way. The web form takes I in cm⁴ (section-table convention) and converts to m⁴; the API stays SI.
 - Integrated private-main checks: see the merge commit (ruff, pytest, web typecheck/test/build, Playwright auth-off + auth-on).
 - **Still open (owner):** scope rows marked "owner to confirm" above, and the independent engineer's benchmark before the warning may be removed.
+
+## Known limits (beam audit 2026-12-22, deferred)
+
+- Continuous beams, overhangs and intermediate supports are not detected; only the idealization checkbox guards them (audit MEDIUM-1).
+- Deflection uses the factored ULS loads unless SLS factors are entered, so δ/limit can mix limit states (MEDIUM-3).
+- IFC material reading is narrow: only `Pset_MaterialMechanical.YieldStress` and `YoungModulus`; IFC4 `Pset_MaterialSteel` and IFC2X3 `IfcMechanical*` properties are not read (MEDIUM-5).
+- Arbitrary profiles are not checked for self-intersection or voids outside the outline (MEDIUM-6).
+- Unsymmetric sections are refused using the profile's own Ixy; a symmetric section rolled off its principal axes is still computed about the horizontal axis (HIGH-1 remainder).
+- The material is a user declaration (`material_class`); it is not read from the IFC material category. Only steel gets σ/f_y.

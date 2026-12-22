@@ -14,9 +14,10 @@ from dataclasses import dataclass
 METHOD_VERSION = "ss-udl-v1"
 GENERATOR = METHOD_VERSION
 LABEL = "Engineering aid, not a code check"
-LIMIT_LABEL = "assumed L/250 (common default; set by the project)"
+LIMIT_LABEL = "assumed L/250 (placeholder constant, pending_source; not a project setting)"
 LIMIT_RATIO = 250.0
 PENDING_SOURCE = "pending_source"
+BUCKLING_CAVEAT = "no lateral-torsional, local or shear buckling check; no partial safety factor gamma_M"
 
 
 class BeamInputError(ValueError):
@@ -91,8 +92,26 @@ class BeamChecks:
     label: str = LABEL
 
 
+E_RANGE_PA = (1e9, 1e12)  # plausibility only, not a material property table
+FY_RANGE_PA = (1e7, 2e9)
+
+
+def check_material_range(e_pa: float, fy_pa: float | None) -> None:
+    """Refuse E or f_y that a unit slip (Pa, MPa, GPa) would produce, rather than compute with them."""
+    for field, value, (lo, hi) in (("e_pa", e_pa, E_RANGE_PA), ("fy_pa", fy_pa, FY_RANGE_PA)):
+        if value is not None and not lo <= value <= hi:
+            raise BeamInputError(
+                field, f"{value:g} Pa is outside {lo:.0e}..{hi:.0e} Pa; check the unit (Pa, MPa or GPa)"
+            )
+
+
 def check_beam(
-    result: BeamResult, w_m3: float | None, shear_area_m2: float | None, fy_pa: float | None
+    result: BeamResult,
+    w_m3: float | None,
+    shear_area_m2: float | None,
+    fy_pa: float | None,
+    *,
+    steel: bool = False,
 ) -> BeamChecks:
     """sigma = M/W and tau = V/A_shear (A_shear = A/1.5 rectangle, tw*(d-2tf) clear web of an I section)."""
     sigma = None if w_m3 is None else result.max_moment_nm / _number("w_m3", w_m3, positive=True)
@@ -100,7 +119,7 @@ def check_beam(
     if shear_area_m2 is not None:
         tau = result.reaction_start_n / _number("shear_area_m2", shear_area_m2, positive=True)
     utilisation = None
-    if sigma is not None and fy_pa is not None:
+    if steel and sigma is not None and fy_pa is not None:  # the ratio is meaningful for steel only
         utilisation = sigma / _number("fy_pa", fy_pa, positive=True)
     limit = result.span_m / LIMIT_RATIO
     return BeamChecks(
@@ -108,7 +127,7 @@ def check_beam(
     )
 
 
-def assumptions(sources: dict[str, dict], *, sls_separate: bool) -> list[str]:
+def assumptions(sources: dict[str, dict], *, sls_separate: bool, steel: bool = False) -> list[str]:
     """Plain statements the result depends on. E and f_y carry their source, else pending_source."""
     return [
         "simply supported (pin and roller), prismatic, uniform load over the full span",
@@ -120,7 +139,16 @@ def assumptions(sources: dict[str, dict], *, sls_separate: bool) -> list[str]:
         else "deflection uses the same factors as strength",
         _material_line("E", sources.get("e_pa")),
         _material_line("f_y", sources.get("fy_pa")),
-        f"{LIMIT_LABEL}; source {PENDING_SOURCE}",
+        LIMIT_LABEL,
+        BUCKLING_CAVEAT,
+        *(
+            []
+            if steel
+            else [
+                "strength ratio not computed: only steel is in scope",
+                "gross section is used without cracking or creep",
+            ]
+        ),
     ]
 
 
