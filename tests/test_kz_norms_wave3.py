@@ -185,3 +185,19 @@ def test_door_rule_unknown_exit_role_stays_insufficient() -> None:
     door = _part(building, "IfcDoor")
     _write_flags(door, {"HasVisibleExitSign": True})
     assert run_norms(model, 42).counts[f"KZ-NORM-{SCHOOL}-5.3.4"] == {"insufficient_data": 1}
+
+
+def test_run_norms_python_memory_stays_bounded_on_many_elements() -> None:
+    """Norm step adds ~43 MB RSS on sixty5/arc.ifc (343 MB); 3000 doors peak ~5 MB of Python heap."""
+    import tracemalloc  # noqa: PLC0415
+
+    model, building = _fixture("residential")
+    for index in range(3000):
+        _part(building, "IfcDoor", f"D{index}")
+    tracemalloc.start()
+    try:
+        run_norms(model, 1)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 50 * 1024 * 1024, f"norm step peaked at {peak / 1e6:.0f} MB for 3000 doors"
