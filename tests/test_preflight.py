@@ -39,6 +39,8 @@ def test_doctor_auth(
     pilot: Path, monkeypatch: pytest.MonkeyPatch, host: str, auth: str, passes: bool
 ) -> None:
     monkeypatch.setenv("AXIOM_AUTH", auth)
+    if auth == "on":
+        monkeypatch.setenv("AXIOM_ALLOWED_HOSTS", "axiom.example.kz")
     result = runner.invoke(app, ["doctor", "--host", host])
     assert result.exit_code == (0 if passes else 1), result.output
     assert ("Authentication is off" in result.output) is not passes
@@ -133,3 +135,17 @@ def test_doctor_missing_backup_dir(pilot: Path) -> None:
     assert result.exit_code == 1, result.output
     assert f"Backup directory does not exist at {str(pilot / 'backups')!r}; create it" in result.output
     assert "not writable" not in result.output
+
+
+def test_doctor_auth_on_requires_allowed_hosts(pilot: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AXIOM_AUTH", "on")
+    result = runner.invoke(app, ["doctor", "--host", "0.0.0.0"])
+    assert result.exit_code == 1 and "AXIOM_ALLOWED_HOSTS is unset" in result.output
+    monkeypatch.setenv("AXIOM_ALLOWED_HOSTS", "axiom.example.kz")
+    assert runner.invoke(app, ["doctor", "--host", "0.0.0.0"]).exit_code == 0
+
+
+def test_doctor_rejects_bad_trusted_proxy(pilot: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AXIOM_TRUSTED_PROXIES", "172.18.0.0/16,caddy")
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 1 and "'caddy' is not an IP or CIDR" in result.output

@@ -1,6 +1,7 @@
 """Password sign-in, personal tokens and project team administration."""
 
 from collections.abc import Awaitable, Callable
+from ipaddress import ip_address, ip_network
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request
@@ -77,10 +78,33 @@ class ProjectRoute(TeamRoute, BearerRoute):
     pass
 
 
+def client_ip(peer: str, forwarded: str, trusted: tuple[str, ...]) -> str:
+    """The peer, or the rightmost X-Forwarded-For hop outside trusted proxies (untrusted peer: ignored)."""
+    nets = []
+    for entry in trusted:
+        try:
+            nets.append(ip_network(entry, strict=False))
+        except ValueError:
+            continue
+
+    def is_trusted(host: str) -> bool:
+        try:
+            return any(ip_address(host) in net for net in nets)
+        except ValueError:
+            return False
+
+    if not is_trusted(peer):
+        return peer
+    hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+    return next((h for h in reversed(hops) if not is_trusted(h)), hops[0] if hops else peer)
+
+
 def _throttle(request: Request) -> tuple[auth.SignInThrottle, str]:
-    # shortcut: request.client is the direct peer; behind a proxy run uvicorn --proxy-headers with
-    # --forwarded-allow-ips set to the proxy address (never "*"), or every user shares one IP budget.
-    return request.app.state.sign_in_throttle, request.client.host if request.client else ""
+    peer = request.client.host if request.client else ""
+    ip = client_ip(
+        peer, request.headers.get("x-forwarded-for", ""), request.app.state.settings.trusted_proxies
+    )
+    return request.app.state.sign_in_throttle, ip
 
 
 public = APIRouter(route_class=AuthOnlyRoute)

@@ -2,7 +2,7 @@
 
 import os
 import shutil
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -26,6 +26,24 @@ def _free_upload_bytes(files_dir: Path) -> int:
     return shutil.disk_usage(path).free
 
 
+def _check_proxy_and_hosts(settings: Settings) -> list[str]:
+    failures: list[str] = []
+    if settings.auth and settings.allowed_hosts == DEFAULT_HOSTS:
+        failures.append(
+            "Authentication is on but AXIOM_ALLOWED_HOSTS is unset, so browsers get 400 invalid_host. "
+            "Set it to the public hostname (for example AXIOM_ALLOWED_HOSTS=axiom.example.kz)."
+        )
+    for entry in settings.trusted_proxies:
+        try:
+            ip_network(entry, strict=False)
+        except ValueError:
+            failures.append(
+                f"AXIOM_TRUSTED_PROXIES entry {entry!r} is not an IP or CIDR. Use the proxy network, "
+                "for example 172.18.0.0/16 (docker network inspect), never a public range."
+            )
+    return failures
+
+
 def check_pilot(settings: Settings, host: str, backup_dir: Path) -> list[str]:
     """Return one message per failed preflight check."""
     failures: list[str] = []
@@ -40,6 +58,7 @@ def check_pilot(settings: Settings, host: str, backup_dir: Path) -> list[str]:
                 f"Authentication is off but AXIOM_ALLOWED_HOSTS has non-local hosts {public}. "
                 "Set AXIOM_AUTH=on."
             )
+    failures += _check_proxy_and_hosts(settings)
     if settings.project_quota_mb <= 0:
         failures.append("Project quota is unlimited. Set AXIOM_PROJECT_QUOTA_MB to a positive value.")
     if not backup_dir.exists():

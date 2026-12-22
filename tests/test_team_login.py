@@ -200,6 +200,35 @@ def test_user_passwd_cli_sets_usable_password(client: TestClient, monkeypatch: p
     assert _login(client).json()["user"]["id"] == user_id
 
 
+def test_user_cli_errors_name_the_problem(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    _account(client, "owner")
+    monkeypatch.setenv("AXIOM_DB_URL", str(client.app.state.engine.url))
+    dup = CliRunner().invoke(cli, ["user", "add", "owner"])
+    assert dup.exit_code == 1 and "user owner already exists" in dup.output
+    missing = CliRunner().invoke(cli, ["user", "passwd", "ghost"])
+    assert missing.exit_code == 1 and "no such user: ghost" in missing.output
+    short = CliRunner().invoke(cli, ["user", "passwd", "owner"], input="short\nshort\n")
+    assert short.exit_code != 0 and "12" in short.output
+
+
+def test_short_password_rejected_by_api(client: TestClient) -> None:
+    user_id, headers = _account(client, "owner")
+    _password(client, user_id, "owner")
+    reply = client.put(f"{V1}/me/password", headers=headers, json={"current": PASSWORD, "new": "short-pw"})
+    assert reply.status_code in (400, 422), reply.text
+
+
+def test_client_ip_trusts_forwarded_only_from_trusted_proxies() -> None:
+    from axiom.api.team import client_ip  # noqa: PLC0415
+
+    xff = "203.0.113.9, 10.0.0.5"
+    assert client_ip("10.0.0.2", xff, ()) == "10.0.0.2"
+    assert client_ip("198.51.100.1", xff, ("10.0.0.0/24",)) == "198.51.100.1"  # spoof attempt
+    assert client_ip("10.0.0.2", xff, ("10.0.0.0/24",)) == "203.0.113.9"
+    assert client_ip("10.0.0.2", "6.6.6.6, 203.0.113.9, 10.0.0.5", ("10.0.0.2", "10.0.0.5")) == "203.0.113.9"
+    assert client_ip("10.0.0.2", "", ("10.0.0.2",)) == "10.0.0.2"
+
+
 def test_team_migration_round_trips_legacy_tokens(tmp_path: Path) -> None:
     engine = get_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
     cfg = alembic_config(engine)

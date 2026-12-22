@@ -34,7 +34,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml up -d
 
 Check the HTTPS redirect and HSTS as described in the [TLS deployment guide](deploy-tls.md). Keep the web and API ports bound to loopback and use the HTTPS proxy as the browser entry point. The unauthenticated liveness endpoint is `GET /api/v1/livez`.
 
-Create the first reviewer account, replacing `pilot-reviewer` with the chosen username. `user add` prints the new user ID. The password command prompts interactively.
+Create the first reviewer account, replacing `pilot-reviewer` with the chosen username. `user add` prints the new user ID. The password command prompts interactively. Passwords must be 12 to 128 characters and differ from the user name; the CLI and the API both enforce this. `user add` on an existing name reports `user <name> already exists`, and `user passwd` on an unknown name reports `no such user`.
 
 ```bash
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api axiom user add pilot-reviewer
@@ -75,9 +75,31 @@ Use the dedicated backup mount so archives survive loss of the application data 
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec -T api axiom backup "/backups/axiom-$(date +%F).tar.gz" --keep 14
 ```
 
+To restore without a host `uv`, restore into an empty directory inside a one-off container (`--no-deps`, so the service stack is untouched), then run the same SQLite integrity check that `scripts/restore_drill.sh` runs. Replace the archive name with a real file under `/backups`:
+
+```bash
+docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml run --rm --no-deps api sh -c '
+  d=$(mktemp -d) && axiom restore /backups/axiom-2026-12-22.tar.gz --data-dir "$d" &&
+  python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print(c.execute(\"PRAGMA integrity_check\").fetchone(), c.execute(\"SELECT COUNT(*) FROM projects\").fetchone())" "$d/axiom.db"; rm -rf "$d"'
+```
+
+Expect `('ok',) (N,)`. Restoring over the live `/data` volume needs the stack stopped and an empty target; follow the [operator runbook](runbook.md).
+
 ## Export findings and reports
 
 In the revision's **Quality Center**, open **Export report**. Choose **Printable HTML** for review or printing, **Findings CSV (Excel)** or **Findings XLSX (Excel)** for tabular review, or **JSON** for processing. For coordination, choose the BCF version your receiving tool supports. The menu includes BCF 3.0, BCF 2.1 and grouped BCF 2.1 (one issue per rule). Open the BCF against the same model revision in the receiving tool. [Revit workflow](../revit.md).
+
+For scripted use, each menu entry is `POST /api/v1/audits/{id}/reports?format=<value>`:
+
+| Menu entry | `format` |
+|---|---|
+| Printable HTML | `html` |
+| Findings CSV (Excel) | `csv` |
+| Findings XLSX (Excel) | `xlsx` |
+| BCF 3.0 issues (Revit, Solibri, BIMcollab) | `bcf` |
+| BCF 2.1 for Revit add-ins and Autodesk Construction Cloud | `bcf21` |
+| BCF 2.1, one issue per rule (large models, Archicad) | `bcf21-grouped` |
+| JSON | `json` |
 
 ## Report a problem
 
