@@ -1,0 +1,23 @@
+# Override: adds a TLS proxy. Use:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml up -d
+# Caddy by default; for nginx see docs/pilot/deploy-tls.md.
+services:
+  api:
+    environment:
+      - AXIOM_AUTH=on
+      - AXIOM_ALLOWED_HOSTS=${AXIOM_ALLOWED_HOSTS:?set AXIOM_ALLOWED_HOSTS to the public hostname}
+
+  proxy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile.example:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  caddy-data:

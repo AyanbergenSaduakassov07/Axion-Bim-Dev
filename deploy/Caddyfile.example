@@ -1,0 +1,20 @@
+# Pilot TLS front for Axiom. Replace axiom.example.kz with your host (must equal AXIOM_ALLOWED_HOSTS).
+# Public host: Caddy obtains a Let's Encrypt cert automatically (ports 80/443 reachable).
+# On-prem: add `tls internal` (Caddy local CA) or `tls /certs/axiom.crt /certs/axiom.key` (your CA).
+axiom.example.kz {
+	# Upload cap: match AXIOM_MAX_UPLOAD_MB (default 500).
+	request_body {
+		max_size 500MB
+	}
+
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	# Host and X-Forwarded-* are passed through by default.
+	reverse_proxy web:80 {
+		transport http {
+			read_timeout 900s
+			write_timeout 900s
+			response_header_timeout 900s
+		}
+	}
+}
