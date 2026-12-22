@@ -16,6 +16,15 @@ For each profile, add the documents in **Shared checks** to its table. Counts in
 
 Geometry and property rows are candidates for G6. The models will need the room, route and system classifications listed in the mappings. `needs_input` records the missing project inputs, and `not_model` records a process requirement. The register is draft under [G-10](credibility-plan.md#12-standards-content).
 
+## Clause basis
+
+Every implemented clause carries `basis: derived | declared` in the YAML register. `scripts/coverage_stats.py` reports both counts (`derived_clauses`, `declared_clauses`) beside `implemented_clauses`; README and pilot docs quote them.
+
+- `declared`: pass/fail depends on a value or flag the user declares in the `Axiom_KzNorm` property set (a declared quantity, a declared scope flag such as `_scoped`, or a declared condition). Reading a standard property first and falling back to `Axiom_KzNorm` also counts as declared.
+- `derived`: the verdict uses only model geometry, topology, names or standard IFC properties (`Pset_*`, `Qto_*`, IFC attributes), and no code path of the rule reads `Axiom_KzNorm`.
+
+Rule used: starting from each rule's check function, follow every function it calls inside `axiom.rules.kz_norms` (including `functools.partial` arguments and closures). If any reached function uses `declared_bool`, `declared_length`, `INPUTS` or the `Axiom_KzNorm` string, the clause is `declared`; otherwise `derived`. Building-use resolution is applicability, not evidence, and is ignored. Doubt resolves to `declared`. Set `basis` by hand when adding a rule and keep it consistent with this rule.
+
 ### Schools (600+ pupils)
 
 | Document | Total | `ifc_geometry` | `ifc_property` | `needs_input` | `not_model` | Implemented |

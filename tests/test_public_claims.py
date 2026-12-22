@@ -50,3 +50,18 @@ def test_readme_counts_match_code(
     assert re.findall(documents, readme) == [str(coverage_stats["norm_documents"])]
     assert re.findall(bsi, readme) == [str(coverage_stats["bsi_rules"])] * 2
     assert re.findall(axiom, readme) == [str(coverage_stats["axiom_rules"])] * 2
+
+
+def test_readme_basis_split_matches_register(coverage_stats: dict[str, int]) -> None:
+    derived, declared = coverage_stats["derived_clauses"], coverage_stats["declared_clauses"]
+    assert derived + declared == coverage_stats["implemented_clauses"]
+    claims = {
+        "README.md": rf"{derived} are derived from the model .*? {declared} are confirmed by a project flag",
+        "README.ru.md": rf"{derived} выводятся из модели .*?, {declared} подтверждаются флагом проекта",
+        "docs/pilot/institution-onboarding.md": rf"{derived} derived from the model and {declared} confirmed",
+        "docs/pilot/scope.ru.md": rf"{derived} выводятся из модели, а {declared}\s+подтверждаются",
+        "docs/pilot/scope.kk.md": rf"{derived}-ы модельден\s+алынады, {declared}-і",
+    }
+    for filename, pattern in claims.items():
+        text = (ROOT / filename).read_text(encoding="utf-8")
+        assert re.search(pattern, text, re.DOTALL), filename

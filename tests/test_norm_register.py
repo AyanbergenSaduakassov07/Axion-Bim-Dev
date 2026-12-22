@@ -66,3 +66,11 @@ def test_norm_register_quotes(document: dict) -> None:
             window = normalize(" ".join(lines[max(0, index - 40) : index + 41]))
             prefix = normalize(fragment["quote"])[:60]
             assert prefix in window, f"{clause['id']} ({filename}:{index + 1})"
+
+
+def test_every_implemented_clause_has_basis() -> None:
+    implemented = [c for d in DOCUMENTS for c in d["clauses"] if c.get("implemented")]
+    assert implemented
+    assert [c["id"] for c in implemented if c.get("basis") not in {"derived", "declared"}] == []
+    clauses = [c for d in DOCUMENTS for c in d["clauses"]]
+    assert not [c["id"] for c in clauses if c.get("basis") and not c.get("implemented")]
