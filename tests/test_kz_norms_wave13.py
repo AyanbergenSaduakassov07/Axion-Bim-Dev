@@ -105,7 +105,7 @@ CASES: tuple[Case, ...] = (
         "5.3.1.30",
         "public",
         "IfcSpace",
-        {"StorageCompartment": True},
+        {"StorageCompartment": True, "RareEditionStorage": False},
         "CompartmentDoorsFireRated",
         True,
         False,
@@ -262,7 +262,8 @@ def test_height_gated_conditions(clause: str, scope: str, values: dict[str, Valu
 @pytest.mark.parametrize(
     ("values", "status"),
     [
-        ({"CompartmentDoorsFireRated": True}, "pass"),
+        ({"CompartmentDoorsFireRated": True}, "insufficient_data"),
+        ({"CompartmentDoorsFireRated": True, "RareEditionStorage": False}, "pass"),
         ({"CompartmentDoorsFireRated": True, "RareEditionStorage": True}, "insufficient_data"),
         (
             {"CompartmentDoorsFireRated": True, "RareEditionStorage": True, "SeparatedByFireWalls": False},

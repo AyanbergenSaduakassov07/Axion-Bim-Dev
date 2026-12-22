@@ -125,13 +125,15 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
     settings.files_dir.mkdir(parents=True, exist_ok=True)
     tmp = settings.files_dir / f".upload-{uuid.uuid4().hex}.part"
     digest, size = hashlib.sha256(), 0
+    free = None  # measured on the first chunk, before this upload has written anything
     try:
         with tmp.open("wb") as out:
             while chunk := src.read(CHUNK):
                 size += len(chunk)
                 if size > limit:
                     raise TooLargeError(f"file exceeds the {settings.max_upload_mb} MB upload limit")
-                if _free_upload_bytes(settings.files_dir) < 2 * size:
+                free = _free_upload_bytes(settings.files_dir) if free is None else free
+                if free < 2 * size:
                     raise InsufficientDiskError(DISK_MESSAGE)
                 digest.update(chunk)
                 out.write(chunk)

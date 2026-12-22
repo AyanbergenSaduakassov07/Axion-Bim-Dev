@@ -10,12 +10,12 @@ from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import PASS, _greater
 
-from .common import HEALTHCARE_STANDARD, PRESCHOOL_STANDARD, NormRule, rule
+from .common import HEALTHCARE_STANDARD, PRESCHOOL_STANDARD, NormRule, missing, rule
 from .geometry6 import _condition
 from .geometry10 import _flagged
 from .geometry11 import EVAC_STANDARD, EVAC_TYPES, PUBLIC_AND_MULTI
 from .geometry12 import FIRE_STANDARD, _all
-from .measure import checks, declared_bool, declared_length, measurement_missing
+from .measure import INPUTS, checks, declared_bool, declared_length, measurement_missing
 from .properties9 import SCHOOL_STANDARD
 
 HOSPITAL_STANDARD = ("СН РК 3.02-13-2014", "Астана 2026, официальное издание")
@@ -50,7 +50,10 @@ def _above(key: str, limit: float, then: str) -> Callable[[entity_instance], Che
 
 def _book_storage(space: entity_instance) -> CheckResult:
     results = [_condition(space, "CompartmentDoorsFireRated")]
-    if declared_bool(space, "RareEditionStorage"):
+    rare = declared_bool(space, "RareEditionStorage")
+    if rare is None:
+        results.append(missing("property:unknown", f"{INPUTS}.RareEditionStorage"))
+    elif rare:
         results.append(_condition(space, "SeparatedByFireWalls"))
     return checks(*results)
 

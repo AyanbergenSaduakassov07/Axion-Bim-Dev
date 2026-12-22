@@ -87,3 +87,18 @@ def test_normal_ids_upload_still_works(env):
     r = c.post(f"{V1}/ids", files={"file": ("s.ids", IDS.read_bytes(), "application/xml")})
     assert r.status_code == 201, r.text
     assert _files(settings) == [f"{r.json()['ids_hash']}.ids"]
+
+
+def test_guard_uses_free_space_from_before_the_upload(env, monkeypatch):
+    """Free space shrinks as the upload is written; only the pre-upload figure counts."""
+    _, _, settings = env
+    mib = 1024 * 1024
+    free = [7 * mib]
+
+    def shrinking(_d):
+        value, free[0] = free[0], free[0] - mib
+        return value
+
+    monkeypatch.setattr(uploads, "_free_upload_bytes", shrinking)
+    path, _ = uploads._receive(BytesIO(b"x" * 3 * mib), "a.ifc", ".ifc", settings)
+    assert path.stat().st_size == 3 * mib

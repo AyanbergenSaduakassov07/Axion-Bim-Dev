@@ -49,6 +49,7 @@ class JobFailed(Exception):
 
     def __init__(self, message: str, evidence: dict, code: str = "internal_error") -> None:
         super().__init__(message)
+        assert code in ERROR_CODES, code
         self.evidence, self.code = evidence, code
 
 
