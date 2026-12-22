@@ -24,12 +24,17 @@ The 2048 MB quota is the example from the [operator runbook](runbook.md). Set a 
 ```bash
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml build
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml run --rm --no-deps api axiom doctor --host 0.0.0.0 --backup-dir /backups
+```
+
+Preflight prints `Pilot preflight passed.` and exits 0, or lists each problem and exits 1. Fix every listed item and rerun it before starting the stack:
+
+```bash
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml up -d
 ```
 
-Proceed to startup after preflight passes. Check the HTTPS redirect and HSTS as described in the [TLS deployment guide](deploy-tls.md). Keep the web and API ports bound to loopback and use the HTTPS proxy as the browser entry point. The unauthenticated liveness endpoint is `GET /api/v1/livez`.
+Check the HTTPS redirect and HSTS as described in the [TLS deployment guide](deploy-tls.md). Keep the web and API ports bound to loopback and use the HTTPS proxy as the browser entry point. The unauthenticated liveness endpoint is `GET /api/v1/livez`.
 
-Create the first reviewer account, replacing `pilot-reviewer` with the chosen username. The password command prompts interactively.
+Create the first reviewer account, replacing `pilot-reviewer` with the chosen username. `user add` prints the new user ID. The password command prompts interactively.
 
 ```bash
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api axiom user add pilot-reviewer

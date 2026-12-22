@@ -204,3 +204,13 @@ def test_rotation_and_drill(source: Settings, tmp_path: Path) -> None:
     assert drill.returncode == 0, drill.stderr + drill.stdout
     assert "restore drill ok:" in drill.stdout
     assert "projects=1" in drill.stdout
+
+
+def test_backup_names_missing_output_directory(source: Settings, tmp_path: Path) -> None:
+    result = CliRunner().invoke(
+        app,
+        ["backup", str(tmp_path / "missing" / "b.tar.gz")],
+        env={"AXIOM_DATA_DIR": str(source.data_dir), "AXIOM_DB_URL": source.db_url},
+    )
+    assert result.exit_code == 2
+    assert "directory does not exist" in result.output.replace("\n", " ").replace("│", "")
