@@ -121,3 +121,31 @@ def test_concurrent_uploads_share_free_space(tmp_path, monkeypatch):
     tmp, _ = uploads._receive(Gate(data), "a.ifc", ".ifc", settings)
     assert tmp.exists()
     assert uploads._reserved[0] == 0
+
+
+def test_finished_upload_reservation_is_remeasured_for_the_next(tmp_path, monkeypatch):
+    """A finishes while B runs: A's file is on disk, so B must see the shrunken free space."""
+    settings = Settings(data_dir=tmp_path, db_url=f"sqlite:///{tmp_path / 'a.db'}")
+    free = [10_000]
+    monkeypatch.setattr(uploads, "_free_upload_bytes", lambda _d: free[0])
+    data = b"ISO-10303-21;" + b"x" * 987
+    state = {"reads": 0}
+
+    class Second(BytesIO):  # B reserves 2x1000, then A runs to completion and fills the disk
+        def read(self, n=-1):
+            state["reads"] += 1
+            if state["reads"] == 2:
+                uploads._receive(BytesIO(data), "a.ifc", ".ifc", settings)
+                free[0] = 1500  # B's second chunk needs 2x2000 in total; the stale snapshot said 10000
+            return super().read(n)
+
+    class Chunked(Second):
+        pass
+
+    uploads.CHUNK = 1000
+    try:
+        with pytest.raises(uploads.InsufficientDiskError):
+            uploads._receive(Chunked(data * 2), "b.ifc", ".ifc", settings)
+    finally:
+        uploads.CHUNK = 1024 * 1024
+    assert uploads._reserved[0] == 0

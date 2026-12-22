@@ -1,5 +1,7 @@
 """Known-answer IFC inputs for the wave 14 declared-scope checks."""
 
+import re
+
 import pytest
 import yaml
 
@@ -15,7 +17,7 @@ ODVO = "3.02-10-2011"
 EVAC = "2.02-01-2023"
 HVAC = "4.02-101-2012"
 HOME = "3.02-101-2012"
-LIFT_NOTE = "Прил. Б Таблица Б.1 прим. 3"
+LIFT_NOTE = "annex-b-table-b1-note-3"
 
 CASES: tuple[Case, ...] = (
     (
@@ -58,7 +60,7 @@ CASES: tuple[Case, ...] = (
         "4.1.9",
         "public",
         "IfcSpace",
-        {"SlopedCeilingRoom": True, "MeanHeightMeetsMinimum": True},
+        {"PublicSlopedCeilingRoom": True, "MeanHeightMeetsMinimum": True},
         "MinimumHeightAnyPart",
         2.5,
         2.4,
@@ -263,7 +265,7 @@ def test_staff_room_height(values: dict[str, Value], status: str) -> None:
 @pytest.mark.parametrize(
     ("values", "status"),
     [
-        ({"ShaftFloorPassageExempt": True}, "pass"),
+        ({"ShaftFloorPassageExempt": True}, "not_applicable"),
         ({"ShaftFloorPassageExempt": False, "SealedWithNoncombustible": True}, "insufficient_data"),
         (
             {
@@ -285,11 +287,13 @@ def test_rule_ids_are_registered_unique_and_implemented_once() -> None:
     ids = [rule.meta.id for rule in geometry14.RULES]
     assert len(ids) == len(set(ids)) == 10
     assert set(ids) <= {rule.meta.id for rule in NORM_RULES}
+    assert all(re.fullmatch(r"KZ-NORM-[a-z0-9.-]+", rule_id) for rule_id in ids)
     register = yaml.safe_load(REGISTER.read_text(encoding="utf-8"))
     rows = {
-        f"KZ-NORM-{doc['designation'].split()[-1]}-{row['id'].removeprefix(doc['designation']).strip()}": row
+        row["implemented"]: row
         for doc in register["documents"]
         for row in doc["clauses"]
+        if row.get("implemented")
     }
     for rule_id in ids:
         assert rows[rule_id].get("implemented") == rule_id

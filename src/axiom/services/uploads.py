@@ -128,7 +128,6 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
     settings.files_dir.mkdir(parents=True, exist_ok=True)
     tmp = settings.files_dir / f".upload-{uuid.uuid4().hex}.part"
     digest, size = hashlib.sha256(), 0
-    free = None  # measured on the first chunk, before this upload has written anything
     held = 0  # this upload's share of _reserved
     try:
         with tmp.open("wb") as out:
@@ -136,8 +135,8 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
                 size += len(chunk)
                 if size > limit:
                     raise TooLargeError(f"file exceeds the {settings.max_upload_mb} MB upload limit")
-                free = _free_upload_bytes(settings.files_dir) if free is None else free
-                with _reserve_lock:  # other in-flight uploads have claimed part of `free`
+                with _reserve_lock:  # re-measure: finished uploads leave files behind
+                    free = _free_upload_bytes(settings.files_dir) + size - len(chunk)  # + our own bytes
                     if free - (_reserved[0] - held) < 2 * size:
                         raise InsufficientDiskError(DISK_MESSAGE)
                     _reserved[0] += 2 * size - held

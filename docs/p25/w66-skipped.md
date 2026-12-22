@@ -10,12 +10,12 @@ property). A confirmed failure wins over missing data. Axiom does not derive any
 | СП РК 3.02-113-2014 4.2.7 | `BasementWindowedStorey` (IfcBuildingStorey) | `BasementArea` (m2), `BasementWindowCount` ≥ area / 200, `BasementWindowSizeAsRequired` (1,2 м × 0,9 м), `BasementWindowWells` true |
 | СП РК 3.02-113-2014 4.3.2.1 | `HealthcareStoreyLimits` (IfcBuilding) | `AboveGroundStoreys` ≤ 9; `HasChildrenWards` then `ChildrenWardsHighestStorey` ≤ 5; `HasYoungChildOrPsychiatricWards` then `YoungChildOrPsychiatricWardsHighestStorey` ≤ 2 |
 | СП РК 3.02-113-2014 4.3.2.27 | `BasementOrPlinthSpace` (IfcSpace) | `HasProhibitedBasementUse` false |
-| СП РК 3.02-107-2014 4.1.9 | `SlopedCeilingRoom` (IfcSpace) | `MeanHeightMeetsMinimum` true, `MinimumHeightAnyPart` ≥ 2,5 |
+| СП РК 3.02-107-2014 4.1.9 | `PublicSlopedCeilingRoom` (IfcSpace) | `MeanHeightMeetsMinimum` true, `MinimumHeightAnyPart` ≥ 2,5 |
 | СП РК 3.02-108-2013 4.1.3 | `RoomHeightScope` (IfcSpace) | `RoomHeightKind` (`amenity` or `assembly`), `ClearHeight`, `ClimateSubregionIVA`, `MobileBuilding` |
 | СН РК 3.02-13-2014 5.3.7 | `ShaftConnectedToBasement` (IfcSpace) | `IsLiftShaftWithPressurizedHalls`, `HallDoorsSelfClosing` true |
 | СН РК 3.02-10-2011 5.3.7 | `PreschoolBuiltInOrBlocked` (IfcBuilding) | `HasIndependentOutdoorExits` true, `SchoolTransitRouteThroughPreschool` false |
 | СН РК 2.02-01-2023 5.3.24 | `CorridorDividedByFirePartitions` (IfcSpace) | `SmokeFreeStairsToDifferentSections` true |
-| СП РК 4.02-101-2012 7.10.15 | `TransitDuctPenetration` (IfcDuctSegment) | `ShaftFloorPassageExempt` true passes; else `SealedWithNoncombustible`, `FireResistanceLimitMaintained` true |
+| СП РК 4.02-101-2012 7.10.15 | `TransitDuctPenetration` (IfcDuctSegment) | `ShaftFloorPassageExempt` true is `not_applicable`; else `SealedWithNoncombustible`, `FireResistanceLimitMaintained` true |
 | СП РК 3.02-101-2012 Прил. Б Таблица Б.1 прим. 3 | `LiftRated630Or1000kg` (IfcTransportElement) | `CabinLongSide` ≥ 2,1, `CabinShortSide` ≥ 1,1 |
 
 ## Limits of a pass
@@ -49,3 +49,14 @@ property). A confirmed failure wins over missing data. Axiom does not derive any
 | СН РК 2.04-01-2011 5.2.1, СП РК 2.04-107-2022 5.1.4 | «как правило» with exceptions elsewhere; a preference list with no limit. |
 | СП РК 1.02-114-2018 7.12 | Software capability, not a model property. |
 | Area, volume, height and storey-count methods (3.02-101 3.1.1, Прил. А; 3.02-107 Прил. Б Б.1 to Б.10; 3.02-08 5.1.6, 5.1.7) | Measuring methods, not limits. |
+
+## Known limits
+
+- СН РК 3.02-10-2011 5.3.7 (ODVO) runs only when the building use is preschool. An ODVO built into a residential or
+  multifunctional building is not evaluated.
+- `ShaftFloorPassageExempt` true on СП РК 4.02-101-2012 7.10.15 gives `not_applicable`: shaft floor passages are outside the clause.
+
+## Known limits
+
+- СН РК 3.02-10-2011 5.3.7 (ODVO) runs only when the building use is preschool. An ODVO built into a residential or
+  multifunctional building is not evaluated.

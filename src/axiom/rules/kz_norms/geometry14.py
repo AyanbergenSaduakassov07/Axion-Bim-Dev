@@ -6,7 +6,7 @@ from ifcopenshell import entity_instance
 from ifcopenshell.util.element import get_pset
 
 from axiom.rules.engine import CheckResult
-from axiom.rules.kz_fire.common import PASS, _greater
+from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS, _greater
 
 from .common import HEALTHCARE_STANDARD, PUBLIC_STANDARD, NormRule, dimension, missing, rule
 from .geometry6 import _condition
@@ -100,7 +100,7 @@ def _transit_duct(duct: entity_instance) -> CheckResult:
     if exempt is None:
         return missing("property:unknown", f"{INPUTS}.ShaftFloorPassageExempt")
     if exempt:
-        return PASS
+        return NOT_APPLICABLE  # shaft floor passages are outside the clause
     return _all(("SealedWithNoncombustible", True), ("FireResistanceLimitMaintained", True))(duct)
 
 
@@ -158,8 +158,8 @@ RULES: tuple[NormRule, ...] = (
         "Высота помещения с наклонным потолком",
         PUBLIC_AND_MULTI,
         "IfcSpace",
-        ("SlopedCeilingRoom", "MeanHeightMeetsMinimum", "MinimumHeightAnyPart"),
-        _flagged("SlopedCeilingRoom", _sloped_room),
+        ("PublicSlopedCeilingRoom", "MeanHeightMeetsMinimum", "MinimumHeightAnyPart"),
+        _flagged("PublicSlopedCeilingRoom", _sloped_room),
     ),
     rule(
         ADMIN_STANDARD,
