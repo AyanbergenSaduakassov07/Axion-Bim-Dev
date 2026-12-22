@@ -65,3 +65,11 @@ def test_readme_basis_split_matches_register(coverage_stats: dict[str, int]) -> 
     for filename, pattern in claims.items():
         text = (ROOT / filename).read_text(encoding="utf-8")
         assert re.search(pattern, text, re.DOTALL), filename
+
+
+def test_landing_bsi_rule_count_matches_code(coverage_stats: dict[str, int]) -> None:
+    n = str(coverage_stats["bsi_rules"])
+    html = (ROOT / "apps/landing/index.html").read_text(encoding="utf-8")
+    assert re.findall(r"(\d+) rules ported from the buildingSMART", html) == [n]
+    assert re.findall(r'data-count="(\d+)">\d+</b><span>agree with bSI', html) == [n]
+    assert not re.search(r"\b(?:492|682)\b[^<]*(?:test files|bSI)", html)
