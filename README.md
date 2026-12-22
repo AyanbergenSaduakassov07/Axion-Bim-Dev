@@ -33,7 +33,7 @@
 
 AI agents and authoring tools now produce building models faster than anyone can check them. **Axiom is the
 checker:** it audits every IFC delivery against the client's requirements, tracks what changed since the last
-revision, and signs the result with evidence a reviewer can open.
+revision, and records the result with a SHA-256 checksum (not a digital signature) and evidence a reviewer can open.
 
 On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 of 47 walls gained the required
 `FireRating`**. The health index climbs from 75.2 to 91.1, and Axiom names the five walls still missing it.
@@ -51,7 +51,7 @@ On a real buildingSMART revision pair, Axiom catches the architect's fix: **42 o
 | **Ingestion** | Pilot-ready. 21 of 22 real exports from a pilot run ingested (up to 73 MB and 11k elements, 4–154 s); IFC4X2/X1 drafts get a clear 400 ([pilot e2e](docs/assessment/2026-12-01-pilot-e2e.md)) |
 | **Rules** | 11 Axiom rules, 73 buildingSMART validation rules ported, IDS 1.0, property-consistency checks, plus advisory checks outside the score: openings (OPN), space boundaries and geometric closure (SPB), classification format and bSDD lookup (CLS-002/003), declared MVD and RV 1.2 entity scope (MVD-001/002) |
 | **Kazakhstan (S1)** | СП РК 1.02-114 Annex Е pack, 1.02-117 mapped (30 checks: 9 automated, 11 process), МГН accessibility from СП РК 3.06-101, model sections, findings and quantities as XLSX. Norm texts are licensed and stay out of git |
-| **KZ review (draft)** | Model passport and ТЭП per СП РК 3.02-101 / 3.02-107 (storeys, footprint, volume, gross and net area), ИТЗ builder as IDS, Gosexpertiza pre-check card (СП РК 1.02-117), expert-conclusion draft per Order 225 with clause quotes, door exit roles from positive evidence only (external boundary or stair), Russian and Kazakh needs-input lines |
+| **KZ review (draft)** | Model passport and ТЭП per СП РК 3.02-101 / 3.02-107 (storeys, footprint, volume, gross and net area), ИТЗ builder as IDS, Gosexpertiza pre-check card (СП РК 1.02-117), automated pre-check note structured after Order 225 (not an expert conclusion), with clause quotes, door exit roles from positive evidence only (external boundary or stair), Russian and Kazakh needs-input lines |
 | **KZ norms (draft)** | Register of 41 norm documents with clause quotes. Axiom implements 199 of 248 checkable clauses: 19 are derived from the model (geometry or standard IFC properties) and 180 are confirmed by a project flag the user declares in `Axiom_KzNorm`. Outcomes are pass / fail / not applicable / insufficient data. The checks are advisory and the register is `draft`, not yet signed off by a KZ specialist. The [W52 corpus sweep](docs/p25/w52-corpus-sweep.md) ran on 62 of 63 real IFC files (IFC2X3, IFC4, IFC4X3; building, MEP, road, rail, bridge). |
 | **Verdicts** | The gate stays *undecided* while a required input is missing and lists "Decidable after: …" per rule (D-59), so it never passes silently |
 | **Large models** | Above 4,000 elements the viewer reveals storey by storey (11k-element hospital: 3D ready in 8.2 s, no main-thread task over 1 s) |
@@ -96,7 +96,7 @@ Kazakh:
 
 ### Can we accept it?
 Accepted, accepted with comments, rejected, or **not decided** when a required check could not reach a
-verdict. The decision freezes into a hashed certificate.
+verdict. The result is recorded with a SHA-256 checksum: a result record, not a digital signature and not a regulated certificate.
 
 </td>
 <td width="33%" valign="top">
@@ -145,11 +145,11 @@ Config version `2026.11-3`. Checks that couldn't run lower the **coverage**, nev
 
 ## The delivery gate
 
-<img src="docs/readme/gate.svg" alt="Four verdicts and a hash-frozen acceptance certificate" width="100%">
+<img src="docs/readme/gate.svg" alt="Four verdicts and a checksum-recorded result" width="100%">
 
 A perfect score with one unresolved required check stays **not decided**. Waivers can't waive a check that
-never ran. The certificate hashes the file, ruleset, IDS, policy and evidence manifest, so anyone can verify
-later what exactly was signed. In CI, `axiom audit --gate` fails the job unless the delivery is accepted.
+never ran. The result record hashes the file, ruleset, IDS, policy and evidence manifest, so anyone can verify
+later what exactly was recorded. In CI, `axiom audit --gate` fails the job unless the delivery is accepted.
 
 ## Revisions that remember
 
@@ -227,10 +227,10 @@ A 65 MB model audits in 30 s. A six-model clash run finds 12,242 hits in 112 s. 
 |:-:|---|---|
 | 🧾 | **Extraction** | Elements, property sets, materials, classifications, quantities, units and spatial structure into versioned snapshots |
 | ✅ | **Validation** | IFC schema and EXPRESS rules, IDS 1.0 via IfcTester, 73 buildingSMART validation rules (georeferencing, semantics, psets, representation, IFC4X3 alignment) ported, 11 deterministic Axiom rules (naming, materials, classification, containment, storeys, 3D body, placement outliers, quantities, declared vs geometric volume) and advisory property-consistency checks |
-| 📚 | **Source on every finding** | Each finding names its source kind, reference, edition and clause; Axiom's own rules are labelled *Axiom guidance*. Certificates list every source and IDS hash. Standards packs resolve per project and jurisdiction: Kazakh СП РК 1.02-114 Annex Е, МГН accessibility (СП РК 3.06-101), ИТЗ template, bSI IFC common psets |
+| 📚 | **Source on every finding** | Each finding names its source kind, reference, edition and clause; Axiom's own rules are labelled *Axiom guidance*. Result records list every source and IDS hash. Standards packs resolve per project and jurisdiction: Kazakh СП РК 1.02-114 Annex Е, МГН accessibility (СП РК 3.06-101), ИТЗ template, bSI IFC common psets |
 | 🔬 | **Evidence-grade audits** | A missing input is `insufficient_data` with the exact missing item, never a pass. Every audit freezes a hashed evidence manifest |
 | 📈 | **Model Health Index** | Seven weighted dimensions, versioned config, separate coverage |
-| 🛂 | **Delivery gate** | Per-project, per-stage policy from concept to as-built, hash-frozen certificate, CI exit code. Axiom guidance rules add comments but never reject a delivery |
+| 🛂 | **Delivery gate** | Per-project, per-stage policy from concept to as-built, checksum-recorded result record, CI exit code. Axiom guidance rules add comments but never reject a delivery |
 | 🔁 | **Revisions** | Diff, finding history, MHI waterfall, recurring-issue detection, re-export matching |
 | 💥 | **Clash detection** | Hard clashes and clearance up to 2 m, between discipline models or inside one (ducts against beams). Spaces can act as clearance zones: inside a zone is soft, crossing its boundary is hard, coloured apart in 3D. Insulation thickness is added when the model states it. Clash groups become tracked issues. BVH tree in world metres, BCF export |
 | 🧭 | **3D viewer** | ThatOpen / web-ifc in the browser: mouse-first navigation (drag to orbit, right-drag to pan, double-click to set the pivot), click a finding to focus the element, colour by finding, section box, point-to-point measure, federated models, storey-by-storey reveal for large models |
@@ -299,7 +299,7 @@ Models are about to be written by agents. Claude Code, Codex and Cursor can alre
 will produce it faster than any team can review. The bottleneck moves from *making* a model to *trusting*
 one. Axiom is built to be the trust layer:
 
-- **Build.** Axiom as an MCP server any coding agent can call: generate and check work today (`axiom-mcp`), fix and sign come next.
+- **Build.** Axiom as an MCP server any coding agent can call: generate and check work today (`axiom-mcp`), fix and record the result come next (roadmap, not part of the pilot).
 - **Prove.** What runs today: audit, compare, clash, gate, certify. A customer's information requirements
   (ИТЗ / EIR) are checked when written as IDS; a draft Kazakh ИТЗ template pack ships today; СП РК packs follow once the official texts are in hand.
 - **Convert.** Old DWG and PDF plans back as clean, checked IFC4.
@@ -446,7 +446,7 @@ prompts/        agent orchestration guide and phase queue
 Axiom is local-first: by default it runs single-user without authentication, so keep it on a trusted network or
 start it with `AXIOM_AUTH=on` and bearer tokens for a team. Re-export matching suggests pairs; it never merges
 elements on its own. Clash detection covers hard clashes and clearance checks up to 2 m, between models or inside one.
-**No code-compliance calculations.** The beam check is an engineering aid for one simply supported beam, not structural design. Read the [limitations](docs/limitations.md)
+**Scope of the norm checks.** Axiom runs advisory checks of the model's information against individual clauses of Kazakhstan norms (draft register). It does not establish compliance with the norms. **No code-compliance calculations.** The beam check is an engineering aid for one simply supported beam, not structural design. Read the [limitations](docs/limitations.md)
 before using results on a project.
 
 ## Built with

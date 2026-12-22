@@ -10,11 +10,12 @@ import html
 import re
 from collections import defaultdict
 from collections.abc import Iterable
+from datetime import datetime, timedelta, timezone
 from functools import cache
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 from axiom.findings import Finding
 from axiom.i18n import tr
@@ -24,7 +25,7 @@ from axiom.standards import standards_root
 DISCLAIMER = (
     "Предварительная проверка Axiom, не является экспертным заключением (Приказ МПС РК № 225, п. 7–8)"
 )
-NOT_IN_MODEL = "not in model"
+NOT_IN_MODEL = "в модели не указано"
 NEEDS_INPUT = "needs_input"
 
 # code -> (title, ИТЗ section codes carried by models of this section)
@@ -80,12 +81,12 @@ _SZZ_KEYS = ("SanitaryProtectionZone", "SZZ", "СЗЗ")
 Verdict = Literal["no_blocking_remarks", "remarks_to_fix", "cannot_assess"]
 SectionVerdict = Literal["conforms", "remarks", "cannot_assess"]
 _VERDICT_RU = {
-    "no_blocking_remarks": "Блокирующих замечаний нет",
+    "no_blocking_remarks": "Блокирующих замечаний по выполненным проверкам нет",
     "remarks_to_fix": "Есть замечания к устранению",
     "cannot_assess": "Оценить невозможно",
 }
 _SECTION_VERDICT_RU = {
-    "conforms": "Соответствует проверенным требованиям",
+    "conforms": "Замечаний по выполненным проверкам нет",
     "remarks": "Есть замечания",
     "cannot_assess": "Оценить невозможно",
 }
@@ -101,7 +102,7 @@ class BasicField(BaseModel):
     key: str
     label: str
     values: list[str]
-    status: Literal["declared", "not in model"]
+    status: Literal["declared", "not in model"]  # API token, not shown to the reader
 
 
 class Remark(BaseModel):
@@ -127,7 +128,7 @@ class SectionBlock(BaseModel):
     itz: Literal["ok", "missing", "not_required"]
     remarks: list[Remark]
     needs_input: list[Remark]
-    expert_name: str = ""
+    expert_name: str = ""  # unused, never printed; kept so the API schema is unchanged
     expert_certificate: str = ""
 
 
@@ -163,6 +164,7 @@ class Conclusion(BaseModel):
     basic_data: list[BasicField]
     sections: list[SectionBlock]
     summary: Summary
+    _run: tuple[tuple[str, str], ...] = PrivateAttr(default=())  # export header; kept out of the API schema
 
 
 @cache
@@ -202,7 +204,7 @@ def basic_data(passport: dict | None) -> list[BasicField]:
         ("permit_documents", "Разрешительные документы", _document_names(p.get("approvals", ()))),
     ]
     return [
-        BasicField(key=k, label=label, values=v, status="declared" if v else NOT_IN_MODEL)
+        BasicField(key=k, label=label, values=v, status="declared" if v else "not in model")
         for k, label, v in rows
     ]
 
@@ -360,6 +362,7 @@ def build_conclusion(  # noqa: PLR0913 - one input per source
     required_sections: list[str],
     model_tags: set[str],
     checks: list[PreCheckLine],
+    run: tuple[tuple[str, str], ...] = (),
 ) -> Conclusion:
     rules = {r["id"]: r for r in summary.get("rules", ())}
     found, needed = _remarks(findings, rules)
@@ -396,7 +399,7 @@ def build_conclusion(  # noqa: PLR0913 - one input per source
     verdict_all: Verdict = (
         "remarks_to_fix" if has_issue else "cannot_assess" if unchecked else "no_blocking_remarks"
     )
-    return Conclusion(
+    result = Conclusion(
         disclaimer=DISCLAIMER,
         audit_id=audit_id,
         basic_data=basic_data(passport),
@@ -410,6 +413,38 @@ def build_conclusion(  # noqa: PLR0913 - one input per source
             responsibility_level=_declared_property(passport, _LEVEL_KEYS),
             szz=_declared_property(passport, _SZZ_KEYS),
         ),
+    )
+    result._run = run
+    return result
+
+
+_ASTANA = timezone(timedelta(hours=5))  # Kazakhstan has one zone, UTC+5, since 2024-03
+
+
+@cache
+def register_meta() -> tuple[str, str]:
+    """(catalogue snapshot, review status) of the norm register file."""
+    data = yaml.safe_load((standards_root() / "kz" / "norm-register.yaml").read_text(encoding="utf-8"))
+    return str(data.get("catalogue_snapshot", "—")), str(data.get("review_status", "—"))
+
+
+def run_header(
+    *, file_name: str, file_sha256: str, ruleset_version: str, engine_version: str, audited_at: str | None
+) -> tuple[tuple[str, str], ...]:
+    """Run data printed at the top of every export so the note traces back to one run."""
+    snapshot, review = register_meta()
+    when = "—"
+    if audited_at:
+        moment = datetime.fromisoformat(audited_at)
+        when = moment.astimezone(_ASTANA).strftime("%d.%m.%Y %H:%M (Астана)")
+    return (
+        ("Файл модели", file_name),
+        ("Контрольная сумма файла (SHA-256)", file_sha256),
+        ("Версия набора правил", ruleset_version),
+        ("Реестр норм РК", f"выгрузка каталога {snapshot}, статус: {review} (не проверен специалистом РК)"),
+        ("Версия программы", engine_version),
+        ("Выполнил", "не фиксируется в данных проверки"),
+        ("Дата и время проверки", when),
     )
 
 
@@ -430,24 +465,31 @@ def _remark_lines(r: Remark) -> list[tuple[str, str]]:
 
 def blocks(c: Conclusion) -> list[tuple[str, str]]:
     """Document as (kind, text) pairs; shared by the Markdown and HTML renderers."""
-    out = [("note", c.disclaimer), ("h1", "Предварительное заключение (форма по Приказу МПС РК № 225, п. 6)")]
+    out = [
+        ("note", c.disclaimer),
+        (
+            "h1",
+            "Справка автоматической предварительной проверки информационной модели "
+            "(структура по Приказу МПС РК № 225, п. 6). Не является заключением экспертизы.",
+        ),
+    ]
+    out += [("p", f"{k}: {v}") for k, v in c._run]
     out.append(("h2", "1. Основные данные по проекту (п. 6.1)"))
     out += [("p", f"{f.label}: {'; '.join(f.values) if f.values else NOT_IN_MODEL}") for f in c.basic_data]
-    out.append(("h2", "2. Оценка принятых проектных решений (п. 6.2)"))
+    out.append(("h2", "2. Результаты автоматических проверок по разделам (п. 6.2)"))
     for s in c.sections:
         out.append(("h3", f"{s.code} — {s.title}"))
         out.append(("p", f"{_SECTION_VERDICT_RU[s.verdict]}. ИТЗ: {_ITZ_RU[s.itz]}."))
-        out.append(("p", "Эксперт (ФИО): ______  Сертификат №: ______"))
         for r in s.remarks:
             out += _remark_lines(r)
         for r in s.needs_input:
             out.append(("p", f"Нужен ввод: {r.rule_id}. {r.message}"))
     sm = c.summary
-    out.append(("h2", "3. Выводы и ТЭП (п. 6.3)"))
+    out.append(("h2", "3. Итоги проверок и ТЭП (п. 6.3)"))
     out.append(
         (
             "p",
-            f"Вывод: {_VERDICT_RU[sm.verdict]}. Замечаний: {sm.remark_count}, "
+            f"Итог: {_VERDICT_RU[sm.verdict]}. Замечаний: {sm.remark_count}, "
             f"нужен ввод: {sm.needs_input_count}.",
         )
     )
@@ -474,5 +516,7 @@ def render_html(c: Conclusion) -> str:
     body = "\n".join(
         f"<{tags[k]}{' class=note' if k == 'note' else ''}>{html.escape(t)}</{tags[k]}>" for k, t in blocks(c)
     )
-    head = '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Предварительное заключение</title>'
+    head = (
+        '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Справка предварительной проверки</title>'
+    )
     return f"{head}<body>{body}</body></html>"

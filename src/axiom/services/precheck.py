@@ -30,10 +30,10 @@ _CLOSED = {"resolved", "closed"}
 _UNCHECKED = {"not_evaluated", "insufficient_data", "error"}
 
 _LABELS = {
-    "file": "File opens without errors",
-    "itz": "Model meets the ИТЗ by sections and content",
-    "documentation": "Model matches the project documentation",
-    "clashes": "Clashes resolved",
+    "file": "IFC file reads without schema errors",
+    "itz": "ITZ sections and IDS requirements present in model",
+    "documentation": "Passport and ТЭП filled in the model (not compared with drawings)",
+    "clashes": "Hard clashes still open",
 }
 _CLAUSES = {
     "file": ["7.2.1", "8.1(1)"],
@@ -44,7 +44,7 @@ _CLAUSES = {
 _EVIDENCE = {
     "file": "Evaluated {checked} IFC schema, georeferencing and bSI checks. {blocking} of {total} findings block delivery.",  # noqa: E501  (i18n key)
     "itz": "Missing {missing_sections} of {required_sections} required sections. {untagged_models} untagged models. {ids_issues} IDS issues across {ids_checked} evaluated checks.",  # noqa: E501  (i18n key)
-    "documentation": "Evaluated {passport_checked} passport and {tep_checked} ТЭП checks. {issues} findings. No stored schedule or delivery-plan result. Drawings deferred.",  # noqa: E501  (i18n key)
+    "documentation": "Evaluated {passport_checked} passport and {tep_checked} ТЭП checks. {issues} findings. No stored schedule or delivery-plan result. Not compared with drawings.",  # noqa: E501  (i18n key)
     "clashes": "{open_hard} of {hard_total} hard clashes open. Run on {date}.",
 }  # fmt: skip
 _SCHEMA = "the IFC schema"

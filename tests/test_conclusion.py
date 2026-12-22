@@ -211,7 +211,7 @@ def test_needs_input_line_uses_russian(original: str, expected: str) -> None:
 
 def test_missing_passport_fields_are_not_in_model() -> None:
     fields = {f.key: f for f in _build([]).basic_data}
-    assert {f.status for f in fields.values()} == {NOT_IN_MODEL}
+    assert {f.status for f in fields.values()} == {"not in model"}
     assert "customer: " not in render_markdown(_build([]))  # rendered with the Russian label
     assert f"Заказчик: {NOT_IN_MODEL}" in render_markdown(_build([]))
 
@@ -238,7 +238,7 @@ def test_passport_fields_are_taken_from_declarations() -> None:
     result = _build([], passport=passport)
     fields = {f.key: f for f in result.basic_data}
     assert fields["customer"].values == ["ТОО Заказчик"]
-    assert fields["designer"].status == NOT_IN_MODEL
+    assert fields["designer"].status == "not in model"
     assert result.summary.responsibility_level.value == "II"
     assert result.summary.szz.status == "needs_input"
 
@@ -291,6 +291,25 @@ def test_disclaimer_header_and_footer_without_qr_or_signature() -> None:
     assert result.sections[0].expert_name == result.sections[0].expert_certificate == ""
 
 
+def test_note_is_not_a_signable_conclusion_form() -> None:
+    run = conclusion.run_header(
+        file_name="A.ifc",
+        file_sha256="ab" * 32,
+        ruleset_version="7",
+        engine_version="1.2",
+        audited_at="2026-12-22T10:00:00+00:00",
+    )
+    text = render_markdown(_build([], run=run))
+    for banned in ("ФИО", "Сертификат №", "Предварительное заключение", "Соответствует проверенным"):
+        assert banned not in text
+    assert "Не является заключением экспертизы" in text
+    assert "SHA-256): " + "ab" * 32 in text
+    assert "22.12.2026 15:00 (Астана)" in text
+    assert "Версия набора правил: 7" in text
+    assert "Реестр норм РК: выгрузка каталога" in text
+    assert "not in model" not in render_markdown(_build([]))
+
+
 def test_html_escapes_model_text() -> None:
     finding = _finding(*FIXTURE["АР"]).model_copy(update={"message": "<script>x</script>"})
     assert "<script>" not in render_html(_build([finding]))
@@ -333,5 +352,6 @@ def test_api_returns_json_and_exports(tmp_path: Path) -> None:
         assert body["sections"][0]["remarks"][0]["global_ids"] == ["G1"]
         export = client.get(f"{V1}/audits/{audit}/conclusion/export?format=md")
         assert export.headers["content-disposition"].startswith("attachment;")
+        assert "precheck-note.md" in export.headers["content-disposition"]
         assert DISCLAIMER in export.text
         assert client.get(f"{V1}/audits/999/conclusion").status_code == 404

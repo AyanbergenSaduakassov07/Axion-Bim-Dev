@@ -166,7 +166,7 @@ def test_all_statuses_and_gate_independence(
     assert [line["status"] for line in lines] == [status] * 4
     assert all(line["clauses"] and line["evidence"] and line["href"].startswith("/") for line in lines)
     assert lines[0]["counts"]["blocking"] == (2 if status == "issues" else 0)
-    assert "Drawings deferred" in lines[2]["evidence"]
+    assert "Not compared with drawings" in lines[2]["evidence"]
     assert lines[3]["counts"]["open_hard"] == (1 if status == "issues" else 0)
     if status == "not_checked":
         assert lines[0]["evidence"].endswith("Checks did not complete for the IFC schema, bSI rules.")
@@ -248,7 +248,7 @@ def test_report_and_api_localize_the_precheck(client: TestClient, delivery: tupl
     with client.app.state.engine.begin() as conn:
         audit = _audit(conn, revision, model, {})
     url = f"{V1}/audits/{audit}"
-    assert "Чертежи" in client.get(f"{url}/precheck?lang=ru").json()["lines"][2]["evidence"]
+    assert "чертежами" in client.get(f"{url}/precheck?lang=ru").json()["lines"][2]["evidence"]
     report = client.post(f"{url}/reports?format=html&lang=ru")
     assert report.status_code == 200, report.text
     assert report.text.index("Предварительная проверка для Госэкспертизы") < report.text.index(

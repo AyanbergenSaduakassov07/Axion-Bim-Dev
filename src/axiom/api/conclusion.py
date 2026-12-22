@@ -34,7 +34,7 @@ def export_conclusion(request: Request, audit_id: int, format: Literal["md", "ht
         body,
         media_type=f"{media_type}; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="axiom-audit-{audit_id}-conclusion.{format}"',
+            "Content-Disposition": f'attachment; filename="axiom-audit-{audit_id}-precheck-note.{format}"',
             "Cache-Control": "no-store",
         },
     )
