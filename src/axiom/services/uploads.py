@@ -126,6 +126,7 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
     tmp = settings.files_dir / f".upload-{uuid.uuid4().hex}.part"
     digest, size = hashlib.sha256(), 0
     free = None  # measured on the first chunk, before this upload has written anything
+    # shortcut: measured once, so concurrent uploads can each pass; the ENOSPC handler below is the backstop
     try:
         with tmp.open("wb") as out:
             while chunk := src.read(CHUNK):

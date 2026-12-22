@@ -26,6 +26,8 @@
 
 The API throttles sign-ins per client IP. Behind this proxy chain (Caddy, then the `web` nginx) the direct peer is the `web` container, so all users share one budget. Set `AXIOM_TRUSTED_PROXIES` in `.env` to the Compose network range (find it with `docker network inspect <project>_default`, for example `172.18.0.0/16`; comma-separate several IPs or CIDRs). The API then reads the client address from `X-Forwarded-For`, but only when the direct peer is in that list, so a client cannot spoof it. Never trust a public range. Empty (the default) keeps the direct peer address. `axiom doctor` rejects entries that are not an IP or CIDR.
 
+Note: a /16 like this also contains the Docker gateway (`.1`). A local host user connecting to `127.0.0.1:8000` through docker-proxy arrives from that gateway address, so they can spoof `X-Forwarded-For` and get a fresh sign-in throttle budget per spoofed address. The range is still needed for host-nginx setups; the risk is limited to local host users.
+
 The inner `web` nginx has the default 60 s `proxy_read_timeout` for `/api/`. Jobs are polled, but if a slow endpoint returns 504, raise it in `apps/web/nginx.conf`.
 
 ## Certificates

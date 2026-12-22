@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_parent
+from ifcopenshell.util.element import get_parent, get_parts
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
@@ -35,9 +36,10 @@ def _site_of(building: entity_instance) -> entity_instance | None:
 def site_representatives(
     buildings: tuple[entity_instance, ...], uses: dict[entity_instance, dict], rule: NormRule
 ) -> tuple[entity_instance, ...]:
-    """One building per IfcSite (site-less buildings form one group).
+    """Buildings to judge: one per IfcSite when the site declares the flag, else every declaring one.
 
-    Preference: use matches the rule, then the building declares the rule flag, then lowest id.
+    Site-less buildings form one group. A group where nothing declares the flag keeps one building
+    (use matches the rule, then lowest id) so the gap is reported once. Declared failures are never dropped.
     """
     groups: dict[entity_instance | None, list[entity_instance]] = {}
     for building in sorted(buildings, key=lambda item: item.id()):
@@ -48,7 +50,14 @@ def site_representatives(
         matches = uses.get(building, {}).get("building_use") in rule.object_types
         return 2 * matches + (declared_bool(building, flag) is not None)
 
-    return tuple(max(group, key=rank) for group in groups.values())  # max keeps the first of equals
+    chosen: list[entity_instance] = []
+    for site, group in groups.items():
+        declaring = [b for b in group if declared_bool(b, flag) is not None]
+        if site is not None and declared_bool(site, flag) is not None or not declaring:
+            chosen.append(max(group, key=rank))  # max keeps the first of equals
+        else:
+            chosen.extend(declaring)
+    return tuple(chosen)
 
 
 def _on_site(
@@ -59,7 +68,15 @@ def _on_site(
     def run(building: entity_instance) -> CheckResult:
         site = _site_of(building)
         holder = site if site is not None and declared_bool(site, flag) is not None else building
-        return _flagged(flag, check)(holder)
+        result = _flagged(flag, check)(holder)
+        if holder is site and any(
+            declared_bool(other, flag) is not None
+            for other in get_parts(site)
+            if other.is_a("IfcBuilding")
+        ):
+            note = "site-level value used; building-level declarations of the same flag were ignored"
+            result = replace(result, evidence={**result.evidence, "note": note})
+        return result
 
     run.flag = flag  # type: ignore[attr-defined]
     return run
