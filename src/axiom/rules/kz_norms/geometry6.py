@@ -351,7 +351,7 @@ RULES = (
         FIRE_STANDARD,
         "5.3.20",
         "Ширина площадки эвакуационной лестницы",
-        tuple(use for use in ACCESS_TYPES if use not in PUBLIC_TYPES),
+        (*ACCESS_TYPES, "multifunctional"),
         "IfcSlab",
         ("OnEgressRoute", "ClearWidth", "AdjoiningFlightClearWidth"),
         _egress_landing,

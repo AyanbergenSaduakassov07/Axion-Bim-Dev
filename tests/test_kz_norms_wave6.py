@@ -422,7 +422,7 @@ def test_handrail_return_has_no_maximum() -> None:
     assert _counts(model, "4.3.2.36") == {"pass": 1}
 
 
-def test_public_landing_reports_only_public_rule() -> None:
+def test_public_landing_reports_public_and_evacuation_rules() -> None:
     model, building = _fixture("public")
     stair = _part(building, "IfcStair")
     landing = _part(stair, "IfcSlab")
@@ -433,7 +433,7 @@ def test_public_landing_reports_only_public_rule() -> None:
         _pset(obj, f"Pset_{obj.is_a()[3:]}Common", ClearWidth=model.createIfcLengthMeasure(width))
     _declare(landing, {"OnEgressRoute": True, "AdjoiningFlightClearWidth": 1.2})
     assert _counts(model, "4.2.2.20", PUBLIC) == {"fail": 1}
-    assert _counts(model, "5.3.20", FIRE) == {"not_applicable": 1}
+    assert _counts(model, "5.3.20", FIRE) == {"fail": 1}  # 2.02-01 covers every use, not only housing
 
 
 def test_confirmed_failure_wins_over_missing_input() -> None:
