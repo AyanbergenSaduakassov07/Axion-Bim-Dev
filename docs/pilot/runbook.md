@@ -60,6 +60,16 @@ Check stored IFC blob integrity without restoring:
 uv run axiom store-check --full
 ```
 
+### Per-user limits
+
+| Variable | Default | Effect |
+|---|---|---|
+| `AXIOM_MAX_USER_JOBS` | `3` | Queued plus running jobs one signed-in user may hold. More gets `429 queue_full`. `0` disables the cap. An identical waiting job for the same revision is reused, not queued twice. |
+| `AXIOM_MAX_USER_UPLOADS_PER_HOUR` | `60` | Uploads one user may start per hour. More gets `429 upload_rate_limited`. `0` disables. |
+| `AXIOM_TOKEN_MAX_DAYS` | `90` | Default and maximum lifetime of personal API tokens. A password change revokes all of the user's API tokens. |
+
+Failed or refused uploads leave no blob on disk, and queued uploads count toward `AXIOM_PROJECT_QUOTA_MB` until their job ends. `.ifczip` uploads are unpacked (one `.ifc`, at most 16 entries, 100x expansion, `AXIOM_MAX_UPLOAD_MB` uncompressed).
+
 ## 5. Limitations and disclaimers
 
 - Axiom checks **information quality** in IFC files, not structural safety or legal code compliance.

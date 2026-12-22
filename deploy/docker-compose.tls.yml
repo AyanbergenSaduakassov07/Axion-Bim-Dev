@@ -6,6 +6,7 @@ services:
     environment:
       - AXIOM_AUTH=on
       - AXIOM_ALLOWED_HOSTS=${AXIOM_ALLOWED_HOSTS:?set AXIOM_ALLOWED_HOSTS to the public hostname}
+      # Compose network CIDR of the proxy chain (see docs/pilot/deploy-tls.md); empty = all users share one sign-in budget.
       - AXIOM_TRUSTED_PROXIES=${AXIOM_TRUSTED_PROXIES:-}
 
   proxy:

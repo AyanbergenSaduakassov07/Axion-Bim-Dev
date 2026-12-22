@@ -44,8 +44,8 @@ def _check_proxy_and_hosts(settings: Settings) -> list[str]:
     return failures
 
 
-def check_pilot(settings: Settings, host: str, backup_dir: Path) -> list[str]:
-    """Return one message per failed preflight check."""
+def check_bind(settings: Settings, host: str) -> list[str]:
+    """Failures that make serving unsafe regardless of deployment size: auth off on a reachable bind."""
     failures: list[str] = []
     if not settings.auth:
         public = [h for h in settings.allowed_hosts if h not in DEFAULT_HOSTS and not _is_loopback(h)]
@@ -58,6 +58,12 @@ def check_pilot(settings: Settings, host: str, backup_dir: Path) -> list[str]:
                 f"Authentication is off but AXIOM_ALLOWED_HOSTS has non-local hosts {public}. "
                 "Set AXIOM_AUTH=on."
             )
+    return failures
+
+
+def check_pilot(settings: Settings, host: str, backup_dir: Path) -> list[str]:
+    """Return one message per failed preflight check."""
+    failures = check_bind(settings, host)
     failures += _check_proxy_and_hosts(settings)
     if settings.project_quota_mb <= 0:
         failures.append("Project quota is unlimited. Set AXIOM_PROJECT_QUOTA_MB to a positive value.")

@@ -21,6 +21,9 @@ class Settings:
     auth: bool = False
     project_quota_mb: int = 0
     trusted_proxies: tuple[str, ...] = ()  # IPs/CIDRs allowed to set X-Forwarded-For
+    max_user_jobs: int = 3  # queued+running jobs per signed-in user; 0 = unlimited (AXIOM_MAX_USER_JOBS)
+    max_user_uploads_per_hour: int = 60  # pipeline jobs per user per hour; 0 = unlimited
+    token_max_days: int = 90  # API token lifetime when none is asked for, and the ceiling
 
     @property
     def files_dir(self) -> Path:
@@ -41,5 +44,8 @@ def load_settings() -> Settings:
         copilot_egress=os.environ.get("AXIOM_COPILOT_EGRESS", "").strip().lower() in {"on", "1", "true"},
         auth=os.environ.get("AXIOM_AUTH", "").strip().lower() in {"on", "1", "true"},
         project_quota_mb=int(os.environ.get("AXIOM_PROJECT_QUOTA_MB", "0")),
+        max_user_jobs=int(os.environ.get("AXIOM_MAX_USER_JOBS", "3")),
+        max_user_uploads_per_hour=int(os.environ.get("AXIOM_MAX_USER_UPLOADS_PER_HOUR", "60")),
+        token_max_days=int(os.environ.get("AXIOM_TOKEN_MAX_DAYS", "90")),
         trusted_proxies=tuple(p.strip() for p in proxies.split(",") if p.strip()),
     )

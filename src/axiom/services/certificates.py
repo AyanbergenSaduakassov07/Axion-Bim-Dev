@@ -86,12 +86,18 @@ class ConceptNotCertifiable(Exception):
     """409: concept models never receive a delivery certificate (P19/R7, L16)."""
 
 
+class GateUndecided(Exception):
+    """409: an undecided gate is not a delivery decision, so there is nothing to certify."""
+
+
 def issue(engine: Engine, audit_run_id: int, issued_by: str) -> dict:
     with engine.begin() as conn:
         audit = _audit(conn, audit_run_id)
         if project_repo.is_concept_revision(conn, audit.revision_id):
             raise ConceptNotCertifiable("this revision is a generated concept model and cannot be certified")
         payload = _payload(conn, audit, issued_by)
+        if payload["decision"] == "undecided":
+            raise GateUndecided("the gate is undecided; resolve its reasons before issuing a certificate")
         cid = cert_repo.insert_certificate(conn, audit_run_id, payload, digest(payload))
         return next(_out(r) for r in cert_repo.list_for_audit(conn, audit_run_id) if r.id == cid)
 

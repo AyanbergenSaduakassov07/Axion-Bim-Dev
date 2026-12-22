@@ -123,7 +123,7 @@ def request_analysis_run(
         "inputs": body.model_dump(exclude={"beam_global_id"}),
         "actor": user.name if user else "local",
     }
-    return {"job_id": request.app.state.enqueue("analysis", payload)}
+    return {"job_id": request.app.state.enqueue("analysis", payload, user_id=user.id if user else None)}
 
 
 @router.get(

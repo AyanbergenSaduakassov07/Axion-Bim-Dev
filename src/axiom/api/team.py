@@ -204,9 +204,10 @@ def list_tokens(engine: Db, user: CurrentUser) -> list[dict]:
 
 
 @account.post("/me/tokens", response_model=PersonalTokenCreated, status_code=201)
-def create_token(engine: Db, user: CurrentUser, body: PersonalTokenIn) -> dict:
+def create_token(request: Request, engine: Db, user: CurrentUser, body: PersonalTokenIn) -> dict:
     assert user is not None
-    return auth.create_token(engine, user.id, body.label, body.days)
+    max_days = request.app.state.settings.token_max_days
+    return auth.create_token(engine, user.id, body.label, body.days, max_days)
 
 
 @account.delete("/me/tokens/{id}", status_code=204)

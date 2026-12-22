@@ -21,6 +21,7 @@ from axiom.api.auth import (
     CurrentUser,
     authorize,
     create_project_for_user,
+    requester_id,
     require,
     visible_projects,
 )
@@ -241,9 +242,10 @@ def project_dashboard(
     status_code=201,
     dependencies=[require("approve", ("audit", "audit_run_id"))],
 )
-def issue_certificate(db: Db, audit_run_id: int, body: CertificateIn) -> dict:
-    """Freeze the current gate decision of this audit with its hashes (D-42)."""
-    return certificates.issue(db, audit_run_id, body.issued_by)
+def issue_certificate(db: Db, user: CurrentUser, audit_run_id: int, body: CertificateIn) -> dict:
+    """Freeze this audit's gate decision with its hashes (D-42). Issuer is the signed-in user."""
+    issuer = user.name if user is not None else body.issued_by or "local (sign-in off)"
+    return certificates.issue(db, audit_run_id, issuer)
 
 
 @router.get(
@@ -372,7 +374,7 @@ def upload_revision(
     job_id = uploads.accept_revision(
         s.engine, s.settings, model_id, file.file, file.filename or "",
         stage=stage, suitability=suitability, revision_code=revision_code,
-        ids_hash=ids_hash, geometry=geometry, kinds=s.kinds,
+        ids_hash=ids_hash, geometry=geometry, kinds=s.kinds, user_id=requester_id(request),
     )  # fmt: skip
     s.wake()
     return {"job_id": job_id}
@@ -575,7 +577,9 @@ def list_audits(db: Db, revision_id: int) -> list[dict]:
 def reaudit_revision(request: Request, revision_id: int) -> dict:
     """Audit the stored revision again, e.g. after a standards pack changed. Poll the job for the result."""
     s = request.app.state
-    job_id = uploads.reaudit(s.engine, revision_id, kinds=s.kinds)
+    job_id = uploads.reaudit(
+        s.engine, revision_id, kinds=s.kinds, user_id=requester_id(request), settings=s.settings
+    )
     s.wake()
     return {"job_id": job_id}
 
@@ -851,7 +855,7 @@ def request_comparison(request: Request, body: CompareIn) -> dict:
     db = request.app.state.engine
     browse.revision_summary(db, body.base_revision_id)
     browse.revision_summary(db, body.head_revision_id)
-    return {"job_id": request.app.state.enqueue("compare", body.model_dump())}
+    return {"job_id": request.app.state.enqueue("compare", body.model_dump(), user_id=requester_id(request))}
 
 
 @router.get(

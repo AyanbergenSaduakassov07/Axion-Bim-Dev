@@ -21,7 +21,9 @@ def pipeline(payload: dict, settings: Settings) -> dict:
     engine = get_engine(settings.db_url)
     files = settings.files_dir
     ids_hash = payload.get("ids_hash")
-    ingested = _ingest(engine, payload["model_id"], files / f"{payload['file_sha256']}.ifc", files)
+    ingested = _ingest(
+        engine, payload["model_id"], files / f"{payload['file_sha256']}.ifc", files, payload.get("orig_name")
+    )
     if stage := payload.get("stage"):  # generated concepts and older queued jobs have no stage choice
         gate.set_delivery_stage(
             engine,
@@ -47,7 +49,9 @@ def pipeline(payload: dict, settings: Settings) -> dict:
     }
 
 
-def _ingest(engine, model_id: int, src: Path, files: Path) -> revisions.IngestResult:
+def _ingest(
+    engine, model_id: int, src: Path, files: Path, display_name: str | None = None
+) -> revisions.IngestResult:
     """No revision when the file cannot be read; the conformance evidence stays on the job (P15 Task 4)."""
     try:
         return revisions.ingest(engine, model_id, src, files_dir=files)
@@ -58,7 +62,7 @@ def _ingest(engine, model_id: int, src: Path, files: Path) -> revisions.IngestRe
         conformance = conformance_record(validate_file(src, timeout_s=TIMEOUT_S))
         message, _, code = _unknown_failure(e)
         if isinstance(e, ValueError):
-            message = str(e)
+            message = str(e).replace(src.name, display_name or "the uploaded file")  # not the sha store name
         if code == "internal_error" and (isinstance(e, ValueError) or conformance["status"] != "completed"):
             code = "unsupported_schema" if conformance["status"] == "unsupported" else "unreadable_ifc"
         raise JobFailed(message, {"conformance": conformance}, code) from e

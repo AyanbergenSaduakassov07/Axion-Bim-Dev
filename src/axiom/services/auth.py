@@ -1,5 +1,6 @@
 """User administration, bearer authentication and security audit logging."""
 
+import unicodedata
 from base64 import b64encode
 from collections import OrderedDict, deque
 from datetime import UTC, datetime, timedelta
@@ -40,13 +41,13 @@ class SignInThrottle:
         self.lock = Lock()
         self._failures: OrderedDict[tuple[str, str], deque[float]] = OrderedDict()
 
-    def check(self, keys: tuple[tuple[str, str], tuple[str, str]]) -> None:
+    def check(self, keys: tuple[tuple[str, str], ...]) -> None:
         now = monotonic()
         cutoff = now - _FAILURE_WINDOW
         while self._failures and next(iter(self._failures.values()))[-1] <= cutoff:
             self._failures.popitem(last=False)
         retry_after = 0
-        for key, limit in zip(keys, (5, 20), strict=True):
+        for key, limit in zip(keys, (5, 50, 20), strict=True):
             failures = self._failures.get(key)
             if not failures:
                 continue
@@ -57,7 +58,7 @@ class SignInThrottle:
         if retry_after:
             raise TeamError(429, "too_many_attempts", "Too many sign-in attempts", retry_after=retry_after)
 
-    def reserve(self, keys: tuple[tuple[str, str], tuple[str, str]]) -> float:
+    def reserve(self, keys: tuple[tuple[str, str], ...]) -> float:
         """Check the limits and count this attempt as a failure up front, so parallel attempts cannot exceed
         them while the slow password hash runs outside the lock; `release` undoes it on success."""
         with self.lock:
@@ -68,7 +69,7 @@ class SignInThrottle:
                 self._failures.move_to_end(key)
             return now
 
-    def release(self, keys: tuple[tuple[str, str], tuple[str, str]], stamp: float) -> None:
+    def release(self, keys: tuple[tuple[str, str], ...], stamp: float) -> None:
         with self.lock:
             for key in keys:
                 failures = self._failures.get(key)
@@ -123,8 +124,15 @@ def _invalid_credentials() -> TeamError:
     return TeamError(401, "invalid_credentials", "Invalid name or password")
 
 
-def _keys(name: str, ip: str) -> tuple[tuple[str, str], tuple[str, str]]:
-    return (("name", name[:81]), ("ip", ip))
+def _norm(name: str) -> str:
+    return unicodedata.normalize("NFKC", name).strip().casefold()[:81]
+
+
+def _keys(name: str, ip: str) -> tuple[tuple[str, str], ...]:
+    """Name+IP bounds one attacker against one account; the name-only budget is a higher fence so a
+    stranger cannot lock a user out of every IP with a handful of guesses."""
+    n = _norm(name)
+    return (("name+ip", f"{n}\0{ip}"), ("name", n), ("ip", ip))
 
 
 def login(engine: Engine, throttle: SignInThrottle, ip: str, name: str, password: str) -> dict:
@@ -188,9 +196,12 @@ def list_tokens(engine: Engine, user_id: int) -> list[dict]:
         return repo.list_tokens(conn, user_id)
 
 
-def create_token(engine: Engine, user_id: int, label: str, days: int | None) -> dict:
+def create_token(engine: Engine, user_id: int, label: str, days: int | None, max_days: int = 90) -> dict:
+    """Every API token expires: `days` defaults to, and may not exceed, `max_days` (AXIOM_TOKEN_MAX_DAYS)."""
+    if days is not None and days > max_days:
+        raise TeamError(422, "validation_error", f"Token lifetime may not exceed {max_days} days")
     token, now = new_token(), datetime.now(UTC)
-    expires_at = now + timedelta(days=days) if days is not None else None
+    expires_at = now + timedelta(days=days or max_days)
     with engine.begin() as conn:
         token_id = repo.insert_token(
             conn, user_id, hash_token(token), label, expires_at=expires_at, created_at=now
