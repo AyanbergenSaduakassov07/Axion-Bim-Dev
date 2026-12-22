@@ -268,8 +268,8 @@ RULES: tuple[NormRule, ...] = (
         "Незадымляемые лестничные клетки в зданиях высотой более 28 м",
         EVAC_TYPES,
         "IfcSpace",
-        ("StairwellSmokeFreeScope", "BuildingHeight", "SmokeFree"),
-        _flagged("StairwellSmokeFreeScope", _above("BuildingHeight", STAIRWELL_HEIGHT, "SmokeFree")),
+        ("StairwellSmokeFreeScope", "BuildingHeight", "SmokeFreeTypeH1"),
+        _flagged("StairwellSmokeFreeScope", _above("BuildingHeight", STAIRWELL_HEIGHT, "SmokeFreeTypeH1")),
     ),
     rule(
         EVAC_STANDARD,
@@ -277,8 +277,8 @@ RULES: tuple[NormRule, ...] = (
         "Единственная лестничная клетка здания Ф5 категорий В1-В4, Г, Д высотой более 28 м",
         EVAC_TYPES,
         "IfcSpace",
-        ("SingleStairF5Other", "BuildingHeight", "SmokeFree"),
-        _flagged("SingleStairF5Other", _above("BuildingHeight", STAIRWELL_HEIGHT, "SmokeFree")),
+        ("SingleStairF5Other", "BuildingHeight", "SmokeFreeTypeH1"),
+        _flagged("SingleStairF5Other", _above("BuildingHeight", STAIRWELL_HEIGHT, "SmokeFreeTypeH1")),
     ),
     rule(
         EVAC_STANDARD,

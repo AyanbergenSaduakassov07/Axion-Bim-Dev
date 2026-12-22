@@ -29,15 +29,16 @@ the declared boolean carries it; Axiom does not derive the fact from the model.
 | СН РК 2.02-01-2023 5.3.13 | `RouteSeparationWalls` (IfcSpace) | `HasUnfilledOpenings` false |
 | СН РК 2.02-01-2023 5.3.39 | `StairwellEquipmentScope` (IfcSpace) | `EquipmentObstructsEvacuation` false |
 | СН РК 2.02-01-2023 5.3.21 | `SingleStairF5CategoryAB` (IfcSpace) | `SmokeFree` true |
-| СН РК 2.02-01-2023 5.3.22 | `StairwellSmokeFreeScope` (IfcSpace) | `BuildingHeight` above 28 requires `SmokeFree` true |
-| СН РК 2.02-01-2023 5.3.23 | `SingleStairF5Other` (IfcSpace) | `BuildingHeight` above 28 requires `SmokeFree` true |
+| СН РК 2.02-01-2023 5.3.22 | `StairwellSmokeFreeScope` (IfcSpace) | `BuildingHeight` above 28 requires `SmokeFreeTypeH1` true |
+| СН РК 2.02-01-2023 5.3.23 | `SingleStairF5Other` (IfcSpace) | `BuildingHeight` above 28 requires `SmokeFreeTypeH1` true |
 | СН РК 2.02-01-2023 5.3.54 | `TallBuildingEvacuationDoor` (IfcDoor) | `BuildingHeight` above 50 requires `IsFireDoor` true |
 
 ## Limits of a pass
 
 - Every pass is a declared fact. Axiom does not trace exits, junctions, openings, pipes, cables or lift shafts.
 - 5.3.21 and 5.3.23: the flag asserts the building has one stairwell and the fire class and category named in
-  the clause. 5.3.22 uses "более 28 м" strictly (28 m itself is exempt).
+  the clause. 5.3.22 and 5.3.23 need the stairwell type Н1 declared as `SmokeFreeTypeH1`; the generic
+  `SmokeFree` flag (any smoke-free type, Н2 or Н3 included) does not satisfy them. 5.3.22 uses "более 28 м" strictly (28 m itself is exempt).
 - 5.3.54: the flag marks a hotel room, apartment or flat egress door, a stairwell door or a shaft door or hatch.
 - 5.2.8 and 5.3.35: `HasProhibitedBuiltInCabinets` excludes cabinets for engineering services and fire hydrants,
   as the clause does; `HasExposedLightingCables` excludes low-current wiring, as the clause does.
