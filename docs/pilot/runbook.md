@@ -65,4 +65,4 @@ uv run axiom store-check --full
 - Axiom checks **information quality** in IFC files, not structural safety or legal code compliance.
 - SHA-256 digests on evidence manifests and acceptance certificates are **integrity hashes, not ЭЦП** (electronic digital signatures).
 - Kazakhstan norm checks (`standards/kz/norm-register.yaml`) are **draft, not verified by a KZ specialist**, and run in advisory mode only.
-- See [scope.ru.md](scope.ru.md) for the Russian/Kazakh scope and non-goals page.
+- See [scope.ru.md](scope.ru.md) (Russian) and [scope.kk.md](scope.kk.md) (Kazakh, machine-drafted, pending native review) for the scope and non-goals page.
