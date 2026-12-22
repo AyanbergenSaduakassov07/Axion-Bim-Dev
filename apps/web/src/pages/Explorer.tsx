@@ -60,7 +60,7 @@ export function Explorer() {
 
 // Off-screen rows skip layout and paint (content-visibility); the DOM nodes still exist.
 function TreePanel({ tree, selected, onPick, viewer }: { tree: SpatialTree; selected: string | null; onPick: (g: string) => void; viewer: Viewer | null }) {
-  const { roots, children, byContainer, classes } = useMemo(() => index(tree), [tree]);
+  const { roots, children, byContainer, nodes, classes } = useMemo(() => index(tree), [tree]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const { t } = useT();
   const toggle = async (cls: string) => {
@@ -72,7 +72,7 @@ function TreePanel({ tree, selected, onPick, viewer }: { tree: SpatialTree; sele
   };
 
   const node = (gid: string, depth: number): ReactNode => {
-    const n = tree.nodes.find((x) => x.global_id === gid)!;
+    const n = nodes.get(gid)!;
     const els = (byContainer.get(gid) ?? []).filter((e) => !hidden.has(e.ifc_class));
     return (
       <details key={gid} open={depth < 4} className="pl-2">
@@ -120,15 +120,18 @@ function index(tree: SpatialTree) {
   const children = new Map<string, string[]>();
   const roots: string[] = [];
   for (const n of tree.nodes) {
-    if (n.parent_global_id) children.set(n.parent_global_id, [...(children.get(n.parent_global_id) ?? []), n.global_id]);
-    else roots.push(n.global_id);
+    if (!n.parent_global_id) roots.push(n.global_id);
+    else if (children.has(n.parent_global_id)) children.get(n.parent_global_id)!.push(n.global_id);
+    else children.set(n.parent_global_id, [n.global_id]);
   }
   const byContainer = new Map<string, TreeElement[]>();
   const counts = new Map<string, number>();
   for (const e of tree.elements) {
     const key = e.container_global_id ?? "";
-    byContainer.set(key, [...(byContainer.get(key) ?? []), e]);
+    if (byContainer.has(key)) byContainer.get(key)!.push(e); // push, not spread: spreading made large storeys O(n²)
+    else byContainer.set(key, [e]);
     counts.set(e.ifc_class, (counts.get(e.ifc_class) ?? 0) + 1);
   }
-  return { roots, children, byContainer, classes: [...counts].sort((a, b) => a[0].localeCompare(b[0])) };
+  const nodes = new Map(tree.nodes.map((n) => [n.global_id, n]));
+  return { roots, children, byContainer, nodes, classes: [...counts].sort((a, b) => a[0].localeCompare(b[0])) };
 }
