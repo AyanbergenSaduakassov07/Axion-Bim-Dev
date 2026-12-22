@@ -126,3 +126,31 @@ def test_corrupt_upload_is_contained(client, ifc_path, case):
     r = _post(client, model_id, valid, "good.ifc")
     assert r.status_code == 202, r.text
     assert _wait(client, r.json()["job_id"])["status"] == "done"
+
+
+@pytest.mark.parametrize("schema", ["IFC4X3", "IFC4X1", "IFC99"])
+def test_unsupported_schema_is_refused_before_any_job_exists(client, ifc_path, schema):
+    """Audit, comparison and clash jobs only see ingested revisions, so the upload gate covers them all."""
+    valid = Path(ifc_path("clean")).read_bytes()
+    project = client.post(f"{V1}/projects", json={"name": "P"}).json()
+    model_id = client.post(f"{V1}/projects/{project['id']}/models", json={"name": "M"}).json()["id"]
+    r = _post(client, model_id, _schema(schema)(valid))
+    assert r.status_code == 400 and f"unsupported IFC schema {schema}" in r.json()["error"]["message"]
+    with client.app.state.engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM jobs")).scalar() == 0
+
+
+def test_pipeline_job_classifies_an_unsupported_schema_that_bypasses_the_gate(tmp_path, ifc_path):
+    """The queued pipeline job (ingest, then audit and comparison) fails with unsupported_schema."""
+    from axiom.config import Settings  # noqa: PLC0415
+    from axiom.jobs import kinds  # noqa: PLC0415
+    from axiom.jobs.runner import JobFailed  # noqa: PLC0415
+
+    raw = _schema("IFC99")(Path(ifc_path("clean")).read_bytes())
+    sha = "0" * 64
+    settings = Settings(data_dir=tmp_path, db_url=f"sqlite:///{tmp_path / 'a.db'}")
+    settings.files_dir.mkdir(parents=True, exist_ok=True)
+    (settings.files_dir / f"{sha}.ifc").write_bytes(raw)
+    with pytest.raises(JobFailed) as e:
+        kinds.pipeline({"model_id": 1, "file_sha256": sha}, settings)
+    assert e.value.code == "unsupported_schema", e.value.evidence
