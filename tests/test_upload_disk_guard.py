@@ -102,3 +102,22 @@ def test_guard_uses_free_space_from_before_the_upload(env, monkeypatch):
     monkeypatch.setattr(uploads, "_free_upload_bytes", shrinking)
     path, _ = uploads._receive(BytesIO(b"x" * 3 * mib), "a.ifc", ".ifc", settings)
     assert path.stat().st_size == 3 * mib
+
+
+def test_concurrent_uploads_share_free_space(tmp_path, monkeypatch):
+    settings = Settings(data_dir=tmp_path, db_url=f"sqlite:///{tmp_path / 'a.db'}")
+    monkeypatch.setattr(uploads, "_free_upload_bytes", lambda _d: 2500)  # fits one 2x1000, not two
+    data = b"ISO-10303-21;" + b"x" * 987
+    second = {}
+
+    class Gate(BytesIO):  # the second upload runs entirely while the first is mid-flight
+        def read(self, n=-1):
+            second["reads"] = second.get("reads", 0) + 1
+            if second["reads"] == 2:  # first chunk already reserved
+                with pytest.raises(uploads.InsufficientDiskError):
+                    uploads._receive(BytesIO(data), "b.ifc", ".ifc", settings)
+            return super().read(n)
+
+    tmp, _ = uploads._receive(Gate(data), "a.ifc", ".ifc", settings)
+    assert tmp.exists()
+    assert uploads._reserved[0] == 0

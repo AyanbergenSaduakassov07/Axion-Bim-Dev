@@ -337,8 +337,8 @@
         },
         "head": 100.0,
         "requirement_sets": [
-          "45c22623462c",
-          "45c22623462c"
+          "a1e91a44b025",
+          "a1e91a44b025"
         ]
       },
       "ruleset_mismatch": false,
@@ -1420,7 +1420,7 @@
   "mhi": {
     "blocked": false,
     "blocking": [],
-    "config_version": "2026.12-11",
+    "config_version": "2026.12-12",
     "coverage": 100.0,
     "dimensions": {
       "classification_quality": {
@@ -1524,10 +1524,7 @@
     },
     "entity_coverage": 100.0,
     "label": null,
-    "notes": [
-      "rule bSI-RFT000 is not mapped to a dimension; not scored",
-      "rule bSI-TAS000 is not mapped to a dimension; not scored"
-    ],
+    "notes": [],
     "score": 100.0,
     "score_high": 100.0,
     "score_low": 100.0
@@ -1901,11 +1898,11 @@
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset_version": "4ac54f9372cc721a",
-    "scoring_config": "2026.12-11"
+    "scoring_config": "2026.12-12"
   },
   "requirement_set": {
-    "config": "2026.12-11",
-    "id": "45c22623462c",
+    "config": "2026.12-12",
+    "id": "a1e91a44b025",
     "ids_hash": "72893deecf8021485e7262cc8961f54f817f7de17210429157bd6072fcb8b48e",
     "packs": [],
     "ruleset": "4ac54f9372cc721a"

@@ -6,6 +6,7 @@ import errno
 import hashlib
 import logging
 import re
+import threading
 import uuid
 from pathlib import Path
 from typing import BinaryIO
@@ -28,6 +29,8 @@ CHUNK = 1024 * 1024
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 DISK_MESSAGE = "There is not enough disk space to store this upload."
 log = logging.getLogger(__name__)
+_reserve_lock = threading.Lock()
+_reserved = [0]  # bytes of free space claimed by in-flight uploads (2x their received size)
 
 
 class TooLargeError(ValueError):
@@ -126,7 +129,7 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
     tmp = settings.files_dir / f".upload-{uuid.uuid4().hex}.part"
     digest, size = hashlib.sha256(), 0
     free = None  # measured on the first chunk, before this upload has written anything
-    # shortcut: measured once, so concurrent uploads can each pass; the ENOSPC handler below is the backstop
+    held = 0  # this upload's share of _reserved
     try:
         with tmp.open("wb") as out:
             while chunk := src.read(CHUNK):
@@ -134,8 +137,11 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
                 if size > limit:
                     raise TooLargeError(f"file exceeds the {settings.max_upload_mb} MB upload limit")
                 free = _free_upload_bytes(settings.files_dir) if free is None else free
-                if free < 2 * size:
-                    raise InsufficientDiskError(DISK_MESSAGE)
+                with _reserve_lock:  # other in-flight uploads have claimed part of `free`
+                    if free - (_reserved[0] - held) < 2 * size:
+                        raise InsufficientDiskError(DISK_MESSAGE)
+                    _reserved[0] += 2 * size - held
+                    held = 2 * size
                 digest.update(chunk)
                 out.write(chunk)
     except OSError as e:
@@ -149,6 +155,9 @@ def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> t
             log.warning("upload rejected: free disk below 2x upload size (%s)", filename)
         tmp.unlink(missing_ok=True)
         raise
+    finally:
+        with _reserve_lock:
+            _reserved[0] -= held
     return tmp, digest.hexdigest()
 
 
