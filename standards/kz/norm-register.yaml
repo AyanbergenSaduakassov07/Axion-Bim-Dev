@@ -279,6 +279,8 @@ documents:
       с подпором воздуха в лифтовые холлы. Двери, соединяющие холлы с коридорами, должны быть самозакрывающимися.
     txt_line: 2478
     checkable: ifc_property
+    implemented: KZ-NORM-3.02-13-2014-5.3.7
+    basis: declared
     ifc_mapping: IfcSpace/IfcTransportElement containment and designated positive-pressure lift lobby/door classification
     threshold: No basement connections except stated exception
   - id: СН РК 3.02-13-2014 5.4.1.3
@@ -357,6 +359,8 @@ documents:
       не менее одного окна на 200 м2 площади подвала.
     txt_line: 13085
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.2.7
+    basis: declared
     ifc_mapping: IfcWindow and external basement wall geometry; verify window well and floor area
     threshold: 1,2 м × 0,9 м and ≥ 1 window per 200 м²
   - id: СП РК 3.02-113-2014 4.2.9
@@ -456,6 +460,8 @@ documents:
       детей в возрасте до семи лет и детские психиатрические отделения (палаты) − не выше второго этажа.
     txt_line: 13275
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.3.2.1
+    basis: declared
     ifc_mapping: IfcBuilding, IfcBuildingStorey and related spaces; reconcile level and building/section assignments
       with geometry
     threshold: ≤ 9 above-ground storeys; children's wards ≤ 5th; specified under-seven and psychiatric wards ≤ 2nd
@@ -619,6 +625,8 @@ documents:
       Приказ КДСиЖКХ от 09.07.2021 г. №98-НҚ)
     txt_line: 13447
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-113-2014-4.3.2.27
+    basis: declared
     ifc_mapping: IfcBuildingStorey classification and grouped IfcSpace room uses
     threshold: 0 listed prohibited rooms in basement/plinth except cited storage
   - id: СП РК 3.02-113-2014 4.3.6.12.15
@@ -1407,6 +1415,8 @@ documents:
       3. Лифты грузоподъемностью 630 кг или 1000 кг должны иметь габариты кабины минимум 2,1 м x 1,1 м.
     txt_line: 7303
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-101-2012-Прил. Б Таблица Б.1 прим. 3
+    basis: declared
     ifc_mapping: IfcTransportElement ELEVATOR and IfcDoor geometry; identify serviced storeys and modelled cabin clearances
     threshold: Cabin minimum 2,1 м × 1,1 м for 630 кг or 1000 кг lifts
     note: Informative annex, note 3.
@@ -1564,6 +1574,8 @@ documents:
       2,5 м.
     txt_line: 4673
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-107-2014-4.1.9
+    basis: declared
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: Average meets minimum; every part ≥ 2,5 м
   - id: СП РК 3.02-107-2014 4.1.10
@@ -2192,6 +2204,8 @@ documents:
       помещений в мобильных зданиях допускается принимать не менее 2,4 м.
     txt_line: 2693
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-108-2013-4.1.3
+    basis: declared
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: ≥ 2,5 м general domestic rooms, ≥ 2,7 м in IVA, ≥ 3 м assembly/dining/administrative
   - id: СП РК 3.02-108-2013 4.2.7
@@ -2412,6 +2426,8 @@ documents:
       центра развития ребенка (ЦРР) не допускается предусматривать транзитный эвакуационный путь школьников.
     txt_line: 1297
     checkable: ifc_geometry
+    implemented: KZ-NORM-3.02-10-2011-5.3.7
+    basis: declared
     ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
     threshold: Separate independent outside exits; no school transit route through cited preschool premises
   edition_timing: includes_post_snapshot_changes
@@ -3135,6 +3151,8 @@ documents:
       сообщаться с разными секциями коридора.
     txt_line: 1636
     checkable: ifc_geometry
+    implemented: KZ-NORM-2.02-01-2023-5.3.24
+    basis: declared
     ifc_mapping: IfcDoor and IfcSpace graph; identify smoke-free stairwells and sections divided by rated barriers
     threshold: Smoke-free stairwells connect to different corridor sections
   - id: СН РК 2.02-01-2023 5.3.25
@@ -4354,6 +4372,8 @@ documents:
       с транзитными воздуховодами, выполненными согласно п.п. 7.10.9 2), 7,10.11 1), 2), 3).
     txt_line: 8364
     checkable: ifc_property
+    implemented: KZ-NORM-4.02-101-2012-7.10.15
+    basis: declared
     ifc_mapping: IfcDuctSegment, wall/slab penetration and project firestop class with supporting rating evidence
     threshold: Non-combustible sealing maintains required barrier rating, except cited cases
   - id: СП РК 4.02-101-2012 7.10.16
