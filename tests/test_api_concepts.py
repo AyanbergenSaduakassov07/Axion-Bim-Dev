@@ -118,7 +118,7 @@ def test_concept_model_is_never_certified(client: TestClient) -> None:
     assert report["audit"]["concept"] is True
     csv_text = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "csv"}).text
     rows = csv_text.splitlines()
-    assert rows[0].endswith(",concept") and all(r.endswith(",True") for r in rows[1:])
+    assert rows[1].endswith(",concept") and all(r.endswith(",True") for r in rows[2:])
     bcf = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "bcf"}).content
     with zipfile.ZipFile(io.BytesIO(bcf)) as z:
         assert any("Concept only" in z.read(n).decode() for n in z.namelist() if n.endswith(".bcfp"))

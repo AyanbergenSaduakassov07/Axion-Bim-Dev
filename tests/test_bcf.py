@@ -90,7 +90,7 @@ def test_report_findings_carry_issue_triage(client, ifc_path):  # noqa: F811
     key = c.get(f"{V1}/audits/{aid}/findings").json()[0]["identity_key"]
     c.put(f"{V1}/models/{mid}/issues", json={"identity_keys": [key], "assignee": "Dana"})
     csv_text = c.post(f"{V1}/audits/{aid}/reports", params={"format": "csv"}).text
-    header, *rows = csv_text.splitlines()
+    _disclaimer, header, *rows = csv_text.splitlines()
     assert header.endswith("state,assignee,due_date,note,concept")
     assert sum(",open,Dana,," in r for r in rows) == 1
     findings = c.post(f"{V1}/audits/{aid}/reports", params={"format": "json"}).json()["findings"]

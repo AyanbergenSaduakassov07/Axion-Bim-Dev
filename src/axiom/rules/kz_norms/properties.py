@@ -41,6 +41,12 @@ def _value(element: entity_instance, name: str) -> bool | None:
     return declared
 
 
+DECLARED_BASIS = (
+    "заявлено автором модели (флаг Axiom_KzNorm); независимо не проверено "
+    "(declared by the model author (Axiom_KzNorm flag); not independently verified)"
+)
+
+
 def _missing_properties(names: list[str]) -> CheckResult:
     return replace(
         missing("property:unknown", ", ".join(names)),
@@ -72,7 +78,7 @@ def _property_rule(
             return _missing_properties(unknown)
         mismatches = [key for key, value in declared.items() if value is not requirements[key]]
         if not mismatches:
-            return PASS
+            return replace(PASS, evidence={"basis": DECLARED_BASIS, "declared_properties": declared})
 
         def describe(values: Mapping[str, bool | None]) -> str:
             return ", ".join(f"{key} = {'да' if values[key] else 'нет'}" for key in mismatches)

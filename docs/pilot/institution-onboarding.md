@@ -89,6 +89,8 @@ Expect `('ok',) (N,)`. Restoring over the live `/data` volume needs the stack st
 
 In the revision's **Quality Center**, open **Export report**. Choose **Printable HTML** for review or printing, **Findings CSV (Excel)** or **Findings XLSX (Excel)** for tabular review, or **JSON** for processing. For coordination, choose the BCF version your receiving tool supports. The menu includes BCF 3.0, BCF 2.1 and grouped BCF 2.1 (one issue per rule). Open the BCF against the same model revision in the receiving tool. [Revit workflow](../revit.md).
 
+CSV uses a comma delimiter and a UTF-8 BOM. Russian-locale Excel expects `;`, so the columns may land in one cell: use the XLSX export, or import the CSV through Data > From Text with a comma delimiter. Every export starts with the pre-check disclaimer.
+
 For scripted use, each menu entry is `POST /api/v1/audits/{id}/reports?format=<value>`:
 
 | Menu entry | `format` |
