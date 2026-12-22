@@ -1,0 +1,171 @@
+"""Wave 15: declared-scope checks from СП РК 3.02-109-2012 (lifts, room height) and 2.02-01 5.2.2 exits.
+
+Every input is declared in Axiom_KzNorm; nothing here invents a threshold the register quote lacks.
+"""
+
+from __future__ import annotations
+
+from ifcopenshell import entity_instance
+from ifcopenshell.util.element import get_predefined_type, get_pset, get_type
+
+from axiom.findings import CheckStatus
+from axiom.rules.engine import CheckResult
+from axiom.rules.kz_fire.common import NOT_APPLICABLE
+
+from .common import UNMATCHED, NormRule, dimension, labels, matches, missing, room_height, rule, undecided
+from .geometry6 import _condition
+from .geometry10 import _count, _flagged, _len, _number
+from .geometry11 import EVAC_STANDARD, EVAC_TYPES
+from .measure import checks, declared_bool, measurement_missing
+
+MULTI_STANDARD = ("СП РК 3.02-109-2012", "Астана 2024, официальное издание")
+MULTI = ("multifunctional",)
+OFFICE_HEIGHT = 2.7  # м, 4.4.1.9
+LIFT_SPEED = (1.6, 7.0)  # м/с, 4.4.3.3
+FIRE_LIFT_HEIGHT = 50  # м, 4.3.26 and 4.3.15
+FIRE_LIFT_DISTANCE = 60  # м, 4.3.15
+CONTROL_PANEL_DISTANCE = 3  # м, 4.4.3.14
+OFFICE_WORDS = ("офис", "office", "комната для перерыва", "break room")
+BLOCKED_OPERATIONS = ("SLIDING", "ROLLINGUP", "REVOLVING")
+
+
+def _office_height(space: entity_instance) -> CheckResult:
+    scope = declared_bool(space, "MultiUseOfficeScope")
+    if scope is None and not matches(labels(space), OFFICE_WORDS):
+        return UNMATCHED
+    if scope is False:
+        return NOT_APPLICABLE
+    height = room_height(space)
+    return measurement_missing(height) if height[0] is None else dimension(height, "м", minimum=OFFICE_HEIGHT)
+
+
+def _passenger_lift_speed(lift: entity_instance) -> CheckResult:
+    kind = get_predefined_type(lift)
+    if kind in (None, "NOTDEFINED", "USERDEFINED"):
+        return missing("property:unknown", "IfcTransportElement.PredefinedType")
+    if kind != "ELEVATOR":
+        return NOT_APPLICABLE
+    return dimension(_number(lift, "RatedSpeedMps"), "м/с", minimum=LIFT_SPEED[0], maximum=LIFT_SPEED[1])
+
+
+def _fire_lift_count(building: entity_instance) -> CheckResult:
+    height, source = _number(building, "BuildingHeightM")
+    if height is None:
+        return missing("property:unknown", source)
+    required = 2 if height > FIRE_LIFT_HEIGHT else 1
+    return dimension(_count(building, "FireLiftCount"), "", minimum=required)
+
+
+def _fire_lift_distance(storey: entity_instance) -> CheckResult:
+    level, _ = _number(storey, "LevelAboveGradeM")
+    if level is None:
+        return UNMATCHED
+    if level < FIRE_LIFT_HEIGHT:
+        return NOT_APPLICABLE
+    return checks(
+        _len(storey, "MaxDistanceToFireLiftM", maximum=FIRE_LIFT_DISTANCE),
+        _condition(storey, "FireLiftLobbyExitsToStreet"),
+    )
+
+
+def _control_panel(lift: entity_instance) -> CheckResult:
+    return checks(
+        _len(lift, "ShaftToControlPanelM", maximum=CONTROL_PANEL_DISTANCE),
+        _condition(lift, "NoUnrelatedDevicesInControlRoom"),
+    )
+
+
+def _operation(door: entity_instance) -> str | None:
+    operation = getattr(door, "OperationType", None)
+    if operation in (None, "NOTDEFINED"):
+        operation = getattr(get_type(door), "OperationType", None)
+    return None if operation in (None, "NOTDEFINED", "USERDEFINED") else operation
+
+
+def _exit_door(door: entity_instance) -> CheckResult:
+    exit_flag = get_pset(door, "Pset_DoorCommon", "FireExit")
+    if exit_flag is False:
+        return NOT_APPLICABLE
+    if exit_flag is not True:
+        return missing("property:unknown", "Pset_DoorCommon.FireExit")
+    operation = _operation(door)
+    if declared_bool(door, "Turnstile") is True or (operation and operation.startswith(BLOCKED_OPERATIONS)):
+        return CheckResult(
+            CheckStatus.FAIL,
+            "door:operation",
+            "не раздвижная, подъёмно-опускная, вращающаяся дверь и не турникет",
+            operation or "Turnstile",
+            "В проёме эвакуационного выхода такая дверь или турникет не допускаются.",
+            {"operation": operation},
+        )
+    if operation is None:
+        return missing("property:unknown", "OperationType")
+    return undecided(
+        "предметы, препятствующие проходу, и другие устройства", "обмер проёма и обстановки в модели"
+    )
+
+
+RULES: tuple[NormRule, ...] = (
+    rule(
+        MULTI_STANDARD,
+        "4.4.1.9",
+        "Высота офисных помещений и комнат для перерыва",
+        MULTI,
+        "IfcSpace",
+        ("FinishCeilingHeight", "MultiUseOfficeScope"),
+        _office_height,
+    ),
+    rule(
+        MULTI_STANDARD,
+        "4.4.3.3",
+        "Скорость пассажирских лифтов в высотных зданиях",
+        MULTI,
+        "IfcTransportElement",
+        ("HighRiseBuilding", "RatedSpeedMps"),
+        _flagged("HighRiseBuilding", _passenger_lift_speed),
+    ),
+    rule(
+        MULTI_STANDARD,
+        "4.3.26",
+        "Число пожарных лифтов в пожарном отсеке",
+        MULTI,
+        "IfcBuilding",
+        ("BuildingHeightM", "FireLiftCount"),
+        _fire_lift_count,
+    ),
+    rule(
+        MULTI_STANDARD,
+        "4.3.15",
+        "Расстояние до пожарного лифта на уровне 50 м и выше",
+        MULTI,
+        "IfcBuildingStorey",
+        ("LevelAboveGradeM", "MaxDistanceToFireLiftM", "FireLiftLobbyExitsToStreet"),
+        _fire_lift_distance,
+    ),
+    rule(
+        MULTI_STANDARD,
+        "4.4.3.14",
+        "Расстояние от шахты до пульта управления лифтом",
+        MULTI,
+        "IfcTransportElement",
+        ("ShaftToControlPanelM", "NoUnrelatedDevicesInControlRoom"),
+        _control_panel,
+    ),
+    rule(
+        EVAC_STANDARD,
+        "5.2.2",
+        "Двери и турникеты в проёмах эвакуационных выходов",
+        EVAC_TYPES,
+        "IfcDoor",
+        ("Pset_DoorCommon.FireExit", "OperationType", "Turnstile"),
+        _exit_door,
+    ),
+)
+
+
+def rules_for(model: object = None, graph: object = None) -> tuple[NormRule, ...]:
+    """Same entry point as the graph-based waves; these rules need no space graph."""
+    return RULES
+
+
+__all__ = ["RULES", "rules_for"]

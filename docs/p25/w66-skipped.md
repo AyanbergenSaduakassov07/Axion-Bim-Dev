@@ -39,9 +39,8 @@ property). A confirmed failure wins over missing data. Axiom does not derive any
 | --- | --- |
 | СН РК 3.02-13-2014 5.7.6 | Register marks it `coverage: out_of_scope` (street kerb ramps are not building elements). |
 | СН РК 3.02-09-2023 5.3.3 | Register marks it `coverage: out_of_scope`; depends on site roads. |
-| СП РК 3.02-109-2012 4.3.15, 4.3.26, 4.4.1.9, 4.4.3.3, 4.4.3.14 | Multifunctional buildings only; the engine cannot resolve that use, so a rule would not run. |
 | СП РК 3.02-113-2014 4.3.2.2 | Exceptions live in 4.3.2.3, which the register does not hold. |
-| СП РК 3.02-113-2014 4.3.2.11, СП РК 3.02-101-2012 4.4.4.30, СН РК 2.02-01-2023 5.2.2, 5.3.44 | The register quote is cut off mid-sentence or mid-list. |
+| СП РК 3.02-113-2014 4.3.2.11, СП РК 3.02-101-2012 4.4.4.30, СН РК 2.02-01-2023 5.3.44 | The register quote is cut off mid-sentence or mid-list. |
 | СН РК 2.02-01-2023 5.2.1, 5.2.4, 5.3.10 | A definition, a criterion-free «рассредоточено», and hazard tables not in the register. |
 | СН РК 3.02-11-2011 5.3.14, 5.4.2.2, 5.4.3.15, 5.4.3.16 | Referral to an external regulation, a room-composition statement, no distance, and mixed requirements. |
 | СП РК 3.06-101-2012 4.3.2.4, 4.3.2.14, 4.3.2.22, 4.3.2.30 | Already measured by `kz_mgn`; a second rule would duplicate it. |
@@ -55,3 +54,7 @@ property). A confirmed failure wins over missing data. Axiom does not derive any
 - СН РК 3.02-10-2011 5.3.7 (ODVO) runs only when the building use is preschool. An ODVO built into a residential or
   multifunctional building is not evaluated.
 - `ShaftFloorPassageExempt` true on СП РК 4.02-101-2012 7.10.15 gives `not_applicable`: shaft floor passages are outside the clause.
+
+## Correction 2026-12-22
+
+The earlier reason for the five СП РК 3.02-109-2012 rows was wrong: `_run_rule` runs a rule on a multifunctional building when `"multifunctional"` is in `object_types`. These clauses, and СН РК 2.02-01-2023 5.2.2 (fail-only), are now implemented in `src/axiom/rules/kz_norms/geometry15.py` as declared-scope checks.

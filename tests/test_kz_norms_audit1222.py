@@ -247,3 +247,108 @@ def test_entrance_threshold_without_declared_role_is_not_evaluated() -> None:
     model, building = _fixture("public")
     _part(building, "IfcDoor")
     assert counts(model, "access", "4.3.2.5") == {"not_evaluated": 1}
+
+
+def mixed(element: object, lengths: dict[str, float] | None = None, **plain: object) -> None:
+    """Plain numbers and flags next to metre lengths (IfcLengthMeasure, as the file units expect)."""
+    model = element.file
+    values = {k: model.createIfcLengthMeasure(v * 1000) for k, v in (lengths or {}).items()}
+    _pset(element, INPUTS, **values, **plain)
+
+
+def lift_case(clause: str, ifc_class: str, lengths: dict[str, float] | None = None, **plain: object):
+    model, building = _fixture("multifunctional")
+    mixed(_part(building, ifc_class), lengths, **plain)
+    return counts(model, "lift", clause)
+
+
+def test_office_height_needs_scope_and_height() -> None:
+    model, building = _fixture("multifunctional")
+    space = _part(building, "IfcSpace", "Офис 101")
+    assert counts(model, "lift", "4.4.1.9") == {"insufficient_data": 1}
+    _quantity(space, "Qto_SpaceBaseQuantities", "FinishCeilingHeight", 2600)
+    assert counts(model, "lift", "4.4.1.9") == {"fail": 1}
+    model, building = _fixture("multifunctional")
+    space = _part(building, "IfcSpace", "Офис 101")
+    _quantity(space, "Qto_SpaceBaseQuantities", "FinishCeilingHeight", 2700)
+    assert counts(model, "lift", "4.4.1.9") == {"pass": 1}
+    model, building = _fixture("multifunctional")
+    _part(building, "IfcSpace", "Склад")
+    assert counts(model, "lift", "4.4.1.9") == {"not_evaluated": 1}
+    model, building = _fixture("multifunctional")
+    hall = _part(building, "IfcSpace", "Зал")
+    mixed(hall, MultiUseOfficeScope=False)
+    assert counts(model, "lift", "4.4.1.9") == {"not_applicable": 1}
+
+
+def test_lift_speed_range_is_inclusive_and_scoped() -> None:
+    def speed(**values: object) -> dict[str, int]:
+        model, building = _fixture("multifunctional")
+        lift = _part(building, "IfcTransportElement")
+        lift.PredefinedType = "ELEVATOR"
+        mixed(lift, **values)
+        return counts(model, "lift", "4.4.3.3")
+
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.6) == {"pass": 1}
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=7.0) == {"pass": 1}
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.0) == {"fail": 1}
+    assert speed(HighRiseBuilding=True) == {"insufficient_data": 1}
+    assert speed(HighRiseBuilding=False, RatedSpeedMps=1.0) == {"not_applicable": 1}
+    assert speed(RatedSpeedMps=1.0) == {"not_evaluated": 1}
+
+
+def test_fire_lift_count_depends_on_height() -> None:
+    def count(**values: object) -> dict[str, int]:
+        model, building = _fixture("multifunctional")
+        mixed(building, **values)
+        return counts(model, "lift", "4.3.26")
+
+    assert count(BuildingHeightM=40, FireLiftCount=1) == {"pass": 1}
+    assert count(BuildingHeightM=40, FireLiftCount=0) == {"fail": 1}
+    assert count(BuildingHeightM=80, FireLiftCount=1) == {"fail": 1}
+    assert count(BuildingHeightM=80, FireLiftCount=2) == {"pass": 1}
+    assert count(FireLiftCount=2) == {"insufficient_data": 1}
+    assert count(BuildingHeightM=40) == {"insufficient_data": 1}
+
+
+def test_fire_lift_distance_applies_from_50_m() -> None:
+    assert lift_case("4.3.15", "IfcBuildingStorey", LevelAboveGradeM=30) == {"not_applicable": 1}
+    assert lift_case("4.3.15", "IfcBuildingStorey") == {"not_evaluated": 1}
+    ok = {"LevelAboveGradeM": 60, "FireLiftLobbyExitsToStreet": True}
+    assert lift_case("4.3.15", "IfcBuildingStorey", {"MaxDistanceToFireLiftM": 60.0}, **ok) == {"pass": 1}
+    assert lift_case("4.3.15", "IfcBuildingStorey", {"MaxDistanceToFireLiftM": 61.0}, **ok) == {"fail": 1}
+    assert lift_case(
+        "4.3.15", "IfcBuildingStorey", {"MaxDistanceToFireLiftM": 20.0}, LevelAboveGradeM=60
+    ) == {"insufficient_data": 1}
+
+
+def test_control_panel_distance_and_room_content() -> None:
+    clean = {"NoUnrelatedDevicesInControlRoom": True}
+    assert lift_case("4.4.3.14", "IfcTransportElement", {"ShaftToControlPanelM": 3.0}, **clean) == {"pass": 1}
+    assert lift_case("4.4.3.14", "IfcTransportElement", {"ShaftToControlPanelM": 3.5}, **clean) == {"fail": 1}
+    assert lift_case("4.4.3.14", "IfcTransportElement", {"ShaftToControlPanelM": 2.0}) == {
+        "insufficient_data": 1
+    }
+
+
+def _exit_door(operation: str | None, fire_exit: bool | None, **declared: object) -> dict[str, int]:
+    model, building = _fixture("public")
+    door = _part(building, "IfcDoor")
+    if operation:
+        door.OperationType = operation
+    if fire_exit is not None:
+        _pset(door, "Pset_DoorCommon", FireExit=fire_exit)
+    if declared:
+        mixed(door, **declared)
+    return counts(model, "evac", "5.2.2")
+
+
+def test_egress_door_operation_is_fail_only() -> None:
+    assert _exit_door("SLIDING_TO_LEFT", True) == {"fail": 1}
+    assert _exit_door("REVOLVING", True) == {"fail": 1}
+    assert _exit_door("ROLLINGUP", True) == {"fail": 1}
+    assert _exit_door("SINGLE_SWING_LEFT", True, Turnstile=True) == {"fail": 1}
+    assert _exit_door("SLIDING_TO_LEFT", False) == {"not_applicable": 1}
+    assert _exit_door("SLIDING_TO_LEFT", None) == {"insufficient_data": 1}
+    assert _exit_door("SINGLE_SWING_LEFT", True) == {"insufficient_data": 1}
+    assert _exit_door(None, True) == {"insufficient_data": 1}

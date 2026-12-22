@@ -2353,6 +2353,8 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace/IfcDoor and classified IfcTransportElement fire lift; measure along walkable paths
     threshold: At ≥ 50 м level, ≤ 60 м to nearest fire lift; first-storey exit per source
+    implemented: KZ-NORM-3.02-109-2012-4.3.15
+    basis: declared
   - id: СП РК 3.02-109-2012 4.3.26
     object_types: [multifunctional]
     section: ПБ
@@ -2364,6 +2366,8 @@ documents:
     checkable: ifc_property
     ifc_mapping: IfcTransportElement fire-service classification, compartments and height by sector
     threshold: Per fire compartment ≥ 1 at ≤ 50 м and in underground space with ≥ 2 storeys; ≥ 2 at > 50 м
+    implemented: KZ-NORM-3.02-109-2012-4.3.26
+    basis: declared
   - id: СП РК 3.02-109-2012 4.3.28
     object_types: [multifunctional]
     section: ПБ
@@ -2386,6 +2390,8 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace, IfcSlab and IfcCovering CEILING geometry; measure clear finished height
     threshold: Specified offices/break and conference rooms ≥ 2,7 м
+    implemented: KZ-NORM-3.02-109-2012-4.4.1.9
+    basis: declared
   - id: СП РК 3.02-109-2012 4.4.3.3
     object_types: [multifunctional]
     section: АР
@@ -2395,6 +2401,8 @@ documents:
     checkable: ifc_property
     ifc_mapping: IfcTransportElement with declared rated speed
     threshold: 1,6–7,0 м/с for passenger lifts in high-rise buildings
+    implemented: KZ-NORM-3.02-109-2012-4.4.3.3
+    basis: declared
   - id: СП РК 3.02-109-2012 4.4.3.14
     object_types: [multifunctional]
     section: АР
@@ -2405,6 +2413,8 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcTransportElement shaft and IfcController coordinates
     threshold: ≤ 3 м from shaft to control panel
+    implemented: KZ-NORM-3.02-109-2012-4.4.3.14
+    basis: declared
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СН РК 3.02-10-2011
@@ -2807,6 +2817,8 @@ documents:
     - quote: >-
         предметы, препятствующие свободному проходу людей.
       txt_line: 1551
+    implemented: KZ-NORM-2.02-01-2023-5.2.2
+    basis: declared
   - id: СН РК 2.02-01-2023 5.2.3
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
