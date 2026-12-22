@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from sqlalchemy import Engine, Row, func, select, update
+from sqlalchemy import Engine, Row, and_, func, or_, select, update
 from sqlalchemy.sql.elements import ColumnElement
 
 from axiom.repo import jobs as repo
@@ -64,8 +64,13 @@ def set_progress(engine: Engine, job_id: int, fraction: float) -> None:
 
 
 def failure_counts(engine: Engine) -> dict[str, int]:
-    # shortcut: matches the persisted runner timeout message, until jobs store a structured failure code.
-    timeout = job_rows.c.error_message.startswith("exceeded the time limit of ")
+    timeout = or_(
+        job_rows.c.error_code == "timeout",
+        and_(
+            job_rows.c.error_code.is_(None),
+            job_rows.c.error_message.startswith("exceeded the time limit of "),
+        ),
+    )
     statement = select(func.count(), func.count().filter(timeout)).where(job_rows.c.status == "error")
     with engine.connect() as conn:
         errors, timeouts = conn.execute(statement).one()

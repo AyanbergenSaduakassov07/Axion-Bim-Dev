@@ -7,6 +7,7 @@ from axiom.config import Settings
 from axiom.jobs import Runner, kinds
 from axiom.jobs.runner import ERROR_CODES, JobFailed
 from axiom.repo.db import get_engine, migrate
+from axiom.repo.tables import jobs as job_rows
 from axiom.services import jobs
 from tests.jobkinds import TEST_KINDS
 
@@ -34,6 +35,40 @@ def test_timeout_ends_in_error(env):
     engine, settings = env
     job = _run(engine, replace(settings, job_timeout_s=0.5), "sleep", {"s": 30})
     assert job["status"] == "error" and "time limit" in job["error_message"]
+
+
+def test_failure_counts_uses_timeout_code_with_legacy_fallback(env):
+    engine, _ = env
+    prefix = "exceeded the time limit of 5 s"
+    with engine.begin() as conn:
+        conn.execute(
+            job_rows.insert(),
+            [
+                {
+                    "kind": "pipeline",
+                    "payload_json": {},
+                    "status": "error",
+                    "error_code": code,
+                    "error_message": message,
+                }
+                for code, message in [
+                    ("timeout", "worker deadline"),
+                    ("timeout", "another deadline"),
+                    (None, prefix),
+                    ("internal_error", prefix),
+                ]
+            ],
+        )
+    assert jobs.failure_counts(engine) == {"job_errors": 4, "job_timeouts": 3}
+
+
+@pytest.mark.parametrize("artifact", ["revision", "conformance"])
+def test_job_artifact_disk_full_cleans_partial_file(env, artifact):
+    engine, settings = env
+    job = _run(engine, settings, "artifact_disk_full", {"artifact": artifact})
+    assert job["status"] == "error"
+    assert job["error_code"] == "insufficient_disk_space"
+    assert list(settings.files_dir.iterdir()) == []
 
 
 def test_native_crash_ends_in_error_and_runner_survives(env):
