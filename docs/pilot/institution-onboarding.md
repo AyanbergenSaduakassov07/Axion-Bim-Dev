@@ -1,6 +1,6 @@
 # Axiom BIM onboarding for checking institutions
 
-Use this guide to run a self-hosted pilot and review an IFC delivery independently. Axiom checks IFC information quality and completeness against the configured delivery policy. The [README](../../README.md) records readiness for a supervised pilot with one design institute. Independent operation of the software is a pilot exercise. Keep official decisions in your institution's qualified review process.
+Use this guide to run a self-hosted pilot and review an IFC delivery independently. Axiom checks IFC information quality and completeness against the configured delivery policy. The [README](../../README.md) records readiness for a supervised pilot with one design institute. Independent operation by an expertise body is not yet supported: the pilot runs with vendor support, and the institution's IT administrator and expert follow this guide together with that support. Russian and Kazakh versions with the support contact block: [onboarding.ru.md](onboarding.ru.md), [onboarding.kk.md](onboarding.kk.md) (machine-drafted, pending native review). Keep official decisions in your institution's qualified review process.
 
 ## Prerequisites
 
