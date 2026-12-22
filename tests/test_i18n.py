@@ -90,7 +90,7 @@ def test_every_report_label_has_a_russian_entry():
         (
             "ru",
             "The MHI was not computed, so the delivery cannot be accepted.",
-            "выдача не может быть принята",
+            "поставка модели не может быть принята",
         ),
     ],
 )
