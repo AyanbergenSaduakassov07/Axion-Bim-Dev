@@ -12,15 +12,18 @@ import { elementLabel, GlobalIdCopy } from "./element-label";
 /** Rows rendered per window; the rest sit behind a "Show more" button so a big comparison stays light. */
 export const PAGE = 200;
 
+/** Pure window math behind Windowed: rows shown at size n, rows still hidden, and the size after "Show more". */
+export const windowOf = (total: number, n: number) => ({ shown: Math.min(n, total), left: Math.max(total - n, 0), next: n + PAGE });
+
 export function Windowed<T>({ rows, children }: { rows: T[]; children: (shown: T[]) => ReactNode }) {
   const [n, setN] = useState(PAGE);
   const { t } = useT();
-  const left = rows.length - n;
+  const { left, next } = windowOf(rows.length, n);
   return (
     <>
       {children(rows.slice(0, n))}
       {left > 0 && (
-        <button className={`${btn} mt-1`} onClick={() => setN(n + PAGE)}>
+        <button className={`${btn} mt-1`} onClick={() => setN(next)}>
           {t("Show {n} more", { n: left })}
         </button>
       )}
