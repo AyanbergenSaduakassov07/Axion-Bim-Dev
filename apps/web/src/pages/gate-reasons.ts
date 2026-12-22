@@ -54,6 +54,10 @@ export function clashReasonText(t: T, reason: string): string {
 }
 
 /** Totals over the per-norm coverage the gate endpoint returns; the backend derives every count from the register. */
+/** Findings of KZ norms only (СН РК / СП РК designations); another pack's entries are never advisory. */
+export const advisoryKz = (coverage: Gate["coverage"]) =>
+  (coverage ?? []).filter((c) => /(^|\s)РК(\s|$)/.test(c.designation)).reduce((n, c) => n + c.failed, 0);
+
 export function coverageTotals(coverage: Gate["coverage"]) {
   const sum = (key: "passed" | "failed" | "insufficient" | "references" | "not_run" | "needs_input" | "not_covered") =>
     (coverage ?? []).reduce((n, c) => n + c[key], 0);

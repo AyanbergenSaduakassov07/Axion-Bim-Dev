@@ -4,7 +4,7 @@ import type { Gate, GatePolicy } from "../api/client";
 import { useAuthorName, useCertificates, useGate, useGatePolicy, useIssueCertificate, useSetGatePolicy, useSetStage } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
 import { btn, fmt, input, Panel } from "../ui";
-import { coverageTotals, decidableAfter, reasonText } from "./gate-reasons";
+import { advisoryKz, coverageTotals, decidableAfter, reasonText } from "./gate-reasons";
 
 const BLOCK_SEVERITIES = ["critical", "high", "medium", "low"] as const;
 export const TONE: Record<Gate["decision"], string> = {
@@ -91,8 +91,6 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
     </div>
   );
 }
-
-const advisoryKz = (coverage: Gate["coverage"]) => coverage.reduce((s, n) => s + n.failed, 0);
 
 /** How much of each norm went unchecked, from the register and this audit's counts. */
 function Coverage({ coverage }: { coverage: Gate["coverage"] }) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clashReasonText, coverageTotals, decidableAfter, reasonText } from "./gate-reasons.ts";
+import { advisoryKz, clashReasonText, coverageTotals, decidableAfter, reasonText } from "./gate-reasons.ts";
 import { ru } from "../i18n-ru.ts";
 import { kk } from "../i18n-kk.ts";
 
@@ -77,4 +77,11 @@ test("coverage card wording is translated", () => {
     assert.ok(ru[key], `ru: ${key}`);
     assert.ok(kk[key], `kk: ${key}`);
   }
+});
+
+test("the KZ advisory count ignores entries of other norm packs", () => {
+  const row = { designation: "СП РК 3.02-109-2012", failed: 3 };
+  const other = { designation: "Eurocode 2", failed: 5 };
+  assert.equal(advisoryKz([row, other, { ...row, designation: "СН РК 2.02-01-2023", failed: 1 }] as never), 4);
+  assert.equal(advisoryKz([]), 0);
 });

@@ -16,7 +16,7 @@ from .common import UNMATCHED, NormRule, dimension, labels, matches, missing, ro
 from .geometry6 import _condition
 from .geometry10 import _count, _flagged, _len, _number
 from .geometry11 import EVAC_STANDARD, EVAC_TYPES
-from .measure import checks, declared_bool, measurement_missing
+from .measure import INPUTS, checks, declared_bool, measurement_missing
 
 MULTI_STANDARD = ("СП РК 3.02-109-2012", "Астана 2024, официальное издание")
 MULTI = ("multifunctional",)
@@ -45,27 +45,67 @@ def _passenger_lift_speed(lift: entity_instance) -> CheckResult:
         return missing("property:unknown", "IfcTransportElement.PredefinedType")
     if kind != "ELEVATOR":
         return NOT_APPLICABLE
+    use = get_pset(lift, INPUTS, "LiftUse")  # 4.4.3.3 covers passenger lifts, not freight or fire lifts
+    if use not in ("passenger", "freight", "fire"):
+        return missing("property:unknown", f"{INPUTS}.LiftUse")
+    if use != "passenger":
+        return NOT_APPLICABLE
     return dimension(_number(lift, "RatedSpeedMps"), "м/с", minimum=LIFT_SPEED[0], maximum=LIFT_SPEED[1])
+
+
+def _underground_gate(building: entity_instance, result: CheckResult) -> CheckResult:
+    underground, source = _count(building, "UndergroundStoreyCount")
+    if underground is None:
+        return missing("property:unknown", source)
+    if underground >= 2:  # a multi-storey underground space needs a fire lift of its own
+        return undecided(
+            "пожарный лифт многоэтажного подземного пространства", "fire lift count of the underground space"
+        )
+    return result
 
 
 def _fire_lift_count(building: entity_instance) -> CheckResult:
     height, source = _number(building, "BuildingHeightM")
     if height is None:
         return missing("property:unknown", source)
+    # 4.3.26 asks for the count per fire compartment (and per underground space): one building-wide
+    # total decides only a single-compartment building.
+    compartments, source = _count(building, "FireCompartmentCount")
+    if compartments is None:
+        return missing("property:unknown", source)
+    if compartments != 1:
+        return undecided("число пожарных лифтов в каждом пожарном отсеке", "per-compartment fire lift count")
     required = 2 if height > FIRE_LIFT_HEIGHT else 1
-    return dimension(_count(building, "FireLiftCount"), "", minimum=required)
+    result = dimension(_count(building, "FireLiftCount"), "", minimum=required)
+    if result.status != CheckStatus.PASS:
+        return result
+    return _underground_gate(building, result)
 
 
 def _fire_lift_distance(storey: entity_instance) -> CheckResult:
     level, _ = _number(storey, "LevelAboveGradeM")
     if level is None:
         return UNMATCHED
-    if level < FIRE_LIFT_HEIGHT:
-        return NOT_APPLICABLE
-    return checks(
-        _len(storey, "MaxDistanceToFireLiftM", maximum=FIRE_LIFT_DISTANCE),
-        _condition(storey, "FireLiftLobbyExitsToStreet"),
+    parent = next((r.RelatingObject for r in storey.Decomposes), None)
+    siblings = [
+        s
+        for r in getattr(parent, "IsDecomposedBy", ())
+        for s in r.RelatedObjects
+        if s.is_a("IfcBuildingStorey")
+    ]
+    levels = [_number(s, "LevelAboveGradeM")[0] for s in siblings] or [level]
+    known = [x for x in levels if x is not None]
+    parts = (
+        [_len(storey, "MaxDistanceToFireLiftM", maximum=FIRE_LIFT_DISTANCE)]
+        if level >= FIRE_LIFT_HEIGHT
+        else []
     )
+    if level <= min(known):  # the first storey carries the street-exit requirement
+        if None in levels:
+            parts.append(missing("property:unknown", "Axiom_KzNorm.LevelAboveGradeM of every storey"))
+        elif max(known) >= FIRE_LIFT_HEIGHT:
+            parts.append(_condition(storey, "FireLiftLobbyExitsToStreet"))
+    return checks(*parts) if parts else NOT_APPLICABLE
 
 
 def _control_panel(lift: entity_instance) -> CheckResult:
@@ -121,7 +161,7 @@ RULES: tuple[NormRule, ...] = (
         "Скорость пассажирских лифтов в высотных зданиях",
         MULTI,
         "IfcTransportElement",
-        ("HighRiseBuilding", "RatedSpeedMps"),
+        ("HighRiseBuilding", "RatedSpeedMps", "LiftUse"),
         _flagged("HighRiseBuilding", _passenger_lift_speed),
     ),
     rule(
@@ -130,7 +170,7 @@ RULES: tuple[NormRule, ...] = (
         "Число пожарных лифтов в пожарном отсеке",
         MULTI,
         "IfcBuilding",
-        ("BuildingHeightM", "FireLiftCount"),
+        ("BuildingHeightM", "FireLiftCount", "FireCompartmentCount", "UndergroundStoreyCount"),
         _fire_lift_count,
     ),
     rule(

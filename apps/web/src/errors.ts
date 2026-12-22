@@ -23,6 +23,10 @@ const CODES: Record<string, (t: T) => string> = {
   worker_crashed: (t) => t("Processing failed (the file may be damaged or too large). Tell your administrator."),
   interrupted: (t) => t("Processing was interrupted. Upload the file again."),
   invalid_input: (t) => t("The upload data is invalid."),
+  queue_full: (t) => t("You already have too many uploads queued or running. Wait for one to finish."),
+  upload_rate_limited: (t) => t("The hourly upload limit is reached. Try again later."),
+  gate_undecided: (t) => t("The delivery gate is undecided, so there is nothing to certify yet."),
+  concept_not_certifiable: (t) => t("Concept-stage models do not receive a delivery certificate."),
 };
 
 /** Localized sentence for a known error code, else null so callers fall back to the raw message. */
