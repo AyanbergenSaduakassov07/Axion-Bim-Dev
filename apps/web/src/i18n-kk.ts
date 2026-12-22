@@ -279,6 +279,7 @@ export const kk: Record<string, string> = {
   "Hide changes": "Өзгерістерді жасыру",
   "Show changes": "Өзгерістерді көрсету",
   "{n} removed (not in this file)": "{n} жойылды (бұл файлда жоқ)",
+  "Show {n} more": "Тағы {n} көрсету",
   "No element changes.": "Элементтер өзгерген жоқ.",
   "No finding moved because of an element change.": "Элемент өзгерісі салдарынан бірде-бір ескертпе өзгерген жоқ.",
   Change: "Өзгеріс",

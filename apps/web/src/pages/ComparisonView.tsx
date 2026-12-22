@@ -1,5 +1,5 @@
 import { ChevronDown, Download, Layers, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { download, type Change, type Comparison, type FindingEvent, type RevisionSummary } from "../api/client";
 import { useChanges, useEvents } from "../api/queries";
 import { btn, ErrorState, fmt, Panel, Q, Severity, tokenColor } from "../ui";
@@ -8,6 +8,25 @@ import { Waterfall } from "./Waterfall";
 import { IdentityMatches } from "./IdentityMatches";
 import { backendLang, tokenLabel, useT } from "../i18n";
 import { elementLabel, GlobalIdCopy } from "./element-label";
+
+/** Rows rendered per window; the rest sit behind a "Show more" button so a big comparison stays light. */
+export const PAGE = 200;
+
+export function Windowed<T>({ rows, children }: { rows: T[]; children: (shown: T[]) => ReactNode }) {
+  const [n, setN] = useState(PAGE);
+  const { t } = useT();
+  const left = rows.length - n;
+  return (
+    <>
+      {children(rows.slice(0, n))}
+      {left > 0 && (
+        <button className={`${btn} mt-1`} onClick={() => setN(n + PAGE)}>
+          {t("Show {n} more", { n: left })}
+        </button>
+      )}
+    </>
+  );
+}
 
 // recurring first: a finding that was fixed and came back is the regression reviewers miss
 const EVENT_ORDER = ["recurring", "new", "changed", "uncertain", "resolved", "withdrawn"] as const;
@@ -139,6 +158,7 @@ function Kpis({ c, seqs, resolvedByRemoval }: { c: Comparison; seqs: [number, nu
 
 function EventGroups({ events, selected, onPick }: { events: FindingEvent[]; selected: string | null; onPick: (g: string) => void }) {
   const persistent = events.filter((e) => e.event === "persistent");
+  const [open, setOpen] = useState(false); // closed <details> would still mount every row
   const { t } = useT();
   const row = (e: FindingEvent) => {
     const label = e.global_id || e.element_name
@@ -174,16 +194,16 @@ function EventGroups({ events, selected, onPick }: { events: FindingEvent[]; sel
             <h3 className={`text-xs uppercase tracking-wide ${EVENT_TEXT[k]}`}>
               {t(k)} ({group.length})
             </h3>
-            <ul>{group.map(row)}</ul>
+            <Windowed rows={group}>{(g) => <ul>{g.map(row)}</ul>}</Windowed>
           </section>
         );
       })}
       {persistent.length > 0 && (
-        <details>
+        <details onToggle={(e) => setOpen(e.currentTarget.open)}>
           <summary className="cursor-pointer text-xs uppercase tracking-wide text-muted">
             {t("persistent")} ({persistent.length})
           </summary>
-          <ul>{persistent.map(row)}</ul>
+          {open && <Windowed rows={persistent}>{(g) => <ul>{g.map(row)}</ul>}</Windowed>}
         </details>
       )}
     </div>
@@ -292,6 +312,8 @@ function PropertyChanges({ changes, onPick }: { changes: Change[]; onPick: (g: s
   const { t } = useT();
   if (changes.length === 0) return <p className="text-sm text-muted">{t("No element changes.")}</p>;
   return (
+    <Windowed rows={changes}>
+      {(shown) => (
     <div className="max-h-96 overflow-auto">
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-panel text-xs text-muted">
@@ -304,7 +326,7 @@ function PropertyChanges({ changes, onPick }: { changes: Change[]; onPick: (g: s
           </tr>
         </thead>
         <tbody>
-          {changes.map((x, i) => (
+          {shown.map((x, i) => (
             <tr key={i} className="border-t border-line">
               <td className="py-1 pr-3">{t(x.kind)}</td>
               <td className="py-1 pr-3">{x.ifc_class}</td>
@@ -322,6 +344,8 @@ function PropertyChanges({ changes, onPick }: { changes: Change[]; onPick: (g: s
         </tbody>
       </table>
     </div>
+      )}
+    </Windowed>
   );
 }
 

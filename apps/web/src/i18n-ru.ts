@@ -299,6 +299,7 @@ export const ru: Record<string, string> = {
   "Hide changes": "Скрыть изменения",
   "Show changes": "Показать изменения",
   "{n} removed (not in this file)": "{n} удалено (нет в этом файле)",
+  "Show {n} more": "Показать ещё {n}",
   "No element changes.": "Элементы не изменялись.",
   "No finding moved because of an element change.": "Ни одно замечание не изменилось из-за правки элемента.",
   Change: "Изменение",

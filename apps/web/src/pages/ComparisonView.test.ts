@@ -47,3 +47,40 @@ test("the comparison shows withdrawn findings separately from the resolved KPI",
   assert.match(html, /−1 removed/);
   assert.doesNotMatch(html, /\+0 added|0 modified/); // zero counts are noise
 });
+
+test("big comparisons render a bounded window with a Show more control and closed persistent rows stay unmounted", async () => {
+  const viewPath = fileURLToPath(new URL("ComparisonView.tsx", import.meta.url));
+  const { module: { ComparisonView, PAGE } } = await runnerImport<typeof import("./ComparisonView")>(viewPath, { configFile: false });
+  const total = PAGE * 2 + 50;
+  const c: Comparison = {
+    id: 4, base_revision_id: 1, head_revision_id: 2, base_audit_run_id: 1, head_audit_run_id: 2,
+    identity_unstable: false, created_at: "2026-01-01T00:00:00Z",
+    summary_json: {
+      changes: { modified: total }, changes_by_class: { IfcWall: { modified: total } }, events: { new: total, persistent: total },
+      mhi: { base: 90, head: 91, delta: 1, dimensions: {} }, impact: [],
+      ids_mismatch: false, ruleset_mismatch: false, unstable_classes: [], uncertain_global_ids: [],
+    },
+  };
+  const head = { id: 2, model_id: 1, model_name: "S", project_id: 1, project_name: "T", seq: 2, file_size: 0, file_sha256: "", schema_name: "IFC4", status: "ready", class_counts: {}, metadata: {}, latest_audit_id: 2 } as RevisionSummary;
+  const mk = (event: string, i: number): FindingEvent => ({
+    event, rule_id: "R-1", global_id: `${event}-${i}`, element_name: `E${i}`, severity: "high", identity_key: `${event}-${i}`, note: null, storey_name: "L0",
+  }) as FindingEvent;
+  const client = new QueryClient();
+  client.setQueryData(["events", c.id], [
+    ...Array.from({ length: total }, (_, i) => mk("new", i)),
+    ...Array.from({ length: total }, (_, i) => mk("persistent", i)),
+  ]);
+  client.setQueryData(["changes", c.id], Array.from({ length: total }, (_, i) => ({
+    kind: "modified", global_id: `m-${i}`, ifc_class: "IfcWall", element_name: `W${i}`, storey_name: "L0", path: "p", old: 1, new: 2,
+  })));
+  const html = renderToStaticMarkup(createElement(QueryClientProvider, {
+    client, children: createElement(ComparisonView, { c, head, seqs: [1, 2], canWrite: false }),
+  }));
+
+  assert.equal(html.match(/aria-label="new R-1 /g)?.length, PAGE); // event group windowed
+  assert.equal(html.match(/<td class="py-1 pr-3 font-mono/g)?.length, PAGE); // change table windowed
+  assert.equal(html.match(/Show 250 more/g)?.length, 2); // both lists say how many are hidden
+  assert.match(html, /new \(450\)/); // totals stay visible
+  assert.match(html, /persistent \(450\)/);
+  assert.doesNotMatch(html, /aria-label="persistent R-1/); // closed <details> renders no rows
+});
