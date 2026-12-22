@@ -15,6 +15,13 @@ const LABEL: Record<Decision, string> = {
   rejected: "Rejected",
   undecided: "Not decided",
 };
+// Exact HTML report banner wording: tok(decision)|capitalize in report.html.j2, so "Undecided" differs from the UI's "Not decided".
+const BANNER: Record<Decision, string> = {
+  accepted: "Accepted",
+  accepted_with_comments: "Accepted with comments",
+  rejected: "Rejected",
+  undecided: "Undecided",
+};
 
 async function json<T>(r: ReturnType<APIRequestContext["get"]>): Promise<T> {
   const res = await r;
@@ -63,7 +70,7 @@ async function expectOneVerdict(page: Page, request: APIRequestContext, ids: { p
   // HTML report
   const html = await (await request.post(`${API}/audits/${auditId}/reports?format=html`)).text();
   const banner = /<h2>Delivery decision<\/h2>\s*<div class="banner"><b>([^<]*)<\/b>/.exec(html)?.[1];
-  expect(banner?.toLowerCase().replace(/\s/g, "_")).toBe(expected === "undecided" ? "undecided" : expected);
+  expect(banner).toBe(BANNER[expected]);
   // certificate: frozen payload and the UI line after issuing
   const cert = await json<{ payload: { decision: Decision } }>(request.post(`${API}/audits/${auditId}/certificates`, { data: { issued_by: "verdict-e2e" } }));
   expect(cert.payload.decision).toBe(expected);
@@ -88,4 +95,11 @@ test("clean delivery: accepted on every surface", async ({ page, request }) => {
   test.setTimeout(120_000);
   const ids = await deliver(request, "Verdict pass", "models/clean", { min_score: 0, block_severity: "critical", require_ids: false });
   await expectOneVerdict(page, request, ids, "accepted");
+});
+
+test("accepted with comments: same decision on every surface", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  // rev1 keeps open findings below the block threshold and has no IDS attached (not required by policy)
+  const ids = await deliver(request, "Verdict comments", "rev1", { min_score: 0, block_severity: "critical", require_ids: false });
+  await expectOneVerdict(page, request, ids, "accepted_with_comments");
 });
