@@ -98,3 +98,27 @@ def test_l1_window_area_adds_up_per_storey() -> None:
         ifcopenshell.api.run("spatial.assign_container", model, products=[window], relating_structure=storey)
         _pset(window, INPUTS, StairL1Window=True, OpenableSashArea=model.createIfcReal(area))
     assert counts(model, "home", "4.4.3.3") == {"pass": 1, "not_applicable": 1}
+
+
+def test_ward_corridor_up_to_42_m_needs_no_partitions() -> None:
+    scope = {"WardCorridor": True}
+    assert one("healthcare", "health", "4.2.14", "IfcSpace", **scope, CorridorLength=30.0) == {"pass": 1}
+    long = {**scope, "CorridorLength": 50.0}
+    assert one("healthcare", "health", "4.2.14", "IfcSpace", **long) == {"insufficient_data": 1}
+    assert one("healthcare", "health", "4.2.14", "IfcSpace", **long, MaxCorridorSectionLength=45.0) == {"fail": 1}
+
+
+def test_porch_needs_canopy_over_steps() -> None:
+    model, building = _fixture("residential")
+    stair = _part(building, "IfcStair", "Лестница входного крыльца")
+    flight = _part(stair, "IfcStairFlight")
+    landing = _part(stair, "IfcSlab")
+    landing.PredefinedType = "LANDING"
+    metre = model.createIfcLengthMeasure
+    _pset(landing, "Pset_SlabCommon", ClearWidth=metre(1200), ClearDepth=metre(1200))
+    _pset(flight, "Pset_StairFlightCommon", ClearWidth=metre(1000))
+    assert counts(model, "home", "4.4.2.13") == {"insufficient_data": 1}
+    _pset(stair, INPUTS, HasCanopyOverSteps=False)
+    assert counts(model, "home", "4.4.2.13") == {"fail": 1}
+    _pset(stair, INPUTS, HasCanopyOverSteps=True)
+    assert counts(model, "home", "4.4.2.13") == {"pass": 1}

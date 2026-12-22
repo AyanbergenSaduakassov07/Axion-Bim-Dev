@@ -51,6 +51,9 @@ def _maximum(key: str, limit: float, element: entity_instance) -> CheckResult:
 
 
 def _ward_sections(space: entity_instance) -> CheckResult:
+    length = declared_length(space, "CorridorLength")[0]
+    if length is not None and not _greater(length, 42):
+        return PASS  # a corridor of 42 m or less needs no section division
     return checks(
         _maximum("MaxCorridorSectionLength", 42, space),
         _condition(space, "HasType2FirePartitions"),
@@ -206,7 +209,7 @@ _CORRIDOR_RULES = (
         "Разделение коридоров палатных корпусов",
         ("healthcare",),
         "IfcSpace",
-        ("WardCorridor", "HasType2FirePartitions", "MaxCorridorSectionLength"),
+        ("WardCorridor", "CorridorLength", "HasType2FirePartitions", "MaxCorridorSectionLength"),
         partial(_scoped, "WardCorridor", _ward_sections),
     ),
     rule(

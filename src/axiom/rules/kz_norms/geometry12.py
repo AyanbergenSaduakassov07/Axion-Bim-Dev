@@ -156,9 +156,10 @@ def _gallery_stairs(storey: entity_instance) -> CheckResult:
     stairs = dimension(_count(storey, "Type1StairExitCount"), "", minimum=1)
     if stairs.status is not CheckStatus.PASS or declared_bool(storey, "EndExitsToType3Stairs") is True:
         return stairs
-    # below 500 м² the corridor ends need type-3 stairs; the end-stairwell exception cites Table 2 (not quoted)
+    # below 500 м² the corridor ends need type-3 stairs; the Table 2 exception is not quoted
     return undecided(
-        "выходы в торцах коридора (галереи) на наружные лестницы 3-го типа", f"{INPUTS}.EndExitsToType3Stairs = True"
+        "выходы в торцах коридора (галереи) на наружные лестницы 3-го типа",
+        f"{INPUTS}.EndExitsToType3Stairs = True",
     )
 
 
@@ -226,7 +227,12 @@ RULES: tuple[NormRule, ...] = (
         "Число эвакуационных выходов с этажа жилого здания",
         ("residential",),
         "IfcBuildingStorey",
-        ("ResidentialStoreyExits", "ApartmentAreaOnStorey", "EvacuationExitCount", "EmergencyExitsForApartmentsAbove15m"),
+        (
+            "ResidentialStoreyExits",
+            "ApartmentAreaOnStorey",
+            "EvacuationExitCount",
+            "EmergencyExitsForApartmentsAbove15m",
+        ),
         _flagged("ResidentialStoreyExits", _storey_exits),
     ),
     rule(
@@ -235,7 +241,13 @@ RULES: tuple[NormRule, ...] = (
         "Выходы из коридоров (галерей) на лестничные клетки 1-го типа",
         ("residential",),
         "IfcBuildingStorey",
-        ("GalleryCorridorStorey", "BuildingStoreyCount", "ApartmentAreaOnStorey", "Type1StairExitCount", "EndExitsToType3Stairs"),
+        (
+            "GalleryCorridorStorey",
+            "BuildingStoreyCount",
+            "ApartmentAreaOnStorey",
+            "Type1StairExitCount",
+            "EndExitsToType3Stairs",
+        ),
         _flagged("GalleryCorridorStorey", _gallery_stairs),
     ),
     rule(
