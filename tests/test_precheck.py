@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, insert, update
 
+from axiom import i18n
 from axiom.api import create_app
 from axiom.config import Settings
 from axiom.findings import Finding, identity_key
@@ -14,6 +15,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import clash as clash_repo
 from axiom.repo import issues
 from axiom.repo.tables import projects, revisions
+from axiom.services import precheck
 from axiom.services.clash import issue_key
 
 V1 = "/api/v1"
@@ -257,3 +259,9 @@ def test_report_and_api_localize_the_precheck(client: TestClient, delivery: tupl
     assert "Не завершены проверки (схема IFC, правила bSI)." in report.text
     assert all(f'id="precheck-line-{key}"' in report.text for key in KEYS)
     assert client.get(f"{V1}/audits/999/precheck").status_code == 404
+
+
+def test_clash_line_label_is_a_positive_statement_with_translations() -> None:
+    label = precheck._LABELS["clashes"]
+    assert label == "No open hard clashes"
+    assert label in i18n.RU and label in i18n.KK

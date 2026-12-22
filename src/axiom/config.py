@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +31,17 @@ class Settings:
         return self.data_dir / "files"
 
 
+log = logging.getLogger(__name__)
+
+
+def _token_max_days() -> int:
+    days = int(os.environ.get("AXIOM_TOKEN_MAX_DAYS", "90"))
+    if days <= 0:  # 0 or negative would mint tokens that are already expired
+        log.warning("AXIOM_TOKEN_MAX_DAYS=%s is not positive; using 90", days)
+        return 90
+    return days
+
+
 def load_settings() -> Settings:
     data_dir = Path(os.environ.get("AXIOM_DATA_DIR", "data"))
     hosts = os.environ.get("AXIOM_ALLOWED_HOSTS", "").strip()  # "" from docker-compose = default
@@ -46,6 +58,6 @@ def load_settings() -> Settings:
         project_quota_mb=int(os.environ.get("AXIOM_PROJECT_QUOTA_MB", "0")),
         max_user_jobs=int(os.environ.get("AXIOM_MAX_USER_JOBS", "3")),
         max_user_uploads_per_hour=int(os.environ.get("AXIOM_MAX_USER_UPLOADS_PER_HOUR", "60")),
-        token_max_days=int(os.environ.get("AXIOM_TOKEN_MAX_DAYS", "90")),
+        token_max_days=_token_max_days(),
         trusted_proxies=tuple(p.strip() for p in proxies.split(",") if p.strip()),
     )

@@ -27,6 +27,8 @@ from axiom.repo import revisions
 from axiom.services import browse, gate, jobs
 
 IFC_MAGIC = b"ISO-10303-21;"
+# shortcut: per-process lock; a multi-process deployment needs a DB-level guard.
+_BLOB_LOCK = threading.RLock()
 FILE_SCHEMA = re.compile(rb"FILE_SCHEMA\s*\(\s*\(\s*'([A-Za-z0-9_]+)'")
 HEADER_BYTES = 64 * 1024
 CHUNK = 1024 * 1024
@@ -75,33 +77,34 @@ def accept_revision(
         SHA256.match(ids_hash) and (settings.files_dir / f"{ids_hash}.ids").exists()
     ):
         raise ValueError("unknown ids_hash; upload the IDS file first")
-    sha = store_ifc(engine, settings, project_id, src, filename)
-    payload = (
-        pipeline_payload(model_id, sha, ids_hash, geometry)
-        | {
-            "stage": stage,
-            "suitability": (suitability or "").strip() or None,
-            "revision_code": (revision_code or "").strip() or None,
-            "project_id": project_id,  # with `bytes`: counts toward the quota until the job ends
-            "bytes": (settings.files_dir / f"{sha}.ifc").stat().st_size,
-            "orig_name": Path(filename.replace("\\", "/")).name[:200],
-        }
-    )
-    try:
-        return jobs.enqueue(engine, "pipeline", payload, kinds=kinds, user_id=user_id, **limits)
-    except BaseException:
-        discard_unused_blob(engine, settings, sha)  # a refused upload must not leave its blob behind
-        raise
+    with _BLOB_LOCK:  # the runner's discard_unused_blob must not slip in between store and enqueue
+        sha = store_ifc(engine, settings, project_id, src, filename)
+        payload = (
+            pipeline_payload(model_id, sha, ids_hash, geometry)
+            | {
+                "stage": stage,
+                "suitability": (suitability or "").strip() or None,
+                "revision_code": (revision_code or "").strip() or None,
+                "project_id": project_id,  # with `bytes`: counts toward the quota until the job ends
+                "bytes": (settings.files_dir / f"{sha}.ifc").stat().st_size,
+                "orig_name": Path(filename.replace("\\", "/")).name[:200],
+            }
+        )
+        try:
+            return jobs.enqueue(engine, "pipeline", payload, kinds=kinds, user_id=user_id, **limits)
+        except BaseException:
+            discard_unused_blob(engine, settings, sha)  # a refused upload must not leave its blob behind
+            raise
 
 
 def discard_unused_blob(engine: Engine, settings: Settings, sha: str) -> None:
     """Delete the stored IFC when no revision and no waiting job refers to it (failed or refused uploads)."""
-    with engine.connect() as conn:
+    with _BLOB_LOCK, engine.connect() as conn:
         if projects_repo.shas_in_use(conn, {sha}) or any(
             p.get("file_sha256") == sha for p in jobs_repo.active_pipeline_payloads(conn)
         ):
             return
-    (settings.files_dir / f"{sha}.ifc").unlink(missing_ok=True)
+        (settings.files_dir / f"{sha}.ifc").unlink(missing_ok=True)
 
 
 def reaudit(

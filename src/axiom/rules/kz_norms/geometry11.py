@@ -102,29 +102,36 @@ def _storey_of(window: entity_instance) -> entity_instance | None:
 
 
 def _l1_window(window: entity_instance) -> CheckResult:
-    """The 1,2 м² is per storey: every flagged window of the storey (and stairwell tag) adds up."""
+    """The 1,2 м² is per stairwell: windows add up only when they carry the same StairwellTag on a storey."""
     storey = _storey_of(window)
-    tag = get_pset(window, INPUTS, "StairwellTag")
-    group = [window] if storey is None else sorted(
-        (
+    tag = get_pset(window, INPUTS, "StairwellTag") or None
+    others = (
+        []
+        if storey is None
+        else [
             other
             for other in window.file.by_type("IfcWindow")
-            if declared_bool(other, "StairL1Window") and _storey_of(other) == storey
-            and get_pset(other, INPUTS, "StairwellTag") == tag
-        ),
-        key=lambda item: item.id(),
+            if other != window
+            and declared_bool(other, "StairL1Window")
+            and _storey_of(other) == storey
+            and (get_pset(other, INPUTS, "StairwellTag") or None) == tag
+        ]
     )
+    ambiguous = tag is None and bool(others)  # untagged windows may serve different stairwells
+    group = [window] if tag is None else sorted([window, *others], key=lambda item: item.id())
     if group[0] != window:
-        return NOT_APPLICABLE  # judged once, with the first window of the storey
+        return NOT_APPLICABLE  # judged once, with the first window of the stairwell
     areas = [_number(other, "OpenableSashArea") for other in group]
     known = sum(value for value, _ in areas if value is not None)
     if not _greater(1.2, known):
         return PASS
     if any(value is None for value, _ in areas):
         return measurement_missing(next(a for a in areas if a[0] is None))
+    if ambiguous:
+        return missing("property:unknown", f"{INPUTS}.StairwellTag")
     if storey is None:
         return missing("storey:unknown", "этаж окна (IfcRelContainedInSpatialStructure)")
-    return dimension((known, "сумма OpenableSashArea окон этажа"), "м²", minimum=1.2)
+    return dimension((known, "сумма OpenableSashArea окон лестничной клетки"), "м²", minimum=1.2)
 
 
 def _l2_stairwell(space: entity_instance) -> CheckResult:

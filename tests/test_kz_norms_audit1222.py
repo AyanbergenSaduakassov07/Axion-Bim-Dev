@@ -100,15 +100,27 @@ def test_clinical_room_minimum_depth_by_class() -> None:
     }
 
 
-def test_l1_window_area_adds_up_per_storey() -> None:
+def _l1_storey(*windows: tuple[float, str | None]) -> dict[str, int]:
     model, building = _fixture("residential")
     storey = _part(building, "IfcBuildingStorey")
-    for area in (0.7, 0.6):
+    for area, tag in windows:
         window = _part(building, "IfcWindow")
         ifcopenshell.api.run("aggregate.unassign_object", model, products=[window])
         ifcopenshell.api.run("spatial.assign_container", model, products=[window], relating_structure=storey)
-        _pset(window, INPUTS, StairL1Window=True, OpenableSashArea=model.createIfcReal(area))
-    assert counts(model, "home", "4.4.3.3") == {"pass": 1, "not_applicable": 1}
+        extra = {"StairwellTag": tag} if tag else {}
+        _pset(window, INPUTS, StairL1Window=True, OpenableSashArea=model.createIfcReal(area), **extra)
+    return counts(model, "home", "4.4.3.3")
+
+
+def test_l1_window_area_adds_up_per_stairwell() -> None:
+    assert _l1_storey((0.7, "A"), (0.6, "A")) == {"pass": 1, "not_applicable": 1}
+
+
+def test_l1_windows_of_two_stairwells_are_not_summed() -> None:
+    assert _l1_storey((0.7, "A"), (0.7, "B")) == {"fail": 2}  # 1.4 m2 in total, 0.7 m2 each
+    assert _l1_storey((0.7, None), (0.7, None)) == {"insufficient_data": 2}  # which stairwell? unknown
+    assert _l1_storey((1.2, None), (0.7, None)) == {"pass": 1, "insufficient_data": 1}
+    assert _l1_storey((0.7, None)) == {"fail": 1}  # alone on its storey it is its own stairwell
 
 
 def test_ward_corridor_up_to_42_m_needs_no_partitions() -> None:
@@ -289,10 +301,15 @@ def test_lift_speed_range_is_inclusive_and_scoped() -> None:
         mixed(lift, **values)
         return counts(model, "lift", "4.4.3.3")
 
-    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.6) == {"pass": 1}
-    assert speed(HighRiseBuilding=True, RatedSpeedMps=7.0) == {"pass": 1}
-    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.0) == {"fail": 1}
-    assert speed(HighRiseBuilding=True) == {"insufficient_data": 1}
+    p = {"LiftUse": "passenger"}
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.6, **p) == {"pass": 1}
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=7.0, **p) == {"pass": 1}
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.0, **p) == {"fail": 1}
+    # freight and fire lifts are outside 4.4.3.3; an undeclared use cannot be told apart
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.0, LiftUse="freight") == {"not_applicable": 1}
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.0, LiftUse="fire") == {"not_applicable": 1}
+    assert speed(HighRiseBuilding=True, RatedSpeedMps=1.0) == {"insufficient_data": 1}
+    assert speed(HighRiseBuilding=True, **p) == {"insufficient_data": 1}
     assert speed(HighRiseBuilding=False, RatedSpeedMps=1.0) == {"not_applicable": 1}
     assert speed(RatedSpeedMps=1.0) == {"not_evaluated": 1}
 
@@ -303,12 +320,28 @@ def test_fire_lift_count_depends_on_height() -> None:
         mixed(building, **values)
         return counts(model, "lift", "4.3.26")
 
-    assert count(BuildingHeightM=40, FireLiftCount=1) == {"pass": 1}
-    assert count(BuildingHeightM=40, FireLiftCount=0) == {"fail": 1}
-    assert count(BuildingHeightM=80, FireLiftCount=1) == {"fail": 1}
-    assert count(BuildingHeightM=80, FireLiftCount=2) == {"pass": 1}
-    assert count(FireLiftCount=2) == {"insufficient_data": 1}
-    assert count(BuildingHeightM=40) == {"insufficient_data": 1}
+    one = {"FireCompartmentCount": 1, "UndergroundStoreyCount": 0}
+    assert count(BuildingHeightM=40, FireLiftCount=1, **one) == {"pass": 1}
+    assert count(BuildingHeightM=40, FireLiftCount=0, **one) == {"fail": 1}
+    assert count(BuildingHeightM=80, FireLiftCount=1, **one) == {"fail": 1}
+    assert count(BuildingHeightM=80, FireLiftCount=2, **one) == {"pass": 1}
+    assert count(FireLiftCount=2, **one) == {"insufficient_data": 1}
+    assert count(BuildingHeightM=40, **one) == {"insufficient_data": 1}
+
+
+def test_fire_lift_count_is_per_compartment_and_underground_aware() -> None:
+    def count(**values: object) -> dict[str, int]:
+        model, building = _fixture("multifunctional")
+        mixed(building, BuildingHeightM=40, FireLiftCount=2, **values)
+        return counts(model, "lift", "4.3.26")
+
+    # a building-wide total says nothing about each compartment
+    assert count() == {"insufficient_data": 1}
+    assert count(FireCompartmentCount=2, UndergroundStoreyCount=0) == {"insufficient_data": 1}
+    # underground space with two or more storeys needs its own lift: not decidable from one total
+    assert count(FireCompartmentCount=1) == {"insufficient_data": 1}
+    assert count(FireCompartmentCount=1, UndergroundStoreyCount=2) == {"insufficient_data": 1}
+    assert count(FireCompartmentCount=1, UndergroundStoreyCount=1) == {"pass": 1}
 
 
 def test_fire_lift_distance_applies_from_50_m() -> None:
@@ -320,6 +353,31 @@ def test_fire_lift_distance_applies_from_50_m() -> None:
     assert lift_case(
         "4.3.15", "IfcBuildingStorey", {"MaxDistanceToFireLiftM": 20.0}, LevelAboveGradeM=60
     ) == {"insufficient_data": 1}
+
+
+def _tower(first: dict, upper: dict) -> dict[str, int]:
+    model, building = _fixture("multifunctional")
+    for values in (first, upper):
+        lengths = {k: v for k, v in values.items() if k == "MaxDistanceToFireLiftM"}
+        plain = {k: v for k, v in values.items() if k != "MaxDistanceToFireLiftM"}
+        mixed(_part(building, "IfcBuildingStorey"), lengths, **plain)
+    return counts(model, "lift", "4.3.15")
+
+
+def test_fire_lift_street_exit_is_checked_on_the_first_storey_only() -> None:
+    dist = {"MaxDistanceToFireLiftM": 40.0}
+    top = {"LevelAboveGradeM": 60, **dist}
+    # a truthful False on an upper storey is not the first-storey exit: no FAIL
+    assert _tower(
+        {"LevelAboveGradeM": 0, "FireLiftLobbyExitsToStreet": True},
+        {**top, "FireLiftLobbyExitsToStreet": False},
+    ) == {"pass": 2}
+    # the first storey decides the exit; undeclared there is insufficient_data
+    assert _tower({"LevelAboveGradeM": 0}, top) == {"insufficient_data": 1, "pass": 1}
+    assert _tower({"LevelAboveGradeM": 0, "FireLiftLobbyExitsToStreet": False}, top) == {"fail": 1, "pass": 1}
+    assert _tower({"LevelAboveGradeM": 0, "FireLiftLobbyExitsToStreet": True}, top) == {"pass": 2}
+    # no level from 50 m: the first storey has nothing to check
+    assert _tower({"LevelAboveGradeM": 0}, {"LevelAboveGradeM": 30}) == {"not_applicable": 2}
 
 
 def test_control_panel_distance_and_room_content() -> None:

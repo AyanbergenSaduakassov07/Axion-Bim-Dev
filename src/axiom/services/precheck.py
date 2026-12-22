@@ -33,7 +33,7 @@ _LABELS = {
     "file": "IFC file reads without schema errors",
     "itz": "ITZ sections and IDS requirements present in model",
     "documentation": "Passport and ТЭП filled in the model (not compared with drawings)",
-    "clashes": "Hard clashes still open",
+    "clashes": "No open hard clashes",
 }
 _CLAUSES = {
     "file": ["7.2.1", "8.1(1)"],

@@ -1,6 +1,7 @@
 """Pilot ops hardening: orphan blobs, per-user queue caps, sign-in throttle, tokens, certificates, .ifczip."""
 
 import io
+import threading
 import time
 import zipfile
 from datetime import UTC, datetime, timedelta
@@ -13,10 +14,11 @@ from typer.testing import CliRunner
 
 from axiom.api import create_app
 from axiom.cli import app as cli
-from axiom.config import Settings
+from axiom.config import Settings, load_settings
 from axiom.preflight import check_bind
 from axiom.repo.tables import api_tokens, jobs
 from axiom.services import auth as accounts
+from axiom.services import uploads
 from axiom.services.jobs import KINDS
 from tests.jobkinds import TEST_KINDS
 
@@ -283,3 +285,56 @@ def test_ifczip_rejects_bad_archives(live, members):
     r = _up(c, _model(c), _zip(members), name="x.ifczip")
     assert r.status_code in (400, 413), r.text
     assert _blobs(s) == [] and not list(s.files_dir.glob(".upload-*"))
+
+
+# review fixes
+
+
+def test_project_delete_keeps_blob_and_ids_named_by_another_projects_queued_job(idle):
+    c, s = idle
+    data = _blob(7)
+    mids = []
+    for name in ("A", "B"):
+        pid = c.post(f"{V1}/projects", json={"name": name}).json()["id"]
+        mids.append((pid, c.post(f"{V1}/projects/{pid}/models", json={"name": "M"}).json()["id"]))
+    h = c.post(f"{V1}/ids", files={"file": ("s.ids", IDS_BYTES)}).json()["ids_hash"]
+    assert _up(c, mids[0][1], data).status_code == 202
+    r = c.post(
+        f"{V1}/models/{mids[1][1]}/revisions",
+        files={"file": ("m.ifc", data)},
+        data={"stage": "design", "ids_hash": h},
+    )
+    assert r.status_code == 202, r.text
+    assert c.delete(f"{V1}/projects/{mids[0][0]}").status_code == 204
+    assert len(_blobs(s)) == 1  # B's queued job still needs it
+    assert (s.files_dir / f"{h}.ids").exists()
+
+
+def test_discard_between_store_and_enqueue_cannot_delete_the_new_blob(idle, monkeypatch):
+    c, s = idle
+    mid = _model(c)
+    real = uploads.jobs.enqueue
+    seen = []
+
+    def racing_enqueue(engine, *a, **kw):
+        sha = next(iter(p.stem for p in s.files_dir.glob("*.ifc")))
+        t = threading.Thread(target=uploads.discard_unused_blob, args=(engine, s, sha))
+        t.start()
+        t.join(0.3)  # with the lock it waits; without it, it deletes the blob now
+        seen.append(t.is_alive())
+        out = real(engine, *a, **kw)
+        t.join(5)
+        return out
+
+    monkeypatch.setattr(uploads.jobs, "enqueue", racing_enqueue)
+    assert _up(c, mid, _blob(9)).status_code == 202
+    assert len(_blobs(s)) == 1 and seen == [True]
+
+
+@pytest.mark.parametrize("raw", ["0", "-5"])
+def test_non_positive_token_max_days_falls_back_to_90_with_a_warning(monkeypatch, caplog, raw):
+    monkeypatch.setenv("AXIOM_TOKEN_MAX_DAYS", raw)
+    assert load_settings().token_max_days == 90
+    assert "AXIOM_TOKEN_MAX_DAYS" in caplog.text
+    monkeypatch.setenv("AXIOM_TOKEN_MAX_DAYS", "30")
+    assert load_settings().token_max_days == 30
