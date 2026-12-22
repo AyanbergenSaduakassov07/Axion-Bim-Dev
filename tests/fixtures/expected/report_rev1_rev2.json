@@ -2550,7 +2550,7 @@
     {
       "applies_to": [],
       "category": "spatial",
-      "description": "A CRS name starting with EPSG: is an EPSG code; geodetic and vertical datums identify a datum of the matching kind.",
+      "description": "An EPSG: CRS name is an EPSG code; geodetic and vertical datums identify a datum of that kind.",
       "dimension": "spatial",
       "id": "bSI-GRF004",
       "name": "Valid EPSG prefix in coordinate reference system",
