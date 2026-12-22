@@ -84,3 +84,17 @@ test("big comparisons render a bounded window with a Show more control and close
   assert.match(html, /persistent \(450\)/);
   assert.doesNotMatch(html, /aria-label="persistent R-1/); // closed <details> renders no rows
 });
+
+test("Show more grows the window by PAGE until every row is shown", async () => {
+  const viewPath = fileURLToPath(new URL("ComparisonView.tsx", import.meta.url));
+  const { module: { windowOf, PAGE } } = await runnerImport<typeof import("./ComparisonView")>(viewPath, { configFile: false });
+  const total = PAGE * 2 + 50;
+  let n = PAGE;
+  const seen: number[][] = [];
+  for (let i = 0; i < 3; i++) {
+    const w = windowOf(total, n);
+    seen.push([w.shown, w.left]);
+    n = w.next;
+  }
+  assert.deepEqual(seen, [[200, 250], [400, 50], [450, 0]]);
+});
