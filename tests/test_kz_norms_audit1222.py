@@ -1,5 +1,6 @@
 """Regression tests for the 2026-12-22 AI norm audit fixes (advisory, not the G-10 sign-off)."""
 
+import ifcopenshell.api
 import ifcopenshell.guid
 import pytest
 
@@ -45,3 +46,55 @@ def test_egress_landing_applies_to_every_use() -> None:
             _pset(obj, f"Pset_{obj.is_a()[3:]}Common", ClearWidth=model.createIfcLengthMeasure(width))
         declare(landing, OnEgressRoute=True, AdjoiningFlightClearWidth=1.2)
         assert counts(model, "evac", "5.3.20") == {"fail": 1}, use
+
+
+def one(use: str, doc: str, clause: str, ifc_class: str, **values: object) -> dict[str, int]:
+    model, building = _fixture(use)
+    declare(_part(building, ifc_class), **values)
+    return counts(model, doc, clause)
+
+
+def test_small_storey_needs_emergency_exit_flag() -> None:
+    scope = {"ResidentialStoreyExits": True, "ApartmentAreaOnStorey": 400}
+    assert one("residential", "home", "4.2.25", "IfcBuildingStorey", **scope) == {"insufficient_data": 1}
+    ok = one("residential", "home", "4.2.25", "IfcBuildingStorey", **scope, EmergencyExitsForApartmentsAbove15m=True)
+    assert ok == {"pass": 1}
+
+
+def test_gallery_stairs_below_500_need_end_exits() -> None:
+    scope = {"GalleryCorridorStorey": True, "BuildingStoreyCount": 9, "ApartmentAreaOnStorey": 400}
+    assert one("residential", "home", "4.2.26", "IfcBuildingStorey", **scope, Type1StairExitCount=1) == {
+        "insufficient_data": 1
+    }
+
+
+def test_sloped_ceiling_height_is_not_a_failure() -> None:
+    values = {"SlopedCeilingRoom": True, "AreaBelow2_5mPercent": 40, "MinUsableHeight": 1.0}
+    assert one("residential", "home", "4.4.4.24", "IfcSpace", **values) == {"pass": 1}
+
+
+def test_technical_compartment_area_is_never_taken_from_one_space() -> None:
+    scope = {"NonSectionalTechnicalCompartment": True}
+    assert one("residential", "home", "4.2.13", "IfcSpace", **scope) == {"insufficient_data": 1}
+    decided = {**scope, "CompartmentArea": 400}
+    assert one("residential", "home", "4.2.13", "IfcSpace", **decided) == {"insufficient_data": 1}
+    ok = one("residential", "home", "4.2.13", "IfcSpace", **decided, SeparatedByType1Partitions=True)
+    assert ok == {"pass": 1}
+
+
+def test_clinical_room_minimum_depth_by_class() -> None:
+    base = {"DaylitClinicalRoom": True, "RoomWidth": 3.0, "RoomDepth": 4.0, "OneSidedDaylight": True}
+    assert one("healthcare", "health", "4.3.2.9", "IfcSpace", **base) == {"insufficient_data": 1}
+    assert one("healthcare", "health", "4.3.2.9", "IfcSpace", **base, RoomDepthClass="general") == {"pass": 1}
+    assert one("healthcare", "health", "4.3.2.9", "IfcSpace", **base, RoomDepthClass="specialist") == {"fail": 1}
+
+
+def test_l1_window_area_adds_up_per_storey() -> None:
+    model, building = _fixture("residential")
+    storey = _part(building, "IfcBuildingStorey")
+    for area in (0.7, 0.6):
+        window = _part(building, "IfcWindow")
+        ifcopenshell.api.run("aggregate.unassign_object", model, products=[window])
+        ifcopenshell.api.run("spatial.assign_container", model, products=[window], relating_structure=storey)
+        _pset(window, INPUTS, StairL1Window=True, OpenableSashArea=model.createIfcReal(area))
+    assert counts(model, "home", "4.4.3.3") == {"pass": 1, "not_applicable": 1}

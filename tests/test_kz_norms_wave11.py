@@ -1,5 +1,6 @@
 """Known-answer IFC inputs for the wave 11 passage, stairwell, room and ramp checks."""
 
+import ifcopenshell.api
 import pytest
 import yaml
 from ifcopenshell import entity_instance
@@ -34,7 +35,7 @@ CASES: tuple[Case, ...] = (
         "4.3.2.9",
         "healthcare",
         "IfcSpace",
-        {"DaylitClinicalRoom": True, "RoomWidth": 3.0, "OneSidedDaylight": True},
+        {"DaylitClinicalRoom": True, "RoomWidth": 3.0, "OneSidedDaylight": True, "RoomDepthClass": "general"},
         "RoomDepth",
         6.0,
         6.1,
@@ -64,7 +65,7 @@ CASES: tuple[Case, ...] = (
         "4.2.13",
         "residential",
         "IfcSpace",
-        {"NonSectionalTechnicalCompartment": True},
+        {"NonSectionalTechnicalCompartment": True, "SeparatedByType1Partitions": True},
         "CompartmentArea",
         500.0,
         501.0,
@@ -137,9 +138,20 @@ def _declare(element: entity_instance, values: dict[str, Value]) -> None:
     _pset(element, INPUTS, **props)
 
 
+def _place(building: entity_instance, ifc_class: str) -> entity_instance:
+    """A window counts per storey, so it is contained in one."""
+    if ifc_class != "IfcWindow":
+        return _part(building, ifc_class)
+    storey = _part(building, "IfcBuildingStorey")
+    window = _part(building, ifc_class)
+    ifcopenshell.api.run("aggregate.unassign_object", building.file, products=[window])
+    ifcopenshell.api.run("spatial.assign_container", building.file, products=[window], relating_structure=storey)
+    return window
+
+
 def _status(use: str, document: str, clause: str, ifc_class: str, values: dict[str, Value]) -> dict[str, int]:
     model, building = _fixture(use)
-    _declare(_part(building, ifc_class), values)
+    _declare(_place(building, ifc_class), values)
     return run_norms(model, 42).counts[f"KZ-NORM-{document}-{clause}"]
 
 
@@ -151,7 +163,7 @@ def test_declared_rule(case: Case, status: str) -> None:
     values = dict(scope)
     if status != "insufficient_data":
         values[key] = limit if status == "pass" else bad
-    _declare(_part(building, ifc_class), values)
+    _declare(_place(building, ifc_class), values)
 
     result = run_norms(model, 42)
     rule_id = f"KZ-NORM-{document}-{clause}"
@@ -239,7 +251,12 @@ def test_disabled_resident_room(values: dict[str, Value], status: str) -> None:
 def test_clinical_room_depth_and_ratio(
     width: float, depth: float, one_sided: bool | None, status: str
 ) -> None:
-    values: dict[str, Value] = {"DaylitClinicalRoom": True, "RoomWidth": width, "RoomDepth": depth}
+    values: dict[str, Value] = {
+        "DaylitClinicalRoom": True,
+        "RoomWidth": width,
+        "RoomDepth": depth,
+        "RoomDepthClass": "general",
+    }
     if one_sided is not None:
         values["OneSidedDaylight"] = one_sided
     assert _status("healthcare", HEALTH, "4.3.2.9", "IfcSpace", values) == {status: 1}
@@ -295,6 +312,6 @@ def test_other_building_uses_are_skipped(
     document: str, clause: str, ifc_class: str, values: dict[str, Value]
 ) -> None:
     model, building = _fixture("residential")
-    _declare(_part(building, ifc_class), values)
+    _declare(_place(building, ifc_class), values)
     result = run_norms(model, 42)
     assert not [f for f in result.findings if f.rule_id == f"KZ-NORM-{document}-{clause}"]
