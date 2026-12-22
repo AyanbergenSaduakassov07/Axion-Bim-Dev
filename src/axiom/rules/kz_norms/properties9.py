@@ -16,7 +16,7 @@ from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
 
-from .common import PUBLIC_TYPES, NormRule, rule
+from .common import PUBLIC_TYPES, NormRule, rule, undecided
 from .measure import INPUTS
 from .properties import _missing_properties
 
@@ -205,16 +205,22 @@ def _dead_end(element: entity_instance) -> CheckResult:
 
 def _hall_exit_width(element: entity_instance) -> CheckResult:
     people, width = _nums(element, "HallOccupants", "ExitWidthM")
-    # shortcut: Table 10 capacity is not applied, only the 1,2 м minimum
-    return _verdict(
+    failed = _verdict(
         people <= 50 or width >= 1.2, "ширина ≥ 1,2 м при > 50 чел.", occupants=people, width_m=width
     )  # noqa: PLR2004
+    # Table 10 is not in the register, so the clause is never fully passed here
+    if failed.status is CheckStatus.FAIL:
+        return failed
+    return undecided("ширина по числу эвакуируемых (таблица 10)", "таблица 10 СП РК 3.02-107 в реестре норм")
 
 
 def _exit_width(element: entity_instance) -> CheckResult:
     (width,) = _nums(element, "ExitWidthM")
-    # shortcut: Table 2 capacity is not applied, only the 0,8 м minimum
-    return _verdict(width >= 0.8, "ширина ≥ 0,8 м", width_m=width)  # noqa: PLR2004
+    failed = _verdict(width >= 0.8, "ширина ≥ 0,8 м", width_m=width)  # noqa: PLR2004
+    # Table 2 is not in the register, so the clause is never fully passed here
+    if failed.status is CheckStatus.FAIL:
+        return failed
+    return undecided("ширина по числу эвакуируемых (таблица 2)", "таблица 2 СП РК 3.02-108 в реестре норм")
 
 
 def _preschool_resistance(element: entity_instance) -> CheckResult:

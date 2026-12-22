@@ -12,11 +12,11 @@ from axiom.findings import CheckStatus
 from axiom.rules.engine import REPORTED, CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS, _greater
 
-from .common import HEALTHCARE_STANDARD, PRESCHOOL_STANDARD, NormRule, dimension, rule
+from .common import HEALTHCARE_STANDARD, PRESCHOOL_STANDARD, NormRule, dimension, rule, undecided
 from .geometry6 import _condition
 from .geometry10 import _count, _flagged, _len, _number
 from .geometry11 import EVAC_STANDARD, EVAC_TYPES, PUBLIC_AND_MULTI
-from .measure import checks, declared_bool, declared_length, measurement_missing
+from .measure import INPUTS, checks, declared_bool, declared_length, measurement_missing
 from .residential import STANDARD as RESIDENTIAL_STANDARD
 
 FIRE_STANDARD = ("СН РК 3.02-07-2014", "Астана 2026, официальное издание")
@@ -137,8 +137,8 @@ def _storey_exits(storey: entity_instance) -> CheckResult:
     area = _number(storey, "ApartmentAreaOnStorey")
     if area[0] is None:
         return measurement_missing(area)
-    if not _greater(area[0], AREA_LIMIT):
-        return PASS  # the clause sets no count for a smaller area (the emergency-exit rule is not checked)
+    if not _greater(area[0], AREA_LIMIT):  # one exit is allowed, but flats above 15 m need an emergency exit
+        return _condition(storey, "EmergencyExitsForApartmentsAbove15m")
     return dimension(_count(storey, "EvacuationExitCount"), "", minimum=2)
 
 
@@ -151,20 +151,21 @@ def _gallery_stairs(storey: entity_instance) -> CheckResult:
         return NOT_APPLICABLE  # the clause covers buildings up to 9 storeys
     if area[0] is None:
         return measurement_missing(area)
-    # 500 м² and more: two type-1 stairs; below that one is allowed
-    return dimension(
-        _count(storey, "Type1StairExitCount"), "", minimum=1 if _greater(AREA_LIMIT, area[0]) else 2
+    if not _greater(AREA_LIMIT, area[0]):  # 500 м² and more: two type-1 stairs
+        return dimension(_count(storey, "Type1StairExitCount"), "", minimum=2)
+    stairs = dimension(_count(storey, "Type1StairExitCount"), "", minimum=1)
+    if stairs.status is not CheckStatus.PASS or declared_bool(storey, "EndExitsToType3Stairs") is True:
+        return stairs
+    # below 500 м² the corridor ends need type-3 stairs; the Table 2 exception is not quoted
+    return undecided(
+        "выходы в торцах коридора (галереи) на наружные лестницы 3-го типа",
+        f"{INPUTS}.EndExitsToType3Stairs = True",
     )
 
 
 def _sloped_ceiling(space: entity_instance) -> CheckResult:
-    angle = _number(space, "CeilingSlopeAngle")
-    share = dimension(_number(space, "AreaBelow2_5mPercent"), "%", maximum=50)
-    if angle[0] is None:
-        return checks(measurement_missing(angle), share)
-    if _greater(30, angle[0]):
-        return share  # the clause defines usable height only from 30 degrees
-    return checks(_len(space, "MinUsableHeight", minimum=1.6 if _greater(45, angle[0]) else 1.9), share)
+    # the 1,6 / 1,9 м heights only define which area is usable; the one requirement is the 50 % share
+    return dimension(_number(space, "AreaBelow2_5mPercent"), "%", maximum=50)
 
 
 def _l2_roof_light(space: entity_instance) -> CheckResult:
@@ -226,7 +227,12 @@ RULES: tuple[NormRule, ...] = (
         "Число эвакуационных выходов с этажа жилого здания",
         ("residential",),
         "IfcBuildingStorey",
-        ("ResidentialStoreyExits", "ApartmentAreaOnStorey", "EvacuationExitCount"),
+        (
+            "ResidentialStoreyExits",
+            "ApartmentAreaOnStorey",
+            "EvacuationExitCount",
+            "EmergencyExitsForApartmentsAbove15m",
+        ),
         _flagged("ResidentialStoreyExits", _storey_exits),
     ),
     rule(
@@ -235,7 +241,13 @@ RULES: tuple[NormRule, ...] = (
         "Выходы из коридоров (галерей) на лестничные клетки 1-го типа",
         ("residential",),
         "IfcBuildingStorey",
-        ("GalleryCorridorStorey", "BuildingStoreyCount", "ApartmentAreaOnStorey", "Type1StairExitCount"),
+        (
+            "GalleryCorridorStorey",
+            "BuildingStoreyCount",
+            "ApartmentAreaOnStorey",
+            "Type1StairExitCount",
+            "EndExitsToType3Stairs",
+        ),
         _flagged("GalleryCorridorStorey", _gallery_stairs),
     ),
     rule(
@@ -244,7 +256,7 @@ RULES: tuple[NormRule, ...] = (
         "Пригодная высота помещения с наклонным потолком",
         ("residential",),
         "IfcSpace",
-        ("SlopedCeilingRoom", "CeilingSlopeAngle", "MinUsableHeight", "AreaBelow2_5mPercent"),
+        ("SlopedCeilingRoom", "AreaBelow2_5mPercent"),
         _flagged("SlopedCeilingRoom", _sloped_ceiling),
     ),
     rule(

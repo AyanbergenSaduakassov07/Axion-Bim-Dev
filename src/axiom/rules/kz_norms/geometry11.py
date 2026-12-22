@@ -5,11 +5,11 @@ from __future__ import annotations
 from functools import partial
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_predefined_type, get_pset
+from ifcopenshell.util.element import get_container, get_predefined_type, get_pset
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
-from axiom.rules.kz_fire.common import PASS, _greater
+from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS, _greater
 
 from .common import (
     ACCESS_STANDARD,
@@ -17,9 +17,9 @@ from .common import (
     PRESCHOOL_STANDARD,
     PUBLIC_STANDARD,
     PUBLIC_TYPES,
+    Measurement,
     NormRule,
     dimension,
-    floor_area,
     missing,
     rule,
 )
@@ -45,6 +45,17 @@ def _guarded(key: str, *, expected: bool = True) -> partial[CheckResult]:
 # rooms and passages
 
 
+# minimum depth by room kind (СП РК 3.02-113-2014 4.3.2.9); "general" rooms have no minimum
+MIN_DEPTH = {"general": None, "specialist": 5, "delivery": 4.5, "anaesthesia": 3.5}
+
+
+def _minimum_depth(space: entity_instance, depth: Measurement) -> CheckResult:
+    kind = get_pset(space, INPUTS, "RoomDepthClass")
+    if kind not in MIN_DEPTH:
+        return missing("property:unknown", f"{INPUTS}.RoomDepthClass ({' | '.join(MIN_DEPTH)})")
+    return PASS if MIN_DEPTH[kind] is None else dimension(depth, "м", minimum=MIN_DEPTH[kind])
+
+
 def _clinical_room_depth(space: entity_instance) -> CheckResult:
     depth = declared_length(space, "RoomDepth")
     width = declared_length(space, "RoomWidth")
@@ -58,7 +69,7 @@ def _clinical_room_depth(space: entity_instance) -> CheckResult:
     else:
         upper = dimension(depth, "м", maximum=6) if one_sided else PASS
     ratio = dimension((width[0] / depth[0], f"{width[1]} / {depth[1]}"), "", minimum=0.5)
-    return checks(upper, ratio)
+    return checks(upper, _minimum_depth(space, depth), ratio)
 
 
 def _preschool_beds(space: entity_instance) -> CheckResult:
@@ -74,12 +85,46 @@ def _through_passage(space: entity_instance) -> CheckResult:
 
 
 def _technical_compartment(space: entity_instance) -> CheckResult:
-    declared = _number(space, "CompartmentArea")
-    return dimension(declared if declared[0] is not None else floor_area(space), "м²", maximum=500)
+    # a compartment may span several spaces, so the area of one IfcSpace is no evidence of its size
+    return checks(
+        dimension(_number(space, "CompartmentArea"), "м²", maximum=500),
+        _condition(space, "SeparatedByType1Partitions"),
+    )
+
+
+def _storey_of(window: entity_instance) -> entity_instance | None:
+    storey = get_container(window, "IfcBuildingStorey")
+    for fill in window.FillsVoids:  # a window usually sits in an opening of a wall
+        host = fill.RelatingOpeningElement.VoidsElements
+        if storey is None and host:
+            storey = get_container(host[0].RelatingBuildingElement, "IfcBuildingStorey")
+    return storey
 
 
 def _l1_window(window: entity_instance) -> CheckResult:
-    return dimension(_number(window, "OpenableSashArea"), "м²", minimum=1.2)
+    """The 1,2 м² is per storey: every flagged window of the storey (and stairwell tag) adds up."""
+    storey = _storey_of(window)
+    tag = get_pset(window, INPUTS, "StairwellTag")
+    group = [window] if storey is None else sorted(
+        (
+            other
+            for other in window.file.by_type("IfcWindow")
+            if declared_bool(other, "StairL1Window") and _storey_of(other) == storey
+            and get_pset(other, INPUTS, "StairwellTag") == tag
+        ),
+        key=lambda item: item.id(),
+    )
+    if group[0] != window:
+        return NOT_APPLICABLE  # judged once, with the first window of the storey
+    areas = [_number(other, "OpenableSashArea") for other in group]
+    known = sum(value for value, _ in areas if value is not None)
+    if not _greater(1.2, known):
+        return PASS
+    if any(value is None for value, _ in areas):
+        return measurement_missing(next(a for a in areas if a[0] is None))
+    if storey is None:
+        return missing("storey:unknown", "этаж окна (IfcRelContainedInSpatialStructure)")
+    return dimension((known, "сумма OpenableSashArea окон этажа"), "м²", minimum=1.2)
 
 
 def _l2_stairwell(space: entity_instance) -> CheckResult:
@@ -147,6 +192,15 @@ def _impaired_route(element: entity_instance) -> CheckResult:
 def _not_spiral(stair: entity_instance) -> CheckResult:
     kind = get_predefined_type(stair)
     source = "IfcStair.PredefinedType"
+    flights = (  # the quote also bans a spiral flight inside a stair that is not typed spiral
+        part
+        for rel in stair.IsDecomposedBy
+        if rel.is_a("IfcRelAggregates")
+        for part in rel.RelatedObjects
+        if part.is_a("IfcStairFlight")
+    )
+    if any(get_predefined_type(flight) == "SPIRAL" for flight in flights):
+        kind, source = "SPIRAL_STAIR", "IfcStairFlight.PredefinedType"
     if kind == "SPIRAL_STAIR":
         return CheckResult(
             CheckStatus.FAIL,
@@ -172,7 +226,7 @@ RULES: tuple[NormRule, ...] = (
         "Глубина палат и лечебно-диагностических помещений",
         ("healthcare",),
         "IfcSpace",
-        ("DaylitClinicalRoom", "RoomDepth", "RoomWidth", "OneSidedDaylight"),
+        ("DaylitClinicalRoom", "RoomDepth", "RoomWidth", "OneSidedDaylight", "RoomDepthClass"),
         _flagged("DaylitClinicalRoom", _clinical_room_depth),
     ),
     rule(
@@ -199,7 +253,7 @@ RULES: tuple[NormRule, ...] = (
         "Площадь отсека технического этажа несекционного жилого дома",
         ("residential",),
         "IfcSpace",
-        ("NonSectionalTechnicalCompartment", "CompartmentArea"),
+        ("NonSectionalTechnicalCompartment", "CompartmentArea", "SeparatedByType1Partitions"),
         _flagged("NonSectionalTechnicalCompartment", _technical_compartment),
     ),
     rule(
@@ -208,7 +262,7 @@ RULES: tuple[NormRule, ...] = (
         "Открывающиеся створки окна лестничной клетки Л1",
         ("residential",),
         "IfcWindow",
-        ("StairL1Window", "OpenableSashArea"),
+        ("StairL1Window", "OpenableSashArea", "StairwellTag"),
         _flagged("StairL1Window", _l1_window),
     ),
     rule(

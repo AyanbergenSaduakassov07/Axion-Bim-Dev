@@ -27,7 +27,7 @@ from .common import (
 )
 from .doors import FIRE_STANDARD
 from .geometry5 import ACCESS_TYPES, ADMIN_STANDARD
-from .measure import INPUTS, checks, declared_bool, declared_length
+from .measure import INPUTS, checks, condition, declared_bool, declared_length
 from .residential import STANDARD as RESIDENTIAL_STANDARD
 from .stairs import STAIR_PSET, STAIR_QTO
 
@@ -50,21 +50,7 @@ def _declared(element: entity_instance, key: str) -> Measurement:
     return value if value is not None and value >= 0 else None, f"{INPUTS}.{key}"
 
 
-def _condition(element: entity_instance, key: str, expected: bool = True) -> CheckResult:
-    value = declared_bool(element, key)
-    source = f"{INPUTS}.{key}"
-    if value is None:
-        return missing("property:unknown", source)
-    if value is expected:
-        return PASS
-    return CheckResult(
-        CheckStatus.FAIL,
-        "property:condition",
-        f"{source} = {expected}",
-        str(value),
-        "Заявленное условие не соответствует требованию нормы.",
-        {"property_source": source, "measured": value},
-    )
+_condition = condition
 
 
 def _step_bounds(flight: entity_instance, key: str, *, require_range: bool) -> tuple[float, float] | None:
@@ -351,7 +337,7 @@ RULES = (
         FIRE_STANDARD,
         "5.3.20",
         "Ширина площадки эвакуационной лестницы",
-        tuple(use for use in ACCESS_TYPES if use not in PUBLIC_TYPES),
+        (*ACCESS_TYPES, "multifunctional"),
         "IfcSlab",
         ("OnEgressRoute", "ClearWidth", "AdjoiningFlightClearWidth"),
         _egress_landing,

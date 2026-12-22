@@ -9,7 +9,16 @@ from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, _greater
 
 from .common import UNMATCHED, dimension, floor_area, missing, room_height, rule
-from .measure import INPUTS, declared_bool, declared_length, measurement_missing, table_id, tagged_use
+from .measure import (
+    INPUTS,
+    checks,
+    condition,
+    declared_bool,
+    declared_length,
+    measurement_missing,
+    table_id,
+    tagged_use,
+)
 
 STANDARD = ("СП РК 3.02-101-2012", "Астана 2026, официальное издание")
 CORRIDOR, CORRIDOR_LIMITS = "4.2.21", (1.2, 40, 1.4, 1.6, 1.2, 1.8)
@@ -94,7 +103,11 @@ def _corridor(space: entity_instance) -> CheckResult:
 def _concierge(space: entity_instance) -> CheckResult:
     if not tagged_use(space, CONCIERGE_USES):
         return UNMATCHED
-    return dimension(floor_area(space), "м²", minimum=CONCIERGE_LIMITS[0])
+    return checks(
+        dimension(floor_area(space), "м²", minimum=CONCIERGE_LIMITS[0]),
+        condition(space, "HasWCWithSinkEnteredFromWorkRoom"),
+        condition(space, "HasSleepingPlace", False),
+    )
 
 
 def _lobby(space: entity_instance) -> CheckResult:
@@ -192,7 +205,12 @@ RULES = tuple(
             ("Назначение", "ClearWidth", "RouteLength"),
             _corridor,
         ),
-        (CONCIERGE, "Площадь рабочего помещения консьержа", ("Назначение", "NetFloorArea"), _concierge),
+        (
+            CONCIERGE,
+            "Рабочее помещение и санузел консьержа",
+            ("Назначение", "NetFloorArea", "HasWCWithSinkEnteredFromWorkRoom", "HasSleepingPlace"),
+            _concierge,
+        ),
         (LOBBY, "Ширина лифтового холла при двухрядной установке", ("ClearWidth", "MaxCabinDepth"), _lobby),
         (
             AREAS,

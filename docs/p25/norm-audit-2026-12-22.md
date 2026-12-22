@@ -1,0 +1,35 @@
+# Norm audit 2026-12-22 (AI review, not the G-10 specialist sign-off)
+
+Advisory summary of two AI audits of `standards/kz/norm-register.yaml` rules (reports A and B). It does not replace the
+KZ specialist review (G-10, `review_status: draft`). Policy applied: no invented thresholds; any part of a clause a rule
+cannot decide returns `insufficient_data` with a "Decidable after" note, never a bare PASS.
+
+## Fixed (branch `agent/normfix`)
+
+| Finding | Clause | Fix |
+| --- | --- | --- |
+| Wrong scope | 2.02-01 5.3.20 | Landing width now applies to every building use. |
+| False PASS | 3.02-101 4.2.25, 4.2.26 | Small-storey exits need `EmergencyExitsForApartmentsAbove15m` / `EndExitsToType3Stairs`; otherwise insufficient. |
+| False PASS | 3.02-101 4.2.13 | Uses declared `CompartmentArea` and `SeparatedByType1Partitions`; no floor-area fallback. |
+| False PASS | 3.02-113 4.3.2.9 | Room depth class (`RoomDepthClass`) declared; missing is insufficient. |
+| False PASS / FAIL | 3.02-101 4.4.2.13, 4.4.2.5 | Porch needs `HasCanopyOverSteps`; concierge checks WC with sink and no sleeping place. |
+| False FAIL | 3.02-113 4.2.14 | Declared `CorridorLength` <= 42 m passes. |
+| False PASS | 3.02-107 4.2.2.19, 4.1.6, 4.2.2.34 | Landing reads `ClearDepth`; bath capacity declared; exit-width table is FAIL-or-insufficient only. |
+| False PASS | 3.02-108 4.2.7 | Exit-width table is FAIL-or-insufficient only. |
+| False PASS | 3.02-110 4.4.4.4, 4.4.4.18 | Guard conditions declared; natural-light ratio needs the calculation (insufficient). |
+| False FAIL | 3.02-101 4.4.3.3, 4.4.4.24, 4.4.3.16 | Openable sash area summed per storey; only `AreaBelow2_5mPercent <= 50`; only `Headroom >= 2`. |
+| False FAIL | 2.02-01 5.3.51 | FAIL only when a stairwell or pressurised-lobby door flag is declared. |
+| Lower risk | 2.02-01 5.3.7 | Spiral flights (`IfcStairFlight` SPIRAL) inside a plain stair now fail. |
+| Lower risk | 3.06-101 4.3.2.5 | Undeclared door role is `not_evaluated`, not `not_applicable`. |
+| New (audit B Table 2) | 3.02-109 4.4.1.9, 4.4.3.3, 4.3.26, 4.3.15, 4.4.3.14; 2.02-01 5.2.2 | Implemented as declared-scope rules in `geometry15.py`; 5.2.2 is fail-only (blocked operation types or turnstile), a clean door stays insufficient. |
+
+Coverage after this round: 205 of 248 checkable clauses (19 derived, 186 declared). README, README.ru and pilot docs updated.
+`docs/p25/w66-skipped.md` corrected: multifunctional use is supported when `"multifunctional"` is in `object_types`.
+
+## Deferred
+
+- Lowered-risk items not done: 2.02-01 4.2.21 corridor, 3.02-137 9.4 direction (operator unconfirmed).
+- 3.06-101 4.3.2.4, 4.3.2.14, 4.3.2.22, 4.3.2.30: not marked as implemented by their `kz_mgn` rule IDs (the register invariant counts `KZ-NORM-` IDs only).
+- Quote problems (truncated or missing source text): 2.02-01 5.3.26; 3.02-113 Table 3, 4.3.2.11 (partial); 3.02-107 4.2.2.3, 4.2.2.63; 3.02-110 4.4.3.9; 3.06-101 4.3.2.28; 3.02-101 4.4.4.30; 2.02-01 5.3.44.
+- Needs new inputs or unclear text: 3.02-101 4.4.3.17 lifts; 4.2.21 AccessibleDwelling; 2.02-01 5.3.8/5.3.9 stairwell grouping, 5.3.52 airlock doors, 5.2.1, 5.2.4, 5.3.10; 3.02-11 5.4.3.14 ("spacious"), 5.4.3.15, 5.4.3.16; 3.02-110 4.4.3.13; 3.02-113 4.3.2.2; 3.06-101 4.3.1.11, 4.3.4.2, 4.3.5.4; 2.04-01 5.2.1; 2.04-107 5.1.4; 4.8.2; table-7 notes; annex definitions.
+- Caveats on new rules: 4.4.3.3 treats `ELEVATOR` as passenger (a freight lift typed ELEVATOR would be judged); 4.3.26 uses `FireLiftCount` as the per-compartment count and ignores `UndergroundStoreyCount` (it never raises the minimum above 1); 4.4.1.9 conference halls are in scope only through `MultiUseOfficeScope`.

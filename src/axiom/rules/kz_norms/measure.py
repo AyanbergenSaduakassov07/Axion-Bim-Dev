@@ -40,6 +40,23 @@ def declared_bool(element: entity_instance, key: str, pset: str = INPUTS) -> boo
     return value if type(value) is bool else None
 
 
+def condition(element: entity_instance, key: str, expected: bool = True) -> CheckResult:
+    value = declared_bool(element, key)
+    source = f"{INPUTS}.{key}"
+    if value is None:
+        return missing("property:unknown", source)
+    if value is expected:
+        return PASS
+    return CheckResult(
+        CheckStatus.FAIL,
+        "property:condition",
+        f"{source} = {expected}",
+        str(value),
+        "Заявленное условие не соответствует требованию нормы.",
+        {"property_source": source, "measured": value},
+    )
+
+
 def checks(*results: CheckResult) -> CheckResult:
     for status in (CheckStatus.FAIL, CheckStatus.INSUFFICIENT_DATA):
         for result in results:

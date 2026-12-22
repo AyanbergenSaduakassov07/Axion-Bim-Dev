@@ -22,7 +22,9 @@ from .common import (
     room_height,
     rule,
     space_width,
+    undecided,
 )
+from .measure import checks
 from .school import exit_width
 
 GROUP_EXIT, GROUP_EXIT_LIMITS = "4.3.5", (0.9, 1.2, 15)
@@ -114,11 +116,14 @@ def _light_ratio(room: entity_instance) -> CheckResult:
     if any(area is None for area in glazing):
         return missing("glazing:unknown", "GlazedArea для каждого связанного наружного окна")
     area = sum(a for a in glazing if a is not None)
-    return dimension(
+    ratio = dimension(
         (area / floor, f"GlazedArea ({area:g} м²) / {source} ({floor:g} м²)"),
         "",
         minimum=LIGHT_LIMITS[0],
     )
+    # КЕО (1,5 %, 1 %, 2,5 %, 2 %) needs a daylight calculation this rule cannot read
+    daylight = undecided("КЕО по расчёту естественного освещения", "расчёт КЕО (1,5 % / 1 % / 2,5 % / 2 %)")
+    return checks(ratio, daylight)
 
 
 RULES = tuple(

@@ -87,10 +87,10 @@ CASES: tuple[Case, ...] = (
         "4.4.4.24",
         "residential",
         "IfcSpace",
-        {"SlopedCeilingRoom": True, "CeilingSlopeAngle": 45, "AreaBelow2_5mPercent": 50},
-        "MinUsableHeight",
-        1.9,
-        1.8,
+        {"SlopedCeilingRoom": True},
+        "AreaBelow2_5mPercent",
+        50,
+        51,
     ),
     (EVAC, "5.3.32", "public", "IfcSpace", {"StairwellL1": True}, "GlazedOpeningEveryStorey", True, False),
     (
@@ -221,7 +221,9 @@ def test_false_scope_is_not_applicable(case: Case) -> None:
 @pytest.mark.parametrize(
     ("values", "status"),
     [
-        ({"ApartmentAreaOnStorey": 500.0}, "pass"),  # not above 500 m2: no count is set
+        ({"ApartmentAreaOnStorey": 500.0}, "insufficient_data"),  # emergency exit above 15 m undeclared
+        ({"ApartmentAreaOnStorey": 500.0, "EmergencyExitsForApartmentsAbove15m": True}, "pass"),
+        ({"ApartmentAreaOnStorey": 500.0, "EmergencyExitsForApartmentsAbove15m": False}, "fail"),
         ({"ApartmentAreaOnStorey": 500.1, "EvacuationExitCount": 1}, "fail"),
         ({"ApartmentAreaOnStorey": 500.1, "EvacuationExitCount": 2}, "pass"),
         ({"EvacuationExitCount": 1}, "insufficient_data"),
@@ -236,7 +238,20 @@ def test_storey_exit_count(values: dict[str, Value], status: str) -> None:
     ("values", "status"),
     [
         ({"BuildingStoreyCount": 10, "ApartmentAreaOnStorey": 900.0}, "not_applicable"),
-        ({"BuildingStoreyCount": 9, "ApartmentAreaOnStorey": 499.9, "Type1StairExitCount": 1}, "pass"),
+        # below 500 m2 the corridor-end type-3 stair exits are also required
+        (
+            {"BuildingStoreyCount": 9, "ApartmentAreaOnStorey": 499.9, "Type1StairExitCount": 1},
+            "insufficient_data",
+        ),
+        (
+            {
+                "BuildingStoreyCount": 9,
+                "ApartmentAreaOnStorey": 499.9,
+                "Type1StairExitCount": 1,
+                "EndExitsToType3Stairs": True,
+            },
+            "pass",
+        ),
         ({"BuildingStoreyCount": 9, "ApartmentAreaOnStorey": 500.0, "Type1StairExitCount": 1}, "fail"),
     ],
 )
@@ -248,17 +263,18 @@ def test_gallery_corridor_stairs(values: dict[str, Value], status: str) -> None:
 @pytest.mark.parametrize(
     ("values", "status"),
     [
-        ({"CeilingSlopeAngle": 30, "MinUsableHeight": 1.6}, "pass"),
-        ({"CeilingSlopeAngle": 44, "MinUsableHeight": 1.5}, "fail"),
-        ({"CeilingSlopeAngle": 45, "MinUsableHeight": 1.8}, "fail"),
-        ({"CeilingSlopeAngle": 20, "MinUsableHeight": 0.5}, "pass"),  # no height is set below 30 degrees
-        ({"CeilingSlopeAngle": 20, "AreaBelow2_5mPercent": 51}, "fail"),
-        ({"CeilingSlopeAngle": 45}, "insufficient_data"),
+        ({"AreaBelow2_5mPercent": 50}, "pass"),
+        ({"AreaBelow2_5mPercent": 51}, "fail"),
+        (
+            {"AreaBelow2_5mPercent": 40, "CeilingSlopeAngle": 45, "MinUsableHeight": 0.5},
+            "pass",
+        ),  # low eaves are no failure
+        ({}, "insufficient_data"),
     ],
 )
-def test_sloped_ceiling_bands(values: dict[str, Value], status: str) -> None:
-    base: dict[str, Value] = {"SlopedCeilingRoom": True, "AreaBelow2_5mPercent": 40}
-    assert _status("residential", HOME, "4.4.4.24", "IfcSpace", {**base, **values}) == {status: 1}
+def test_sloped_ceiling_share(values: dict[str, Value], status: str) -> None:
+    scope: dict[str, Value] = {"SlopedCeilingRoom": True, **values}
+    assert _status("residential", HOME, "4.4.4.24", "IfcSpace", scope) == {status: 1}
 
 
 @pytest.mark.parametrize(

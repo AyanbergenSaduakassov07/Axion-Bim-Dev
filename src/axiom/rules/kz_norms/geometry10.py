@@ -26,7 +26,7 @@ from .common import (
     rule,
 )
 from .geometry5 import ACCESS_TYPES
-from .geometry6 import _scoped
+from .geometry6 import _condition, _scoped
 from .measure import INPUTS, checks, declared_bool, declared_length, measurement_missing
 from .residential import STANDARD as RESIDENTIAL_STANDARD
 from .stairs import STAIR_PSET, STAIR_QTO
@@ -128,17 +128,16 @@ def _open_stair_flight(flight: entity_instance) -> CheckResult:
 
 
 def _residential_flight(flight: entity_instance) -> CheckResult:
-    return checks(
-        _len(flight, "ClearWidth", minimum=0.9, sets=(STAIR_PSET, STAIR_QTO)),
-        _len(flight, "Headroom", minimum=2),
-    )
+    # "may be 0,9 м" permits a width, it does not require one: Table 6 owns the width of a flight
+    return _len(flight, "Headroom", minimum=2)
 
 
 def _straight_landing(landing: entity_instance) -> CheckResult:
     if get_predefined_type(landing) != "LANDING":
         return NOT_APPLICABLE
+    # the landing "width" runs along the travel direction, so the lateral slab ClearWidth is no evidence
     return _scoped(
-        "StraightFlightLanding", partial(_len, key="ClearWidth", minimum=1, sets=SLAB_SETS), landing
+        "StraightFlightLanding", partial(_len, key="ClearDepth", minimum=1, sets=SLAB_SETS), landing
     )
 
 
@@ -157,6 +156,9 @@ def _preschool_guard(guard: entity_instance) -> CheckResult:
     return checks(
         _len(guard, "GuardHeight", minimum=1.2),
         _len(guard, "VerticalGuardGap", maximum=0.1),
+        _condition(guard, "HasHorizontalGuardDivisions", False),
+        _condition(guard, "NoSharpTopElements"),
+        _condition(guard, "StairHandrailsAt0_85mAnd0_5m"),  # adult and child handrails along every stair
     )
 
 
@@ -310,7 +312,7 @@ RULES: tuple[NormRule, ...] = (
         "Ширина марша и высота прохода по маршу жилого здания",
         RESIDENTIAL,
         "IfcStairFlight",
-        ("CommonStairFlight", "ClearWidth", "Headroom"),
+        ("CommonStairFlight", "Headroom"),
         _flagged("CommonStairFlight", _residential_flight),
     ),
     rule(
@@ -319,7 +321,7 @@ RULES: tuple[NormRule, ...] = (
         "Ширина промежуточной площадки прямого марша",
         PUBLIC_TYPES,
         "IfcSlab",
-        ("StraightFlightLanding", "ClearWidth"),
+        ("StraightFlightLanding", "ClearDepth"),
         _straight_landing,
     ),
     rule(
@@ -337,7 +339,14 @@ RULES: tuple[NormRule, ...] = (
         "Высота ограждений и просвет решётки в здании ОДВО",
         PRESCHOOL,
         "IfcRailing",
-        ("PreschoolGuard", "GuardHeight", "VerticalGuardGap"),
+        (
+            "PreschoolGuard",
+            "GuardHeight",
+            "VerticalGuardGap",
+            "HasHorizontalGuardDivisions",
+            "NoSharpTopElements",
+            "StairHandrailsAt0_85mAnd0_5m",
+        ),
         _flagged("PreschoolGuard", _preschool_guard),
     ),
     rule(

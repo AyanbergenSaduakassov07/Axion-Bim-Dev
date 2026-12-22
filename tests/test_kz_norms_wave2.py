@@ -86,6 +86,8 @@ def test_spaces(  # noqa: PLR0913, PLR0917
     room = _part(building, "IfcSpace", "120")
     room.LongName = tag
     _pset(room, INPUTS, HousingClass="III", AccessibleDwelling=False)
+    if clause == "4.4.2.5":  # the rest of the clause is declared; the area is what varies
+        _pset(room, INPUTS, HasWCWithSinkEnteredFromWorkRoom=True, HasSleepingPlace=False)
     value = passing if passes else failing
     if key in ("NetFloorArea", "FinishCeilingHeight"):
         _quantity(room, "Qto_SpaceBaseQuantities", key, value)
@@ -207,6 +209,7 @@ def test_entrance_porch(width: float, depth: float, flight_width: float, passes:
     _length(landing, "ClearWidth", width)
     _length(landing, "ClearDepth", depth)
     _length(flight, "ClearWidth", flight_width)
+    _pset(stair, INPUTS, HasCanopyOverSteps=True)
     _run_result(model, f"KZ-NORM-{RES}-4.4.2.13", stair, passes)
 
 

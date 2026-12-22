@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from ifcopenshell import entity_instance
+from ifcopenshell.util.element import get_pset
 
 from axiom.rules.engine import CheckResult
-from axiom.rules.kz_fire.common import NOT_APPLICABLE, _space_occupancies
+from axiom.rules.kz_fire.common import NOT_APPLICABLE
 from axiom.rules.kz_fire.stairs import _landing_stair_parts
 from axiom.rules.kz_mgn import _width
 
@@ -19,6 +20,7 @@ from .common import (
     room_height,
     rule,
 )
+from .measure import INPUTS
 
 HEIGHT, HEIGHT_LIMITS = "4.1.6", (3.0, 100, 3.3, 100, 3.6)
 LANDING, LANDING_LIMITS = "4.2.2.20", ()  # Compare to the clear width of the adjoining flight.
@@ -54,9 +56,10 @@ def _height(room: entity_instance) -> CheckResult:
     if matches(use, LAUNDRY):
         limit = tall
     elif matches(use, BATH):
-        capacity = _space_occupancies({room}).get(room)
-        if capacity is None:
-            return missing("occupancy:unknown", "вместимость банного комплекса (OccupancyNumber)")
+        # the limit is the capacity of the whole bath complex, which one room's occupancy cannot tell
+        capacity = get_pset(room, INPUTS, "BathComplexCapacity")
+        if not isinstance(capacity, int | float) or isinstance(capacity, bool):
+            return missing("occupancy:unknown", f"{INPUTS}.BathComplexCapacity (мест в банном комплексе)")
         limit = small_bath if capacity < under_capacity else tall
     elif matches(use, ORDINARY):
         limit = ordinary
@@ -94,7 +97,7 @@ RULES = (
         "Высота помещений общественных зданий",
         tuple(kind for kind in PUBLIC_TYPES if kind != "preschool"),
         "IfcSpace",
-        ("Назначение", "FinishCeilingHeight"),
+        ("Назначение", "FinishCeilingHeight", "BathComplexCapacity"),
         _height,
     ),
     rule(

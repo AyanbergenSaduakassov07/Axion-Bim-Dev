@@ -216,6 +216,17 @@ def missing(key: str, input_name: str) -> CheckResult:
     )
 
 
+def undecided(not_checked: str, decidable_after: str) -> CheckResult:
+    """A clause part this rule cannot read: never a bare PASS (a confirmed FAIL elsewhere still wins)."""
+    return CheckResult(
+        CheckStatus.INSUFFICIENT_DATA,
+        "clause:partial",
+        expected=decidable_after,
+        message=f"Не проверено полностью: {not_checked}. Decidable after: {decidable_after}.",
+        evidence={"missing_inputs": [decidable_after], "not_checked": not_checked},
+    )
+
+
 def dimension(
     measurement: Measurement, units: str, *, minimum: float | None = None, maximum: float | None = None
 ) -> CheckResult:

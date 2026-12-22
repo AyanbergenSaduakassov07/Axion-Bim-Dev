@@ -8,7 +8,16 @@ from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, _length
 
 from .common import PUBLIC_STANDARD, PUBLIC_TYPES, UNMATCHED, dimension, missing, rule
-from .measure import INPUTS, checks, declared_bool, declared_length, measurement_missing, table_id, tagged_use
+from .measure import (
+    INPUTS,
+    checks,
+    condition,
+    declared_bool,
+    declared_length,
+    measurement_missing,
+    table_id,
+    tagged_use,
+)
 from .residential import STANDARD
 
 PORCH, PORCH_LIMITS = "4.4.2.13", (1.2, 1.2, 1.0)
@@ -106,6 +115,7 @@ def _porch(stair: entity_instance) -> CheckResult:
         )
     if not flights or not landings:
         results.append(missing("porch_parts:unknown", "марши и входную площадку в составе лестницы крыльца"))
+    results.append(condition(stair, "HasCanopyOverSteps"))  # the canopy covers the steps too
     return checks(*results)
 
 
@@ -155,7 +165,7 @@ RULES = (
         "Габариты лестницы и площадки крыльца",
         ("residential",),
         "IfcStair",
-        ("IfcRelAggregates", "ClearWidth", "ClearDepth"),
+        ("IfcRelAggregates", "ClearWidth", "ClearDepth", "HasCanopyOverSteps"),
         _porch,
     ),
     table_id(
