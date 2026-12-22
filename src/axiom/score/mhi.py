@@ -30,6 +30,8 @@ from axiom.score.gate import GatePolicy, advisory_keys, blocking_keys, schema_re
 
 STATUSES = ("pass", "fail", "warning", "not_evaluated", "insufficient_data", "error")
 UNEVALUATED = ("not_evaluated", "insufficient_data", "error")  # coverage denominator only
+# bSI rules deliberately outside every dimension (no quality signal); no "not mapped" note for them
+INTENTIONALLY_UNSCORED = frozenset({"bSI-RFT000", "bSI-TAS000"})
 MODEL_LEVEL_RULES = ("IFC-SCHEMA",)  # counts are schema issues, not elements
 PARTIAL_BELOW = 50.0  # % entity coverage under which the MHI is labelled partial
 PARTIAL = "partial"
@@ -163,7 +165,8 @@ def compute_mhi(
     for rule_id, c in sorted(counts.items()):
         dim = cfg.dimension_of(rule_id)
         if dim is None:
-            notes.append(f"rule {rule_id} is not mapped to a dimension; not scored")
+            if rule_id not in INTENTIONALLY_UNSCORED:
+                notes.append(f"rule {rule_id} is not mapped to a dimension; not scored")
             continue
         for s in STATUSES:
             tallies[dim][s] += c.get(s, 0)

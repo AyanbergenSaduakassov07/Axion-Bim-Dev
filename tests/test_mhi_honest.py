@@ -16,7 +16,7 @@ CFG = ScoringConfig(
 
 
 def test_config_version_bumped():
-    assert load_config().version == "2026.12-11"
+    assert load_config().version == "2026.12-12"
 
 
 def test_warnings_count_in_the_denominator():
@@ -91,3 +91,9 @@ def test_class_scoped_rules_exclude_catch_all_and_model_wide():
         R(id="C", applies_to=()),
     ]
     assert class_scoped_rules(rules) == {"A"}
+
+
+def test_intentionally_unscored_rule_has_no_note_but_other_unmapped_rule_does():
+    r = compute_mhi({"bSI-RFT000": {"pass": 1}, "ZZZ-001": {"pass": 1}}, (), CFG, model_elements=2)
+    assert "rule ZZZ-001 is not mapped to a dimension; not scored" in r.notes
+    assert not any("bSI-RFT000" in n for n in r.notes)
