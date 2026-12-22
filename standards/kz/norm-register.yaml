@@ -663,9 +663,12 @@ documents:
     implemented: KZ-NORM-3.02-113-2014-4.6.13
   gaps:
   - clause: Прил. Ж
-    status: needs_reading
-    note: Specialty programme tables have split multi-page rows and equipment notes. Area thresholds need row-level
-      reading against the PDF.
+    status: insufficient_data
+    note: >-
+      Read Таблица Ж.1 (СП РК 3.02-113-2014*, txt 18310). Minimum areas are given per «количество посещений в смену»
+      (200/300/450/600 columns), a capacity that IFC does not carry. Some rows are not areas («Одна на этаж», «0,55
+      на один двойной шкаф») and others are sums such as «12 + (6 × 2)». Decidable after: spaces carry a declared
+      visits-per-shift value and a room-function code mapped to table rows.
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СН РК 3.02-01-2023
@@ -1338,13 +1341,21 @@ documents:
     note: Informative annex, note 3.
   gaps:
   - clause: Прил. Б Таблица Б.1
-    status: needs_reading
-    note: Flattened columns reconstructed from PDF p. 153 for lift counts. The four-lift row names only two load-capacity
-      values; assignment of the other capacities needs specialist reading.
+    status: insufficient_data
+    note: >-
+      Read p. 153 in the PDF layout. Rows with one lift list two options («630 или 1000, 400»), the 13-17 row has
+      «2-3» lifts and the 4-lift row names only two capacities, so the capacity per lift cannot be assigned without
+      guessing. The table also applies only to residential classes III-IV and depends on the largest floor flat
+      area, which IFC does not carry. Decidable after: a specialist fixes the per-lift capacities and the dwelling
+      class and flat area are declared.
   - clause: Таблица 2–3
-    status: needs_reading
-    note: Fire compartment tables have merged cells and displaced rows in the extract. Full fire-rating matrix still
-      needs a page-level reading.
+    status: insufficient_data
+    note: >-
+      Read Таблицы 2 and 3 (txt 5015, 5073; PDF layout 4583). The row pairing is readable for I, II and III. For
+      IIIа, IIIб, IV, IVа and V the printed heights are 3 and 5 м (a 3 м building height is implausible) and are
+      paired with two areas each, so the height-to-area pairing is not established. IFC also has no fire-resistance
+      degree, structural fire-hazard class or compartment boundary. Decidable after: a specialist confirms the
+      pairing and the units, and the degree, class and compartment are declared.
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СН РК 3.02-07-2014
@@ -1659,7 +1670,7 @@ documents:
     checkable: needs_input
     input: Fire-resistance class and exit flow per door; verify printed repeated ‘I, I’ designation
     threshold: 165 / 115 / 80 чел. per 1 м width by printed grouping
-    note: needs_reading for the apparently duplicated first class.
+    note: Printed first class pair «I, I» is unresolved; see the gap record 4.2.2.28.
   - id: СП РК 3.02-107-2014 4.2.2.29
     implemented: KZ-NORM-3.02-107-2014-4.2.2.29
     object_types: [school]
@@ -1997,15 +2008,25 @@ documents:
     threshold: Published retail-area method, no numeric limit
   gaps:
   - clause: 4.2.2.28
-    status: needs_reading
-    note: First resistance class pair prints «I, I», so the intended second class needs confirmation.
+    status: insufficient_data
+    note: >-
+      The Russian text, the Kazakh text and the PDF layout all print the first group as «I, I» (txt 5504, 1119). The
+      intended second class is not in the source, and replacing it would invent norm text. Decidable after: the
+      issuing authority or a specialist confirms the class pair; the check also needs the exit flow per door.
   - clause: Таблица 8, поз. 2
-    status: needs_reading
-    note: Printed «0,2 м3» for a passage-area basis. The applicability of that row needs confirmation.
+    status: insufficient_data
+    note: >-
+      Read Таблица 8 (txt 5525). Row 2 prints «не менее 0,2 м3 на каждого эвакуирующего» as the passage-area basis.
+      A volume unit does not fit an area basis (м2 is expected), so the row condition is unclear. The row also needs
+      hall volume, passage area per evacuee and fire-resistance degree, none carried in IFC. Decidable after: a
+      specialist confirms the unit and these inputs are declared.
   - clause: Таблица 10, поз. 2
-    status: needs_reading
-    note: The PDF prints «не менее 25%» where the first row also covers 25% and above. The overlapping eligibility
-      needs confirmation.
+    status: insufficient_data
+    note: >-
+      Read Таблица 10 (txt 5679). Row 1 covers trading halls with main passage area «25% и более», and row 2 covers
+      «не менее 25%, прочие залы», so the two rows overlap and a hall at or above 25% matches both with different
+      limits (165/115/80 against 75/50/40). Decidable after: a specialist confirms which row governs at 25% and
+      above.
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СН РК 3.02-08-2013
@@ -2592,12 +2613,18 @@ documents:
     note: The printed slope «6 мм» remains unresolved.
   gaps:
   - clause: 4.8.2
-    status: needs_reading
-    note: The PDF text says «Максимальный уклон пандуса 6 мм». A length unit gives no usable ramp slope.
+    status: insufficient_data
+    note: >-
+      The printed slope is «6 мм» (txt 3908), a length unit, so no slope limit exists in the source. Width and
+      barrier height are already checked by KZ-NORM-3.02-110-2012-4.8.2; the slope stays out of the check. Decidable
+      after: the issuing authority or a specialist states the intended slope value and unit.
   - clause: Прил. В и Г
-    status: needs_reading
-    note: Room-area tables have wrapped/merged rows; verify group ages, capacity and table cells against the PDF before
-      extracting.
+    status: insufficient_data
+    note: >-
+      Read Таблицы В.1 and Г.1 (txt 4313, 4354). They are presence matrices (• required, □ recommended) with no area
+      values. The extract drops empty cells (row 6 of В.1 shows five marks for six columns), so marks cannot be
+      assigned to columns. Decidable after: a page-level reading restores the columns and rooms carry a group-cell
+      type classification.
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СН РК 2.02-01-2023
@@ -3365,9 +3392,11 @@ documents:
   edition_timing: includes_post_snapshot_changes
   gaps:
   - clause: Предисловие и 4.2
-    status: needs_reading
-    note: The preface records 2023-04-17 №67-НҚ. In-text amendment annotations also print №68-НҚ for that date. Confirm
-      the order identifiers against the issuing record.
+    status: not_a_requirement
+    note: >-
+      Metadata only, no requirement. The preface (txt 59, 66) records the order of 2023-04-17 №67-НҚ. The in-text
+      annotations print №67-НҚ in the Kazakh text (txt 5646) and №68-НҚ in the Russian text (txt 13027). Axiom keeps
+      the preface value; the discrepancy affects edition notes, not any rule.
   coverage: clause_register
 - designation: СП РК 3.06-101-2012
   title: Проектирование зданий и сооружений с учетом доступности для маломобильных групп населения. Общие положения
@@ -3806,8 +3835,12 @@ documents:
     input: Use-dependent maintenance factor from Table 3 and luminaire/design data
   gaps:
   - clause: Таблица 2, Прил. И
-    status: needs_reading
-    note: Verify broken/multilevel column associations for room use, КЕО and lux values in the PDF.
+    status: insufficient_data
+    note: >-
+      Read Таблица 2 and Таблица И.1 (txt 7460, 12220). The header splits one column across lines (разряд,
+      подразряд, КЕО ен) and values need the visual-work category and room function, which IFC does not carry.
+      Decidable after: spaces carry a declared work category and normalised room function, and a specialist confirms
+      the column assignment.
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СН РК 2.04-07-2022
@@ -3902,9 +3935,12 @@ documents:
     threshold: °C·сут/год formula per 6.1.2
   gaps:
   - clause: 6.1.1, формула (6.1); СН РК 2.04-07-2022 таблица 4
-    status: needs_reading
-    note: Verify the formula symbols, units and envelope categories against the PDF before recording a numeric thermal
-      rule.
+    status: insufficient_data
+    note: >-
+      Read 6.1.1 and 6.1.2 (txt 8019). The formula is clear: R0норм = R0тр · mр, in (м2·°C)/Вт, mр = 1 by default,
+      with floors 0,63 (walls), 1,0 (translucent) and 0,80 (other). R0тр comes from table 4 of СН РК 2.04-07-2022 by
+      ГСОП = (tв − tот)·zот. IFC carries none of the climate inputs or envelope categories. Decidable after: region
+      climate data and an envelope-category classification are declared.
   edition_timing: as_printed
   coverage: clause_register
 - designation: СП РК 2.04-01-2017
@@ -4016,8 +4052,11 @@ documents:
   edition_timing: as_printed
   gaps:
   - clause: Предисловие и примечания об изменениях
-    status: needs_reading
-    note: Amendment annotations give 2019 and 2024 for the 19 June №95-НҚ order. The preface gives 2024.
+    status: not_a_requirement
+    note: >-
+      Metadata only, no requirement. The preface (txt 63) and most in-text annotations give 19.06.2024 №95-НҚ. Only
+      the Russian note at 5.2.4 (txt 2795) prints 19.06.2019, a typo against the Kazakh note (txt 497, 2024). Axiom
+      uses 2024; no rule is affected.
   coverage: clause_register
 - designation: СП РК 4.01-101-2012
   title: Внутренний водопровод и канализация зданий и сооружений
@@ -4117,9 +4156,12 @@ documents:
     threshold: Rise ≥ 0,005 with flow
   gaps:
   - clause: 7.10.16
-    status: needs_reading
-    note: The apparent exclusion-zone wording «не менее 100 мм» needs interpretation before conversion to a clearance
-      check.
+    status: insufficient_data
+    note: >-
+      Literal text (txt 8370): «снаружи на расстоянии не менее 100 мм от их стенок не допускается размещать»
+      services. Read as printed, this forbids placement at 100 мм or more, and the Kazakh text says the same («100
+      мм кем емес»). The intended meaning (closer than 100 мм) cannot be set without changing the norm text.
+      Decidable after: the issuing authority or a specialist states the intended distance condition.
   edition_timing: as_printed
   coverage: clause_register
 - designation: СП РК 1.02-111-2017
