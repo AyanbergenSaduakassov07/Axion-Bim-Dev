@@ -516,5 +516,7 @@ def render_html(c: Conclusion) -> str:
     body = "\n".join(
         f"<{tags[k]}{' class=note' if k == 'note' else ''}>{html.escape(t)}</{tags[k]}>" for k, t in blocks(c)
     )
-    head = '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Справка предварительной проверки</title>'
+    head = (
+        '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Справка предварительной проверки</title>'
+    )
     return f"{head}<body>{body}</body></html>"

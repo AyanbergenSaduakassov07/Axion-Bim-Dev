@@ -293,7 +293,11 @@ def test_disclaimer_header_and_footer_without_qr_or_signature() -> None:
 
 def test_note_is_not_a_signable_conclusion_form() -> None:
     run = conclusion.run_header(
-        file_name="A.ifc", file_sha256="ab" * 32, ruleset_version="7", engine_version="1.2", audited_at="2026-12-22T10:00:00+00:00"
+        file_name="A.ifc",
+        file_sha256="ab" * 32,
+        ruleset_version="7",
+        engine_version="1.2",
+        audited_at="2026-12-22T10:00:00+00:00",
     )
     text = render_markdown(_build([], run=run))
     for banned in ("ФИО", "Сертификат №", "Предварительное заключение", "Соответствует проверенным"):
