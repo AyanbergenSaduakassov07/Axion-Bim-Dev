@@ -175,7 +175,9 @@ RU: dict[str, str] = {
     "Declared": "Заявлено",
     "Method": "Метод",
     "No building indicators in this model": "В модели нет показателей здания",
-    "TODO — published calculation rules": "TODO — опубликованные правила подсчёта",
+    "Calculation rules: source pending": "Расчётные правила: источник уточняется",
+    "Model Health Index, 0–100": "Индекс качества модели (MHI), 0–100",
+    "Declared-basis passes rest on model-author flags (Axiom_KzNorm) and are not independently verified.": "Выполнено по заявленному признаку автора модели (Axiom_KzNorm), независимо не проверено.",
     "Model passport and indicators were not recorded for this audit. Rerun the audit to include them.": (
         "Паспорт модели и показатели не записаны для этой проверки. Повторите проверку, чтобы их получить."
     ),
@@ -403,7 +405,9 @@ KK: dict[str, str] = {
     "SHA-256 digests are integrity hashes, not electronic digital signatures (ЭЦП).": "SHA-256 мәндері — тұтастық хештері, электрондық цифрлық қолтаңба (ЭЦҚ) емес.",
     "Score": "Балл",
     "Severity": "Маңыздылығы",
-    "TODO — published calculation rules": "TODO — жарияланған есептеу ережелері",
+    "Calculation rules: source pending": "Есептеу ережелері: дереккөз нақтылануда",
+    "Model Health Index, 0–100": "Модель сапасының индексі (MHI), 0–100",
+    "Declared-basis passes rest on model-author flags (Axiom_KzNorm) and are not independently verified.": "Талапқа сәйкестік модель авторының жарияланған белгісіне (Axiom_KzNorm) негізделген, дербес тексерілмеген.",
     "The MHI measures information completeness and consistency of the model file. It is not a structural or safety assessment.": "MHI модель файлындағы ақпараттың толықтығы мен үйлесімділігін бағалайды. Бұл конструкцияларды немесе қауіпсіздікті бағалау емес.",
     "The MHI was not computed, so the delivery cannot be accepted.": "MHI есептелмеді, сондықтан модельді қабылдау мүмкін емес.",
     "The decision concerns the information in the model file. It is not a structural or safety assessment.": "Шешім модель файлындағы ақпаратқа қатысты. Бұл конструкцияларды немесе қауіпсіздікті бағалау емес.",

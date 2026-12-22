@@ -17,12 +17,14 @@
   .banner { border: 1px solid var(--med); background: #fffaeb; padding: 8px 12px; margin: 12px 0; }
   .sev-critical { color: var(--crit); font-weight: 600; } .sev-high { color: var(--high); } .sev-medium { color: var(--med); } .sev-low { color: var(--low); }
   .ev-recurring { color: var(--crit); font-weight: 600; } .ev-resolved { color: var(--ok); }
-  @media print { body { max-width: none; padding: 0; font-size: 11px; } h2 { break-after: avoid; } tr { break-inside: avoid; } .banner { border-width: 2px; } }
+  @page { size: A4; margin: 15mm 12mm; }
+  @media print { details:not([open]) > :not(summary) { display: block; } details::details-content { content-visibility: visible; display: block; } body { max-width: none; padding: 0; font-size: 11px; } h2 { break-after: avoid; } tr { break-inside: avoid; } .banner { border-width: 2px; } }
 </style>
 </head>
 <body>
 <header>
   <h1>{{ _("Model audit report") }}</h1>
+  <div class="banner" role="note"><b>{{ disclaimer }}</b></div>
   {% if r.audit.concept %}<div class="banner"><b>{{ _("Concept only — not for construction.") }}</b></div>{% endif %}
   <div class="muted">{{ rev.project_name or _("Unnamed project") }} · {{ _("revision") }} {{ rev.seq }} · {{ rev.schema_name }} · {{ _("audited") }} {{ r.reproducibility.created_at }}</div>
 </header>
@@ -34,10 +36,10 @@
   <ul>
   {% for x in gate.reasons %}
     <li>{% if x.code == "blocking_findings" %}{{ _("{n} open findings at severity {severity} or above block acceptance.", n=x.n, severity=tok(gate.policy.block_severity)) }}
-    {% elif x.code == "score_below_minimum" %}{{ _("MHI {score} is below the project minimum of {minimum}.", score="%.1f" | format(x.score), minimum="%.0f" | format(x.minimum)) }}
+    {% elif x.code == "score_below_minimum" %}{{ _("MHI {score} is below the project minimum of {minimum}.", score="%.1f" | nf(x.score), minimum="%.0f" | nf(x.minimum)) }}
     {% elif x.code == "ids_not_evaluated" %}{{ _("No client requirement (IDS) was checked against this model, so the delivery cannot be accepted.") }}
     {% elif x.code == "score_not_evaluated" %}{{ _("The MHI was not computed, so the delivery cannot be accepted.") }}
-    {% elif x.code == "coverage_below_minimum" %}{{ _("Only {coverage}% of checks reached a verdict (minimum {minimum}%), so the delivery cannot be accepted.", coverage="%.0f" | format(x.coverage), minimum="%.0f" | format(x.minimum)) }}
+    {% elif x.code == "coverage_below_minimum" %}{{ _("Only {coverage}% of checks reached a verdict (minimum {minimum}%), so the delivery cannot be accepted.", coverage="%.0f" | nf(x.coverage), minimum="%.0f" | nf(x.minimum)) }}
     {% elif x.code == "schema_report_only" %}{{ _("{n} IFC schema where-rule findings from the exporter are reported but do not block at this stage.", n=x.n) }}
     {% elif x.code == "open_findings" %}{{ _("{n} findings remain open.", n=x.n) }}
     {% elif x.code == "waived" %}{{ _("{n} findings were accepted as they are by the reviewer.", n=x.n) }}
@@ -45,7 +47,7 @@
     {% elif x.code == "rerun_required" %}{{ _("Legacy audit — rerun required") }}{% endif %}</li>
   {% endfor %}
   </ul>
-  <p class="muted">{{ _("Gate policy: minimum MHI {minimum}; blocking severity {severity}; requirements file required: {ids}.", minimum="%.0f" | format(gate.policy.min_score), severity=tok(gate.policy.block_severity), ids=_("yes") if gate.policy.require_ids else _("no")) }} {{ _("The decision concerns the information in the model file. It is not a structural or safety assessment.") }}</p>
+  <p class="muted">{{ _("Gate policy: minimum MHI {minimum}; blocking severity {severity}; requirements file required: {ids}.", minimum="%.0f" | nf(gate.policy.min_score), severity=tok(gate.policy.block_severity), ids=_("yes") if gate.policy.require_ids else _("no")) }} {{ _("The decision concerns the information in the model file. It is not a structural or safety assessment.") }}</p>
 </section>
 
 {% if r.precheck %}
@@ -83,15 +85,15 @@
   <h2>{{ _("Model Health Index") }}</h2>
   {% if mhi.blocked %}<div class="banner">{{ _("Score withheld: blocking findings ({ids}) must be fixed first.", ids=mhi.blocking | join(", ")) }}</div>{% endif %}
   <div class="kpis">
-    <div class="kpi"><b>{{ "—" if mhi.score is none else "%.1f" | format(mhi.score) }}</b>MHI (0–100)</div>
-    <div class="kpi"><b>{{ "—" if mhi.coverage is none else "%.0f%%" | format(mhi.coverage) }}</b>{{ _("checks evaluated") }}</div>
+    <div class="kpi"><b>{{ "—" if mhi.score is none else "%.1f" | nf(mhi.score) }}</b>{{ _("Model Health Index, 0–100") }}</div>
+    <div class="kpi"><b>{{ "—" if mhi.coverage is none else "%.0f%%" | nf(mhi.coverage) }}</b>{{ _("checks evaluated") }}</div>
     <div class="kpi"><b>{{ r.findings | length }}</b>{{ _("findings") }}</div>
   </div>
   <table>
     <thead><tr><th>{{ _("Dimension") }}</th><th class="num">{{ _("Score") }}</th><th class="num">{{ _("Weight") }}</th><th class="num">{{ _("Passed") }}</th><th class="num">{{ _("Failed") }}</th><th class="num">{{ _("Not checked") }}</th><th class="num">{{ _("Unavailable input") }}</th><th class="num">{{ _("Execution error") }}</th></tr></thead>
     <tbody>
     {% for name, d in mhi.dimensions.items() %}
-      <tr><td>{{ tok(name) }}</td><td class="num">{{ "—" if d.score is none else "%.1f" | format(d.score) }}</td><td class="num">{{ d.effective_weight }}</td><td class="num">{{ d.passed }}</td><td class="num">{{ d.failed }}</td><td class="num">{{ d.not_evaluated }}</td><td class="num">{{ d.insufficient_data | default("—") }}</td><td class="num">{{ d.errors }}</td></tr>
+      <tr><td>{{ tok(name) }}</td><td class="num">{{ "—" if d.score is none else "%.1f" | nf(d.score) }}</td><td class="num">{{ d.effective_weight }}</td><td class="num">{{ d.passed }}</td><td class="num">{{ d.failed }}</td><td class="num">{{ d.not_evaluated }}</td><td class="num">{{ d.insufficient_data | default("—") }}</td><td class="num">{{ d.errors }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -133,14 +135,14 @@
     <tbody>
     {% for item in review.tep %}
       <tr><td>{{ item.label }}<br><span class="muted">{{ item.name or item.ifc_class }} · {{ item.global_id or "#" ~ item.step_id }}</span></td>
-      <td class="num">{{ "%.3f" | format(item.measured) ~ " " ~ item.unit if item.measured is not none else "—" }}</td>
-      <td>{% for d in item.declared %}{{ "%.3f" | format(d.value) }} {{ item.unit }} · {{ d.source }}<br>{% else %}—{% endfor %}</td>
+      <td class="num">{{ "%.3f" | nf(item.measured) ~ " " ~ item.unit if item.measured is not none else "—" }}</td>
+      <td>{% for d in item.declared %}{{ "%.3f" | nf(d.value) }} {{ item.unit }} · {{ d.source }}<br>{% else %}—{% endfor %}</td>
       <td>{{ _(item.status) }}</td><td>{{ item.method }}<br>± {{ item.tolerance }} {{ item.unit }}</td></tr>
     {% else %}<tr><td colspan="5">{{ _("No building indicators in this model") }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
-  <h3>{{ _("TODO — published calculation rules") }} (pending_source)</h3>
+  <h3>{{ _("Calculation rules: source pending") }}</h3>
   <ul>{% for task in review.pending_source %}<li>{{ task }}</li>{% endfor %}</ul>
   {% else %}
   <p>{{ _("Model passport and indicators were not recorded for this audit. Rerun the audit to include them.") }}</p>
@@ -151,7 +153,7 @@
 <section>
   <h2>{{ _("Norm coverage") }}</h2>
   <p class="muted">{{ _("Per norm: checks run in this audit, and register clauses by what is not checked. Implemented counts clauses whose rule gave a verdict in this audit; not run means a rule is registered but produced none. References have no limit and are never evaluated; needs-input clauses wait for data the model does not carry; not covered includes clauses out of scope.") }}
-    ({{ _("draft, not verified by a KZ specialist") }}).</p>
+    ({{ _("draft, not verified by a KZ specialist") }}). {{ _("Declared-basis passes rest on model-author flags (Axiom_KzNorm) and are not independently verified.") }}</p>
   <table>
     <thead><tr><th>{{ _("Norm") }}</th><th>{{ _("Checks run") }}</th><th>{{ _("Implemented") }}</th><th>{{ _("Not run") }}</th><th>{{ _("References (not evaluated)") }}</th><th>{{ _("Needs input") }}</th><th>{{ _("Not covered") }}</th><th>{{ _("Review") }}</th></tr></thead>
     <tbody>
@@ -217,7 +219,7 @@
   <h2>{{ _("Changes since revision {n}", n=c.base.seq) }}</h2>
   {% if c.identity_unstable %}<div class="banner">{{ _("GlobalIds look regenerated for {classes}. Element continuity cannot be trusted, so all finding events are marked uncertain.", classes=c.summary.unstable_classes | join(", ")) }}</div>{% endif %}
   {% if c.summary.ids_mismatch or c.summary.ruleset_mismatch %}<div class="banner">{{ _("The two audits used different IDS files; affected events are uncertain." if c.summary.ids_mismatch else "The two audits used different rule sets; affected events are uncertain.") }}</div>{% endif %}
-  <p>MHI {{ "—" if c.summary.mhi.base is none else "%.1f" | format(c.summary.mhi.base) }} → {{ "—" if c.summary.mhi.head is none else "%.1f" | format(c.summary.mhi.head) }}{% if c.summary.mhi.delta is not none %} ({{ "%+.1f" | format(c.summary.mhi.delta) }}){% endif %}.
+  <p>MHI {{ "—" if c.summary.mhi.base is none else "%.1f" | nf(c.summary.mhi.base) }} → {{ "—" if c.summary.mhi.head is none else "%.1f" | nf(c.summary.mhi.head) }}{% if c.summary.mhi.delta is not none %} ({{ "%+.1f" | nf(c.summary.mhi.delta) }}){% endif %}.
      {{ _("Elements") }}: {% for k, v in c.summary.changes.items() %}{{ v }} {{ tok(k) }}{{ ", " if not loop.last }}{% else %}{{ _("no element changes") }}{% endfor %}.</p>
   <table>
     <thead><tr><th>{{ _("Event") }}</th><th>{{ _("Rule") }}</th><th>{{ _("Element") }}</th><th>{{ _("Severity") }}</th><th>{{ _("Note") }}</th></tr></thead>

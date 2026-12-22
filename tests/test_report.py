@@ -66,7 +66,9 @@ def test_report_includes_comparison_events_and_reproducibility(rev2_audit):
 def test_csv_has_one_row_per_finding(rev2_audit):
     engine, audit_id = rev2_audit
     first = reports.build(engine, audit_id - 1)  # rev1 audit has failures
-    rows = list(csv.DictReader(io.StringIO(reports.render(first, "csv"))))
+    body = reports.render(first, "csv")
+    assert body.startswith("\ufeff")  # utf-8-sig: Cyrillic opens correctly in Excel
+    rows = list(csv.DictReader(io.StringIO(body.split("\n", 1)[1])))  # first row is the disclaimer
     assert len(rows) == len(first["findings"]) > 0
     assert {"global_id", "rule_id", "status", "expected", "actual"} <= rows[0].keys()
 
@@ -189,3 +191,65 @@ def test_html_coverage_table_shows_implemented_and_not_catalogued(rev2_audit, mo
     html = reports.render(reports.build(engine, audit_id), "html")
     assert "1/4" in html and "not catalogued (unverified)" in html and "fail/warning" in html
     assert "integrity hashes, not electronic digital signatures" in html
+
+
+DISCLAIMERS = {
+    "en": "Pre-check only; not a Gosexpertiza conclusion or legal approval",
+    "ru": "Предварительная проверка, не заключение Госэкспертизы и не юридическое одобрение",
+}
+
+
+@pytest.mark.parametrize("lang", ["en", "ru", "kk"])
+def test_every_export_carries_the_disclaimer(rev2_audit, lang):
+    from io import BytesIO  # noqa: PLC0415
+
+    from openpyxl import load_workbook  # noqa: PLC0415
+
+    engine, audit_id = rev2_audit
+    report = reports.build(engine, audit_id - 1)
+    text = DISCLAIMERS.get(lang, DISCLAIMERS["ru"])  # kk falls back to ru
+    html = reports.render(report, "html", lang)
+    assert text in html
+    assert html.index(text) < html.index("<h2>")  # first visible banner, before any section
+    csv_body = reports.render(report, "csv", lang)
+    assert next(csv.reader(io.StringIO(csv_body.lstrip("\ufeff")))) == [text]
+    wb = load_workbook(BytesIO(reports.render(report, "xlsx", lang)))
+    assert wb.sheetnames[0] == "Disclaimer" and wb["Disclaimer"]["A1"].value == text
+
+
+def test_csv_neutralises_formula_injection():
+    report = {
+        "audit": {},
+        "findings": [
+            {"rule_id": "R", "status": "fail", "severity": "low", "message": m}
+            for m in ("=1+1", "+1", "-1", "@SUM(A1)", "\tx", "\rx", "plain")
+        ],
+    }
+    rows = list(csv.DictReader(io.StringIO(reports.render(report, "csv").split("\n", 1)[1])))
+    assert [r["message"] for r in rows] == ["'=1+1", "'+1", "'-1", "'@SUM(A1)", "'\tx", "'\rx", "plain"]
+
+
+def test_xlsx_has_localized_status_labels_and_column_widths(rev2_audit):
+    from io import BytesIO  # noqa: PLC0415
+
+    from openpyxl import load_workbook  # noqa: PLC0415
+
+    engine, audit_id = rev2_audit
+    report = reports.build(engine, audit_id - 1)
+    sheet = load_workbook(BytesIO(reports.render(report, "xlsx", "ru")))["Findings"]
+    header = [c.value for c in sheet[1]]
+    labels = {sheet.cell(r, header.index("status_label") + 1).value for r in range(2, sheet.max_row + 1)}
+    assert "нарушение" in labels
+    assert sheet.column_dimensions["A"].width and sheet.column_dimensions["A"].width > 10
+
+
+def test_html_report_has_no_todo_heading_localized_numbers_and_print_css(rev2_audit):
+    engine, audit_id = rev2_audit
+    report = reports.build(engine, audit_id - 1)
+    en = reports.render(report, "html", "en")
+    ru = reports.render(report, "html", "ru")
+    assert "TODO" not in en and "pending_source" not in en
+    assert "Calculation rules: source pending" in en and "Расчётные правила: источник уточняется" in ru
+    assert "@page" in en and "details:not([open])" in en
+    assert "Model Health Index, 0–100" in en and "Индекс качества модели (MHI), 0–100" in ru
+    assert not re.search(r"<b>\d+\.\d</b>", ru)  # decimal comma in ru

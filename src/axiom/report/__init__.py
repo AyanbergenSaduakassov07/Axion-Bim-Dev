@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader, pass_context, select_autoescape
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, Cell
@@ -38,12 +38,32 @@ CSV_FIELDS = (
     "state", "assignee", "due_date", "note", "concept",
 )  # fmt: skip
 
+# Pre-check wording only; kk falls back to ru until a reviewed kk string exists.
+DISCLAIMERS = {
+    "en": "Pre-check only; not a Gosexpertiza conclusion or legal approval",
+    "ru": "Предварительная проверка, не заключение Госэкспертизы и не юридическое одобрение",
+}
+COMMA_LANGS = ("ru", "kk")
+
+
+def disclaimer(lang: str) -> str:
+    return DISCLAIMERS.get(lang, DISCLAIMERS["ru"])
+
+
+@pass_context
+def _nf(ctx, fmt: str, value: float) -> str:
+    """printf-style number with the decimal comma of ru/kk reports."""
+    text = fmt % value
+    return text.replace(".", ",") if ctx.get("lang") in COMMA_LANGS else text
+
+
 _env = Environment(
     loader=FileSystemLoader(Path(__file__).parent),
     autoescape=select_autoescape(["html", "j2"]),
     trim_blocks=True,
     lstrip_blocks=True,
 )
+_env.filters["nf"] = _nf
 
 
 def cap_detail(report: dict, cap: int = DETAIL_CAP) -> dict:
@@ -73,14 +93,15 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
     if lang != "en":
         report = {**report, "findings": [localize_finding(f, lang) for f in report["findings"]]}
     if fmt == "csv":
-        return _csv(report["findings"], concept=report["audit"].get("concept", False))
+        return _csv(report["findings"], concept=report["audit"].get("concept", False), lang=lang)
     if fmt == "xlsx":
-        return _xlsx(report)
+        return _xlsx(report, lang)
     if fmt == "html":
         return _env.get_template("report.html.j2").render(
             r=report,
             norm_cov=norm_coverage(report["counts"], report["rules"]),
             lang=lang,
+            disclaimer=disclaimer(lang),
             _=lambda text, **v: tr(lang, text, **v),
             tok=lambda v: token(lang, v),
         )
@@ -91,11 +112,20 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
     raise ValueError(f"unknown report format {fmt!r}; use one of {', '.join(FORMATS)}")
 
 
-def _csv(findings: list[dict], *, concept: bool = False) -> str:
+def _csv_safe(value: object) -> object:
+    """Spreadsheet formula injection: a leading = + - @ tab or CR makes Excel evaluate the cell."""
+    return "'" + value if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+def _csv(findings: list[dict], *, concept: bool = False, lang: str = "en") -> str:
+    # BOM so Excel reads UTF-8; comma delimiter stays (XLSX is preferred for ru-locale Excel, see docs/pilot).
     out = io.StringIO()
-    w = csv.DictWriter(out, fieldnames=CSV_FIELDS, extrasaction="ignore", lineterminator="\n")
-    w.writeheader()
-    w.writerows(_finding_rows(findings, concept))
+    out.write("\ufeff")
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow((disclaimer(lang),))
+    w.writerow(CSV_FIELDS)
+    for row in _finding_rows(findings, concept):
+        w.writerow(_csv_safe(row.get(field)) for field in CSV_FIELDS)
     return out.getvalue()
 
 
@@ -104,21 +134,36 @@ def _finding_rows(findings: list[dict], concept: bool) -> Iterator[dict]:
         yield {"state": "open", **finding, **(finding.get("issue") or {}), "concept": concept}
 
 
-def _xlsx(report: dict) -> bytes:
+def _shown(lang: str, value: str | None) -> str | None:
+    return value if lang == "en" else token(lang, value)  # en keeps the canonical tokens
+
+
+def _widths(sheet: WriteOnlyWorksheet, widths: Iterable[int]) -> None:
+    for letter, width in zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", widths, strict=False):
+        sheet.column_dimensions[letter].width = width
+
+
+def _xlsx(report: dict, lang: str = "en") -> bytes:
     workbook = Workbook(write_only=True)
+    note = workbook.create_sheet("Disclaimer")
+    note.column_dimensions["A"].width = 100
+    note.append((disclaimer(lang),))
     findings = workbook.create_sheet("Findings")
-    findings.append(CSV_FIELDS)
+    _widths(findings, (24, 28, 18, 26, 10, 20, 12, 16, 16, 24, 24, 60, 24, 12, 16, 12, 30, 10, 20))
+    findings.append((*CSV_FIELDS, "status_label"))
     counts: Counter[tuple[str, str]] = Counter()
     for row in _finding_rows(report["findings"], report["audit"].get("concept", False)):
-        findings.append(_xlsx_cells(findings, (row.get(field) for field in CSV_FIELDS)))
+        label = token(lang, row.get("status"))
+        findings.append(_xlsx_cells(findings, (*(row.get(field) for field in CSV_FIELDS), label)))
         counts[row["severity"], row["status"]] += 1
 
     summary = workbook.create_sheet("Summary")
-    summary.append(("Gate decision", (report.get("gate") or {}).get("decision")))
+    _widths(summary, (28, 18, 16, 36, 12, 12, 40))
+    summary.append(("Gate decision", _shown(lang, (report.get("gate") or {}).get("decision"))))
     summary.append(())
     summary.append(("Severity", "Status", "Count"))
     for (severity, status), count in sorted(counts.items()):
-        summary.append((severity, status, count))
+        summary.append((_shown(lang, severity), _shown(lang, status), count))
     summary.append(())
     summary.append(("Rule", "Version", "Source kind", "Reference", "Edition", "Clause", "URI"))
     for rule in report.get("rules") or ():

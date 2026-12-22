@@ -201,3 +201,18 @@ def test_run_norms_python_memory_stays_bounded_on_many_elements() -> None:
     finally:
         tracemalloc.stop()
     assert peak < 50 * 1024 * 1024, f"norm step peaked at {peak / 1e6:.0f} MB for 3000 doors"
+
+
+def test_declared_basis_pass_carries_evidence_text() -> None:
+    from axiom.rules.kz_norms.properties import RULES  # noqa: PLC0415
+
+    model, building = _fixture("school")
+    door = _part(building, "IfcDoor")
+    _write_flags(door, {EXIT: True, "HasVisibleExitSign": True})
+    rule = next(r for r in RULES if r.meta.id == f"KZ-NORM-{SCHOOL}-5.3.4")
+    result = rule.check(door)
+    assert result.status.value == "pass"
+    assert result.evidence["basis"] == (
+        "заявлено автором модели (флаг Axiom_KzNorm); независимо не проверено "
+        "(declared by the model author (Axiom_KzNorm flag); not independently verified)"
+    )

@@ -229,7 +229,7 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     assert [f["identity_key"] for f in ru] == [f["identity_key"] for f in en]
     assert any(a["message"] != b["message"] for a, b in zip(en, ru, strict=True))  # rule texts translated
     csv_ = c.post(f"{V1}/audits/{audit_id}/reports", params={"format": "csv"})
-    assert csv_.headers["content-disposition"].startswith("attachment") and csv_.text.startswith("global_id")
+    assert csv_.headers["content-disposition"].startswith("attachment") and "\nglobal_id" in csv_.text
     bcf = c.post(f"{V1}/audits/{audit_id}/reports", params={"format": "bcf"})
     assert bcf.headers["content-type"] == "application/zip" and bcf.content.startswith(b"PK")
     assert 'filename="axiom-audit-' in bcf.headers["content-disposition"]
@@ -316,7 +316,7 @@ def test_revision_passport_tep_and_audit_report(client, ifc_path):
     html = client.post(url, params={"format": "html"})
     assert html.status_code == 200
     assert "Model passport and ТЭП" in html.text
-    assert "pending_source" in html.text
+    assert "Calculation rules: source pending" in html.text
 
 
 def test_duplicate_project_name_is_a_conflict_not_a_server_error(client):
