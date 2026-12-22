@@ -33,6 +33,8 @@ def backup(settings: Settings, out_path: Path) -> None:
     if out_path.resolve() in protected or out_path.resolve().is_relative_to(settings.files_dir.resolve()):
         raise ValueError("backup output must be outside the database and its files directory")
 
+    if not out_path.parent.is_dir():
+        raise ValueError(f"output directory does not exist: {out_path.parent}; create it, writable")
     with TemporaryDirectory(dir=out_path.parent) as tmp:
         stage = Path(tmp)
         snapshot = stage / _DB_NAME
