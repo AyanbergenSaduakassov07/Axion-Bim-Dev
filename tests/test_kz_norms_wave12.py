@@ -409,6 +409,37 @@ def test_building_without_site_still_checked(case: Case) -> None:
     assert run_norms(model, 7).counts[f"KZ-NORM-{document}-{clause}"] == {"fail": 1}
 
 
+@pytest.mark.parametrize("case", SITE_CASES, ids=[c[1] for c in SITE_CASES])
+@pytest.mark.parametrize("with_site", [True, False])
+def test_site_buildings_declared_failure_not_masked(case: Case, with_site: bool) -> None:
+    document, clause, use, _, scope, key, limit, bad = case
+    rule_id = f"KZ-NORM-{document}-{clause}"
+    model, _, first, second = _site_model(use, 2, with_site=with_site)
+    _declare(first, {**scope, key: limit})
+    _declare(second, {**scope, key: bad})
+    output = run_norms(model, 7)
+    assert output.counts[rule_id] == {"pass": 1, "fail": 1}
+    assert sum(f.rule_id == rule_id for f in output.findings) == 1
+    model, _, first, second = _site_model(use, 2, with_site=with_site)
+    _declare(first, {**scope, key: limit})
+    _declare(second, {**scope, key: limit})
+    assert run_norms(model, 7).counts[rule_id] == {"pass": 2}
+    model, *_ = _site_model(use, 2, with_site=with_site)
+    assert run_norms(model, 7).counts[rule_id] == {"not_evaluated": 1}
+
+
+def test_site_value_used_is_noted_in_evidence() -> None:
+    document, clause, use, _, scope, key, limit, bad = SITE_CASES[0]
+    model, site, building, _ = _site_model(use, 2)
+    _declare(site, {**scope, key: bad})
+    _declare(building, {**scope, key: limit})
+    output = run_norms(model, 7)
+    rule_id = f"KZ-NORM-{document}-{clause}"
+    assert output.counts[rule_id] == {"fail": 1}
+    (finding,) = [f for f in output.findings if f.rule_id == rule_id]
+    assert "site-level" in str(finding.evidence)
+
+
 def test_site_flag_wins_over_building_flag() -> None:
     document, clause, use, _, scope, key, limit, bad = SITE_CASES[0]
     model, site, building, _ = _site_model(use, 2)
