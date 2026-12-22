@@ -45,7 +45,7 @@ from axiom.services.concepts import ConceptConflict
 from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, CopilotUnavailableError
 from axiom.services.edits import EditConflict
 from axiom.services.store_check import check_store
-from axiom.services.uploads import QuotaExceededError, TooLargeError
+from axiom.services.uploads import InsufficientDiskError, QuotaExceededError, TooLargeError
 
 log = logging.getLogger(__name__)
 
@@ -185,6 +185,10 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(QuotaExceededError)
     async def quota_exceeded(_: Request, e: QuotaExceededError) -> JSONResponse:
         return _error(413, "quota_exceeded", str(e))
+
+    @app.exception_handler(InsufficientDiskError)
+    async def insufficient_disk(_: Request, e: InsufficientDiskError) -> JSONResponse:
+        return _error(507, "insufficient_disk_space", str(e))
 
     @app.exception_handler(TooLargeError)
     async def too_large(_: Request, e: TooLargeError) -> JSONResponse:
