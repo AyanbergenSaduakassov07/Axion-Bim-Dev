@@ -55,8 +55,3 @@ property). A confirmed failure wins over missing data. Axiom does not derive any
 - СН РК 3.02-10-2011 5.3.7 (ODVO) runs only when the building use is preschool. An ODVO built into a residential or
   multifunctional building is not evaluated.
 - `ShaftFloorPassageExempt` true on СП РК 4.02-101-2012 7.10.15 gives `not_applicable`: shaft floor passages are outside the clause.
-
-## Known limits
-
-- СН РК 3.02-10-2011 5.3.7 (ODVO) runs only when the building use is preschool. An ODVO built into a residential or
-  multifunctional building is not evaluated.

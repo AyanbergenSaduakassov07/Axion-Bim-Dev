@@ -459,6 +459,15 @@ def test_conflicting_building_declaration_is_reported() -> None:
     assert output.counts[rule_id] == {"warning": 1}
     (finding,) = [f for f in output.findings if f.rule_id == rule_id]
     assert "conflicts with the site-level" in str(finding.evidence)
+    assert finding.evidence["conflicting_buildings"] == [building.GlobalId]
+
+
+def test_scope_only_building_declaration_is_not_a_conflict() -> None:
+    document, clause, use, _, scope, key, limit, _ = SITE_CASES[0]
+    model, site, building, _ = _site_model(use, 2)
+    _declare(site, {**scope, key: limit})
+    _declare(building, scope)  # the flag alone: its own result is insufficient_data
+    assert run_norms(model, 7).counts[f"KZ-NORM-{document}-{clause}"] == {"pass": 1}
 
 
 def test_agreeing_building_declaration_is_not_a_conflict() -> None:

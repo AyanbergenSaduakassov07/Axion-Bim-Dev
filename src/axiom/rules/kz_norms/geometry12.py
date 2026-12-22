@@ -77,11 +77,12 @@ def _on_site(
         if holder is site:
             judged = _flagged(flag, check)
             conflicts = [
-                other
+                other.GlobalId
                 for other in get_parts(site)
                 if other.is_a("IfcBuilding")
                 and declared_bool(other, flag) is not None
-                and _outcome(judged(other)) != _outcome(result)
+                and (own := judged(other)).status is not CheckStatus.INSUFFICIENT_DATA  # scope flag only
+                and _outcome(own) != _outcome(result)
             ]
             if conflicts:
                 note = (
@@ -92,7 +93,9 @@ def _on_site(
                     result = replace(
                         result, status=CheckStatus.WARNING, issue_key="site:conflict", message=note
                     )
-                result = replace(result, evidence={**result.evidence, "note": note})
+                result = replace(
+                    result, evidence={**result.evidence, "note": note, "conflicting_buildings": conflicts}
+                )
         return result
 
     run.flag = flag  # type: ignore[attr-defined]
