@@ -36,7 +36,7 @@ def _threshold(door: entity_instance) -> CheckResult:
     if external is False or accessible is False:
         return NOT_APPLICABLE
     if external is None and accessible is None:
-        return NOT_APPLICABLE
+        return UNMATCHED  # an undeclared role is "not evaluated", not "not applicable"
     if external is not True or accessible is not True:
         return missing("entrance_role:unknown", f"{DOOR_PSET}.IsExternal и HandicapAccessible")
     for set_name in (DOOR_PSET, DOOR_QTO):

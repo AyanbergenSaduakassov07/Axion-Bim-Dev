@@ -231,3 +231,19 @@ def test_concierge_needs_wc_and_no_sleeping_place() -> None:
     assert room() == {"insufficient_data": 1}
     assert room(HasWCWithSinkEnteredFromWorkRoom=True, HasSleepingPlace=False) == {"pass": 1}
     assert room(HasWCWithSinkEnteredFromWorkRoom=True, HasSleepingPlace=True) == {"fail": 1}
+
+
+def test_spiral_flight_inside_a_plain_stair_fails_5_3_7() -> None:
+    model, building = _fixture("public")
+    stair = _part(building, "IfcStair")
+    stair.PredefinedType = "STRAIGHT_RUN_STAIR"
+    flight = _part(stair, "IfcStairFlight")
+    flight.PredefinedType = "SPIRAL"
+    declare(stair, EgressStair=True)
+    assert counts(model, "evac", "5.3.7") == {"fail": 1}
+
+
+def test_entrance_threshold_without_declared_role_is_not_evaluated() -> None:
+    model, building = _fixture("public")
+    _part(building, "IfcDoor")
+    assert counts(model, "access", "4.3.2.5") == {"not_evaluated": 1}

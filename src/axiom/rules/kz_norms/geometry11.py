@@ -192,6 +192,15 @@ def _impaired_route(element: entity_instance) -> CheckResult:
 def _not_spiral(stair: entity_instance) -> CheckResult:
     kind = get_predefined_type(stair)
     source = "IfcStair.PredefinedType"
+    flights = (  # the quote also bans a spiral flight inside a stair that is not typed spiral
+        part
+        for rel in stair.IsDecomposedBy
+        if rel.is_a("IfcRelAggregates")
+        for part in rel.RelatedObjects
+        if part.is_a("IfcStairFlight")
+    )
+    if any(get_predefined_type(flight) == "SPIRAL" for flight in flights):
+        kind, source = "SPIRAL_STAIR", "IfcStairFlight.PredefinedType"
     if kind == "SPIRAL_STAIR":
         return CheckResult(
             CheckStatus.FAIL,
