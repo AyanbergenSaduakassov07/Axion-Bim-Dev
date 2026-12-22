@@ -86,7 +86,7 @@ def test_registry_cites_source_commit_and_licence():
     ]
     for m, _ in BSI_RULES:
         assert m.source.kind == "ifc_spec"
-        assert m.source.edition == "893f8275049b8960c3ce0c7379b4b57aefeaa8f9"
+        assert m.source.edition == "981a20665ea362847b6e8c68d38038a32daef5ae"
         assert "MIT" in m.source.reference
         assert m.source.uri.endswith(".feature")
     severity = {m.id: m.severity for m, _ in BSI_RULES}
