@@ -734,6 +734,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Job */
+        post: operations["cancel_job_api_v1_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/livez": {
         parameters: {
             query?: never;
@@ -4089,7 +4106,7 @@ export interface components {
              */
             created_at: string;
             /** Error Code */
-            error_code: string | null;
+            error_code: ("unreadable_ifc" | "unsupported_schema" | "timeout" | "out_of_memory" | "worker_crashed" | "insufficient_disk_space" | "invalid_input" | "interrupted" | "internal_error") | null;
             /** Error Message */
             error_message: string | null;
             /** Finished At */
@@ -4106,8 +4123,11 @@ export interface components {
             } | null;
             /** Started At */
             started_at: string | null;
-            /** Status */
-            status: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "error" | "cancelled";
         };
         /** Load */
         Load: {
@@ -5990,6 +6010,8 @@ export interface operations {
                 rule?: string | null;
                 global_id?: string | null;
                 lang?: "en" | "ru" | "kk";
+                limit?: number | null;
+                offset?: number;
             };
             header?: never;
             path: {
@@ -6043,6 +6065,8 @@ export interface operations {
                 rule?: string | null;
                 global_id?: string | null;
                 lang?: "en" | "ru" | "kk";
+                limit?: number | null;
+                offset?: number;
             };
             header?: never;
             path: {
@@ -6347,7 +6371,10 @@ export interface operations {
     };
     list_certificates_api_v1_audits__audit_run_id__certificates_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 audit_run_id: number;
@@ -6917,7 +6944,10 @@ export interface operations {
     };
     list_changes_api_v1_comparisons__comparison_id__changes_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 comparison_id: number;
@@ -6963,7 +6993,10 @@ export interface operations {
     };
     list_events_api_v1_comparisons__comparison_id__events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 comparison_id: number;
@@ -7009,7 +7042,10 @@ export interface operations {
     };
     list_identity_matches_api_v1_comparisons__comparison_id__matches_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 comparison_id: number;
@@ -7674,6 +7710,37 @@ export interface operations {
             };
         };
     };
+    cancel_job_api_v1_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     livez_api_v1_livez_get: {
         parameters: {
             query?: never;
@@ -7779,7 +7846,10 @@ export interface operations {
     };
     list_tokens_api_v1_me_tokens_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7809,6 +7879,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -8048,7 +8127,10 @@ export interface operations {
     };
     list_issues_api_v1_models__model_id__issues_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 model_id: number;
@@ -8194,7 +8276,10 @@ export interface operations {
     };
     issue_history_api_v1_models__model_id__issues__identity_key__history_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 model_id: number;
@@ -8241,7 +8326,10 @@ export interface operations {
     };
     list_revisions_api_v1_models__model_id__revisions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 model_id: number;
@@ -8387,7 +8475,10 @@ export interface operations {
     };
     list_projects_api_v1_projects_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8417,6 +8508,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -8471,7 +8571,8 @@ export interface operations {
     project_audit_log_api_v1_projects__id__audit_log_get: {
         parameters: {
             query?: {
-                limit?: number;
+                limit?: number | null;
+                offset?: number;
             };
             header?: never;
             path: {
@@ -8518,7 +8619,10 @@ export interface operations {
     };
     list_invites_api_v1_projects__id__invites_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -8659,7 +8763,10 @@ export interface operations {
     };
     list_members_api_v1_projects__id__members_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -9731,7 +9838,10 @@ export interface operations {
     };
     list_project_ids_api_v1_projects__project_id__ids_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 project_id: number;
@@ -10073,7 +10183,10 @@ export interface operations {
     };
     list_models_api_v1_projects__project_id__models_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 project_id: number;
@@ -10813,7 +10926,10 @@ export interface operations {
     };
     list_audits_api_v1_revisions__revision_id__audits_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 revision_id: number;
@@ -10954,7 +11070,10 @@ export interface operations {
     };
     list_comparisons_api_v1_revisions__revision_id__comparisons_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path: {
                 revision_id: number;
@@ -11930,7 +12049,10 @@ export interface operations {
     };
     list_standards_packs_api_v1_standards_packs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11960,6 +12082,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -12011,7 +12142,10 @@ export interface operations {
     };
     list_vocab_packs_api_v1_vocab_packs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12041,6 +12175,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
