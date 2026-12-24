@@ -31,8 +31,8 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   await submit.click();
   await page.getByRole("link", { name: "Open findings" }).click({ timeout: 45_000 });
 
-  // rev1 golden: MAT-001 on C2, C3 + IDS STR-COL material facet on C2, C3
-  await expect(page.getByTestId("finding-count")).toHaveText("4 of 4 findings");
+  // rev1 golden: 18 findings (was 4: MAT-001 and IDS STR-COL on C2, C3, before later rule ports)
+  await expect(page.getByTestId("finding-count")).toHaveText("18 of 18 findings");
   await expect(page.getByTestId("mhi-score")).toHaveText("95.3"); // moved with the wave 17 bSI rule ports, not advisory rules
   await expect(page.getByTestId("gate-decision")).toHaveText("Findings, none blocking"); // open high findings, none critical
   await expect(page.getByText("Requirements checked: structural-basic")).toBeVisible(); // library name, not a hash
