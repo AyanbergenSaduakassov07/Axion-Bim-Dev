@@ -164,8 +164,23 @@ let signInNeeded = false;
 let expired = false;
 /** The current token has had at least one request accepted, so a later 401 means it expired or was revoked. */
 let accepted = token != null; // a stored token came from an earlier sign-in in this tab
+/** Bumps whenever the signed-in session changes, so late work from an old session can tell it is stale. */
+let epoch = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
+
+/** Per-user browser state (chats, workspace tabs, author name) must not outlive the session that wrote it. */
+function endSession() {
+  epoch++;
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith("axiom.chats.") || k === "axiom.workspace-tabs" || k === "axiom.author") localStorage.removeItem(k);
+    }
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("axiom:author"));
+  } catch {
+    // storage blocked: nothing persisted to clear
+  }
+}
 
 export const auth = {
   subscribe(l: () => void) {
@@ -173,10 +188,13 @@ export const auth = {
     return () => void listeners.delete(l);
   },
   token: () => token,
+  epoch: () => epoch,
   signInNeeded: () => signInNeeded,
   expired: () => expired,
   setToken(next: string | null) {
+    const prev = token;
     token = next?.trim() || null;
+    if (token !== prev) endSession();
     signInNeeded = false;
     expired = false;
     accepted = false;
@@ -205,13 +223,15 @@ export const auth = {
 /** Fetch an API URL with the bearer header; a 401 asks the shell to show the sign-in screen. */
 export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
-  if (token) headers.set("authorization", `Bearer ${token}`);
+  const sent = token;
+  if (sent) headers.set("authorization", `Bearer ${sent}`);
   let res: Response;
   try {
     res = await fetch(url, { ...init, headers });
   } catch {
     throw new ApiError(0, "network", "The server is not reachable.");
   }
+  if (sent !== token) return res; // sent under a session that is gone: its 401 or 200 says nothing about the current one
   if (res.ok && token) accepted = true;
   if (res.status === 401 && !signInNeeded) {
     signInNeeded = true;
