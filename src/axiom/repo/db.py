@@ -43,7 +43,9 @@ def _sqlite_pragmas(dbapi_conn, _record) -> None:
 def write_transaction(engine: Engine) -> Iterator[Connection]:
     """Reserve the SQLite writer before reading rows used to decide a write."""
     with engine.begin() as conn:
-        conn.exec_driver_sql("BEGIN IMMEDIATE")
+        # shortcut: plain transaction elsewhere, Postgres needs row/advisory locks before leaving SQLite.
+        if engine.dialect.name == "sqlite":
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
         yield conn
 
 

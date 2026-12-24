@@ -243,8 +243,8 @@ def _install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(LookupError)
     async def not_found(request: Request, e: LookupError) -> JSONResponse:
-        # Legacy services still raise the base class for expected misses.
-        if type(e) is not LookupError:
+        # KeyError/IndexError are programming errors; other LookupError subclasses keep the legacy 404.
+        if isinstance(e, KeyError | IndexError):
             return await internal(request, e)
         return _error(404, "not_found", str(e.args[0]) if e.args else "not found")
 
@@ -315,10 +315,7 @@ def _install_error_handlers(app: FastAPI) -> None:
         return _error(409, "gate_undecided", str(e))
 
     @app.exception_handler(ValueError)
-    async def invalid(request: Request, e: ValueError) -> JSONResponse:
-        # Known ValueError subclasses have their own handlers.
-        if type(e) is not ValueError:
-            return await internal(request, e)
+    async def invalid(_: Request, e: ValueError) -> JSONResponse:
         return _error(400, "invalid_request", str(e))
 
     @app.exception_handler(RequestValidationError)

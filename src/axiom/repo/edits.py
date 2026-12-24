@@ -18,10 +18,10 @@ def insert_action(conn: Connection, row: dict) -> Row:
 
 
 def get(conn: Connection, action_id: int) -> Row:
-    """KeyError for an unknown id."""
+    """LookupError for an unknown id."""
     row = conn.execute(select(edit_actions).where(edit_actions.c.id == action_id)).first()
     if row is None:
-        raise KeyError(action_id)
+        raise LookupError(action_id)
     return row
 
 

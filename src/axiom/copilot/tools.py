@@ -364,7 +364,7 @@ def propose_edit(scope: Scope, args: dict) -> dict:
     files_dir, model_id, op = _edit_target(scope, args)
     try:
         action = edits.propose(scope.engine, files_dir, model_id, op, proposed_by=scope.actor_name)
-    except KeyError as e:
+    except LookupError as e:
         raise ToolError(f"model {model_id} has no revisions") from e
     except OSError as e:
         raise ToolError("stored model file could not be read") from e

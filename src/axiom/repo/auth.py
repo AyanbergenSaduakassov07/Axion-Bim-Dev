@@ -333,6 +333,7 @@ def record(
         .mappings()
         .one()
     )
+    # shortcut: id<mine is the predecessor only with one SQLite writer, use a lock on Postgres.
     previous = conn.scalar(
         select(audit_log.c.entry_hash)
         .where(audit_log.c.id < entry["id"])
