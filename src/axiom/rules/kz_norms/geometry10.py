@@ -55,10 +55,33 @@ def _len(
     return dimension(declared_length(element, key, *sets), "м", minimum=minimum, maximum=maximum)
 
 
+_SHARES = ("OpenableWindowPercent", "AreaBelow2_5mPercent", "AreaReductionPercent")  # signed slopes excluded
+
+
+_POSITIVE = ("BasementArea",)  # a zero basement would need zero windows and pass
+
+
+def _in_domain(key: str, value: float) -> bool:
+    """Physical domain of a declared number by key name; a value outside it is an invalid input."""
+    if key in _POSITIVE:
+        return value > 0
+    if key.endswith(("Area", "AreaOnStorey", "AreaHectares")):
+        return value >= 0
+    if key in _SHARES:
+        return 0 <= value <= 100  # noqa: PLR2004
+    if key == "BuildingStoreyCount":
+        return float(value).is_integer() and value >= 1
+    return True
+
+
 def _read_number(element: entity_instance, key: str) -> Number:
     value = get_pset(element, INPUTS, key)
     source = f"{INPUTS}.{key}"
-    return (value, source) if type(value) in (int, float) and math.isfinite(value) else (None, source)
+    if type(value) not in (int, float) or not math.isfinite(value):
+        return None, source
+    if not _in_domain(key, value):
+        return None, f"{source} (invalid value / недопустимое значение: {value:g})"
+    return value, source
 
 
 def _number(element: entity_instance, key: str) -> Number:
