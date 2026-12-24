@@ -171,6 +171,16 @@ let epoch = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
+/** Copilot chats are saved per project in this browser; they belong to the session that wrote them. */
+function clearChats() {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
+    for (const k of keys) if (k.startsWith("axiom.chats.")) localStorage.removeItem(k);
+  } catch {
+    // storage blocked or absent: nothing was saved
+  }
+}
+
 export const auth = {
   subscribe(l: () => void) {
     listeners.add(l);
@@ -181,7 +191,10 @@ export const auth = {
   expired: () => expired,
   epoch: () => epoch,
   setToken(next: string | null, who: string | null = null) {
-    if (!(expired && who != null && who === owner)) epoch += 1; // a different or unknown account never inherits unsent input
+    if (!(expired && who != null && who === owner)) {
+      epoch += 1; // a different or unknown account never inherits unsent input
+      clearChats();
+    }
     owner = who;
     token = next?.trim() || null;
     signInNeeded = false;
@@ -213,12 +226,14 @@ export const auth = {
 export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (token) headers.set("authorization", `Bearer ${token}`);
+  const sent = epoch; // a reply to an earlier session must not change this one's auth state
   let res: Response;
   try {
     res = await fetch(url, { ...init, headers });
   } catch {
     throw new ApiError(0, "network", "The server is not reachable.");
   }
+  if (sent !== epoch) return res;
   if (res.ok && token) accepted = true;
   if (res.status === 401 && !signInNeeded) {
     signInNeeded = true;

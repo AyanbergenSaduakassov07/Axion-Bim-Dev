@@ -12918,7 +12918,7 @@
     },
     "/api/v1/audits/{audit_id}/submission": {
       "get": {
-        "description": "Download the draft Kazakhstan expertise package for an audit.",
+        "description": "Download the draft Kazakhstan expertise package for an audit.\n\nThe format note defaults to Russian; `lang=en` or `kk` selects another language.",
         "operationId": "audit_submission_api_v1_audits__audit_id__submission_get",
         "parameters": [
           {
@@ -12935,7 +12935,7 @@
             "name": "lang",
             "required": false,
             "schema": {
-              "default": "en",
+              "default": "ru",
               "enum": [
                 "en",
                 "ru",

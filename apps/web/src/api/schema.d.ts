@@ -239,6 +239,8 @@ export interface paths {
         /**
          * Audit Submission
          * @description Download the draft Kazakhstan expertise package for an audit.
+         *
+         *     The format note defaults to Russian; `lang=en` or `kk` selects another language.
          */
         get: operations["audit_submission_api_v1_audits__audit_id__submission_get"];
         put?: never;

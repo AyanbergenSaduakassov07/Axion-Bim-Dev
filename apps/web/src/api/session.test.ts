@@ -41,3 +41,45 @@ test("sign-out rebuilds the page", async () => {
   await auth.signOut();
   assert.notEqual(auth.epoch(), before);
 });
+
+test("a different user cannot read the previous user's saved copilot chats", async () => {
+  const store = new Map<string, string>();
+  const ls = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+    key: (i: number) => [...store.keys()][i] ?? null,
+    get length() { return store.size; },
+  };
+  Object.defineProperty(globalThis, "localStorage", { value: ls, configurable: true });
+  try {
+    await expireSessionOf("dana");
+    store.set("axiom.chats.1", '[{"messages":[{"role":"user","text":"secret"}]}]');
+    store.set("axiom.author", "Dana");
+    auth.setToken("other", "eli");
+    assert.equal(store.has("axiom.chats.1"), false);
+    assert.equal(store.get("axiom.author"), "Dana"); // only chat history is session data
+    await expireSessionOf("dana");
+    store.set("axiom.chats.1", "[]");
+    auth.setToken("again", "dana"); // same user keeps theirs
+    assert.equal(store.has("axiom.chats.1"), true);
+  } finally {
+    Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});
+
+test("a late 401 from the previous session does not bounce the new one", async () => {
+  auth.setToken("tok-a", "a");
+  let release!: () => void;
+  globalThis.fetch = ((url: string) =>
+    url === "/slow"
+      ? new Promise<Response>((r) => (release = () => r(new Response("{}", { status: 401 }))))
+      : Promise.resolve(new Response("{}"))) as never; // logout revoke must not wait
+  const late = authFetch("/slow");
+  await auth.signOut();
+  auth.setToken("tok-b", "b");
+  release();
+  await late;
+  assert.equal(auth.signInNeeded(), false);
+  assert.equal(auth.token(), "tok-b");
+});

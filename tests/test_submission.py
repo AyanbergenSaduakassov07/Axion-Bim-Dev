@@ -150,6 +150,8 @@ def test_api_and_cli_default_to_russian_submission(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     audit_url, _ = audited
+    spec = client.get("/openapi.json").json()["paths"]["/api/v1/audits/{audit_id}/submission"]["get"]
+    assert next(p for p in spec["parameters"] if p["name"] == "lang")["schema"]["default"] == "ru"
     assert "не опубликовал" in _note(client.get(f"{audit_url}/submission").content)
     assert "has not published" in _note(client.get(f"{audit_url}/submission", params={"lang": "en"}).content)
     settings = client.app.state.settings
