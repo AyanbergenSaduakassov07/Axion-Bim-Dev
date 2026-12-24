@@ -193,3 +193,20 @@ def test_count_input_is_listed_only_after_count_validation(value: object, listed
 
     result = common.label_declared(check, "declared", ("Chairs",))(building)
     assert (result.evidence.get("declared_inputs") == ["Chairs"]) is listed
+
+
+@pytest.mark.parametrize(
+    ("universal", "area", "listed"),
+    [(3, 34.0, False), (1, 34.0, False), (1, 32.0, True)],  # 3 chairs: out of bound / not needed / decides
+)
+def test_dental_universal_chairs_listed_only_within_bound_and_when_used(
+    universal: int, area: float, listed: bool
+) -> None:
+    model, building = _fixture("healthcare")
+    space = _part(building, "IfcSpace")
+    _quantity(space, "Qto_SpaceBaseQuantities", "NetFloorArea", area)
+    mixed(space, DentalTreatmentRoom=True, DentalChairCount=3, UniversalUnitAdditionalChairs=universal)
+    check = next(r for r in NORM_RULES if r.meta.id.endswith("-4.3.6.12.15")).check
+    result = check(space)
+    assert result.status == CheckStatus.PASS
+    assert ("UniversalUnitAdditionalChairs" in result.evidence.get("declared_inputs", [])) is listed

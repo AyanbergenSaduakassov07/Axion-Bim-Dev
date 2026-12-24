@@ -75,12 +75,16 @@ def _magnitude(element: entity_instance, key: str) -> Number:
     return (abs(value) if value is not None else None, source)
 
 
-def _count(element: entity_instance, key: str) -> Number:
+def _read_count(element: entity_instance, key: str) -> Number:
     value, source = _read_number(element, key)
-    if type(value) is int and value >= 0:
+    return (value, source) if type(value) is int and value >= 0 else (None, source)
+
+
+def _count(element: entity_instance, key: str) -> Number:
+    value, source = _read_count(element, key)
+    if value is not None:
         note_input(key)
-        return value, source
-    return None, source
+    return value, source
 
 
 def _tiered(
@@ -231,13 +235,14 @@ def _dental_room(space: entity_instance) -> CheckResult:
     base = 14 + 7 * (chairs - 1)
     area = floor_area(space)
     result = dimension(area, "м²", minimum=base)
-    universal, universal_source = _count(space, "UniversalUnitAdditionalChairs")
+    universal, universal_source = _read_count(space, "UniversalUnitAdditionalChairs")
     if result.status is CheckStatus.FAIL:
         return result
     if chairs == 1 or dimension(area, "м²", minimum=base + 3 * (chairs - 1)).status is CheckStatus.PASS:
         return result  # the universal count cannot change the outcome
     if universal is None or universal > chairs - 1:
         return missing("property:unknown", universal_source)
+    note_input("UniversalUnitAdditionalChairs")  # only here does it decide, and only within its bound
     return dimension(area, "м²", minimum=base + 3 * universal)  # 10 m² instead of 7 m² per such chair
 
 
