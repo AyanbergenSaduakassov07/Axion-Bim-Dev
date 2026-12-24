@@ -1,25 +1,21 @@
 """W68 norm items: egress door scope and operations, declared-basis label, register basis wiring."""
 
+import ifcopenshell
+import ifcopenshell.api
 import pytest
+from ifcopenshell.util.element import get_pset
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import PASS
-from axiom.rules.kz_norms import NORM_RULES, common, geometry11, geometry15
+from axiom.rules.kz_norms import NORM_RULES, common, geometry11, geometry15, run_norms
+from tests.test_kz_mgn import _pset
 from tests.test_kz_norms import _fixture, _part, _quantity
-from tests.test_kz_norms_audit1222 import _exit_door, counts, mixed
+from tests.test_kz_norms_audit1222 import INPUTS, _exit_door, counts, mixed
 
 
 def test_exit_door_blocked_operations() -> None:
     assert _exit_door("DOUBLE_DOOR_SLIDING", True) == {"fail": 1}
-
-
-@pytest.mark.parametrize(
-    "operation", ["DOUBLE_DOOR_SLIDING", "LIFTING_VERTICAL_LEFT", "LIFTING_HORIZONTAL", "REVOLVING_VERTICAL"]
-)
-def test_blocked_operation_names_cover_ifc4_spellings(operation: str) -> None:
-    # the IFC2X3 test fixture cannot hold IFC4-only enum values, so check the prefix table directly
-    assert operation.startswith(geometry15.BLOCKED_OPERATIONS)
 
 
 def test_door_without_fire_exit_flag_is_not_evaluated_not_insufficient() -> None:
@@ -44,23 +40,101 @@ def test_declared_pass_carries_basis_label_for_geometry_rules() -> None:
     check = next(r for r in geometry15.RULES if r.meta.id.endswith("-4.4.1.9")).check
     result = check(space)
     assert result.status == CheckStatus.PASS
+    assert "basis" not in result.evidence  # room name and height decided it, no Axiom_KzNorm flag was used
+    mixed(space, MultiUseOfficeScope=True)
+    result = check(space)
     assert result.evidence["basis"] == common.DECLARED_BASIS
-    mixed(space, MultiUseOfficeScope=False)
-    assert "basis" not in check(space).evidence  # only a PASS is labelled
+    assert result.evidence["declared_inputs"] == ["MultiUseOfficeScope"]
 
 
 def test_wrapper_labels_only_declared_pass() -> None:
     fail = CheckResult(CheckStatus.FAIL, "x")
-    assert common.label_declared(lambda _: PASS, "declared")(None).evidence["basis"] == common.DECLARED_BASIS
-    assert common.label_declared(lambda _: PASS, "derived")(None) is PASS
-    assert common.label_declared(lambda _: fail, "declared")(None) is fail
+    model, building = _fixture("multifunctional")
+    mixed(building, FireLiftCount=1)
+    labelled = common.label_declared(lambda _: PASS, "declared", ("FireLiftCount", "Pset_X.Y"))(building)
+    assert labelled.evidence == {"basis": common.DECLARED_BASIS, "declared_inputs": ["FireLiftCount"]}
+    assert common.label_declared(lambda _: PASS, "derived", ("FireLiftCount",))(building) is PASS
+    assert common.label_declared(lambda _: fail, "declared", ("FireLiftCount",))(building) is fail
+    assert common.label_declared(lambda _: PASS, "declared", ("Other",))(building) is PASS
 
 
-def test_l1_window_groups_are_built_once_per_model() -> None:
+def test_pass_rows_are_counted_but_not_reported_as_findings() -> None:
+    model, building = _fixture("multifunctional")
+    space = _part(building, "IfcSpace", "Офис")
+    _quantity(space, "Qto_SpaceBaseQuantities", "FinishCeilingHeight", 2700)
+    mixed(space, MultiUseOfficeScope=True)
+    out = run_norms(model, 42)
+    rule_id = "KZ-NORM-3.02-109-2012-4.4.1.9"
+    assert out.counts[rule_id] == {"pass": 1}
+    assert not [
+        f for f in out.findings if f.rule_id == rule_id
+    ]  # so the basis label lives on the check result
+    entry = next(r for r in NORM_RULES if r.meta.id == rule_id)
+    assert entry.check(space).evidence["basis"] == common.DECLARED_BASIS
+
+
+def _l1_pair(tag_a: str | None, tag_b: str | None, *, storey: bool) -> tuple[object, list[object]]:
     model, building = _fixture("residential")
-    for _ in range(5):
-        mixed(_part(building, "IfcWindow"), StairL1Window=True, OpenableSashArea=0.5)
-    geometry11._l1_groups.cache_clear()
-    counts(model, "home", "4.4.3.3")
-    info = geometry11._l1_groups.cache_info()
-    assert info.misses == 1 and info.hits == 4
+    parent = _part(building, "IfcBuildingStorey") if storey else building
+    windows = []
+    for tag in (tag_a, tag_b):
+        window = _part(building, "IfcWindow")
+        if storey:
+            ifcopenshell.api.run("aggregate.unassign_object", model, products=[window])
+            ifcopenshell.api.run(
+                "spatial.assign_container", model, products=[window], relating_structure=parent
+            )
+        extra = {"StairwellTag": tag} if tag else {}
+        _pset(window, INPUTS, StairL1Window=True, OpenableSashArea=model.createIfcReal(0.65), **extra)
+        windows.append(window)
+    return model, windows
+
+
+def test_l1_windows_without_known_storey_are_not_combined() -> None:
+    model, _ = _l1_pair("A", "A", storey=False)
+    assert counts(model, "home", "4.4.3.3") == {"insufficient_data": 2}  # was one pass, one not_applicable
+
+
+def test_l1_group_follows_edits_of_the_same_model() -> None:
+    model, (first, second) = _l1_pair("A", "A", storey=True)
+    check = next(r for r in geometry11.RULES if r.meta.id == "KZ-NORM-3.02-101-2012-4.4.3.3").check
+    assert check(first).status == CheckStatus.PASS  # 0.65 + 0.65 on one stairwell
+    pset = model.by_id(get_pset(second, INPUTS)["id"])
+    ifcopenshell.api.run("pset.edit_pset", model, pset=pset, properties={"StairwellTag": "B"})
+    assert check(first).status == CheckStatus.FAIL
+
+
+def _ifc43_door(operation: str, fire_exit: bool | None) -> tuple[object, dict[str, int]]:
+    model = ifcopenshell.api.run("project.create_file", version="IFC4X3")
+    project = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcProject")
+    project.UnitsInContext = model.createIfcUnitAssignment(
+        [model.createIfcSIUnit(None, "LENGTHUNIT", "MILLI", "METRE")]
+    )
+    building = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcBuilding")
+    _pset(building, "Pset_BuildingCommon", OccupancyType="public")
+    door = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcDoor")
+    ifcopenshell.api.run("spatial.assign_container", model, products=[door], relating_structure=building)
+    door.OperationType = operation
+    if fire_exit is not None:
+        _pset(door, "Pset_DoorCommon", FireExit=fire_exit)
+    return model, counts(model, "evac", "5.2.2")
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["DOUBLE_DOOR_LIFTING_VERTICAL", "LIFTING_HORIZONTAL", "LIFTING_VERTICAL_LEFT", "LIFTING_VERTICAL_RIGHT"],
+)
+def test_ifc43_lifting_doors_are_blocked(operation: str) -> None:
+    assert _ifc43_door(operation, True)[1] == {"fail": 1}
+    assert _ifc43_door(operation, None)[1] == {"insufficient_data": 1}
+    assert _ifc43_door("SINGLE_SWING_LEFT", True)[1] == {"insufficient_data": 1}
+
+
+def test_unset_fire_exit_finding_names_the_door_not_room_tags() -> None:
+    model, _ = _ifc43_door("SINGLE_SWING_LEFT", None)
+    findings = [f for f in run_norms(model, 42).findings if f.rule_id == "KZ-NORM-2.02-01-2023-5.2.2"]
+    assert len(findings) == 1
+    (finding,) = findings
+    assert finding.issue_key == "door:fire_exit_unknown"
+    assert "Pset_DoorCommon.FireExit" in finding.message
+    assert "тега помещения" not in finding.message and "room_use" not in finding.issue_key

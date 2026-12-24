@@ -27,7 +27,7 @@ FIRE_LIFT_DISTANCE = 60  # м, 4.3.15
 CONTROL_PANEL_DISTANCE = 3  # м, 4.4.3.14
 OFFICE_WORDS = ("офис", "office", "комната для перерыва", "break room")
 # 5.2.2: sliding, lifting (подъёмно-опускные), rolling and revolving doors; IFC4 spellings included
-BLOCKED_OPERATIONS = ("SLIDING", "DOUBLE_DOOR_SLIDING", "LIFTING", "ROLLINGUP", "REVOLVING")
+BLOCKED_OPERATIONS = ("SLIDING", "LIFTING", "ROLLINGUP", "REVOLVING")  # as substrings: DOUBLE_DOOR_*, IFC4.3
 
 
 def _office_height(space: entity_instance) -> CheckResult:
@@ -123,17 +123,25 @@ def _operation(door: entity_instance) -> str | None:
     return None if operation in (None, "NOTDEFINED", "USERDEFINED") else operation
 
 
+_NOT_AN_EXIT = CheckResult(
+    CheckStatus.NOT_EVALUATED,
+    "door:fire_exit_unknown",
+    expected="Pset_DoorCommon.FireExit",
+    message="Не проверено: у двери не указано, что она эвакуационный выход (Pset_DoorCommon.FireExit).",
+)
+
+
 def _exit_door(door: entity_instance) -> CheckResult:
     exit_flag = get_pset(door, "Pset_DoorCommon", "FireExit")
     if exit_flag is False:
         return NOT_APPLICABLE
     operation = _operation(door)
     blocked = declared_bool(door, "Turnstile") is True or bool(
-        operation and operation.startswith(BLOCKED_OPERATIONS)
+        operation and any(word in operation for word in BLOCKED_OPERATIONS)
     )
     if exit_flag is not True:
         # only a door that would break 5.2.2 if it were an exit needs the flag; the rest is not evaluated
-        return missing("property:unknown", "Pset_DoorCommon.FireExit") if blocked else UNMATCHED
+        return missing("property:unknown", "Pset_DoorCommon.FireExit") if blocked else _NOT_AN_EXIT
     if blocked:
         return CheckResult(
             CheckStatus.FAIL,

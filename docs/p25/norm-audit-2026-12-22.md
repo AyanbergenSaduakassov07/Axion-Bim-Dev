@@ -43,6 +43,8 @@ Models exported before these inputs existed turn the listed results into `insuff
 | --- | --- | --- | --- |
 | `FireCompartmentCount` | `IfcBuilding` | 3.02-109 4.3.26 | whole number; 1 is decided, any other value stays insufficient (count per compartment needed) |
 | `UndergroundStoreyCount` | `IfcBuilding` | 3.02-109 4.3.26 | whole number; 2 or more stays insufficient (fire lift of the underground space) |
-| `LiftUse` | `IfcTransportElement` | 3.02-109 4.4.3.3 | `passenger`, `freight` or `fire`; only `passenger` is checked |
+| `LiftUse` | `IfcTransportElement` | 3.02-109 4.4.3.3 (speed of passenger lifts in high-rise buildings) | `passenger`, `freight` or `fire`; only `passenger` is checked |
 
-Passes of declared rules carry `evidence.basis` (declared by the model author, not independently verified); the label is set from the register `basis:` field (`src/axiom/rules/kz_norms/common.py`).
+PASS rows carry no label in the audit output: passes are only counted (`AuditOutput.counts`) and never become findings, so nothing downstream sees PASS evidence. The check result of a declared rule (register `basis: declared`) does carry `evidence.basis` and `evidence.declared_inputs`, but only when the element holds an `Axiom_KzNorm` input the rule reads (`src/axiom/rules/kz_norms/common.py`); a pass decided by name and measured height alone is not labelled.
+
+Also W68: 2.02-01 5.2.2 doors with `FireExit` unset report `door:fire_exit_unknown` (not the room-tag reason); blocked operations match as substrings, so IFC4.3 `DOUBLE_DOOR_LIFTING_VERTICAL` and `LIFTING_*` fail. L1 windows (3.02-101 4.4.3.3) with no known storey are never summed.

@@ -162,7 +162,11 @@ RULES = (
                 f"{INPUTS}.{ROOF_COVERING_WIDTH}",
             ),
         ),
-        check=label_declared(_roof_egress_covering, register_basis(_ROOF_MATERIAL.meta.id)),
+        check=label_declared(
+            _roof_egress_covering,
+            register_basis(_ROOF_MATERIAL.meta.id),
+            _ROOF_MATERIAL.meta.required_inputs,
+        ),
     ),
     _property_rule(
         FIRE_STANDARD,
@@ -192,6 +196,10 @@ RULES = (
         meta=replace(
             _LOBBY_DOOR.meta, required_inputs=(*_LOBBY_DOOR.meta.required_inputs, *map(_flag, SCOPE_FLAGS))
         ),
-        check=label_declared(_stairwell_or_pressurised_lobby, register_basis(_LOBBY_DOOR.meta.id)),
+        check=label_declared(
+            _stairwell_or_pressurised_lobby,
+            register_basis(_LOBBY_DOOR.meta.id),
+            _LOBBY_DOOR.meta.required_inputs,
+        ),
     ),
 )

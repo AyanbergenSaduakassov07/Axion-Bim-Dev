@@ -123,18 +123,21 @@ def register_basis(rule_id: str) -> str | None:
 
 
 def label_declared(
-    check: Callable[[entity_instance], CheckResult], basis: str | None
+    check: Callable[[entity_instance], CheckResult], basis: str | None, inputs: tuple[str, ...] = ()
 ) -> Callable[[entity_instance], CheckResult]:
-    """A PASS that rests on a model-author flag says so in its evidence."""
+    """A PASS says it rests on model-author input only when the element carries an Axiom_KzNorm input."""
     if basis != "declared":
         return check
 
     @wraps(check)
     def labelled(element: entity_instance) -> CheckResult:
         result = check(element)
-        if result.status == CheckStatus.PASS and "basis" not in result.evidence:
-            return replace(result, evidence={**result.evidence, "basis": DECLARED_BASIS})
-        return result
+        if result.status != CheckStatus.PASS or "basis" in result.evidence:
+            return result
+        used = [n for n in inputs if "." not in n and get_pset(element, "Axiom_KzNorm", n) is not None]
+        if not used:
+            return result
+        return replace(result, evidence={**result.evidence, "basis": DECLARED_BASIS, "declared_inputs": used})
 
     return labelled
 
@@ -167,7 +170,7 @@ def rule(  # noqa: PLR0917 - positional table of register columns
         RuleSource(kind="project_rule", reference=document, edition=edition, clause=clause, review="draft"),
         ("IfcBuilding usage", *inputs),
     )
-    return NormRule(meta, object_types, label_declared(check, register_basis(meta.id)))
+    return NormRule(meta, object_types, label_declared(check, register_basis(meta.id), inputs))
 
 
 def normalize(value: object) -> str:

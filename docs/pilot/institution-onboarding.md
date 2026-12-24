@@ -71,7 +71,7 @@ Models exported before these inputs existed return `insufficient_data` for the c
 
 - `FireCompartmentCount` (whole number, on `IfcBuilding`): clause 4.3.26 counts fire lifts per fire compartment; a value other than 1 stays `insufficient_data`.
 - `UndergroundStoreyCount` (whole number, on `IfcBuilding`): clause 4.3.26 needs it to tell whether an underground space has several storeys; 2 or more stays `insufficient_data`.
-- `LiftUse` (`passenger`, `freight` or `fire`, on `IfcTransportElement`): clause 4.4.3.3 applies to passenger lifts only; a lift without it stays `insufficient_data`.
+- `LiftUse` (`passenger`, `freight` or `fire`, on `IfcTransportElement`): clause 4.4.3.3 (speed of passenger lifts in high-rise buildings, 1,6 to 7,0 м/с) applies to passenger lifts only; a lift without it stays `insufficient_data`.
 
 ## Data handling and recovery
 

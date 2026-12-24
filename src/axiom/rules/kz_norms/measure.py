@@ -82,4 +82,6 @@ def table_id(norm: NormRule, table: int) -> NormRule:
     # Keep the printed Cyrillic citation while following the wave-1 table ID convention.
     prefix = f"KZ-NORM-{norm.meta.source.reference.split()[-1]}"
     meta = replace(norm.meta, id=f"{prefix}-table-{table}")
-    return norm._replace(meta=meta, check=label_declared(norm.check, register_basis(meta.id)))
+    return norm._replace(
+        meta=meta, check=label_declared(norm.check, register_basis(meta.id), norm.meta.required_inputs)
+    )

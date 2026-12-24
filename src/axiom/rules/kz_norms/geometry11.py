@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from functools import lru_cache, partial
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import partial
 
 import ifcopenshell
 from ifcopenshell import entity_instance
@@ -102,28 +105,47 @@ def _storey_of(window: entity_instance) -> entity_instance | None:
     return storey
 
 
-@lru_cache(maxsize=1)
-def _l1_groups(
+_RUN_GROUPS: ContextVar[dict | None] = ContextVar("l1_groups", default=None)
+
+
+def _build_l1_groups(
     model: ifcopenshell.file,
-) -> dict[tuple[entity_instance | None, str | None], list[entity_instance]]:
-    """Flagged L1 windows by (storey, StairwellTag), built once per model instead of per window."""
-    groups: dict[tuple[entity_instance | None, str | None], list[entity_instance]] = {}
+) -> dict[tuple[entity_instance, str | None], list[entity_instance]]:
+    """Flagged L1 windows with a known storey by (storey, StairwellTag)."""
+    groups: dict[tuple[entity_instance, str | None], list[entity_instance]] = {}
     for other in model.by_type("IfcWindow"):
-        if declared_bool(other, "StairL1Window"):
-            key = (_storey_of(other), get_pset(other, INPUTS, "StairwellTag") or None)
-            groups.setdefault(key, []).append(other)
+        if declared_bool(other, "StairL1Window") and (storey := _storey_of(other)) is not None:
+            groups.setdefault((storey, get_pset(other, INPUTS, "StairwellTag") or None), []).append(other)
     return groups
 
 
-def clear_caches() -> None:
-    _l1_groups.cache_clear()
+def _l1_groups(model: ifcopenshell.file) -> dict[tuple[entity_instance, str | None], list[entity_instance]]:
+    """Cached only inside an audit run (`audit_run`), so a direct check always sees the current model."""
+    cache = _RUN_GROUPS.get()
+    if cache is None:
+        return _build_l1_groups(model)
+    if id(model) not in cache:
+        cache[id(model)] = _build_l1_groups(model)
+    return cache[id(model)]
+
+
+@contextmanager
+def audit_run() -> Iterator[None]:
+    token = _RUN_GROUPS.set({})
+    try:
+        yield
+    finally:
+        _RUN_GROUPS.reset(token)
 
 
 def _l1_window(window: entity_instance) -> CheckResult:
     """The 1,2 м² is per stairwell: windows add up only when they carry the same StairwellTag on a storey."""
     storey = _storey_of(window)
     tag = get_pset(window, INPUTS, "StairwellTag") or None
-    others = [other for other in _l1_groups(window.file).get((storey, tag), ()) if other != window]
+    # windows of an unknown storey are never combined: the same tag may belong to different floors
+    others = (
+        [] if storey is None else [o for o in _l1_groups(window.file).get((storey, tag), ()) if o != window]
+    )
     ambiguous = tag is None and bool(others)  # untagged windows may serve different stairwells
     group = [window] if tag is None else sorted([window, *others], key=lambda item: item.id())
     if group[0] != window:
