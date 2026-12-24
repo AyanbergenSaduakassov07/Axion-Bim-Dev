@@ -214,8 +214,8 @@ export const auth = {
   expired: () => expired,
   epoch: () => epoch,
   /** Suffix for browser-stored per-user data (chats, tabs, author name), so one account never reads or writes another's. */
-  /** Named sign-ins scope by name (kept across expiry); token-only sign-ins by a digest of the token; "-" when signed out. */
-  scope: () => (owner ? encodeURIComponent(owner) : token ? `t:${digest(token)}` : "-"), // ":" never survives encodeURIComponent, so no clash with names
+  /** Named sign-ins scope by "n:"+name (kept across expiry); token-only sign-ins by "t:"+digest of the token; "-" when signed out. */
+  scope: () => (owner ? `n:${encodeURIComponent(owner)}` : token ? `t:${digest(token)}` : "-"), // kind prefixes keep the three disjoint (a user may be named "-")
   setToken(next: string | null, who: string | null = null) {
     if (!(expired && who != null && who === owner)) {
       epoch += 1; // a different or unknown account never inherits unsent input

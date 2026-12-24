@@ -48,15 +48,15 @@ test("a different user cannot read the previous user's saved copilot chats", asy
   const store = memStorage();
   try {
     await expireSessionOf("dana");
-    store.set("axiom.chats.dana.1", '[{"messages":[{"role":"user","text":"secret"}]}]');
-    store.set("axiom.author.dana", "Dana");
+    store.set("axiom.chats.n:dana.1", '[{"messages":[{"role":"user","text":"secret"}]}]');
+    store.set("axiom.author.n:dana", "Dana");
     auth.setToken("other", "eli");
-    assert.equal(store.has("axiom.chats.dana.1"), false);
-    assert.equal(store.get("axiom.author.dana"), "Dana"); // only chat history is session data
+    assert.equal(store.has("axiom.chats.n:dana.1"), false);
+    assert.equal(store.get("axiom.author.n:dana"), "Dana"); // only chat history is session data
     await expireSessionOf("dana");
-    store.set("axiom.chats.dana.1", "[]");
+    store.set("axiom.chats.n:dana.1", "[]");
     auth.setToken("again", "dana"); // same user keeps theirs
-    assert.equal(store.has("axiom.chats.dana.1"), true);
+    assert.equal(store.has("axiom.chats.n:dana.1"), true);
   } finally {
     Reflect.deleteProperty(globalThis, "localStorage");
   }
@@ -99,16 +99,16 @@ test("another tab's account keeps its chats and author name while this tab uses 
   try {
     auth.setToken("t2", "eli");
     // written by another tab signed in as dana
-    store.set("axiom.chats.dana.1", '[{"id":"d","title":"t","updated":0,"messages":[]}]');
-    store.set("axiom.author.dana", "Dana");
+    store.set("axiom.chats.n:dana.1", '[{"id":"d","title":"t","updated":0,"messages":[]}]');
+    store.set("axiom.author.n:dana", "Dana");
     assert.deepEqual(loadChats(1), []);
     assert.equal(authorName(), "");
     saveChats(1, [{ id: "e", title: "t", updated: 0, messages: [] }]);
     setAuthorName("Eli");
     assert.equal(loadChats(1)[0].id, "e");
     assert.equal(authorName(), "Eli");
-    assert.equal(JSON.parse(store.get("axiom.chats.dana.1")!)[0].id, "d");
-    assert.equal(store.get("axiom.author.dana"), "Dana");
+    assert.equal(JSON.parse(store.get("axiom.chats.n:dana.1")!)[0].id, "d");
+    assert.equal(store.get("axiom.author.n:dana"), "Dana");
   } finally {
     Reflect.deleteProperty(globalThis, "window");
     Reflect.deleteProperty(globalThis, "localStorage");
@@ -131,14 +131,14 @@ test("switching accounts clears only the scope being left", () => {
   const store = memStorage();
   try {
     auth.setToken("t1", "dana");
-    for (const who of ["dana", "fay", "dana.x"]) {
+    for (const who of ["n:dana", "n:fay", "n:dana.x"]) {
       store.set(`axiom.chats.${who}.1`, "[]");
       store.set(`axiom.workspace-tabs.${who}`, "[]");
     }
     auth.setToken("t2", "eli");
-    assert.equal(store.has("axiom.chats.dana.1"), false);
-    assert.equal(store.has("axiom.workspace-tabs.dana"), false);
-    for (const k of ["axiom.chats.fay.1", "axiom.workspace-tabs.fay", "axiom.chats.dana.x.1", "axiom.workspace-tabs.dana.x"])
+    assert.equal(store.has("axiom.chats.n:dana.1"), false);
+    assert.equal(store.has("axiom.workspace-tabs.n:dana"), false);
+    for (const k of ["axiom.chats.n:fay.1", "axiom.workspace-tabs.n:fay", "axiom.chats.n:dana.x.1", "axiom.workspace-tabs.n:dana.x"])
       assert.equal(store.has(k), true, k);
   } finally {
     Reflect.deleteProperty(globalThis, "localStorage");
@@ -150,10 +150,10 @@ test("sign-out removes the departing account's tabs, not the shared ones", async
   globalThis.fetch = reply(200) as never;
   try {
     auth.setToken("t", "dana");
-    store.set("axiom.workspace-tabs.dana", "[]");
+    store.set("axiom.workspace-tabs.n:dana", "[]");
     store.set("axiom.workspace-tabs.-", "[]");
     await auth.signOut();
-    assert.equal(store.has("axiom.workspace-tabs.dana"), false);
+    assert.equal(store.has("axiom.workspace-tabs.n:dana"), false);
     assert.equal(store.has("axiom.workspace-tabs.-"), true);
   } finally {
     Reflect.deleteProperty(globalThis, "localStorage");
@@ -191,11 +191,20 @@ test("an author input left unedited does not overwrite a newer name on blur", ()
     assert.equal(authorName(), "New");
     saveAuthorIfEdited(" Mine ", "Old");
     assert.equal(authorName(), "Mine");
-    assert.equal(store.get("axiom.author.gus"), "Mine");
+    assert.equal(store.get("axiom.author.n:gus"), "Mine");
   } finally {
     Reflect.deleteProperty(globalThis, "window");
     Reflect.deleteProperty(globalThis, "localStorage");
   }
+});
+
+test("a user named \"-\" does not share storage keys with the signed-out state", async () => {
+  globalThis.fetch = reply(200) as never;
+  await auth.signOut();
+  const signedOut = auth.scope();
+  auth.setToken("t", "-");
+  assert.notEqual(auth.scope(), signedOut);
+  assert.equal(auth.scope(), "n:-");
 });
 
 function memStorage() {
