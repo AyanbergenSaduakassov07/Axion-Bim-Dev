@@ -2,6 +2,12 @@
 
 > **Status update (2026-12-21):** Packages #1 (claims guard), #3 (`axiom doctor`), #4 (coverage statement), #5 (`СП РК 2.02-101-2022` added to register as `source_unavailable`), #6 (`/livez` + `/health` counts + alert webhook), #7 (backup rotation `--keep` + `scripts/restore_drill.sh`), #8 (`needs_input_findings` + `reference_findings` wired into audits, excluded from gate), #9 (export presets), #10 (`docs/pilot/runbook.md`, `docs/pilot/scope.ru.md`, integrity-hash wording in `report.html.j2`), #11 (partial clash timeout handling in `_shared_pairs`), and #13 (`test_bsi_upstream.py` already present) are implemented. Register now has **41 documents**, **205 of 248 checkable clauses** implemented (waves 7–12 merged, wave 13 on `agent/w13`: 20 declared-condition rules in `geometry13.py`). Landing bSI counts updated to **71**. Remaining items require owner sign-offs, norm texts, live Revit/Archicad verification, or Wave 11+.
 
+> **Status update (2026-12-25, done-gate):** Packages #2 (`apps/web/e2e/verdict.spec.ts`, 4 tests), #12 (`apps/web/e2e/perf.spec.ts`, five-page load budgets), #14 (`docs/standards/kz-sp-rk-1.02-11x.md`), #15 (`docs/p25/w63-needsread-skipped.md`, register has no `needs_reading` flags, `test_norm_register.py` passes) and #17 (waves 10-15 in `geometry10.py` to `geometry15.py`, `test_kz_norms_wave10.py` passes; no `geometry9.py` was created) are implemented. Their e2e specs were not re-run for this update.
+
+Owner-blocked: #16 needs Gosexpertiza (G-11) to state the match criteria and tolerances for the 6 "possible" 1.02-117 items; the 117 text gives none, so they stay `insufficient_data`.
+Owner-blocked: #18 needs a human to run USACE COBie QC Reporter (Java) on one corpus model and record the result in `docs/standards/cobie-validation.md`; no third-party tool has checked Axiom's COBie output yet.
+
+
 Base: `main` 9ccd6e8. Goal (owner): the IFC audit engine is finished and safe to run in a pilot with nobody from
 Axiom in the room. All numbers below were measured on 9ccd6e8 unless marked **unknown**. In-flight lanes
 (`fold`, `flake2`, `w9`, `ref`, `mem`, `w7`, `w8-routes2`) are not merged yet. Their results change the KZ counts.
