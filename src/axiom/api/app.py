@@ -42,6 +42,7 @@ from axiom.jobs.messages import LIMIT_MESSAGES
 from axiom.query import QueryError, QueryRefused
 from axiom.repo.auth import backfill_token_expiry
 from axiom.repo.db import get_engine, migrate
+from axiom.repo.edits import UnknownEdit
 from axiom.repo.revisions import AmbiguousGlobalId
 from axiom.services import auth, jobs
 from axiom.services.analysis import NotABeam
@@ -240,6 +241,10 @@ def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(InvalidUpload)
     async def invalid_upload(_: Request, e: InvalidUpload) -> JSONResponse:
         return _error(400, "invalid_request", str(e))
+
+    @app.exception_handler(UnknownEdit)
+    async def unknown_edit(_: Request, e: UnknownEdit) -> JSONResponse:
+        return _error(404, "not_found", str(e.args[0]) if e.args else "not found")
 
     @app.exception_handler(LookupError)
     async def not_found(request: Request, e: LookupError) -> JSONResponse:

@@ -271,7 +271,7 @@ def delete_invite(engine: Db, project_id: TeamProject, invite_id: _id) -> None:
 
 @projects.get("/projects/{id}/audit-log", response_model=list[ProjectAuditRow], dependencies=[_project_admin])
 def project_audit_log(
-    engine: Db, project_id: TeamProject, limit: PageLimit = None, offset: PageOffset = 0
+    engine: Db, project_id: TeamProject, limit: PageLimit = 100, offset: PageOffset = 0
 ) -> list[dict]:
     return auth.list_audit_log(engine, project_id, limit + offset)[offset:]
 

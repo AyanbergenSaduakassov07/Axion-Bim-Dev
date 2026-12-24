@@ -91,7 +91,7 @@ def propose(engine: Engine, files_dir: Path, model_id: int, op: Operation, *, pr
     with engine.connect() as conn:
         head = repo.head_revision(conn, model_id)
     if head is None:
-        raise LookupError(model_id)
+        raise repo.UnknownEdit(model_id)
     op_json = op.model_dump(mode="json")
     preview = asdict(writer.preview(_read(files_dir, head.file_sha256), op))
     return _insert(engine, model_id, head, op_json, preview, proposed_by=proposed_by, undo_of=None)
