@@ -10,7 +10,7 @@ from ifcopenshell.util.element import get_pset
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import PASS
-from axiom.rules.kz_norms import NORM_RULES, _fold, common, geometry11, geometry15, run_norms
+from axiom.rules.kz_norms import NORM_RULES, _fold, common, geometry10, geometry11, geometry15, run_norms
 from axiom.rules.kz_norms.measure import declared_bool
 from tests.test_kz_mgn import _pset
 from tests.test_kz_norms import _fixture, _part, _quantity
@@ -180,3 +180,16 @@ def test_fold_takes_worst_status_and_keeps_every_element_id() -> None:
         assert finding.status == CheckStatus.INSUFFICIENT_DATA
         assert "hard" in finding.message
         assert sorted(finding.evidence["element_ids"]) == ["g0", "g1", "g2"]
+
+
+@pytest.mark.parametrize(("value", "listed"), [(-1, False), (1.5, False), (2, True)])
+def test_count_input_is_listed_only_after_count_validation(value: object, listed: bool) -> None:
+    model, building = _fixture("multifunctional")
+    mixed(building, Chairs=value)
+
+    def check(element):
+        geometry10._count(element, "Chairs")
+        return PASS
+
+    result = common.label_declared(check, "declared", ("Chairs",))(building)
+    assert (result.evidence.get("declared_inputs") == ["Chairs"]) is listed

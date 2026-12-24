@@ -55,14 +55,18 @@ def _len(
     return dimension(declared_length(element, key, *sets), "м", minimum=minimum, maximum=maximum)
 
 
-def _number(element: entity_instance, key: str) -> Number:
-    """Unit-less declared value (percent, ratio, count); booleans and non-finite values are missing."""
+def _read_number(element: entity_instance, key: str) -> Number:
     value = get_pset(element, INPUTS, key)
     source = f"{INPUTS}.{key}"
-    if type(value) in (int, float) and math.isfinite(value):
+    return (value, source) if type(value) in (int, float) and math.isfinite(value) else (None, source)
+
+
+def _number(element: entity_instance, key: str) -> Number:
+    """Unit-less declared value (percent, ratio, count); booleans and non-finite values are missing."""
+    value, source = _read_number(element, key)
+    if value is not None:
         note_input(key)
-        return value, source
-    return None, source
+    return value, source
 
 
 def _magnitude(element: entity_instance, key: str) -> Number:
@@ -72,8 +76,11 @@ def _magnitude(element: entity_instance, key: str) -> Number:
 
 
 def _count(element: entity_instance, key: str) -> Number:
-    value, source = _number(element, key)
-    return (value, source) if type(value) is int and value >= 0 else (None, source)
+    value, source = _read_number(element, key)
+    if type(value) is int and value >= 0:
+        note_input(key)
+        return value, source
+    return None, source
 
 
 def _tiered(
