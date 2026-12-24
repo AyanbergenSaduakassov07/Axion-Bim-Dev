@@ -82,6 +82,14 @@ def _register() -> dict[str, Any]:
     return yaml.safe_load((standards_root() / "kz" / "norm-register.yaml").read_text(encoding="utf-8"))
 
 
+KZ_DESIGNATION = re.compile(r"(^|\s)РК(\s|$)")  # same test as advisoryKz in apps/web
+
+
+def advisory_kz(coverage: list[dict]) -> int:
+    """Open findings of KZ norms (СН РК / СП РК): reported, but the norm register is unverified."""
+    return sum(n["failed"] for n in coverage if KZ_DESIGNATION.search(n["designation"]))
+
+
 def norm_coverage(
     counts: dict[str, dict[str, int]], rules: list[dict[str, Any]], register: dict[str, Any] | None = None
 ) -> list[dict[str, Any]]:

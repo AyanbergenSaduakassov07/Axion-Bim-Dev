@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -62,3 +63,12 @@ class Finding(BaseModel):
     actual: str | None
     message: str
     evidence: dict
+
+
+DECLARED_PREFIX = "заявлено"  # DECLARED_BASIS evidence text in rules/kz_norms/properties.py starts with it
+
+
+def basis_of(evidence: dict | None) -> Literal["derived", "declared"]:
+    """`declared`: the verdict rests on a flag the model author set; `derived`: the engine measured it."""
+    basis = (evidence or {}).get("basis")
+    return "declared" if isinstance(basis, str) and basis.startswith(DECLARED_PREFIX) else "derived"

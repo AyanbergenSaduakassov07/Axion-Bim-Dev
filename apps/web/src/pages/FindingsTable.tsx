@@ -284,7 +284,10 @@ function GroupRows({
               </div>
               {issues && <Cell w="w-60"><IssueCell issue={issues.get(f.identity_key)} /></Cell>}
               <Cell w="w-28"><Status value={f.status} /></Cell>
-              <Cell w="flex-1" title={f.message}>{f.message}</Cell>
+              <Cell w="flex-1" title={f.message}>
+                {f.basis === "declared" && <span className="mr-1 rounded border border-line px-1 text-xs text-muted" data-testid="declared-chip">{t("Declared by the designer")}</span>}
+                {f.message}
+              </Cell>
             </div>
           ))
         }

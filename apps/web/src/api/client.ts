@@ -164,8 +164,22 @@ let signInNeeded = false;
 let expired = false;
 /** The current token has had at least one request accepted, so a later 401 means it expired or was revoked. */
 let accepted = token != null; // a stored token came from an earlier sign-in in this tab
+/** Who held the session in this tab (password sign-in name); null when unknown, e.g. an API token. */
+let owner: string | null = null;
+/** Bumps whenever the page must be rebuilt: only the same known user re-authenticating after expiry keeps it. */
+let epoch = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
+
+/** Copilot chats are saved per project in this browser; they belong to the session that wrote them. */
+function clearChats() {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
+    for (const k of keys) if (k.startsWith("axiom.chats.")) localStorage.removeItem(k);
+  } catch {
+    // storage blocked or absent: nothing was saved
+  }
+}
 
 export const auth = {
   subscribe(l: () => void) {
@@ -175,7 +189,13 @@ export const auth = {
   token: () => token,
   signInNeeded: () => signInNeeded,
   expired: () => expired,
-  setToken(next: string | null) {
+  epoch: () => epoch,
+  setToken(next: string | null, who: string | null = null) {
+    if (!(expired && who != null && who === owner)) {
+      epoch += 1; // a different or unknown account never inherits unsent input
+      clearChats();
+    }
+    owner = who;
     token = next?.trim() || null;
     signInNeeded = false;
     expired = false;
@@ -206,12 +226,14 @@ export const auth = {
 export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (token) headers.set("authorization", `Bearer ${token}`);
+  const sent = epoch; // a reply to an earlier session must not change this one's auth state
   let res: Response;
   try {
     res = await fetch(url, { ...init, headers });
   } catch {
     throw new ApiError(0, "network", "The server is not reachable.");
   }
+  if (sent !== epoch) return res;
   if (res.ok && token) accepted = true;
   if (res.status === 401 && !signInNeeded) {
     signInNeeded = true;

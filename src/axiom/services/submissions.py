@@ -19,7 +19,7 @@ class SubmissionUnavailable(Exception):
     """One of the assets recorded for the audit is unavailable."""
 
 
-def build(engine: Engine, files_dir: Path, audit_id: int, lang: Lang = "en") -> bytes:
+def build(engine: Engine, files_dir: Path, audit_id: int, lang: Lang = "ru") -> bytes:
     with engine.connect() as conn:
         audit = repo.get_audit(conn, audit_id)
         if audit is None:
