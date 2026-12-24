@@ -33,7 +33,7 @@ def test_register_basis_is_read_by_src() -> None:
     assert common.register_basis("KZ-NORM-3.02-109-2012-4.4.1.9") == "declared"
     assert common.register_basis("KZ-NORM-nope") is None
     declared = [r for r in NORM_RULES if common.register_basis(r.meta.id) == "declared"]
-    assert len(declared) == 188 and all(hasattr(r.check, "__wrapped__") for r in declared)
+    assert len(declared) == 189 and all(hasattr(r.check, "__wrapped__") for r in declared)
 
 
 def test_declared_pass_carries_basis_label_for_geometry_rules() -> None:
