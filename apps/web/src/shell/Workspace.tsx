@@ -7,6 +7,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type Componen
 
 type LucideIcon = ComponentType<IconProps>;
 import { NavLink, UNSAFE_LocationContext, useLocation, useNavigate, useOutlet } from "react-router";
+import { auth } from "../api/client";
 import { useModel, useModels, usePages, useProjects, useRevision, useRevisions } from "../api/queries";
 import { useT, type T } from "../i18n";
 import { btn, fmt } from "../ui";
@@ -165,7 +166,7 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
   const page = usePages(route.projectId ?? 0, current.includes("?page=")).data?.find((p) => p.id === pageId);
   const name = revisionName ?? model?.name ?? page?.title ?? project?.name;
   const [tabs, setTabs] = useState(() => {
-    try { return readTabs(localStorage.getItem(TABS_STORAGE)); } catch { return []; }
+    try { return readTabs(localStorage.getItem(`${TABS_STORAGE}.${auth.scope()}`)); } catch { return []; }
   });
 
   useLayoutEffect(() => {
@@ -173,7 +174,7 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
   }, [href, name]);
 
   useEffect(() => {
-    try { localStorage.setItem(TABS_STORAGE, JSON.stringify(tabs)); } catch { /* tabs still work in memory */ }
+    try { localStorage.setItem(`${TABS_STORAGE}.${auth.scope()}`, JSON.stringify(tabs)); } catch { /* tabs still work in memory */ }
   }, [tabs]);
 
   const close = (key: string) => {

@@ -20,7 +20,6 @@ import { codeText, errorCode } from "./errors";
 import { STATUS } from "./status";
 import { SignIn } from "./pages/SignIn";
 import { clearCache } from "./viewer/cache";
-import { TABS_STORAGE } from "./shell/tabs";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 
@@ -170,10 +169,9 @@ export function Shell() {
   const gated = signInNeeded && !publicPage;
   const qc = useQueryClient();
   const signOut = () => {
-    const revoke = auth.signOut(); // forgets the token synchronously, then revokes it server-side
+    const revoke = auth.signOut(); // forgets the token synchronously (clearing the departing account's tabs), then revokes it
     void qc.cancelQueries();
     qc.clear(); // the back button must not show the previous account's cached data
-    try { localStorage.removeItem(TABS_STORAGE); } catch { /* storage can be blocked */ }
     clearCache();
     return revoke;
   };

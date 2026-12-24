@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowUp, Check, Copy, MessageSquare, PanelLeft, RotateCcw, S
 import { CopilotMark } from "./CopilotMark";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ApiError, type CopilotAnswer, type CopilotQuery } from "../api/client";
+import { ApiError, auth, type CopilotAnswer, type CopilotQuery } from "../api/client";
 import { useCopilotAsk, useCopilotStatus, useProjects } from "../api/queries";
 import { useT } from "../i18n";
 import { Breadcrumb, ErrorState, Skeleton } from "../ui";
@@ -81,8 +81,9 @@ export function ProjectChat({ projectId, compact = false, context }: ProjectChat
     const append = (m: Msg) =>
       update((prev) => prev.map((c) => (c.id === chat.id ? { ...c, messages: [...c.messages, m], updated: Date.now() } : c)));
     const id = ++request.current;
+    const session = auth.epoch();
     const done = (m: Msg) => {
-      if (id !== request.current) return;
+      if (id !== request.current || session !== auth.epoch()) return; // stopped, or the user signed out or switched meanwhile
       setPending(false);
       append(m);
     };

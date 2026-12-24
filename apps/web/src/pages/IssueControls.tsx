@@ -1,7 +1,7 @@
 import { CalendarClock, UserRound } from "lucide-react";
 import { useState } from "react";
-import type { Finding, Issue, IssueUpdate } from "../api/client";
-import { authorName, setAuthorName, useImportBcf, useIssueHistory, useUpdateIssues } from "../api/queries";
+import { auth, type Finding, type Issue, type IssueUpdate } from "../api/client";
+import { saveAuthorIfEdited, useAuthorName, useImportBcf, useIssueHistory, useUpdateIssues } from "../api/queries";
 import { tokenLabel, useT } from "../i18n";
 import { btn, btnPrimary, date, fmtDate, input } from "../ui";
 import { ISSUE_STATES, isOverdue, stateOf, todayIso } from "./issues";
@@ -112,6 +112,7 @@ export function BcfImport({ modelId }: { modelId: number }) {
 export function IssueEditor({ modelId, identityKey, issue }: { modelId: number; identityKey: string; issue: Issue | undefined }) {
   const { t } = useT();
   const save = useUpdateIssues(modelId);
+  const author = useAuthorName(); // the input remounts when the name or the signed-in identity changes
   const [note, setNote] = useState(issue?.note ?? "");
   const put = (fields: Partial<IssueUpdate>) => save.mutate({ identity_keys: [identityKey], ...fields });
   return (
@@ -152,7 +153,7 @@ export function IssueEditor({ modelId, identityKey, issue }: { modelId: number; 
         {isOverdue(issue, todayIso()) && <span className="text-xs font-medium text-sev-critical">{t("Overdue")}</span>}
         <label className="ml-auto flex items-center gap-1 text-xs text-muted">
           {t("Your name")}
-          <input className={`${input} w-32 text-fg`} maxLength={120} defaultValue={authorName()} onBlur={(e) => setAuthorName(e.target.value.trim())} />
+          <input key={`${auth.scope()}|${author}`} className={`${input} w-32 text-fg`} maxLength={120} defaultValue={author} onBlur={(e) => saveAuthorIfEdited(e.target.value, author)} />
         </label>
       </div>
       <IssueHistory modelId={modelId} identityKey={identityKey} />

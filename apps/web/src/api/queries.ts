@@ -6,6 +6,7 @@ import type { AnalysisRun, AnalysisRunIn, Borehole, IfcSystem, Inspection, Calcu
 import type { EditAction, SetPropertyOp } from "../edits/editModel";
 import type { RequiredSections } from "./client";
 import type { components } from "./schema";
+import { AUTHOR_EVENT, authorName } from "./author";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
 
@@ -200,24 +201,7 @@ export const useIssueHistory = (modelId: number, identityKey: string, enabled: b
     enabled,
   });
 
-const AUTHOR_KEY = "axiom.author";
-/** Name sent with issue changes and shown in their history. Typed by the user, not verified (no login yet). */
-export function authorName(): string {
-  try {
-    return localStorage.getItem(AUTHOR_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-const AUTHOR_EVENT = "axiom:author";
-export function setAuthorName(name: string): void {
-  try {
-    localStorage.setItem(AUTHOR_KEY, name);
-  } catch {
-    // private window: the name is simply not remembered
-  }
-  window.dispatchEvent(new Event(AUTHOR_EVENT));
-}
+export { authorName, saveAuthorIfEdited, setAuthorName } from "./author";
 /** Re-renders when the name is typed anywhere on the page (the certificate button waits for it). */
 export function useAuthorName(): string {
   return useSyncExternalStore((onChange) => {
