@@ -3,7 +3,7 @@
 import pytest
 
 from axiom.findings import CheckStatus
-from axiom.rules.kz_norms import NORM_RULES
+from axiom.rules.kz_norms import NORM_RULES, geometry10
 from tests.test_kz_norms import _fixture, _part
 from tests.test_kz_norms_audit1222 import mixed
 
@@ -77,3 +77,17 @@ def test_invalid_roof_light_not_listed_when_shaft_passes() -> None:
     result = check(space)
     assert result.status == CheckStatus.PASS
     assert "RoofLightArea" not in result.evidence.get("declared_inputs", [])
+
+
+def test_integer_valued_real_storey_count_is_valid() -> None:
+    assert _run(CASES[0], 8.0).status == CheckStatus.PASS
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "expected"), [("OpenableSashArea", 0.0, 0.0), ("OpenableSashArea", -0.1, None)]
+)
+def test_zero_area_valid_negative_invalid(key: str, value: float, expected: float | None) -> None:
+    _, building = _fixture("residential")
+    space = _part(building, "IfcSpace")
+    mixed(space, **{key: value})
+    assert geometry10._number(space, key)[0] == expected

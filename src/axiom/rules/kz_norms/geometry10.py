@@ -58,14 +58,19 @@ def _len(
 _SHARES = ("OpenableWindowPercent", "AreaBelow2_5mPercent", "AreaReductionPercent")  # signed slopes excluded
 
 
+_POSITIVE = ("BasementArea",)  # a zero basement would need zero windows and pass
+
+
 def _in_domain(key: str, value: float) -> bool:
     """Physical domain of a declared number by key name; a value outside it is an invalid input."""
-    if key.endswith(("Area", "AreaOnStorey", "AreaHectares")):
+    if key in _POSITIVE:
         return value > 0
+    if key.endswith(("Area", "AreaOnStorey", "AreaHectares")):
+        return value >= 0
     if key in _SHARES:
         return 0 <= value <= 100  # noqa: PLR2004
     if key == "BuildingStoreyCount":
-        return type(value) is int and value >= 1
+        return float(value).is_integer() and value >= 1
     return True
 
 
