@@ -34,6 +34,7 @@ Coverage after this round: 205 of 248 checkable clauses (19 derived, 186 declare
 - Needs new inputs or unclear text: 3.02-101 4.4.3.17 lifts; 4.2.21 AccessibleDwelling; 2.02-01 5.3.8/5.3.9 stairwell grouping, 5.3.52 airlock doors, 5.2.1, 5.2.4, 5.3.10; 3.02-11 5.4.3.14 ("spacious"), 5.4.3.15, 5.4.3.16; 3.02-110 4.4.3.13; 3.02-113 4.3.2.2; 3.06-101 4.3.1.11, 4.3.4.2, 4.3.5.4; 2.04-01 5.2.1; 2.04-107 5.1.4; 4.8.2; table-7 notes; annex definitions.
 - Caveats on new rules (updated W68): 4.4.3.3 (3.02-109) now needs `Axiom_KzNorm.LiftUse` (`passenger`, `freight` or `fire`) on an `ELEVATOR`; an undeclared use is `insufficient_data`, freight and fire lifts are `not_applicable`. 4.3.26 needs `FireCompartmentCount` (only 1 is decided) and `UndergroundStoreyCount` (2 or more stays `insufficient_data`); 4.4.1.9 conference halls are in scope only through `MultiUseOfficeScope`.
 - W68: 2.02-01 5.2.2 doors with `Pset_DoorCommon.FireExit` unset are `not_evaluated` unless their operation or `Turnstile` would already break the clause (then `insufficient_data` asks for the flag); blocked operations now include `DOUBLE_DOOR_SLIDING` and IFC4 `LIFTING_*`.
+- W68 label gap: PASS rows of rules that read `RoomDepthClass`, `MobilityGroup`, `RoomHeightKind`, `ThroughPassageCase` or `AdjacentArrangement` through a raw `get_pset` carry no `basis`/`declared_inputs` label (under-labelled, never over-labelled); route them through `note_input` later.
 
 ## New `Axiom_KzNorm` inputs (W67 review)
 
