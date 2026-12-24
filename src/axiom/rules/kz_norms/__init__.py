@@ -31,6 +31,7 @@ from . import (
     geometry13,
     geometry14,
     geometry15,
+    geometry16,
     healthcare,
     lighting,
     preschool,
@@ -76,6 +77,7 @@ NORM_RULES = (
     + geometry13.RULES
     + geometry14.RULES
     + geometry15.RULES
+    + geometry16.RULES
 )
 NORM_RULE_IDS = frozenset(rule.meta.id for rule in NORM_RULES)
 VERSION = ruleset_version(Rule(rule.meta, rule.check) for rule in NORM_RULES)
@@ -252,6 +254,7 @@ def _run_norms(ifc: Path | ifcopenshell.file, model_id: int, building_use: str |
         + geometry13.rules_for(model, graph)
         + geometry14.rules_for(model, graph)
         + geometry15.rules_for(model, graph)
+        + geometry16.rules_for(model, graph)
     ):
         ifc_classes = rule.meta.applies_to
         elements = (

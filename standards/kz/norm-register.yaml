@@ -558,7 +558,10 @@ documents:
     txt_line: 13346
     checkable: ifc_geometry
     ifc_mapping: IfcFurniture bed and IfcSpace finished geometry; identify orientation and ward specialty
-    threshold: Window wall ≥ 0,9 м; bed ends ≥ 1,6 or 1,2 м; side spacing as printed до 0,8 or до 1,2 м
+    threshold: Window wall ≥ 0,9 м for beds in rows parallel to window walls; radiology wards excluded
+    note: Bed-end (1,6 or 1,2 м) and side-spacing parts are not checked, because the quote does not fix the measuring points by layout and ward kind. A pass on the window-wall part stays insufficient_data.
+    implemented: KZ-NORM-3.02-113-2014-4.3.2.11
+    basis: declared
     additional_quotes:
     - quote: >-
         0,8 м, а в детских палатах и палатах восстановительного лечения - до 1,2 м.
@@ -1175,9 +1178,8 @@ documents:
     quote: >-
       4.4.4.30 При проектировании квартир в двух уровнях их площадь увеличивается на 6
     txt_line: 5873
-    checkable: ifc_geometry
-    ifc_mapping: IfcSpace geometry and Qto_SpaceBaseQuantities.NetFloorArea; verify the finished floor contour
-    threshold: Add 6 м² for internal stairs in two-level apartments
+    checkable: needs_input
+    input: Quote is truncated after "6" (unit and the rest of the sentence missing); re-read the source text before taking a threshold
   - id: СП РК 3.02-101-2012 4.6.5
     object_types: [residential]
     section: АР
@@ -3395,10 +3397,8 @@ documents:
       5.3.44 Двери эвакуационных выходов должны открываться по направлению выхода из здания, за исключением дверей
       в следующих помещениях:
     txt_line: 1686
-    checkable: ifc_property
-    ifc_mapping: IfcDoorType.OperationType and swing/hinge direction relative to egress; room classification, occupancy
-      and area for exceptions
-    threshold: Open in egress direction except for the listed cases
+    checkable: needs_input
+    input: Egress direction of each exit door plus room class, occupancy and area for the listed exceptions; not readable from IFC alone
     additional_quotes:
     - quote: >-
         - квартиры в зданиях класса Ф1.3; - помещения в зданиях класса Ф1.4; - помещения с одновременным пребыванием
