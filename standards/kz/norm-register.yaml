@@ -558,7 +558,8 @@ documents:
     txt_line: 13346
     checkable: ifc_geometry
     ifc_mapping: IfcFurniture bed and IfcSpace finished geometry; identify orientation and ward specialty
-    threshold: Window wall ≥ 0,9 м; bed ends ≥ 1,6 or 1,2 м; side spacing as printed до 0,8 or до 1,2 м
+    threshold: Window wall ≥ 0,9 м for beds in rows parallel to window walls; radiology wards excluded
+    note: Bed-end (1,6 or 1,2 м) and side-spacing parts are not checked, because the quote does not fix the measuring points by layout and ward kind. A pass on the window-wall part stays insufficient_data.
     implemented: KZ-NORM-3.02-113-2014-4.3.2.11
     basis: declared
     additional_quotes:

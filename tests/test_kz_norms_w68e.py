@@ -1,4 +1,6 @@
-"""W68e: СП РК 3.02-113 4.3.2.11 ward bed clearances (declared lengths, register-quote thresholds)."""
+"""W68e: СП РК 3.02-113 4.3.2.11 bed-to-window-wall distance (declared inputs, register-quote threshold)."""
+
+import pytest
 
 from axiom.findings import CheckStatus
 from axiom.rules.kz_norms import NORM_RULES
@@ -6,46 +8,56 @@ from tests.test_kz_norms import _fixture, _part
 from tests.test_kz_norms_audit1222 import mixed
 
 RULE = "KZ-NORM-3.02-113-2014-4.3.2.11"
-OK = {"WindowWallBedDistanceM": 0.9, "BedEndDistanceM": 1.2}
-IN_SCOPE = {"WardBedClearanceScope": True}
+FLAGS = {"PatientWard": True, "RadiologyWard": False, "BedRowsParallelToWindowWalls": True}
 
 
-def _run(lengths, **flags):
+def _run(lengths=None, **flags):
     _, building = _fixture("healthcare")
     space = _part(building, "IfcSpace")
     mixed(space, lengths, **flags)
     return next(r for r in NORM_RULES if r.meta.id == RULE).check(space)
 
 
-def test_other_ward_passes_at_limits() -> None:
-    result = _run(OK, **IN_SCOPE, RehabilitationWard=False)
-    assert result.status == CheckStatus.PASS
-    assert {"WindowWallBedDistanceM", "BedEndDistanceM"} <= set(result.evidence["declared_inputs"])
+def test_window_wall_distance_below_limit_fails() -> None:
+    assert _run({"WindowWallBedDistanceM": 0.8}, **FLAGS).status == CheckStatus.FAIL
 
 
-def test_rehab_ward_needs_1_6() -> None:
-    assert _run(OK, **IN_SCOPE, RehabilitationWard=True).status == CheckStatus.FAIL
-    good = {**OK, "BedEndDistanceM": 1.6}
-    assert _run(good, **IN_SCOPE, RehabilitationWard=True).status == CheckStatus.PASS
-
-
-def test_window_wall_distance_fails_below_0_9() -> None:
-    low = {**OK, "WindowWallBedDistanceM": 0.8}
-    assert _run(low, **IN_SCOPE, RehabilitationWard=False).status == CheckStatus.FAIL
-
-
-def test_missing_input_is_insufficient() -> None:
-    result = _run({"WindowWallBedDistanceM": 0.9}, **IN_SCOPE, RehabilitationWard=False)
+def test_window_wall_pass_is_partial_never_a_clause_pass() -> None:
+    result = _run({"WindowWallBedDistanceM": 0.9}, **FLAGS)
     assert result.status == CheckStatus.INSUFFICIENT_DATA
-    # 1.4 m meets the 1.2 m limit but not 1.6 m, so the undeclared ward kind decides
-    undecided = _run({**OK, "BedEndDistanceM": 1.4}, **IN_SCOPE)
-    assert undecided.status == CheckStatus.INSUFFICIENT_DATA
+    assert "not_checked" in result.evidence
 
 
-def test_invalid_length_is_insufficient() -> None:
-    result = _run({**OK, "BedEndDistanceM": -1.0}, **IN_SCOPE, RehabilitationWard=False)
+def test_missing_distance_is_insufficient() -> None:
+    assert _run(None, **FLAGS).status == CheckStatus.INSUFFICIENT_DATA
+
+
+def test_invalid_distance_is_insufficient() -> None:
+    assert _run({"WindowWallBedDistanceM": -1.0}, **FLAGS).status == CheckStatus.INSUFFICIENT_DATA
+
+
+@pytest.mark.parametrize("flag", list(FLAGS))
+def test_missing_flag_is_insufficient_with_input_name(flag) -> None:
+    flags = {k: v for k, v in FLAGS.items() if k != flag}
+    result = _run({"WindowWallBedDistanceM": 0.9}, **flags)
+    assert result.status == CheckStatus.INSUFFICIENT_DATA
+    assert flag in result.expected
+
+
+@pytest.mark.parametrize("flag", list(FLAGS))
+def test_malformed_flag_is_insufficient(flag) -> None:
+    result = _run({"WindowWallBedDistanceM": 0.9}, **{**FLAGS, flag: "yes"})
     assert result.status == CheckStatus.INSUFFICIENT_DATA
 
 
-def test_out_of_scope_ward_is_not_applicable() -> None:
-    assert _run(OK, WardBedClearanceScope=False).status == CheckStatus.NOT_APPLICABLE
+@pytest.mark.parametrize(
+    "flags",
+    [
+        {"PatientWard": False},
+        {"RadiologyWard": True},
+        {"BedRowsParallelToWindowWalls": False},
+    ],
+)
+def test_out_of_scope_is_not_applicable(flags) -> None:
+    result = _run({"WindowWallBedDistanceM": 0.1}, **{**FLAGS, **flags})
+    assert result.status == CheckStatus.NOT_APPLICABLE
