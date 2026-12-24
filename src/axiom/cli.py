@@ -107,7 +107,9 @@ def user_token(name: str, label: str | None = typer.Option(None, "--label")) -> 
     """Issue a bearer token and print it once."""
     engine = _user_engine()
     typer.echo(
-        auth_service.issue_token(engine, _user_id(engine, name), label, load_settings().token_max_days)
+        auth_service.issue_token(
+            engine, _user_id(engine, name), label, max_days=load_settings().token_max_days
+        )
     )
 
 

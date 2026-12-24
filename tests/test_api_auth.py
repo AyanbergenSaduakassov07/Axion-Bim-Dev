@@ -101,7 +101,7 @@ def team(tmp_path, ifc_path):
         engine = app.state.engine
         users = {name: auth.create_user(engine, name) for name in ("owner", "editor", "viewer", "outsider")}
         headers = {
-            name: {"Authorization": f"Bearer {auth.issue_token(engine, user_id)}"}
+            name: {"Authorization": f"Bearer {auth.issue_token(engine, user_id, max_days=90)}"}
             for name, user_id in users.items()
         }
         model = projects.ensure_model(engine, "Private", "Structural")
@@ -258,7 +258,7 @@ def test_every_route_declares_and_enforces_authorization(team):
         assert route.dependencies, (method, route.path)
         headers = team.headers["outsider"]
         if name == "logout":
-            token = auth.issue_token(app.state.engine, team.users["outsider"])
+            token = auth.issue_token(app.state.engine, team.users["outsider"], max_days=90)
             headers = {"Authorization": f"Bearer {token}"}
         outsider = team.client.request(method, path, headers=headers, **args)
         if name in GLOBAL:
@@ -324,7 +324,7 @@ def test_projects_are_filtered_and_creator_is_owner(team):
 
 def test_missing_invalid_malformed_and_revoked_credentials(team):
     client, engine = team.client, team.client.app.state.engine
-    token = auth.issue_token(engine, team.users["owner"])
+    token = auth.issue_token(engine, team.users["owner"], max_days=90)
     with engine.connect() as conn:
         tokens = tables.api_tokens.c
         token_id = conn.execute(

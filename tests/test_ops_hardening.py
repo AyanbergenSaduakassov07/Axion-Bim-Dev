@@ -93,7 +93,7 @@ def team(tmp_path):
     with TestClient(create_app(s, run_jobs=False)) as c:
         eng = c.app.state.engine
         uid = accounts.create_user(eng, "alice")
-        h = {"Authorization": f"Bearer {accounts.issue_token(eng, uid)}"}
+        h = {"Authorization": f"Bearer {accounts.issue_token(eng, uid, max_days=90)}"}
         yield c, s, uid, h
 
 
@@ -162,7 +162,8 @@ def test_upload_rate_cap(tmp_path):
     s = _settings(tmp_path, auth=True, max_user_jobs=0, max_user_uploads_per_hour=2)
     with TestClient(create_app(s, run_jobs=False)) as c:
         eng = c.app.state.engine
-        h = {"Authorization": f"Bearer {accounts.issue_token(eng, accounts.create_user(eng, 'bob'))}"}
+        tok = accounts.issue_token(eng, accounts.create_user(eng, "bob"), max_days=90)
+        h = {"Authorization": f"Bearer {tok}"}
         mid = _model(c, h)
         codes = [_up(c, mid, _blob(i), headers=h) for i in range(3)]
         assert [r.status_code for r in codes] == [202, 202, 429]
@@ -237,7 +238,8 @@ def test_certificate_issuer_is_the_signed_in_user_and_undecided_is_refused(tmp_p
     s = _settings(tmp_path, auth=True)
     with TestClient(create_app(s, kinds=KINDS | TEST_KINDS, poll_s=0.05)) as c:
         eng = c.app.state.engine
-        h = {"Authorization": f"Bearer {accounts.issue_token(eng, accounts.create_user(eng, 'alice'))}"}
+        tok = accounts.issue_token(eng, accounts.create_user(eng, "alice"), max_days=90)
+        h = {"Authorization": f"Bearer {tok}"}
         mid = _model(c, h)
         pid = c.get(f"{V1}/models/{mid}", headers=h).json()["project_id"]
         with ifc_path("rev1").open("rb") as fh:
@@ -392,7 +394,7 @@ def test_startup_backfills_legacy_token_expiry(tmp_path):
     engine = get_engine(s.db_url)
     migrate(engine)
     uid = accounts.create_user(engine, "legacy")
-    token = accounts.issue_token(engine, uid)
+    token = accounts.issue_token(engine, uid, max_days=90)
     old = datetime.now(UTC) - timedelta(days=200)
     with engine.begin() as conn:
         conn.execute(api_tokens.update().values(expires_at=None, created_at=old))
@@ -433,8 +435,8 @@ def test_cli_issued_token_uses_the_configured_max_days(tmp_path, monkeypatch):
 
 def test_list_tokens_can_request_a_page(team):
     c, _, uid, headers = team
-    accounts.issue_token(c.app.state.engine, uid, "two")
-    accounts.issue_token(c.app.state.engine, uid, "three")
+    accounts.issue_token(c.app.state.engine, uid, "two", max_days=90)
+    accounts.issue_token(c.app.state.engine, uid, "three", max_days=90)
     response = c.get(f"{V1}/me/tokens?limit=1&offset=1", headers=headers)
     assert [item["label"] for item in response.json()] == ["two"]
 
@@ -500,7 +502,7 @@ def test_signed_in_editor_cannot_cancel_another_users_job(team):
     project_id = c.get(f"{V1}/models/{model}", headers=headers).json()["project_id"]
     editor_id = accounts.create_user(engine, "other-editor")
     accounts.set_member(engine, project_id, editor_id, "editor")
-    editor = {"Authorization": f"Bearer {accounts.issue_token(engine, editor_id)}"}
+    editor = {"Authorization": f"Bearer {accounts.issue_token(engine, editor_id, max_days=90)}"}
     assert c.post(f"{V1}/jobs/{job_id}/cancel", headers=editor).status_code == 404
     assert c.get(f"{V1}/jobs/{job_id}", headers=headers).json()["status"] == "queued"
 
@@ -592,3 +594,13 @@ def test_programming_lookup_failures_are_internal_errors(tmp_path, error):
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "internal_error"
     assert "private detail" not in response.text
+
+
+def test_token_max_days_is_required(tmp_path):
+    engine = get_engine(_settings(tmp_path).db_url)
+    migrate(engine)
+    uid = accounts.create_user(engine, "req")
+    with pytest.raises(TypeError):
+        accounts.issue_token(engine, uid)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        accounts.user_for_token(engine, "x")  # type: ignore[call-arg]

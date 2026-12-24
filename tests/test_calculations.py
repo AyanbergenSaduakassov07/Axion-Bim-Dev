@@ -57,7 +57,7 @@ def register(tmp_path: Path) -> Iterator[Register]:
         users, headers = {}, {}
         for role in ("owner", "editor", "viewer", "outsider"):
             users[role] = auth.create_user(engine, role)
-            headers[role] = {"Authorization": f"Bearer {auth.issue_token(engine, users[role])}"}
+            headers[role] = {"Authorization": f"Bearer {auth.issue_token(engine, users[role], max_days=90)}"}
             if role != "outsider":
                 auth.set_member(engine, project_id, users[role], role)
         yield Register(client, project_id, model_id, users, headers)

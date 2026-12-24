@@ -24,7 +24,7 @@ def room_revision(tmp_path: Path) -> Iterator[RoomRevision]:
         outsider = auth.create_user(engine, "outsider")
         auth.set_member(engine, project_id, viewer, "viewer")
         headers = {
-            role: {"Authorization": f"Bearer {auth.issue_token(engine, user_id)}"}
+            role: {"Authorization": f"Bearer {auth.issue_token(engine, user_id, max_days=90)}"}
             for role, user_id in (("viewer", viewer), ("outsider", outsider))
         }
         model = _model()

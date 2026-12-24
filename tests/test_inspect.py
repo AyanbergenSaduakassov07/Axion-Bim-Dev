@@ -120,8 +120,8 @@ def test_revision_routes_scope_access_and_cache_only_the_last_file(
         viewer = auth.create_user(engine, "viewer")
         auth.set_member(engine, project_id, viewer, "viewer")
         outsider = auth.create_user(engine, "outsider")
-        viewer_headers = {"Authorization": f"Bearer {auth.issue_token(engine, viewer)}"}
-        outsider_headers = {"Authorization": f"Bearer {auth.issue_token(engine, outsider)}"}
+        viewer_headers = {"Authorization": f"Bearer {auth.issue_token(engine, viewer, max_days=90)}"}
+        outsider_headers = {"Authorization": f"Bearer {auth.issue_token(engine, outsider, max_days=90)}"}
         duct_id, borehole_id = [
             _ingest(model, tmp_path / filename, settings, model_id, app.state.engine)
             for model, filename in [(duct_system(), "duct.ifc"), (borehole(), "borehole.ifc")]

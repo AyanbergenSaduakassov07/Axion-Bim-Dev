@@ -198,7 +198,7 @@ def test_frame_api_scopes_source_revision_and_does_not_save(tmp_path: Path) -> N
         other_model = projects.ensure_model(engine, "Other", "Other structure")
         user = auth.create_user(engine, "frame-user")
         auth.set_member(engine, project, user, "viewer")
-        headers = {"Authorization": f"Bearer {auth.issue_token(engine, user)}"}
+        headers = {"Authorization": f"Bearer {auth.issue_token(engine, user, max_days=90)}"}
         source = tmp_path / "frame.ifc"
         ifc = structural_portal()
         ifc.write(source)

@@ -8,7 +8,6 @@ from sqlalchemy.dialects.sqlite import insert as upsert
 from sqlalchemy.sql.elements import ColumnElement
 
 from axiom.auth import SESSION_LIFETIME, SESSION_WINDOW, Role, TokenKind, User
-from axiom.config import DEFAULT_TOKEN_MAX_DAYS
 from axiom.repo.audit_chain import entry_digest
 from axiom.repo.tables import api_tokens, audit_log, invites, project_members, projects, users
 
@@ -39,9 +38,11 @@ def insert_token(
     kind: TokenKind = "api",
     expires_at: datetime | None = None,
     created_at: datetime | None = None,
-    max_days: int = DEFAULT_TOKEN_MAX_DAYS,
+    max_days: int | None = None,  # required when an api token has no explicit expires_at
 ) -> int:
     if expires_at is None and kind == "api":
+        if max_days is None:
+            raise TypeError("insert_token needs max_days for an api token without expires_at")
         created_at = created_at or datetime.now(UTC)
         expires_at = created_at + timedelta(days=max_days)
     stmt = api_tokens.insert().values(
@@ -153,9 +154,7 @@ def backfill_token_expiry(conn: Connection, days: int) -> None:
     )
 
 
-def user_for_token(
-    conn: Connection, token_sha256: str, max_days: int = DEFAULT_TOKEN_MAX_DAYS
-) -> User | None:
+def user_for_token(conn: Connection, token_sha256: str, max_days: int) -> User | None:
     tokens = api_tokens.c
     now = datetime.now(UTC)
     enabled_user = select(users.c.id).where(users.c.id == tokens.user_id, users.c.disabled_at.is_(None))
