@@ -257,7 +257,7 @@ def _staff_lift(lift: entity_instance) -> CheckResult:
 def _lobby_width(space: entity_instance) -> CheckResult:
     rows, source = declared_count(space, "LiftRowCount", minimum=1)
     if rows not in (1, 2):
-        return missing("lift_rows:unknown", source if rows is None else f"{source} (1 или 2)")
+        return missing("lift_rows:unknown", f"{source} (1 или 2)")
     shallow, shallow_source = declared_length(space, "ShallowestCabinDepth")
     deep, deep_source = declared_length(space, "DeepestCabinDepth")
     if shallow is None or deep is None:

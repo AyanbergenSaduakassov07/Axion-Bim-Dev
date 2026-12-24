@@ -103,6 +103,21 @@ def test_signed_crossfall_stays_valid() -> None:
     assert _crossfall(-1.5)[0].status == CheckStatus.FAIL
 
 
+def _lift_rows_absent():
+    _, building = _fixture("administrative")
+    space = _part(building, "IfcSpace")
+    mixed(space, {"LobbyClearWidth": 2.6}, LiftLobby=True)
+    return _check("-4.4.3.4")(space)
+
+
+@pytest.mark.parametrize("value", [None, 0, 1.5, -1, 3])
+def test_lift_rows_hint_on_every_insufficient_result(value) -> None:
+    result = _lift_rows_absent() if value is None else _lift_rows(value)[0]
+    assert result.status == CheckStatus.INSUFFICIENT_DATA
+    assert "LiftRowCount" in result.message and result.message.endswith("(1 или 2).")
+    assert ("invalid" in result.message) == (value in (0, 1.5, -1))
+
+
 def test_boolean_crossfall_is_insufficient() -> None:
     result, key = _crossfall(True)
     assert result.status == CheckStatus.INSUFFICIENT_DATA
