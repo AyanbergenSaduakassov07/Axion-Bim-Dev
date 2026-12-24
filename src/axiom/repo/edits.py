@@ -7,6 +7,10 @@ from sqlalchemy import Connection, Row, insert, select, update
 from axiom.repo.tables import edit_actions, revisions
 
 
+class UnknownEdit(KeyError):
+    """Unknown edit action or model; still a KeyError for service callers, a 404 over HTTP."""
+
+
 def head_revision(conn: Connection, model_id: int) -> Row | None:
     q = select(revisions).where(revisions.c.model_id == model_id).order_by(revisions.c.seq.desc()).limit(1)
     return conn.execute(q).first()
@@ -18,10 +22,10 @@ def insert_action(conn: Connection, row: dict) -> Row:
 
 
 def get(conn: Connection, action_id: int) -> Row:
-    """KeyError for an unknown id."""
+    """UnknownEdit (a KeyError) for an unknown id."""
     row = conn.execute(select(edit_actions).where(edit_actions.c.id == action_id)).first()
     if row is None:
-        raise KeyError(action_id)
+        raise UnknownEdit(action_id)
     return row
 
 

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from ifcopenshell import ifcopenshell_wrapper
-from sqlalchemy import Engine
+from sqlalchemy import Connection, Engine
 
 from axiom.config import Settings
 from axiom.ids import load_ids
@@ -24,11 +24,10 @@ from axiom.repo import comparisons as audit_repo
 from axiom.repo import jobs as jobs_repo
 from axiom.repo import projects as projects_repo
 from axiom.repo import revisions
+from axiom.repo.db import write_transaction
 from axiom.services import browse, gate, jobs
 
 IFC_MAGIC = b"ISO-10303-21;"
-# shortcut: per-process lock; a multi-process deployment needs a DB-level guard.
-_BLOB_LOCK = threading.RLock()
 FILE_SCHEMA = re.compile(rb"FILE_SCHEMA\s*\(\s*\(\s*'([A-Za-z0-9_]+)'")
 HEADER_BYTES = 64 * 1024
 CHUNK = 1024 * 1024
@@ -42,7 +41,15 @@ _reserved = [0]  # bytes of free space claimed by in-flight uploads (2x their re
 _written = [0]  # bytes all in-flight uploads have written (already missing from the measured free space)
 
 
-class TooLargeError(ValueError):
+class InvalidUpload(ValueError):
+    pass
+
+
+class UploadRevisionNotFound(LookupError):
+    pass
+
+
+class TooLargeError(InvalidUpload):
     pass
 
 
@@ -71,35 +78,49 @@ def accept_revision(
 ) -> int:
     """Validate + store an IFC upload and enqueue the pipeline job. Returns the job id."""
     project_id = browse.get_model(engine, model_id)["project_id"]
-    limits = {"max_active": settings.max_user_jobs, "max_per_hour": settings.max_user_uploads_per_hour}
-    jobs.check_capacity(engine, user_id, kind="pipeline", **limits)  # before any bytes are stored
     if ids_hash is not None and not (
         SHA256.match(ids_hash) and (settings.files_dir / f"{ids_hash}.ids").exists()
     ):
-        raise ValueError("unknown ids_hash; upload the IDS file first")
-    with _BLOB_LOCK:  # the runner's discard_unused_blob must not slip in between store and enqueue
-        sha = store_ifc(engine, settings, project_id, src, filename)
-        payload = (
-            pipeline_payload(model_id, sha, ids_hash, geometry)
-            | {
-                "stage": stage,
-                "suitability": (suitability or "").strip() or None,
-                "revision_code": (revision_code or "").strip() or None,
-                "project_id": project_id,  # with `bytes`: counts toward the quota until the job ends
-                "bytes": (settings.files_dir / f"{sha}.ifc").stat().st_size,
-                "orig_name": Path(filename.replace("\\", "/")).name[:200],
-            }
-        )
-        try:
-            return jobs.enqueue(engine, "pipeline", payload, kinds=kinds, user_id=user_id, **limits)
-        except BaseException:
-            discard_unused_blob(engine, settings, sha)  # a refused upload must not leave its blob behind
-            raise
+        raise InvalidUpload("unknown ids_hash; upload the IDS file first")
+    tmp, sha = _prepare_ifc(src, filename, settings)
+    published = False
+    try:
+        payload = pipeline_payload(model_id, sha, ids_hash, geometry) | {
+            "stage": stage,
+            "suitability": (suitability or "").strip() or None,
+            "revision_code": (revision_code or "").strip() or None,
+            "project_id": project_id,
+            "bytes": tmp.stat().st_size,
+            "orig_name": Path(filename.replace("\\", "/")).name[:200],
+        }
+        with write_transaction(engine) as conn:
+            if browse_repo.get_model(conn, model_id) is None:
+                raise UploadRevisionNotFound(f"model {model_id} not found")
+            job_id = jobs.enqueue_in_transaction(
+                conn,
+                "pipeline",
+                payload,
+                kinds=kinds,
+                user_id=user_id,
+                max_active=settings.max_user_jobs,
+                max_per_hour=settings.max_user_uploads_per_hour,
+            )
+            _check_quota(conn, settings, project_id)
+            dest = settings.files_dir / f"{sha}.ifc"
+            published = not dest.exists()
+            _commit(tmp, dest)
+        return job_id
+    except BaseException:
+        if published:
+            discard_unused_blob(engine, settings, sha)
+        raise
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def discard_unused_blob(engine: Engine, settings: Settings, sha: str) -> None:
     """Delete the stored IFC when no revision and no waiting job refers to it (failed or refused uploads)."""
-    with _BLOB_LOCK, engine.connect() as conn:
+    with write_transaction(engine) as conn:
         if projects_repo.shas_in_use(conn, {sha}) or any(
             p.get("file_sha256") == sha for p in jobs_repo.active_pipeline_payloads(conn)
         ):
@@ -120,7 +141,7 @@ def reaudit(
     with engine.connect() as conn:
         rev = browse_repo.get_revision(conn, revision_id)
         if rev is None:
-            raise LookupError(f"revision {revision_id} not found")
+            raise UploadRevisionNotFound(f"revision {revision_id} not found")
         last = audit_repo.latest_audit(conn, revision_id)
     repro = last.summary_json.get("reproducibility", {}) if last else {}
     payload = pipeline_payload(
@@ -132,6 +153,17 @@ def reaudit(
 
 def store_ifc(engine: Engine, settings: Settings, project_id: int, src: BinaryIO, filename: str) -> str:
     """Validate an IFC upload against the header and project quota, store it by hash. Returns the sha256."""
+    tmp, sha = _prepare_ifc(src, filename, settings)
+    try:
+        with write_transaction(engine) as conn:
+            _check_quota(conn, settings, project_id, tmp.stat().st_size)
+            _commit(tmp, settings.files_dir / f"{sha}.ifc")
+    finally:
+        tmp.unlink(missing_ok=True)
+    return sha
+
+
+def _prepare_ifc(src: BinaryIO, filename: str, settings: Settings) -> tuple[Path, str]:
     if filename.lower().endswith(".ifczip"):
         zipped, _ = _receive(src, filename, ".ifczip", settings)
         try:
@@ -142,13 +174,12 @@ def store_ifc(engine: Engine, settings: Settings, project_id: int, src: BinaryIO
         tmp, sha = _receive(src, filename, ".ifc", settings)
     try:
         if not _has_step_header(tmp):
-            raise ValueError("not an IFC file: missing the ISO-10303-21 header")
+            raise InvalidUpload("not an IFC file: missing the ISO-10303-21 header")
         _check_schema(tmp)
-        _check_quota(engine, settings, project_id, tmp.stat().st_size)
-        _commit(tmp, settings.files_dir / f"{sha}.ifc")
-    finally:
+    except BaseException:
         tmp.unlink(missing_ok=True)
-    return sha
+        raise
+    return tmp, sha
 
 
 def pipeline_payload(model_id: int, sha: str, ids_hash: str | None = None, geometry: bool = False) -> dict:
@@ -162,7 +193,7 @@ def accept_ids(settings: Settings, src: BinaryIO, filename: str) -> str:
         try:
             load_ids(tmp)
         except (ValueError, SyntaxError) as e:  # SyntaxError covers xml ParseError
-            raise ValueError(f"invalid IDS file {filename}: does not match the IDS 1.0 XSD") from e
+            raise InvalidUpload(f"invalid IDS file {filename}: does not match the IDS 1.0 XSD") from e
         _commit(tmp, settings.files_dir / f"{sha}.ids")
     finally:
         tmp.unlink(missing_ok=True)
@@ -171,7 +202,7 @@ def accept_ids(settings: Settings, src: BinaryIO, filename: str) -> str:
 
 def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> tuple[Path, str]:
     if not filename.lower().endswith(suffix):
-        raise ValueError(f"expected a {suffix} file")
+        raise InvalidUpload(f"expected a {suffix} file")
     limit = settings.max_upload_mb * 1024 * 1024
     settings.files_dir.mkdir(parents=True, exist_ok=True)
     tmp = settings.files_dir / f".upload-{uuid.uuid4().hex}.part"
@@ -220,16 +251,16 @@ def _extract_ifczip(archive: Path, settings: Settings) -> tuple[Path, str]:
         with zipfile.ZipFile(archive) as zf:
             members = zf.infolist()
             if len(members) > IFCZIP_MAX_ENTRIES:
-                raise ValueError(f"the .ifczip has more than {IFCZIP_MAX_ENTRIES} entries")
+                raise InvalidUpload(f"the .ifczip has more than {IFCZIP_MAX_ENTRIES} entries")
             ifcs = [m for m in members if m.filename.lower().endswith(".ifc") and not m.is_dir()]
             if len(ifcs) != 1:
-                raise ValueError("the .ifczip must contain exactly one .ifc file")
+                raise InvalidUpload("the .ifczip must contain exactly one .ifc file")
             (member,) = ifcs
             parts = member.filename.replace("\\", "/").split("/")
             if member.filename.startswith(("/", "\\")) or ".." in parts:
-                raise ValueError("the .ifczip contains an unsafe file path")
+                raise InvalidUpload("the .ifczip contains an unsafe file path")
             if member.flag_bits & 0x1:
-                raise ValueError("encrypted .ifczip files are not supported")
+                raise InvalidUpload("encrypted .ifczip files are not supported")
             if member.file_size > limit or member.file_size > IFCZIP_MAX_RATIO * max(member.compress_size, 1):
                 raise TooLargeError(f"the .ifczip expands beyond the {settings.max_upload_mb} MB limit")
             tmp = settings.files_dir / f".upload-{uuid.uuid4().hex}.part"
@@ -246,22 +277,24 @@ def _extract_ifczip(archive: Path, settings: Settings) -> tuple[Path, str]:
                 tmp.unlink(missing_ok=True)
                 raise
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError) as e:
-        raise ValueError("not a readable .ifczip archive; export a plain .ifc instead") from e
+        raise InvalidUpload("not a readable .ifczip archive; export a plain .ifc instead") from e
     return tmp, digest.hexdigest()
 
 
-def _check_quota(engine: Engine, settings: Settings, project_id: int, size: int) -> None:
+def _check_quota(conn: Connection, settings: Settings, project_id: int, size: int = 0) -> None:
     if settings.project_quota_mb <= 0:
         return
-    with engine.connect() as conn:
-        stored = revisions.project_bytes(conn, project_id)
-        # Uploads still waiting for their job count too, so a burst of unreadable files cannot outrun the
-        # quota. (A job that is already ingesting is briefly counted twice: conservative.)
-        stored += sum(
-            p.get("bytes", 0)
-            for p in jobs_repo.active_pipeline_payloads(conn)
-            if p.get("project_id") == project_id
-        )
+    stored = revisions.project_bytes(conn, project_id)
+    pending = {
+        (p["model_id"], p["file_sha256"]): p["bytes"]
+        for p in jobs_repo.active_pipeline_payloads(conn)
+        if p.get("project_id") == project_id and p.get("bytes")
+    }
+    stored += sum(
+        count
+        for (model_id, sha), count in pending.items()
+        if revisions.find_by_hash(conn, model_id, sha) is None
+    )
     if stored + size > settings.project_quota_mb * 1024 * 1024:
         raise QuotaExceededError(f"upload would exceed the project's {settings.project_quota_mb} MB quota")
 
@@ -282,7 +315,7 @@ def _check_schema(path: Path) -> None:
     try:
         ifcopenshell_wrapper.schema_by_name(name)
     except RuntimeError:
-        raise ValueError(f"unsupported IFC schema {name}: export as IFC2X3, IFC4 or IFC4X3_ADD2") from None
+        raise InvalidUpload(f"unsupported IFC schema {name}: export as IFC2X3, IFC4 or IFC4X3_ADD2") from None
 
 
 def _commit(tmp: Path, dest: Path) -> None:

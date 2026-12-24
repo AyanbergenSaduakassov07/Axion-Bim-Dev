@@ -7,7 +7,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
-from axiom.repo import calculations, pages  # noqa: F401 - register tables for metadata comparison
+from axiom.repo import audit_chain, auth, calculations, pages  # noqa: F401 - register tables for metadata comparison
 from axiom.repo.db import alembic_config, get_engine, migrate
 from axiom.repo.tables import comparisons, metadata, models, projects, revisions
 
@@ -224,3 +224,41 @@ def test_job_error_code_backfill_maps_only_exact_legacy_messages(tmp_path: Path)
         command.downgrade(config, "0036")
         command.upgrade(config, "0037")  # idempotent: a second pass changes nothing
         assert codes() == expected
+
+
+def test_foreign_keys_have_leading_indexes(tmp_path):
+    engine = get_engine(f"sqlite:///{tmp_path / 'indexes.db'}")
+    migrate(engine)
+    inspector = inspect(engine)
+    missing = []
+    for table in inspector.get_table_names():
+        keys = [inspector.get_pk_constraint(table)["constrained_columns"]]
+        keys.extend(i["column_names"] for i in inspector.get_indexes(table))
+        keys.extend(i["column_names"] for i in inspector.get_unique_constraints(table))
+        for fk in inspector.get_foreign_keys(table):
+            columns = fk["constrained_columns"]
+            if not any(key[: len(columns)] == columns for key in keys):
+                missing.append((table, columns))
+    assert missing == []
+
+
+def test_migration_chains_historical_entries_and_detects_edits(tmp_path):
+    engine = get_engine(f"sqlite:///{tmp_path / 'chain.db'}")
+    config = alembic_config(engine)
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0038")
+        conn.execute(
+            text("INSERT INTO audit_log (method, path, status) VALUES (:method, :path, :status)"),
+            [
+                {"method": "GET", "path": "/first", "status": 200},
+                {"method": "POST", "path": "/second", "status": 201},
+            ],
+        )
+    migrate(engine)
+
+    with engine.connect() as conn:
+        rows = auth.export_audit_log(conn)
+    assert audit_chain.verify_chain(rows)
+    assert not audit_chain.verify_chain([{**rows[0], "status": 404}, rows[1]])
+    assert not audit_chain.verify_chain(rows[1:])

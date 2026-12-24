@@ -34,7 +34,7 @@ for name, role in USERS.items():
     user_id = auth.create_user(engine, name)
     if role:
         auth.set_member(engine, project_id, user_id, role)
-    tokens[name] = auth.issue_token(engine, user_id, "e2e")
+    tokens[name] = auth.issue_token(engine, user_id, "e2e", max_days=load_settings().token_max_days)
 with engine.connect() as conn:
     by_hash = select(api_tokens.c.id, api_tokens.c.token_sha256)
     token_ids = {sha: token_id for token_id, sha in conn.execute(by_hash)}

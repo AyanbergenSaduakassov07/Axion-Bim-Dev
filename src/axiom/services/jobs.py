@@ -9,10 +9,11 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from sqlalchemy import Engine, Row, and_, func, or_, select, update
+from sqlalchemy import Connection, Engine, Row, and_, func, or_, select, update
 from sqlalchemy.sql.elements import ColumnElement
 
 from axiom.repo import jobs as repo
+from axiom.repo.db import write_transaction
 from axiom.repo.tables import jobs as job_rows
 
 log = logging.getLogger(__name__)
@@ -30,36 +31,26 @@ KINDS = {
 class JobLimitError(Exception):
     """429: a user is over their queue or upload-rate cap. `code` is the machine-readable reason."""
 
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
+    def __init__(self, code: str, limit: int) -> None:
+        super().__init__(code)
         self.code = code
+        self.limit = limit
 
 
 VOLATILE_PAYLOAD_KEYS = ("orig_name", "bytes")  # differ between otherwise identical uploads
 
 
-def check_capacity(
-    engine: Engine, user_id: int | None, *, max_active: int = 0, max_per_hour: int = 0, kind: str = ""
+def _check_capacity(
+    conn: Connection, user_id: int | None, *, max_active: int, max_per_hour: int, kind: str
 ) -> None:
     if user_id is None:
         return
-    with engine.connect() as conn:
-        if max_active > 0 and repo.active_count(conn, user_id) >= max_active:
-            raise JobLimitError(
-                "queue_full",
-                f"You already have {max_active} jobs queued or running; wait for one to finish. "
-                f"У вас уже {max_active} задач в очереди; дождитесь завершения. "
-                f"Кезекте {max_active} тапсырма бар; біреуі аяқталғанша күтіңіз.",
-            )
+    if max_active > 0 and repo.active_count(conn, user_id) >= max_active:
+        raise JobLimitError("queue_full", max_active)
+    if kind == "pipeline" and max_per_hour > 0:
         since = datetime.now(UTC) - timedelta(hours=1)
-        recent = repo.pipeline_count_since(conn, user_id, since) if kind == "pipeline" else 0
-        if max_per_hour > 0 and recent >= max_per_hour:
-            raise JobLimitError(
-                "upload_rate_limited",
-                f"Upload limit of {max_per_hour} per hour reached; try again later. "
-                f"Лимит загрузок {max_per_hour} в час исчерпан; повторите позже. "
-                f"Сағатына {max_per_hour} жүктеу шегі таусылды; кейінірек қайталаңыз.",
-            )
+        if repo.pipeline_count_since(conn, user_id, since) >= max_per_hour:
+            raise JobLimitError("upload_rate_limited", max_per_hour)
 
 
 def _same(payload: dict, other: object) -> bool:
@@ -79,16 +70,36 @@ def enqueue(
     max_active: int = 0,
     max_per_hour: int = 0,
 ) -> int:
-    """Queue a job. An identical job of the same user still waiting is reused, not queued twice."""
+    with write_transaction(engine) as conn:
+        return enqueue_in_transaction(
+            conn,
+            kind,
+            payload,
+            kinds=kinds,
+            user_id=user_id,
+            max_active=max_active,
+            max_per_hour=max_per_hour,
+        )
+
+
+def enqueue_in_transaction(
+    conn: Connection,
+    kind: str,
+    payload: dict,
+    *,
+    kinds: dict[str, str] = KINDS,
+    user_id: int | None = None,
+    max_active: int = 0,
+    max_per_hour: int = 0,
+) -> int:
+    """Reuse an identical waiting job or check capacity before inserting under the writer lock."""
     if kind not in kinds:
         raise ValueError(f"unknown job kind {kind!r}")
-    with engine.begin() as conn:
-        for row in repo.queued(conn, kind, user_id):
-            if _same(payload, row.payload_json):
-                return row.id
-    check_capacity(engine, user_id, max_active=max_active, max_per_hour=max_per_hour, kind=kind)
-    with engine.begin() as conn:
-        return repo.insert_job(conn, kind, payload, user_id)
+    for row in repo.queued(conn, kind, user_id):
+        if _same(payload, row.payload_json):
+            return row.id
+    _check_capacity(conn, user_id, max_active=max_active, max_per_hour=max_per_hour, kind=kind)
+    return repo.insert_job(conn, kind, payload, user_id)
 
 
 def get_job(engine: Engine, job_id: int) -> dict | None:

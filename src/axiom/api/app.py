@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import shutil
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
@@ -16,7 +17,7 @@ from starlette.exceptions import HTTPException
 
 from axiom import __version__
 from axiom.api.analysis import router as analysis_router
-from axiom.api.auth import current_user
+from axiom.api.auth import current_user, download_project_id, requester_id, require
 from axiom.api.bcf import router as bcf_router
 from axiom.api.clash import router as clash_router
 from axiom.api.cobie import router as cobie_router
@@ -35,8 +36,13 @@ from axiom.api.team import router as team_router
 from axiom.config import DEFAULT_HOSTS, Settings, load_settings
 from axiom.edit.writer import PreconditionError, UnsupportedEdit
 from axiom.jobs import Runner
+from axiom.jobs.cancellation import JobAlreadyStarted, JobNotFound, cancel
+from axiom.jobs.contracts import JobOut
+from axiom.jobs.messages import LIMIT_MESSAGES
 from axiom.query import QueryError, QueryRefused
+from axiom.repo.auth import backfill_token_expiry
 from axiom.repo.db import get_engine, migrate
+from axiom.repo.edits import UnknownEdit
 from axiom.repo.revisions import AmbiguousGlobalId
 from axiom.services import auth, jobs
 from axiom.services.analysis import NotABeam
@@ -46,7 +52,13 @@ from axiom.services.copilot import CopilotBusyError, CopilotForbiddenError, Copi
 from axiom.services.edits import EditConflict
 from axiom.services.jobs import JobLimitError
 from axiom.services.store_check import check_store
-from axiom.services.uploads import InsufficientDiskError, QuotaExceededError, TooLargeError
+from axiom.services.uploads import (
+    InsufficientDiskError,
+    InvalidUpload,
+    QuotaExceededError,
+    TooLargeError,
+    UploadRevisionNotFound,
+)
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +78,10 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        _prepare_upload_dirs(settings)
         migrate(engine)
+        with engine.begin() as conn:
+            backfill_token_expiry(conn, settings.token_max_days)
         result = check_store(engine, settings.files_dir)
         app.state.store_missing = len(result["missing"])
         if app.state.store_missing:
@@ -102,6 +117,14 @@ def create_app(
         runner.wake()
         return job_id
 
+    @app.post(
+        "/api/v1/jobs/{job_id}/cancel",
+        response_model=JobOut,
+        dependencies=[require("write", ("job", "job_id"))],
+    )
+    def cancel_job(request: Request, job_id: int) -> dict:
+        return cancel(engine, settings, job_id, requester_id(request))
+
     app.state.enqueue, app.state.wake = enqueue, runner.wake
     _install_error_handlers(app)
     _install_origin_guard(app, frozenset(settings.allowed_hosts))
@@ -123,6 +146,14 @@ def create_app(
     app.include_router(pages_router, prefix="/api/v1")
     app.include_router(itz_router, prefix="/api/v1")
     return app
+
+
+def _prepare_upload_dirs(settings: Settings) -> None:
+    required = 2 * settings.max_upload_mb * 1024**2
+    for directory in (settings.spool_dir, settings.files_dir):
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if shutil.disk_usage(directory).free < required:
+            raise RuntimeError(f"Insufficient disk space for uploads in {directory}; need {required} bytes")
 
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -153,22 +184,30 @@ def _install_audit_log(app: FastAPI) -> None:
     @app.middleware("http")
     async def audit(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         status = 500
+        download = False
         try:
             response = await call_next(request)
             status = response.status_code
+            disposition = response.headers.get("content-disposition", "")
+            download = disposition.split(";", 1)[0].strip().lower() == "attachment"
             return response
         finally:
-            if request.method != "GET" or status in {401, 403}:
+            if download or request.method != "GET" or status in {401, 403}:
                 user = getattr(request.state, "user", None)
+                project_id = (
+                    await run_in_threadpool(download_project_id, request)
+                    if download
+                    else getattr(request.state, "project_id", None)
+                )
                 await run_in_threadpool(
                     auth.record,
                     app.state.engine,
                     user_id=user.id if user else None,
                     method=request.method,
                     path=request.url.path,
-                    project_id=getattr(request.state, "project_id", None),
+                    project_id=project_id,
                     status=status,
-                    action=getattr(request.state, "action", None),
+                    action="download" if download else getattr(request.state, "action", None),
                 )
 
 
@@ -187,8 +226,31 @@ def _install_error_handlers(app: FastAPI) -> None:
     async def ambiguous_global_id(_: Request, e: AmbiguousGlobalId) -> JSONResponse:
         return _error(409, "ambiguous_global_id", str(e))
 
+    @app.exception_handler(JobAlreadyStarted)
+    async def job_started(_: Request, e: JobAlreadyStarted) -> JSONResponse:
+        return _error(409, "job_already_started", str(e))
+
+    @app.exception_handler(JobNotFound)
+    async def job_not_found(_: Request, e: JobNotFound) -> JSONResponse:
+        return _error(404, "not_found", str(e))
+
+    @app.exception_handler(UploadRevisionNotFound)
+    async def missing_upload_revision(_: Request, e: UploadRevisionNotFound) -> JSONResponse:
+        return _error(404, "not_found", str(e))
+
+    @app.exception_handler(InvalidUpload)
+    async def invalid_upload(_: Request, e: InvalidUpload) -> JSONResponse:
+        return _error(400, "invalid_request", str(e))
+
+    @app.exception_handler(UnknownEdit)
+    async def unknown_edit(_: Request, e: UnknownEdit) -> JSONResponse:
+        return _error(404, "not_found", str(e.args[0]) if e.args else "not found")
+
     @app.exception_handler(LookupError)
-    async def not_found(_: Request, e: LookupError) -> JSONResponse:
+    async def not_found(request: Request, e: LookupError) -> JSONResponse:
+        # KeyError/IndexError are programming errors; other LookupError subclasses keep the legacy 404.
+        if isinstance(e, KeyError | IndexError):
+            return await internal(request, e)
         return _error(404, "not_found", str(e.args[0]) if e.args else "not found")
 
     @app.exception_handler(QuotaExceededError)
@@ -250,7 +312,8 @@ def _install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(JobLimitError)
     async def job_limit(_: Request, e: JobLimitError) -> JSONResponse:
-        return _error(429, e.code, str(e))
+        message = " ".join(template.format(limit=e.limit) for template in LIMIT_MESSAGES[e.code])
+        return _error(429, e.code, message)
 
     @app.exception_handler(GateUndecided)
     async def gate_undecided(_: Request, e: GateUndecided) -> JSONResponse:

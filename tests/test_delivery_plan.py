@@ -93,7 +93,7 @@ def test_api_checks_only_latest_revisions_in_project(tmp_path: Path) -> None:
         project = projects.create_project(engine, "Tower")
         viewer = auth.create_user(engine, "viewer")
         auth.set_member(engine, project, viewer, "viewer")
-        client.headers["Authorization"] = f"Bearer {auth.issue_token(engine, viewer)}"
+        client.headers["Authorization"] = f"Bearer {auth.issue_token(engine, viewer, max_days=90)}"
         structure = projects.create_model(engine, project, "Structure")
         projects.create_model(engine, project, "Draft")
         projects.ensure_model(engine, "Another project", "Absent")

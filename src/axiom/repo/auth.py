@@ -1,6 +1,6 @@
 """Credential, membership and audit log storage."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 from sqlalchemy import Connection, Row, func, literal, or_, select
@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert as upsert
 from sqlalchemy.sql.elements import ColumnElement
 
 from axiom.auth import SESSION_LIFETIME, SESSION_WINDOW, Role, TokenKind, User
+from axiom.repo.audit_chain import entry_digest
 from axiom.repo.tables import api_tokens, audit_log, invites, project_members, projects, users
 
 
@@ -37,7 +38,13 @@ def insert_token(
     kind: TokenKind = "api",
     expires_at: datetime | None = None,
     created_at: datetime | None = None,
+    max_days: int | None = None,  # required when an api token has no explicit expires_at
 ) -> int:
+    if expires_at is None and kind == "api":
+        if max_days is None:
+            raise TypeError("insert_token needs max_days for an api token without expires_at")
+        created_at = created_at or datetime.now(UTC)
+        expires_at = created_at + timedelta(days=max_days)
     stmt = api_tokens.insert().values(
         user_id=user_id, token_sha256=token_sha256, label=label, kind=kind, expires_at=expires_at
     )
@@ -134,7 +141,20 @@ def insert_login_session(
     return conn.execute(stmt).rowcount == 1
 
 
-def user_for_token(conn: Connection, token_sha256: str) -> User | None:
+def backfill_token_expiry(conn: Connection, days: int) -> None:
+    """Legacy API tokens get a full grace window from now, never an expiry in the past.
+
+    Session rows are left alone: without an expiry they were never valid.
+    """
+    t = api_tokens.c
+    conn.execute(
+        api_tokens.update()
+        .where(t.expires_at.is_(None), t.kind == "api")
+        .values(expires_at=datetime.now(UTC) + timedelta(days=days))
+    )
+
+
+def user_for_token(conn: Connection, token_sha256: str, max_days: int) -> User | None:
     tokens = api_tokens.c
     now = datetime.now(UTC)
     enabled_user = select(users.c.id).where(users.c.id == tokens.user_id, users.c.disabled_at.is_(None))
@@ -145,7 +165,12 @@ def user_for_token(conn: Connection, token_sha256: str) -> User | None:
             tokens.token_sha256 == token_sha256,
             tokens.revoked_at.is_(None),
             enabled_user.exists(),
-            or_(tokens.expires_at > now, (tokens.kind == "api") & tokens.expires_at.is_(None)),
+            or_(
+                tokens.expires_at > now,
+                (tokens.kind == "api")
+                & tokens.expires_at.is_(None)
+                & (tokens.created_at > now - timedelta(days=max_days)),
+            ),
             or_(tokens.kind != "session", tokens.created_at > now - SESSION_LIFETIME),
         )
         .values(last_used_at=now)
@@ -295,16 +320,35 @@ def record(
     action: str | None = None,
     detail: str | None = None,
 ) -> None:
-    conn.execute(
-        audit_log.insert().values(
-            user_id=user_id,
-            method=method,
-            path=path,
-            project_id=project_id,
-            status=status,
-            action=action,
-            detail=detail,
+    # Start with a write so SQLite serializes concurrent chain appends.
+    entry = (
+        conn.execute(
+            audit_log.insert()
+            .values(
+                user_id=user_id,
+                method=method,
+                path=path,
+                project_id=project_id,
+                status=status,
+                action=action,
+                detail=detail,
+            )
+            .returning(*audit_log.c)
         )
+        .mappings()
+        .one()
+    )
+    # shortcut: id<mine is the predecessor only with one SQLite writer, use a lock on Postgres.
+    previous = conn.scalar(
+        select(audit_log.c.entry_hash)
+        .where(audit_log.c.id < entry["id"])
+        .order_by(audit_log.c.id.desc())
+        .limit(1)
+    )
+    conn.execute(
+        audit_log.update()
+        .where(audit_log.c.id == entry["id"])
+        .values(previous_hash=previous, entry_hash=entry_digest(entry, previous))
     )
 
 

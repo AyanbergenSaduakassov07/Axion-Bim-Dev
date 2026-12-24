@@ -21,18 +21,48 @@ def get_job(conn: Connection, job_id: int) -> Row | None:
 
 
 def claim_next(conn: Connection) -> Row | None:
-    """Oldest queued job -> running. The status guard keeps a second claimer from taking it too."""
-    job_id = conn.execute(
-        select(jobs.c.id).where(jobs.c.status == "queued").order_by(jobs.c.id).limit(1)
-    ).scalar()
-    if job_id is None:
-        return None
-    claimed = conn.execute(
-        update(jobs)
-        .where(jobs.c.id == job_id, jobs.c.status == "queued")
-        .values(status="running", started_at=datetime.now(UTC))
+    """Claim the oldest job of the least recently served user in one statement."""
+    waiting = jobs.alias("waiting")
+    served = jobs.alias("served")
+    last_turn = (
+        select(func.max(served.c.started_at))
+        .where(served.c.user_id.is_not_distinct_from(waiting.c.user_id))
+        .correlate(waiting)
+        .scalar_subquery()
     )
-    return get_job(conn, job_id) if claimed.rowcount == 1 else None
+    candidate = (
+        select(waiting.c.id)
+        .where(waiting.c.status == "queued")
+        .order_by(last_turn.asc().nulls_first(), waiting.c.id)
+        .limit(1)
+        .scalar_subquery()
+    )
+    statement = (
+        update(jobs)
+        .where(jobs.c.id == candidate, jobs.c.status == "queued")
+        .values(status="running", started_at=datetime.now(UTC))
+        .returning(*jobs.c)
+    )
+    return conn.execute(statement).first()
+
+
+def cancel_queued(conn: Connection, job_id: int, user_id: int | None) -> Row | None:
+    filters = [jobs.c.id == job_id, jobs.c.status == "queued"]
+    if user_id is not None:
+        filters.append(jobs.c.user_id == user_id)
+    return conn.execute(
+        update(jobs)
+        .where(*filters)
+        .values(status="cancelled", finished_at=datetime.now(UTC))
+        .returning(*jobs.c)
+    ).first()
+
+
+def interrupted_pipeline_payloads(conn: Connection) -> list[dict]:
+    statement = select(jobs.c.payload_json).where(
+        jobs.c.kind == "pipeline", jobs.c.status == "error", jobs.c.error_code == "interrupted"
+    )
+    return [payload for payload in conn.scalars(statement) if isinstance(payload, dict)]
 
 
 def set_progress(conn: Connection, job_id: int, fraction: float) -> None:

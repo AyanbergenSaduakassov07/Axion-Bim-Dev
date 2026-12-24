@@ -220,7 +220,7 @@ def test_editor_can_draft_and_viewer_cannot(tmp_path: Path, fake: FakeClient) ->
     with TestClient(app) as client:
         engine = app.state.engine
         owner = auth.create_user(engine, "owner")
-        client.headers["Authorization"] = f"Bearer {auth.issue_token(engine, owner)}"
+        client.headers["Authorization"] = f"Bearer {auth.issue_token(engine, owner, max_days=90)}"
         url = _draft_url(client)
         project_id = auth.project_id_for_name(engine, "Private project")
         assert project_id is not None
@@ -229,8 +229,8 @@ def test_editor_can_draft_and_viewer_cannot(tmp_path: Path, fake: FakeClient) ->
         auth.set_member(engine, project_id, viewer, "viewer")
         auth.set_member(engine, project_id, editor, "editor")
         body = {"prompt": PROMPT, "consent": True}
-        viewer_headers = {"Authorization": f"Bearer {auth.issue_token(engine, viewer)}"}
-        editor_headers = {"Authorization": f"Bearer {auth.issue_token(engine, editor)}"}
+        viewer_headers = {"Authorization": f"Bearer {auth.issue_token(engine, viewer, max_days=90)}"}
+        editor_headers = {"Authorization": f"Bearer {auth.issue_token(engine, editor, max_days=90)}"}
         assert client.post(url, json=body, headers=viewer_headers).status_code == 403
         assert not fake.requests
         assert client.post(url, json=body, headers=editor_headers).status_code == 200

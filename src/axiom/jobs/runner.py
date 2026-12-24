@@ -22,26 +22,14 @@ from sqlalchemy import Engine
 
 from axiom.config import Settings
 from axiom.jobs import progress
+from axiom.jobs.contracts import ERROR_CODES
+from axiom.repo import jobs as job_repo
 from axiom.repo.db import get_engine
 from axiom.services import jobs, uploads
 
 log = logging.getLogger(__name__)
 GENERIC_ERROR = "processing failed; see the server log for details"
 DISK_ERROR = "there is not enough disk space to process this file"
-# Stable machine codes for `jobs.error_code`; clients branch on these, never on the message text.
-ERROR_CODES = frozenset(
-    {
-        "unreadable_ifc",
-        "unsupported_schema",
-        "timeout",
-        "out_of_memory",
-        "worker_crashed",
-        "insufficient_disk_space",
-        "invalid_input",
-        "interrupted",
-        "internal_error",
-    }
-)
 
 
 class JobFailed(Exception):
@@ -64,6 +52,10 @@ class Runner:
         n = jobs.fail_orphans(self.engine)
         if n:
             log.warning("marked %d orphaned running job(s) as error", n)
+        with self.engine.connect() as conn:
+            payloads = job_repo.interrupted_pipeline_payloads(conn)
+        for sha in {payload.get("file_sha256") for payload in payloads} - {None}:
+            uploads.discard_unused_blob(self.engine, self.settings, sha)
         return n
 
     def run_once(self) -> bool:

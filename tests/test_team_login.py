@@ -41,7 +41,7 @@ def _headers(token: str) -> dict[str, str]:
 def _account(client: TestClient, name: str) -> tuple[int, dict[str, str]]:
     engine = client.app.state.engine
     user_id = accounts.create_user(engine, name)
-    return user_id, _headers(accounts.issue_token(engine, user_id))
+    return user_id, _headers(accounts.issue_token(engine, user_id, max_days=90))
 
 
 def _password(client: TestClient, user_id: int, name: str) -> None:
@@ -241,7 +241,7 @@ def test_team_migration_round_trips_legacy_tokens(tmp_path: Path) -> None:
     migrate(engine)
     with engine.connect() as conn:
         assert conn.execute(select(api_tokens.c.kind, api_tokens.c.expires_at)).one() == ("api", None)
-    assert accounts.user_for_token(engine, token) == auth.User(user_id, "legacy")
+    assert accounts.user_for_token(engine, token, max_days=90) == auth.User(user_id, "legacy")
     expiring = auth.hash_token(auth.new_token())
     session = auth.hash_token(auth.new_token())
     with engine.begin() as conn:

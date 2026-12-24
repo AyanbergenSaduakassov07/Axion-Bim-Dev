@@ -178,8 +178,8 @@ def test_structural_route_and_inspector_share_revision_auth_and_cache(
         viewer = auth.create_user(engine, "viewer")
         auth.set_member(engine, project_id, viewer, "viewer")
         outsider = auth.create_user(engine, "outsider")
-        viewer_headers = {"Authorization": f"Bearer {auth.issue_token(engine, viewer)}"}
-        outsider_headers = {"Authorization": f"Bearer {auth.issue_token(engine, outsider)}"}
+        viewer_headers = {"Authorization": f"Bearer {auth.issue_token(engine, viewer, max_days=90)}"}
+        outsider_headers = {"Authorization": f"Bearer {auth.issue_token(engine, outsider, max_days=90)}"}
         source = tmp_path / "portal.ifc"
         ifc = structural_portal()
         member = ifc.by_guid(stable_guid("Portal beam"))

@@ -698,8 +698,8 @@ def test_triage_routes_require_project_read_and_write_access(setup) -> None:
     reader = auth.create_user(engine, "Viewer")
     outsider = auth.create_user(engine, "Outsider")
     auth.set_member(engine, project, reader, "viewer")
-    read_headers = {"Authorization": f"Bearer {auth.issue_token(engine, reader)}"}
-    no_membership = {"Authorization": f"Bearer {auth.issue_token(engine, outsider)}"}
+    read_headers = {"Authorization": f"Bearer {auth.issue_token(engine, reader, max_days=90)}"}
+    no_membership = {"Authorization": f"Bearer {auth.issue_token(engine, outsider, max_days=90)}"}
     url = f"{V1}/projects/{project}/clash-status"
     key = "1:abc|2:def"
     with _triage_client(setup, auth_on=True) as client:

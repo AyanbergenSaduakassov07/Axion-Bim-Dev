@@ -51,7 +51,7 @@ def test_create_user_rejects_invalid_or_duplicate_names(engine: Engine) -> None:
 
 def test_token_storage_contains_only_hash_and_use_updates_timestamp(engine: Engine) -> None:
     user_id = service.create_user(engine, "Ayan")
-    token = service.issue_token(engine, user_id, "laptop")
+    token = service.issue_token(engine, user_id, "laptop", max_days=90)
     assert re.fullmatch(r"axm_[A-Za-z0-9_-]{43}", token)
     assert auth.hash_token(token) == sha256(token.encode()).hexdigest()
     with engine.connect() as conn:
@@ -61,7 +61,7 @@ def test_token_storage_contains_only_hash_and_use_updates_timestamp(engine: Engi
         assert row.label == "laptop"
         assert row.last_used_at is None
 
-    assert service.user_for_token(engine, token) == auth.User(user_id, "Ayan")
+    assert service.user_for_token(engine, token, max_days=90) == auth.User(user_id, "Ayan")
 
     with engine.connect() as conn:
         assert conn.execute(select(tables.api_tokens.c.last_used_at)).scalar_one() is not None
@@ -70,7 +70,7 @@ def test_token_storage_contains_only_hash_and_use_updates_timestamp(engine: Engi
 @pytest.mark.parametrize("reason", ["unknown", "revoked", "disabled"])
 def test_token_lookup_rejects_inactive_credentials(engine: Engine, reason: str) -> None:
     user_id = service.create_user(engine, "Ayan")
-    token = service.issue_token(engine, user_id)
+    token = service.issue_token(engine, user_id, max_days=90)
     if reason == "unknown":
         token = auth.new_token()
     elif reason == "revoked":
@@ -81,7 +81,7 @@ def test_token_lookup_rejects_inactive_credentials(engine: Engine, reason: str) 
         with engine.begin() as conn:
             conn.execute(tables.users.update().values(disabled_at=tables.users.c.created_at))
 
-    assert service.user_for_token(engine, token) is None
+    assert service.user_for_token(engine, token, max_days=90) is None
     with engine.connect() as conn:
         assert conn.execute(select(tables.api_tokens.c.last_used_at)).scalar_one() is None
 
@@ -145,7 +145,7 @@ def test_user_cli_happy_path(engine: Engine, monkeypatch: pytest.MonkeyPatch) ->
     run("add", "Ayan")
     token = run("token", "Ayan", "--label", "laptop")
     assert re.fullmatch(r"axm_[A-Za-z0-9_-]{43}", token)
-    user = service.user_for_token(engine, token)
+    user = service.user_for_token(engine, token, max_days=90)
     assert user is not None and user.name == "Ayan"
     run("member", "Station", "Ayan", "editor")
     assert service.role_in(engine, user.id, project_id) == "editor"
@@ -156,7 +156,7 @@ def test_user_cli_happy_path(engine: Engine, monkeypatch: pytest.MonkeyPatch) ->
     with engine.connect() as conn:
         token_id = conn.execute(select(tables.api_tokens.c.id)).scalar_one()
     run("revoke", str(token_id))
-    assert service.user_for_token(engine, token) is None
+    assert service.user_for_token(engine, token, max_days=90) is None
 
 
 def test_user_export_log_writes_all_entries_oldest_first(

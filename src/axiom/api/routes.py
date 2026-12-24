@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from asyncio import CancelledError, create_task
 from contextlib import suppress
-from datetime import date, datetime
+from datetime import UTC, datetime
 from threading import Event
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -62,7 +62,6 @@ from axiom.api.schemas import (
     IssueOut,
     IssuesUpdated,
     IssueUpdate,
-    JobOut,
     LoinOut,
     ModelIn,
     ModelOut,
@@ -88,6 +87,8 @@ from axiom.concept import ConceptBriefV1
 from axiom.copilot import cancel_event
 from axiom.extract.snapshot import Element
 from axiom.i18n import Lang
+from axiom.jobs.cancellation import JobNotFound
+from axiom.jobs.contracts import JobOut
 from axiom.quantities import GROUPS, QuantityDelta, QuantityRow
 from axiom.quantities.export import to_csv, to_xlsx
 from axiom.query import QueryResult, ReadQuery
@@ -116,6 +117,13 @@ from axiom.services import (
 
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
 MAX_PAGE = 500
+PageLimit = Annotated[int | None, Query(ge=1, le=MAX_PAGE)]
+PageOffset = Annotated[int, Query(ge=0)]
+
+
+def _page[T](rows: list[T], limit: int | None, offset: int) -> list[T]:
+    end = None if limit is None else offset + limit
+    return rows[offset:end]
 
 
 def _engine(request: Request) -> Engine:
@@ -126,8 +134,10 @@ Db = Annotated[Engine, Depends(_engine)]
 
 
 @router.get("/projects", response_model=list[ProjectRoleOut], dependencies=[require("authenticated")])
-def list_projects(request: Request, user: CurrentUser) -> list[dict]:
-    return visible_projects(request, user)
+def list_projects(
+    request: Request, user: CurrentUser, limit: PageLimit = None, offset: PageOffset = 0
+) -> list[dict]:
+    return _page(visible_projects(request, user), limit, offset)
 
 
 @router.post(
@@ -172,8 +182,8 @@ def set_required_sections(db: Db, project_id: int, body: RequiredSectionsIn) -> 
     response_model=list[ModelOut],
     dependencies=[require("read", ("project", "project_id"))],
 )
-def list_models(db: Db, project_id: int) -> list[dict]:
-    return browse.list_models(db, project_id)
+def list_models(db: Db, project_id: int, limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(browse.list_models(db, project_id), limit, offset)
 
 
 @router.post(
@@ -230,7 +240,7 @@ def project_dashboard(
 ) -> dict:
     """`tz` (IANA name, sent by the browser) decides which day "overdue" is measured against."""
     try:
-        today = datetime.now(ZoneInfo(tz)).date() if tz else date.today()
+        today = datetime.now(ZoneInfo(tz) if tz else UTC).date()
     except (ZoneInfoNotFoundError, ValueError) as e:
         raise ValueError(f"unknown timezone {tz!r}") from e
     return dashboard.project_dashboard(db, project_id, today)
@@ -253,8 +263,10 @@ def issue_certificate(db: Db, user: CurrentUser, audit_run_id: int, body: Certif
     response_model=list[CertificateOut],
     dependencies=[require("read", ("audit", "audit_run_id"))],
 )
-def list_certificates(db: Db, audit_run_id: int) -> list[dict]:
-    return certificates.list_for_audit(db, audit_run_id)
+def list_certificates(
+    db: Db, audit_run_id: int, limit: PageLimit = None, offset: PageOffset = 0
+) -> list[dict]:
+    return _page(certificates.list_for_audit(db, audit_run_id), limit, offset)
 
 
 @router.get(
@@ -318,8 +330,8 @@ def set_model_section(db: Db, model_id: int, body: ModelSectionIn) -> dict:
     response_model=list[IssueOut],
     dependencies=[require("read", ("model", "model_id"))],
 )
-def list_issues(db: Db, model_id: int) -> list[dict]:
-    return issues.list_issues(db, model_id)
+def list_issues(db: Db, model_id: int, limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(issues.list_issues(db, model_id), limit, offset)
 
 
 @router.put(
@@ -336,9 +348,11 @@ def update_issues(db: Db, model_id: int, body: IssueUpdate) -> dict:
     response_model=list[IssueEvent],
     dependencies=[require("read", ("model", "model_id"))],
 )
-def issue_history(db: Db, model_id: int, identity_key: IdentityKey) -> list[dict]:
+def issue_history(
+    db: Db, model_id: int, identity_key: IdentityKey, limit: PageLimit = None, offset: PageOffset = 0
+) -> list[dict]:
     """Every change to one issue, oldest first (D-41)."""
-    return issues.history(db, model_id, identity_key)
+    return _page(issues.history(db, model_id, identity_key), limit, offset)
 
 
 @router.get(
@@ -346,10 +360,10 @@ def issue_history(db: Db, model_id: int, identity_key: IdentityKey) -> list[dict
     response_model=list[RevisionOut],
     dependencies=[require("read", ("model", "model_id"))],
 )
-def list_revisions(db: Db, model_id: int) -> list[dict]:
+def list_revisions(db: Db, model_id: int, limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
     return [
         {**r, "blocked": None if r["decision"] is None else r["decision"] == "rejected"}
-        for r in browse.list_revisions(db, model_id)
+        for r in _page(browse.list_revisions(db, model_id), limit, offset)
     ]
 
 
@@ -385,8 +399,8 @@ def upload_revision(
     response_model=list[IdsEntry],
     dependencies=[require("read", ("project", "project_id"))],
 )
-def list_project_ids(db: Db, project_id: int) -> list[dict]:
-    return ids_library.list_entries(db, project_id)
+def list_project_ids(db: Db, project_id: int, limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(ids_library.list_entries(db, project_id), limit, offset)
 
 
 @router.post(
@@ -445,8 +459,8 @@ def delete_project_ids(db: Db, project_id: int, entry_id: int) -> None:
 
 
 @router.get("/standards/packs", response_model=list[PackOut], dependencies=[require("authenticated")])
-def list_standards_packs() -> list[dict]:
-    return standards.catalog()
+def list_standards_packs(limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(standards.catalog(), limit, offset)
 
 
 @router.get(
@@ -491,7 +505,7 @@ def upload_ids(request: Request, file: Annotated[UploadFile, File()]) -> dict:
 def get_job(db: Db, job_id: int) -> dict:
     job = jobs.get_job(db, job_id)
     if job is None:
-        raise LookupError(f"job {job_id} not found")
+        raise JobNotFound(f"job {job_id} not found")
     return job
 
 
@@ -564,8 +578,8 @@ def get_element(db: Db, revision_id: int, global_id: str) -> Element:
     response_model=list[AuditOut],
     dependencies=[require("read", ("revision", "revision_id"))],
 )
-def list_audits(db: Db, revision_id: int) -> list[dict]:
-    return browse.list_audits(db, revision_id)
+def list_audits(db: Db, revision_id: int, limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(browse.list_audits(db, revision_id), limit, offset)
 
 
 @router.post(
@@ -687,8 +701,8 @@ def export_quantities(
     response_model=list[ComparisonOut],
     dependencies=[require("read", ("revision", "revision_id"))],
 )
-def list_comparisons(db: Db, revision_id: int) -> list[dict]:
-    return browse.list_comparisons(db, revision_id)
+def list_comparisons(db: Db, revision_id: int, limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(browse.list_comparisons(db, revision_id), limit, offset)
 
 
 @router.get(
@@ -748,9 +762,11 @@ def list_finding_groups(
     rule: str | None = None,
     global_id: str | None = None,
     lang: Lang = "en",
+    limit: PageLimit = None,
+    offset: PageOffset = 0,
 ) -> list[dict]:
     filters = {"status": status, "severity": severity, "category": category, "rule": rule}
-    return browse.finding_groups(db, audit_id, filters, lang, global_id=global_id)
+    return _page(browse.finding_groups(db, audit_id, filters, lang, global_id=global_id), limit, offset)
 
 
 @router.get(
@@ -768,11 +784,13 @@ def list_finding_rules(
     rule: str | None = None,
     global_id: str | None = None,
     lang: Lang = "en",
+    limit: PageLimit = None,
+    offset: PageOffset = 0,
 ) -> list[dict]:
     """One summary per matching rule, with distinct affected elements and delivery-blocking status."""
     values = {"status": status, "severity": severity, "category": category, "rule_id": rule}
     filters = {key: value for key, value in values.items() if value}
-    return dashboard.finding_rule_groups(db, audit_id, filters, global_id, lang)
+    return _page(dashboard.finding_rule_groups(db, audit_id, filters, global_id, lang), limit, offset)
 
 
 @router.get(
@@ -875,8 +893,8 @@ def get_comparison(db: Db, comparison_id: int) -> dict:
     response_model=list[ChangeOut],
     dependencies=[require("read", ("comparison", "comparison_id"))],
 )
-def list_changes(db: Db, comparison_id: int) -> list[dict]:
-    return browse.changes(db, comparison_id)
+def list_changes(db: Db, comparison_id: int, limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(browse.changes(db, comparison_id), limit, offset)
 
 
 @router.get(
@@ -884,8 +902,8 @@ def list_changes(db: Db, comparison_id: int) -> list[dict]:
     response_model=list[FindingEventOut],
     dependencies=[require("read", ("comparison", "comparison_id"))],
 )
-def list_events(db: Db, comparison_id: int) -> list[dict]:
-    return browse.located_events(db, comparison_id)
+def list_events(db: Db, comparison_id: int, limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(browse.located_events(db, comparison_id), limit, offset)
 
 
 @router.get(
@@ -893,8 +911,10 @@ def list_events(db: Db, comparison_id: int) -> list[dict]:
     response_model=list[IdentityMatchOut],
     dependencies=[require("read", ("comparison", "comparison_id"))],
 )
-def list_identity_matches(db: Db, comparison_id: int) -> list[dict]:
-    return comparisons.list_matches(db, comparison_id)
+def list_identity_matches(
+    db: Db, comparison_id: int, limit: PageLimit = None, offset: PageOffset = 0
+) -> list[dict]:
+    return _page(comparisons.list_matches(db, comparison_id), limit, offset)
 
 
 @router.post(
@@ -960,8 +980,8 @@ async def copilot_query(request: Request, db: Db, body: CopilotQuery, user: Curr
 
 
 @router.get("/vocab/packs", response_model=list[VocabPack], dependencies=[require("authenticated")])
-def list_vocab_packs() -> list[dict]:
-    return query.list_packs()
+def list_vocab_packs(limit: PageLimit = None, offset: PageOffset = 0) -> list[dict]:
+    return _page(query.list_packs(), limit, offset)
 
 
 @router.post(

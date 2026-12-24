@@ -1,6 +1,9 @@
 """Bearer authentication and project authorization for the API."""
 
 from collections.abc import Awaitable, Callable
+from contextlib import aclosing
+from pathlib import Path
+from tempfile import SpooledTemporaryFile
 from typing import Annotated, Literal
 
 from fastapi import Depends, HTTPException, Request
@@ -9,6 +12,7 @@ from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
+from starlette.formparsers import MultiPartException, MultiPartParser, parse_options_header
 
 from axiom.auth import Action, Role, User, allows
 from axiom.repo import auth as auth_repo
@@ -38,12 +42,31 @@ async def current_user(
     if credentials is None:
         credentials = await _bearer(request)
     if credentials is not None:
-        user = await run_in_threadpool(auth.user_for_token, request.app.state.engine, credentials.credentials)
+        user = await run_in_threadpool(
+            auth.user_for_token,
+            request.app.state.engine,
+            credentials.credentials,
+            request.app.state.settings.token_max_days,
+        )
         if user is not None:
             request.state.user = user
             request.state.bearer_token = credentials.credentials
             return user
     raise HTTPException(401, "valid bearer token required", headers={"WWW-Authenticate": "Bearer"})
+
+
+class _SpoolParser(MultiPartParser):
+    directory: Path
+
+    def on_headers_finished(self) -> None:
+        super().on_headers_finished()
+        upload = self._current_part.file
+        if upload is not None:
+            # Starlette creates the default spool here, before writing any part bytes.
+            self._files_to_close_on_error.pop().close()
+            spool = SpooledTemporaryFile(max_size=self.spool_max_size, dir=self.directory)  # noqa: SIM115
+            self._files_to_close_on_error.append(spool)
+            upload.file = spool
 
 
 class BearerRoute(APIRoute):
@@ -53,7 +76,20 @@ class BearerRoute(APIRoute):
         async def handle(request: Request) -> Response:
             # FastAPI parses request bodies before solving dependencies.
             await current_user(request)
-            return await handler(request)
+            media_type, _ = parse_options_header(request.headers.get("content-type"))
+            if media_type != b"multipart/form-data":
+                return await handler(request)
+            try:
+                async with aclosing(request.stream()) as stream:
+                    parser = _SpoolParser(request.headers, stream)
+                    parser.directory = request.app.state.settings.spool_dir
+                    request._form = await parser.parse()
+            except MultiPartException as exc:
+                raise HTTPException(400, exc.message) from exc
+            try:
+                return await handler(request)
+            finally:
+                await request.close()
 
         return handle
 
@@ -70,7 +106,10 @@ CurrentUser = Annotated[User | None, Depends(current_user)]
 def require(action: RouteAction, *path_resources: tuple[ScopeKind, str]) -> Dependency:
     def check_access(request: Request, user: CurrentUser) -> None:
         request.state.action = action
-        if user is None or not path_resources:
+        if not path_resources:
+            return
+        if user is None:
+            request.state.audit_resources = path_resources
             return
         try:
             resources = tuple((kind, int(request.path_params[param])) for kind, param in path_resources)
@@ -79,6 +118,18 @@ def require(action: RouteAction, *path_resources: tuple[ScopeKind, str]) -> Depe
         authorize(request, *resources)
 
     return Depends(check_access)
+
+
+def download_project_id(request: Request) -> int | None:
+    project_id = getattr(request.state, "project_id", None)
+    resources = getattr(request.state, "audit_resources", ())
+    if project_id is None and resources:
+        kind, param = resources[0]
+        try:
+            return project_of(request.app.state.engine, kind, int(request.path_params[param]))
+        except (LookupError, ValueError):
+            return None
+    return project_id
 
 
 def authorize(request: Request, *resources: tuple[ScopeKind, int]) -> Role:
