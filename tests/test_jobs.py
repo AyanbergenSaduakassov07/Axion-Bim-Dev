@@ -169,3 +169,11 @@ def test_ingest_failure_is_classified(monkeypatch, tmp_path, exc, conformance_st
     with pytest.raises(JobFailed) as e:
         kinds._ingest(None, 1, tmp_path / "x.ifc", tmp_path)
     assert e.value.code == code
+
+
+def test_claims_rotate_between_users(env):
+    engine, _ = env
+    first = jobs.enqueue(engine, "pipeline", {"n": 1}, user_id=10)
+    second = jobs.enqueue(engine, "pipeline", {"n": 2}, user_id=10)
+    third = jobs.enqueue(engine, "pipeline", {"n": 3}, user_id=20)
+    assert [jobs.claim_next(engine).id for _ in range(3)] == [first, third, second]

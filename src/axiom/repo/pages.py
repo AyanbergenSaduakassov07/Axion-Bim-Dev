@@ -26,8 +26,8 @@ project_pages = Table(
     Column("parent_id", Integer, ForeignKey("project_pages.id", ondelete="CASCADE"), index=True),
     Column("title", Text, nullable=False),
     Column("body", Text, nullable=False),
-    Column("created_by", Integer, ForeignKey("users.id")),
-    Column("updated_by", Integer, ForeignKey("users.id")),
+    Column("created_by", Integer, ForeignKey("users.id"), index=True),
+    Column("updated_by", Integer, ForeignKey("users.id"), index=True),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
     Column("updated_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
 )

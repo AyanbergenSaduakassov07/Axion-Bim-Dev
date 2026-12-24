@@ -1,6 +1,6 @@
 """Credential, membership and audit log storage."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 from sqlalchemy import Connection, Row, func, literal, or_, select
@@ -8,6 +8,8 @@ from sqlalchemy.dialects.sqlite import insert as upsert
 from sqlalchemy.sql.elements import ColumnElement
 
 from axiom.auth import SESSION_LIFETIME, SESSION_WINDOW, Role, TokenKind, User
+from axiom.config import token_max_days_from_env
+from axiom.repo.audit_chain import entry_digest
 from axiom.repo.tables import api_tokens, audit_log, invites, project_members, projects, users
 
 
@@ -38,6 +40,9 @@ def insert_token(
     expires_at: datetime | None = None,
     created_at: datetime | None = None,
 ) -> int:
+    if expires_at is None and kind == "api":
+        created_at = created_at or datetime.now(UTC)
+        expires_at = created_at + timedelta(days=token_max_days_from_env())
     stmt = api_tokens.insert().values(
         user_id=user_id, token_sha256=token_sha256, label=label, kind=kind, expires_at=expires_at
     )
@@ -134,6 +139,16 @@ def insert_login_session(
     return conn.execute(stmt).rowcount == 1
 
 
+def backfill_token_expiry(conn: Connection, days: int) -> None:
+    t = api_tokens.c
+    for token_id, created_at in conn.execute(select(t.id, t.created_at).where(t.expires_at.is_(None))).all():
+        conn.execute(
+            api_tokens.update()
+            .where(t.id == token_id, t.expires_at.is_(None))
+            .values(expires_at=created_at + timedelta(days=days))
+        )
+
+
 def user_for_token(conn: Connection, token_sha256: str) -> User | None:
     tokens = api_tokens.c
     now = datetime.now(UTC)
@@ -145,7 +160,12 @@ def user_for_token(conn: Connection, token_sha256: str) -> User | None:
             tokens.token_sha256 == token_sha256,
             tokens.revoked_at.is_(None),
             enabled_user.exists(),
-            or_(tokens.expires_at > now, (tokens.kind == "api") & tokens.expires_at.is_(None)),
+            or_(
+                tokens.expires_at > now,
+                (tokens.kind == "api")
+                & tokens.expires_at.is_(None)
+                & (tokens.created_at > now - timedelta(days=token_max_days_from_env())),
+            ),
             or_(tokens.kind != "session", tokens.created_at > now - SESSION_LIFETIME),
         )
         .values(last_used_at=now)
@@ -295,16 +315,34 @@ def record(
     action: str | None = None,
     detail: str | None = None,
 ) -> None:
-    conn.execute(
-        audit_log.insert().values(
-            user_id=user_id,
-            method=method,
-            path=path,
-            project_id=project_id,
-            status=status,
-            action=action,
-            detail=detail,
+    # Start with a write so SQLite serializes concurrent chain appends.
+    entry = (
+        conn.execute(
+            audit_log.insert()
+            .values(
+                user_id=user_id,
+                method=method,
+                path=path,
+                project_id=project_id,
+                status=status,
+                action=action,
+                detail=detail,
+            )
+            .returning(*audit_log.c)
         )
+        .mappings()
+        .one()
+    )
+    previous = conn.scalar(
+        select(audit_log.c.entry_hash)
+        .where(audit_log.c.id < entry["id"])
+        .order_by(audit_log.c.id.desc())
+        .limit(1)
+    )
+    conn.execute(
+        audit_log.update()
+        .where(audit_log.c.id == entry["id"])
+        .values(previous_hash=previous, entry_hash=entry_digest(entry, previous))
     )
 
 

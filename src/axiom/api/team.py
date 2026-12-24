@@ -197,10 +197,14 @@ def change_password(request: Request, engine: Db, user: CurrentUser, body: Passw
     )
 
 
+PageLimit = Annotated[int, Query(ge=1, le=1000)]
+PageOffset = Annotated[int, Query(ge=0, le=2**63 - 1001)]
+
+
 @account.get("/me/tokens", response_model=list[PersonalTokenOut])
-def list_tokens(engine: Db, user: CurrentUser) -> list[dict]:
+def list_tokens(engine: Db, user: CurrentUser, limit: PageLimit = 100, offset: PageOffset = 0) -> list[dict]:
     assert user is not None
-    return auth.list_tokens(engine, user.id)
+    return auth.list_tokens(engine, user.id)[offset : offset + limit]
 
 
 @account.post("/me/tokens", response_model=PersonalTokenCreated, status_code=201)
@@ -217,8 +221,10 @@ def delete_token(engine: Db, user: CurrentUser, id: _id) -> None:
 
 
 @projects.get("/projects/{id}/members", response_model=list[ProjectMemberOut], dependencies=[_member_read])
-def list_members(engine: Db, project_id: TeamProject) -> list[dict]:
-    return auth.list_members(engine, project_id)
+def list_members(
+    engine: Db, project_id: TeamProject, limit: PageLimit = 100, offset: PageOffset = 0
+) -> list[dict]:
+    return auth.list_members(engine, project_id)[offset : offset + limit]
 
 
 @projects.put(
@@ -252,8 +258,10 @@ def create_invite(engine: Db, project_id: TeamProject, user: CurrentUser, body: 
 
 
 @projects.get("/projects/{id}/invites", response_model=list[InviteOut], dependencies=[_project_admin])
-def list_invites(engine: Db, project_id: TeamProject) -> list[dict]:
-    return auth.list_invites(engine, project_id)
+def list_invites(
+    engine: Db, project_id: TeamProject, limit: PageLimit = 100, offset: PageOffset = 0
+) -> list[dict]:
+    return auth.list_invites(engine, project_id)[offset : offset + limit]
 
 
 @projects.delete("/projects/{id}/invites/{invite_id}", status_code=204, dependencies=[_project_admin])
@@ -263,9 +271,9 @@ def delete_invite(engine: Db, project_id: TeamProject, invite_id: _id) -> None:
 
 @projects.get("/projects/{id}/audit-log", response_model=list[ProjectAuditRow], dependencies=[_project_admin])
 def project_audit_log(
-    engine: Db, project_id: TeamProject, limit: Annotated[int, Query(ge=1, le=1000)] = 100
+    engine: Db, project_id: TeamProject, limit: PageLimit = 100, offset: PageOffset = 0
 ) -> list[dict]:
-    return auth.list_audit_log(engine, project_id, limit)
+    return auth.list_audit_log(engine, project_id, limit + offset)[offset:]
 
 
 router = APIRouter()
