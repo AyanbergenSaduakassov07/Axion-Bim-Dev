@@ -833,8 +833,11 @@ def audit_report(
     },
     dependencies=[require("read", ("audit", "audit_id"))],
 )
-def audit_submission(request: Request, db: Db, audit_id: int, lang: Lang = "en") -> Response:
-    """Download the draft Kazakhstan expertise package for an audit."""
+def audit_submission(request: Request, db: Db, audit_id: int, lang: Lang = "ru") -> Response:
+    """Download the draft Kazakhstan expertise package for an audit.
+
+    The format note defaults to Russian; `lang=en` or `kk` selects another language.
+    """
     try:
         body = submissions.build(db, request.app.state.settings.files_dir, audit_id, lang)
     except submissions.SubmissionUnavailable as exc:

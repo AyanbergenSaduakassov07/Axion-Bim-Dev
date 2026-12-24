@@ -136,3 +136,28 @@ def test_cli_exports_the_same_submission(
     run = CliRunner().invoke(app, ["submission", audit_url.rsplit("/", 1)[1], "--out", str(output)])
     assert run.exit_code == 0, run.output
     assert output.read_bytes() == client.get(f"{audit_url}/submission").content
+
+
+def _note(body: bytes) -> str:
+    with ZipFile(io.BytesIO(body)) as archive:
+        return json.loads(archive.read("manifest.json"))["format_note"]
+
+
+def test_api_and_cli_default_to_russian_submission(
+    client: TestClient,  # noqa: F811
+    audited,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    audit_url, _ = audited
+    spec = client.get("/openapi.json").json()["paths"]["/api/v1/audits/{audit_id}/submission"]["get"]
+    assert next(p for p in spec["parameters"] if p["name"] == "lang")["schema"]["default"] == "ru"
+    assert "не опубликовал" in _note(client.get(f"{audit_url}/submission").content)
+    assert "has not published" in _note(client.get(f"{audit_url}/submission", params={"lang": "en"}).content)
+    settings = client.app.state.settings
+    monkeypatch.setenv("AXIOM_DATA_DIR", str(settings.data_dir))
+    monkeypatch.setenv("AXIOM_DB_URL", settings.db_url)
+    output = tmp_path / "ru.zip"
+    run = CliRunner().invoke(app, ["submission", audit_url.rsplit("/", 1)[1], "--out", str(output)])
+    assert run.exit_code == 0, run.output
+    assert "не опубликовал" in _note(output.read_bytes())

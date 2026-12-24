@@ -4,6 +4,7 @@ from sqlalchemy import Engine
 
 from axiom.conclusion import Conclusion, build_conclusion, run_header
 from axiom.repo import audits, browse
+from axiom.report.sources import advisory_kz, norm_coverage
 from axiom.services import precheck
 
 
@@ -26,7 +27,7 @@ def for_audit(engine: Engine, audit_id: int) -> Conclusion:
         engine_version=audit.engine_version,
         audited_at=repro.get("created_at"),
     )
-    return build_conclusion(
+    result = build_conclusion(
         audit_id,
         passport=review.get("passport"),
         tep=review.get("tep", []),
@@ -37,3 +38,5 @@ def for_audit(engine: Engine, audit_id: int) -> Conclusion:
         checks=list(precheck.localized(lines, "ru").lines),
         run=run,
     )
+    result._advisory_kz = advisory_kz(norm_coverage(summary.get("counts") or {}, summary.get("rules") or []))
+    return result

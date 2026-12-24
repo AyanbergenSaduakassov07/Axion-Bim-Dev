@@ -5,8 +5,12 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable
+from contextvars import ContextVar
+from dataclasses import replace
+from functools import cache, wraps
 from typing import Literal, NamedTuple, NotRequired
 
+import yaml
 from ifcopenshell import entity_instance
 from ifcopenshell.util.element import get_pset
 from ifcopenshell.util.unit import get_project_unit
@@ -20,6 +24,7 @@ from axiom.rules.kz_fire.common import PASS, _greater, _scaled
 from axiom.rules.kz_fire.geometry import _footprint_sides, _space_footprint
 from axiom.rules.kz_mgn import _width
 from axiom.rules.provenance import RuleSource
+from axiom.standards import standards_root
 
 PUBLIC_TYPES = ("public", "school", "healthcare", "preschool", "administrative")
 PUBLIC_STANDARD = ("СП РК 3.02-107-2014", "Астана 2026, официальное издание")
@@ -99,6 +104,57 @@ class NormRule(NamedTuple):
     check: Callable[[entity_instance], CheckResult]
 
 
+DECLARED_BASIS = (
+    "заявлено автором модели (флаг Axiom_KzNorm); независимо не проверено "
+    "(declared by the model author (Axiom_KzNorm flag); not independently verified)"
+)
+
+
+@cache
+def _register_basis() -> dict[str, str]:
+    data = yaml.safe_load((standards_root() / "kz" / "norm-register.yaml").read_text(encoding="utf-8"))
+    return {
+        c["implemented"]: c["basis"] for d in data["documents"] for c in d["clauses"] if c.get("implemented")
+    }
+
+
+def register_basis(rule_id: str) -> str | None:
+    """The register's `basis:` (derived or declared) of an implemented rule id."""
+    return _register_basis().get(rule_id)
+
+
+_USED_INPUTS: ContextVar[list[str] | None] = ContextVar("_USED_INPUTS", default=None)
+
+
+def note_input(key: str) -> None:
+    """Input readers call this once a model-declared Axiom_KzNorm value was read AND passed validation."""
+    used = _USED_INPUTS.get()
+    if used is not None and key not in used:
+        used.append(key)
+
+
+def label_declared(
+    check: Callable[[entity_instance], CheckResult], basis: str | None, inputs: tuple[str, ...] = ()
+) -> Callable[[entity_instance], CheckResult]:
+    """A PASS cites only the Axiom_KzNorm inputs the check read and validated (`note_input`)."""
+    if basis != "declared":
+        return check
+
+    @wraps(check)
+    def labelled(element: entity_instance) -> CheckResult:
+        used: list[str] = []
+        token = _USED_INPUTS.set(used)
+        try:
+            result = check(element)
+        finally:
+            _USED_INPUTS.reset(token)
+        if result.status != CheckStatus.PASS or "basis" in result.evidence or not used:
+            return result
+        return replace(result, evidence={**result.evidence, "basis": DECLARED_BASIS, "declared_inputs": used})
+
+    return labelled
+
+
 def rule(  # noqa: PLR0917 - positional table of register columns
     standard: tuple[str, str],
     clause: str,
@@ -127,7 +183,7 @@ def rule(  # noqa: PLR0917 - positional table of register columns
         RuleSource(kind="project_rule", reference=document, edition=edition, clause=clause, review="draft"),
         ("IfcBuilding usage", *inputs),
     )
-    return NormRule(meta, object_types, check)
+    return NormRule(meta, object_types, label_declared(check, register_basis(meta.id), inputs))
 
 
 def normalize(value: object) -> str:

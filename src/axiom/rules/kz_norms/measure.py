@@ -12,7 +12,17 @@ from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import PASS
 from axiom.rules.kz_mgn import _width
 
-from .common import Measurement, NormRule, labels, matches, missing, normalize
+from .common import (
+    Measurement,
+    NormRule,
+    label_declared,
+    labels,
+    matches,
+    missing,
+    normalize,
+    note_input,
+    register_basis,
+)
 
 INPUTS = "Axiom_KzNorm"
 
@@ -32,12 +42,18 @@ def tagged_use(
 
 def declared_length(element: entity_instance, key: str, *sets: str) -> Measurement:
     value, source = _width(element, key, *sets, INPUTS)
+    if source == f"{INPUTS}.{key}":
+        note_input(key)
     return value, source or f"{INPUTS}.{key}"
 
 
 def declared_bool(element: entity_instance, key: str, pset: str = INPUTS) -> bool | None:
     value = get_pset(element, pset, key)
-    return value if type(value) is bool else None
+    if type(value) is bool:
+        if pset == INPUTS:
+            note_input(key)
+        return value
+    return None
 
 
 def condition(element: entity_instance, key: str, expected: bool = True) -> CheckResult:
@@ -72,4 +88,7 @@ def measurement_missing(measurement: Measurement) -> CheckResult:
 def table_id(norm: NormRule, table: int) -> NormRule:
     # Keep the printed Cyrillic citation while following the wave-1 table ID convention.
     prefix = f"KZ-NORM-{norm.meta.source.reference.split()[-1]}"
-    return norm._replace(meta=replace(norm.meta, id=f"{prefix}-table-{table}"))
+    meta = replace(norm.meta, id=f"{prefix}-table-{table}")
+    return norm._replace(
+        meta=meta, check=label_declared(norm.check, register_basis(meta.id), norm.meta.required_inputs)
+    )

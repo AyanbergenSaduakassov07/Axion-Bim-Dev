@@ -10,7 +10,7 @@ import html
 import re
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from functools import cache
 from typing import Any, Literal
 
@@ -165,6 +165,7 @@ class Conclusion(BaseModel):
     sections: list[SectionBlock]
     summary: Summary
     _run: tuple[tuple[str, str], ...] = PrivateAttr(default=())  # export header; kept out of the API schema
+    _advisory_kz: int = PrivateAttr(default=0)  # open findings of unverified KZ norms; set by the service
 
 
 @cache
@@ -436,6 +437,8 @@ def run_header(
     when = "—"
     if audited_at:
         moment = datetime.fromisoformat(audited_at)
+        if moment.tzinfo is None:  # stored audit times are UTC; astimezone would read naive as server-local
+            moment = moment.replace(tzinfo=UTC)
         when = moment.astimezone(_ASTANA).strftime("%d.%m.%Y %H:%M (Астана)")
     return (
         ("Файл модели", file_name),
@@ -493,6 +496,8 @@ def blocks(c: Conclusion) -> list[tuple[str, str]]:
             f"нужен ввод: {sm.needs_input_count}.",
         )
     )
+    if c._advisory_kz:
+        out.append(("p", _ADVISORY_RU.format(n=c._advisory_kz)))
     out += [("p", f"{k.label}: {_CHECK_RU[k.status]}. {k.evidence}") for k in sm.checks]
     for t in sm.tep:
         measured = f"{t.measured:g} {t.unit}" if t.measured is not None else "не измерено"
@@ -504,6 +509,10 @@ def blocks(c: Conclusion) -> list[tuple[str, str]]:
     return out
 
 
+_ADVISORY_RU = (
+    "Замечаний по нормам РК: {n}. Они не блокируют приёмку, но остаются в списке замечаний: "
+    "реестр норм не проверен специалистом РК."
+)
 _MD = {"h1": "# {}", "h2": "## {}", "h3": "### {}", "li": "- {}", "q": "  > {}", "p": "{}", "note": "*{}*"}
 
 

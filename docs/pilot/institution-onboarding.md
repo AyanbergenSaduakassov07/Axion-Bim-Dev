@@ -65,6 +65,14 @@ The current register contains **41 norm documents**, and Axiom implements **205 
 
 The register is draft and awaits verification by a Kazakhstan specialist. The checks cover only implemented clauses and their modeled inputs. Structural design and safety, legal compliance, official Госэкспертиза conclusions, and review of DWG drawings or scanned PDFs remain outside this workflow. Manifest and acceptance-certificate SHA-256 digests verify integrity. The pilot has no electronic digital signature (ЭЦП). Machine-drafted Russian and Kazakh translations await native review. Cross-check wording against the source clause before citing it. [Russian pilot scope](scope.ru.md), [Kazakh pilot scope](scope.kk.md), [rollout status](../../README.md).
 
+### New `Axiom_KzNorm` inputs (СП РК 3.02-109-2012 lift clauses)
+
+Models exported before these inputs existed return `insufficient_data` for the clauses below until the author adds them to the `Axiom_KzNorm` property set:
+
+- `FireCompartmentCount` (whole number, on `IfcBuilding`): clause 4.3.26 counts fire lifts per fire compartment; a value other than 1 stays `insufficient_data`.
+- `UndergroundStoreyCount` (whole number, on `IfcBuilding`): clause 4.3.26 needs it to tell whether an underground space has several storeys; 2 or more stays `insufficient_data`.
+- `LiftUse` (`passenger`, `freight` or `fire`, on `IfcTransportElement`): clause 4.4.3.3 (speed of passenger lifts in high-rise buildings, 1,6 to 7,0 м/с) applies to passenger lifts only; a lift without it stays `insufficient_data`.
+
 ## Data handling and recovery
 
 IFC files are stored by content hash, while project metadata and check results are stored in SQLite. The default pilot keeps files, results and metadata on the host. Keep Copilot egress off. Leave `AXIOM_ALERT_WEBHOOK` unset unless your institution approves the destination for job-failure notifications. Manual bSDD dictionary downloads require outbound access. Limit access to project members and handle raw models, backups and exports under your institution's data policy. [Russian pilot scope](scope.ru.md).
@@ -89,7 +97,9 @@ Expect `('ok',) (N,)`. Restoring over the live `/data` volume needs the stack st
 
 In the revision's **Quality Center**, open **Export report**. Choose **Printable HTML** for review or printing, **Findings CSV (Excel)** or **Findings XLSX (Excel)** for tabular review, or **JSON** for processing. For coordination, choose the BCF version your receiving tool supports. The menu includes BCF 3.0, BCF 2.1 and grouped BCF 2.1 (one issue per rule). Open the BCF against the same model revision in the receiving tool. [Revit workflow](../revit.md).
 
-CSV uses a comma delimiter and a UTF-8 BOM. Russian-locale Excel expects `;`, so the columns may land in one cell: use the XLSX export, or import the CSV through Data > From Text with a comma delimiter. Every export starts with the pre-check disclaimer.
+CSV uses a comma delimiter and a UTF-8 BOM. Russian-locale Excel expects `;`, so the columns may land in one cell: use the XLSX export, or import the CSV through Data > From Text with a comma delimiter. The CSV header is line 1 and always uses the English machine names (`global_id` ... `concept`, `basis`, `disclaimer`), whatever the report language; every row is one finding and carries the pre-check disclaimer in its `disclaimer` column, so `csv.DictReader` and pandas read it without a footer row. The draft expertise submission ZIP (`/audits/{id}/submission`, CLI `submission`) now defaults to Russian when `lang` is omitted; `lang=en` still gives English.
+
+The XLSX export has a Disclaimer sheet first and localized column headers (ru/kk) in Findings; its columns keep their order: A-R as in the CSV, S `status_label`, T `basis`.
 
 For scripted use, each menu entry is `POST /api/v1/audits/{id}/reports?format=<value>`:
 

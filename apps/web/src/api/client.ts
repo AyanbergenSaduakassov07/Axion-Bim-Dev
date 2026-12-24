@@ -164,21 +164,27 @@ let signInNeeded = false;
 let expired = false;
 /** The current token has had at least one request accepted, so a later 401 means it expired or was revoked. */
 let accepted = token != null; // a stored token came from an earlier sign-in in this tab
-/** Bumps whenever the signed-in session changes, so late work from an old session can tell it is stale. */
+/** Who held the session in this tab (password sign-in name); null when unknown, e.g. an API token. */
+const OWNER_KEY = "axiom.owner";
+let owner: string | null = (() => {
+  try {
+    return sessionStorage.getItem(OWNER_KEY);
+  } catch {
+    return null;
+  }
+})();
+/** Bumps whenever the page must be rebuilt: only the same known user re-authenticating after expiry keeps it. */
 let epoch = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-/** Per-user browser state (chats, workspace tabs, author name) must not outlive the session that wrote it. */
-function endSession() {
-  epoch++;
+/** Copilot chats are saved per project in this browser; they belong to the session that wrote them. */
+function clearChats() {
   try {
-    for (const k of Object.keys(localStorage)) {
-      if (k.startsWith("axiom.chats.") || k === "axiom.workspace-tabs" || k === "axiom.author") localStorage.removeItem(k);
-    }
-    if (typeof window !== "undefined") window.dispatchEvent(new Event("axiom:author"));
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
+    for (const k of keys) if (k.startsWith("axiom.chats.")) localStorage.removeItem(k);
   } catch {
-    // storage blocked: nothing persisted to clear
+    // storage blocked or absent: nothing was saved
   }
 }
 
@@ -188,19 +194,26 @@ export const auth = {
     return () => void listeners.delete(l);
   },
   token: () => token,
-  epoch: () => epoch,
   signInNeeded: () => signInNeeded,
   expired: () => expired,
-  setToken(next: string | null) {
-    const prev = token;
+  epoch: () => epoch,
+  /** Suffix for browser-stored per-user data (chats, tabs, author name), so one account never reads or writes another's. */
+  scope: () => (owner ? encodeURIComponent(owner) : "-"), // shortcut: API-token sessions share "-", they carry no name
+  setToken(next: string | null, who: string | null = null) {
+    if (!(expired && who != null && who === owner)) {
+      epoch += 1; // a different or unknown account never inherits unsent input
+      clearChats();
+    }
+    owner = who;
     token = next?.trim() || null;
-    if (token !== prev) endSession();
     signInNeeded = false;
     expired = false;
     accepted = false;
     try {
       if (token) sessionStorage.setItem(TOKEN_KEY, token);
       else sessionStorage.removeItem(TOKEN_KEY);
+      if (owner) sessionStorage.setItem(OWNER_KEY, owner);
+      else sessionStorage.removeItem(OWNER_KEY);
     } catch {
       // not persisted; still used for this page
     }
@@ -223,15 +236,15 @@ export const auth = {
 /** Fetch an API URL with the bearer header; a 401 asks the shell to show the sign-in screen. */
 export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
-  const sent = token;
-  if (sent) headers.set("authorization", `Bearer ${sent}`);
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  const sent = epoch; // a reply to an earlier session must not change this one's auth state
   let res: Response;
   try {
     res = await fetch(url, { ...init, headers });
   } catch {
     throw new ApiError(0, "network", "The server is not reachable.");
   }
-  if (sent !== token) return res; // sent under a session that is gone: its 401 or 200 says nothing about the current one
+  if (sent !== epoch) return res;
   if (res.ok && token) accepted = true;
   if (res.status === 401 && !signInNeeded) {
     signInNeeded = true;

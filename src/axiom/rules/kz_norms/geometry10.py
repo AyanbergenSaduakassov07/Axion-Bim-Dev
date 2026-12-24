@@ -23,6 +23,7 @@ from .common import (
     dimension,
     floor_area,
     missing,
+    note_input,
     rule,
 )
 from .geometry5 import ACCESS_TYPES
@@ -54,11 +55,41 @@ def _len(
     return dimension(declared_length(element, key, *sets), "м", minimum=minimum, maximum=maximum)
 
 
-def _number(element: entity_instance, key: str) -> Number:
-    """Unit-less declared value (percent, ratio, count); booleans and non-finite values are missing."""
+_SHARES = ("OpenableWindowPercent", "AreaBelow2_5mPercent", "AreaReductionPercent")  # signed slopes excluded
+
+
+_POSITIVE = ("BasementArea",)  # a zero basement would need zero windows and pass
+
+
+def _in_domain(key: str, value: float) -> bool:
+    """Physical domain of a declared number by key name; a value outside it is an invalid input."""
+    if key in _POSITIVE:
+        return value > 0
+    if key.endswith(("Area", "AreaOnStorey", "AreaHectares")):
+        return value >= 0
+    if key in _SHARES:
+        return 0 <= value <= 100  # noqa: PLR2004
+    if key == "BuildingStoreyCount":
+        return float(value).is_integer() and value >= 1
+    return True
+
+
+def _read_number(element: entity_instance, key: str) -> Number:
     value = get_pset(element, INPUTS, key)
     source = f"{INPUTS}.{key}"
-    return (value, source) if type(value) in (int, float) and math.isfinite(value) else (None, source)
+    if type(value) not in (int, float) or not math.isfinite(value):
+        return None, source
+    if not _in_domain(key, value):
+        return None, f"{source} (invalid value / недопустимое значение: {value:g})"
+    return value, source
+
+
+def _number(element: entity_instance, key: str) -> Number:
+    """Unit-less declared value (percent, ratio, count); booleans and non-finite values are missing."""
+    value, source = _read_number(element, key)
+    if value is not None:
+        note_input(key)
+    return value, source
 
 
 def _magnitude(element: entity_instance, key: str) -> Number:
@@ -67,9 +98,16 @@ def _magnitude(element: entity_instance, key: str) -> Number:
     return (abs(value) if value is not None else None, source)
 
 
-def _count(element: entity_instance, key: str) -> Number:
-    value, source = _number(element, key)
+def _read_count(element: entity_instance, key: str) -> Number:
+    value, source = _read_number(element, key)
     return (value, source) if type(value) is int and value >= 0 else (None, source)
+
+
+def _count(element: entity_instance, key: str) -> Number:
+    value, source = _read_count(element, key)
+    if value is not None:
+        note_input(key)
+    return value, source
 
 
 def _tiered(
@@ -220,13 +258,14 @@ def _dental_room(space: entity_instance) -> CheckResult:
     base = 14 + 7 * (chairs - 1)
     area = floor_area(space)
     result = dimension(area, "м²", minimum=base)
-    universal, universal_source = _count(space, "UniversalUnitAdditionalChairs")
+    universal, universal_source = _read_count(space, "UniversalUnitAdditionalChairs")
     if result.status is CheckStatus.FAIL:
         return result
     if chairs == 1 or dimension(area, "м²", minimum=base + 3 * (chairs - 1)).status is CheckStatus.PASS:
         return result  # the universal count cannot change the outcome
     if universal is None or universal > chairs - 1:
         return missing("property:unknown", universal_source)
+    note_input("UniversalUnitAdditionalChairs")  # only here does it decide, and only within its bound
     return dimension(area, "м²", minimum=base + 3 * universal)  # 10 m² instead of 7 m² per such chair
 
 

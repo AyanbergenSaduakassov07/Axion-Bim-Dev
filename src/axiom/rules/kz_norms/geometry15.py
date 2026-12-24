@@ -12,7 +12,18 @@ from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE
 
-from .common import UNMATCHED, NormRule, dimension, labels, matches, missing, room_height, rule, undecided
+from .common import (
+    UNMATCHED,
+    NormRule,
+    dimension,
+    labels,
+    matches,
+    missing,
+    note_input,
+    room_height,
+    rule,
+    undecided,
+)
 from .geometry6 import _condition
 from .geometry10 import _count, _flagged, _len, _number
 from .geometry11 import EVAC_STANDARD, EVAC_TYPES
@@ -26,7 +37,8 @@ FIRE_LIFT_HEIGHT = 50  # м, 4.3.26 and 4.3.15
 FIRE_LIFT_DISTANCE = 60  # м, 4.3.15
 CONTROL_PANEL_DISTANCE = 3  # м, 4.4.3.14
 OFFICE_WORDS = ("офис", "office", "комната для перерыва", "break room")
-BLOCKED_OPERATIONS = ("SLIDING", "ROLLINGUP", "REVOLVING")
+# 5.2.2: sliding, lifting (подъёмно-опускные), rolling and revolving doors; IFC4 spellings included
+BLOCKED_OPERATIONS = ("SLIDING", "LIFTING", "ROLLINGUP", "REVOLVING")  # as substrings: DOUBLE_DOOR_*, IFC4.3
 
 
 def _office_height(space: entity_instance) -> CheckResult:
@@ -50,6 +62,7 @@ def _passenger_lift_speed(lift: entity_instance) -> CheckResult:
         return missing("property:unknown", f"{INPUTS}.LiftUse")
     if use != "passenger":
         return NOT_APPLICABLE
+    note_input("LiftUse")
     return dimension(_number(lift, "RatedSpeedMps"), "м/с", minimum=LIFT_SPEED[0], maximum=LIFT_SPEED[1])
 
 
@@ -122,14 +135,26 @@ def _operation(door: entity_instance) -> str | None:
     return None if operation in (None, "NOTDEFINED", "USERDEFINED") else operation
 
 
+_NOT_AN_EXIT = CheckResult(
+    CheckStatus.NOT_EVALUATED,
+    "door:fire_exit_unknown",
+    expected="Pset_DoorCommon.FireExit",
+    message="Не проверено: у двери не указано, что она эвакуационный выход (Pset_DoorCommon.FireExit).",
+)
+
+
 def _exit_door(door: entity_instance) -> CheckResult:
     exit_flag = get_pset(door, "Pset_DoorCommon", "FireExit")
     if exit_flag is False:
         return NOT_APPLICABLE
-    if exit_flag is not True:
-        return missing("property:unknown", "Pset_DoorCommon.FireExit")
     operation = _operation(door)
-    if declared_bool(door, "Turnstile") is True or (operation and operation.startswith(BLOCKED_OPERATIONS)):
+    blocked = declared_bool(door, "Turnstile") is True or bool(
+        operation and any(word in operation for word in BLOCKED_OPERATIONS)
+    )
+    if exit_flag is not True:
+        # only a door that would break 5.2.2 if it were an exit needs the flag; the rest is not evaluated
+        return missing("property:unknown", "Pset_DoorCommon.FireExit") if blocked else _NOT_AN_EXIT
+    if blocked:
         return CheckResult(
             CheckStatus.FAIL,
             "door:operation",

@@ -164,13 +164,16 @@ export function Shell() {
   const { t, lang, setLang } = useT();
   const token = useSyncExternalStore(auth.subscribe, auth.token);
   const signInNeeded = useSyncExternalStore(auth.subscribe, auth.signInNeeded);
+  const expired = useSyncExternalStore(auth.subscribe, auth.expired);
   const publicPage = useLocation().pathname.startsWith("/invite/"); // invite links work before signing in
+  const epoch = useSyncExternalStore(auth.subscribe, auth.epoch);
+  const gated = signInNeeded && !publicPage;
   const qc = useQueryClient();
   const signOut = () => {
     const revoke = auth.signOut(); // forgets the token synchronously, then revokes it server-side
     void qc.cancelQueries();
     qc.clear(); // the back button must not show the previous account's cached data
-    try { localStorage.removeItem(TABS_STORAGE); } catch { /* storage can be blocked */ }
+    try { localStorage.removeItem(`${TABS_STORAGE}.${auth.scope()}`); } catch { /* storage can be blocked */ }
     clearCache();
     return revoke;
   };
@@ -220,7 +223,9 @@ export function Shell() {
         {t("Result of an automated check of the information in the model. It is not an expert conclusion, an acceptance decision or confirmation of building safety. KZ norm clauses are a draft not verified by a KZ specialist; some results rest on data declared by the designer.")}
       </p>
       <main id="main" className="flex-1 p-4">
-        {signInNeeded && !publicPage ? <SignIn /> : <Outlet />}
+        {gated && <SignIn />}
+        {/* An expired session keeps the page mounted (hidden), so unsent form input survives the re-sign-in. */}
+        {(!gated || expired) && <div key={epoch} hidden={gated} inert={gated}><Outlet /></div>}
       </main>
     </div>
   );

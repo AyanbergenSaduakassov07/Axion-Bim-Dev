@@ -1,5 +1,6 @@
 """P19/R7 C2: concept-model intake through the API."""
 
+import csv
 import io
 import zipfile
 from pathlib import Path
@@ -117,8 +118,8 @@ def test_concept_model_is_never_certified(client: TestClient) -> None:
     report = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "json"}).json()
     assert report["audit"]["concept"] is True
     csv_text = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "csv"}).text
-    rows = csv_text.splitlines()
-    assert rows[1].endswith(",concept") and all(r.endswith(",True") for r in rows[2:])
+    rows = list(csv.DictReader(io.StringIO(csv_text.lstrip("﻿"))))
+    assert rows and all(r["concept"] == "True" for r in rows)
     bcf = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "bcf"}).content
     with zipfile.ZipFile(io.BytesIO(bcf)) as z:
         assert any("Concept only" in z.read(n).decode() for n in z.namelist() if n.endswith(".bcfp"))

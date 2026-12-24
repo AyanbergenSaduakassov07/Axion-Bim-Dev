@@ -239,6 +239,8 @@ export interface paths {
         /**
          * Audit Submission
          * @description Download the draft Kazakhstan expertise package for an audit.
+         *
+         *     The format note defaults to Russian; `lang=en` or `kk` selects another language.
          */
         get: operations["audit_submission_api_v1_audits__audit_id__submission_get"];
         put?: never;
@@ -261,7 +263,7 @@ export interface paths {
         put?: never;
         /**
          * Issue Certificate
-         * @description Freeze the current gate decision of this audit with its hashes (D-42).
+         * @description Freeze this audit's gate decision with its hashes (D-42). Issuer is the signed-in user.
          */
         post: operations["issue_certificate_api_v1_audits__audit_run_id__certificates_post"];
         delete?: never;
@@ -2646,7 +2648,7 @@ export interface components {
         /** CertificateIn */
         CertificateIn: {
             /** Issued By */
-            issued_by: string;
+            issued_by?: string | null;
         };
         /** CertificateOut */
         CertificateOut: {
@@ -3525,6 +3527,11 @@ export interface components {
         FindingOut: {
             /** Actual */
             actual: string | null;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            readonly basis: "derived" | "declared";
             category: components["schemas"]["Category"];
             /** Dimension */
             dimension: string;

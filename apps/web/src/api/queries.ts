@@ -200,11 +200,11 @@ export const useIssueHistory = (modelId: number, identityKey: string, enabled: b
     enabled,
   });
 
-const AUTHOR_KEY = "axiom.author";
+const authorKey = () => `axiom.author.${auth.scope()}`;
 /** Name sent with issue changes and shown in their history. Typed by the user, not verified (no login yet). */
 export function authorName(): string {
   try {
-    return localStorage.getItem(AUTHOR_KEY) ?? "";
+    return localStorage.getItem(authorKey()) ?? "";
   } catch {
     return "";
   }
@@ -212,7 +212,7 @@ export function authorName(): string {
 const AUTHOR_EVENT = "axiom:author";
 export function setAuthorName(name: string): void {
   try {
-    localStorage.setItem(AUTHOR_KEY, name);
+    localStorage.setItem(authorKey(), name);
   } catch {
     // private window: the name is simply not remembered
   }

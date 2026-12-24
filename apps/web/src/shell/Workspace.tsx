@@ -3,7 +3,7 @@ import {
   NotebookText, PanelLeft, PanelRight, Search, ShieldCheck, Sigma, Terminal, Upload, Users, Waypoints, X,
 } from "lucide-react";
 import { CopilotMark, type IconProps } from "../copilot/CopilotMark";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ContextType, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
 type LucideIcon = ComponentType<IconProps>;
 import { NavLink, UNSAFE_LocationContext, useLocation, useNavigate, useOutlet } from "react-router";
@@ -166,18 +166,15 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
   const page = usePages(route.projectId ?? 0, current.includes("?page=")).data?.find((p) => p.id === pageId);
   const name = revisionName ?? model?.name ?? page?.title ?? project?.name;
   const [tabs, setTabs] = useState(() => {
-    try { return readTabs(localStorage.getItem(TABS_STORAGE)); } catch { return []; }
+    try { return readTabs(localStorage.getItem(`${TABS_STORAGE}.${auth.scope()}`)); } catch { return []; }
   });
 
-  const epoch = useSyncExternalStore(auth.subscribe, auth.epoch);
-  const lastEpoch = useRef(epoch);
   useLayoutEffect(() => {
-    if (lastEpoch.current !== epoch) { lastEpoch.current = epoch; setTabs([]); } // another account: drop the previous user's tabs
     setTabs((previous) => visitTab(previous, { href, name }));
-  }, [href, name, epoch]);
+  }, [href, name]);
 
   useEffect(() => {
-    try { localStorage.setItem(TABS_STORAGE, JSON.stringify(tabs)); } catch { /* tabs still work in memory */ }
+    try { localStorage.setItem(`${TABS_STORAGE}.${auth.scope()}`, JSON.stringify(tabs)); } catch { /* tabs still work in memory */ }
   }, [tabs]);
 
   const close = (key: string) => {

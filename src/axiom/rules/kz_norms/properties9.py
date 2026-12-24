@@ -7,7 +7,6 @@ Every input is read from the IFC as declared by the designer. An undeclared
 from __future__ import annotations
 
 from collections.abc import Callable
-from math import isfinite
 
 from ifcopenshell import entity_instance
 from ifcopenshell.util.element import get_pset
@@ -17,6 +16,7 @@ from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
 
 from .common import PUBLIC_TYPES, NormRule, rule, undecided
+from .geometry10 import _read_number
 from .measure import INPUTS
 from .properties import _missing_properties
 
@@ -39,9 +39,15 @@ class _Undeclared(Exception):
 
 
 def _read(element: entity_instance, keys: tuple[str, ...], *, flags: bool) -> list:
+    if not flags:  # numbers go through the shared domain check (invalid value is reported, not decided on)
+        pairs = [_read_number(element, key) for key in keys]
+        if absent := [source for value, source in pairs if value is None]:
+            raise _Undeclared(absent)
+        return [value for value, _ in pairs]
     values = [get_pset(element, INPUTS, key) for key in keys]
-    ok = (lambda v: type(v) is bool) if flags else (lambda v: type(v) in {int, float} and isfinite(v))
-    if absent := [f"{INPUTS}.{key}" for key, value in zip(keys, values, strict=True) if not ok(value)]:
+    if absent := [
+        f"{INPUTS}.{key}" for key, value in zip(keys, values, strict=True) if type(value) is not bool
+    ]:
         raise _Undeclared(absent)
     return values
 
