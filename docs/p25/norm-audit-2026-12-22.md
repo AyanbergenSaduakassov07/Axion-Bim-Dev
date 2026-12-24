@@ -32,4 +32,17 @@ Coverage after this round: 205 of 248 checkable clauses (19 derived, 186 declare
 - 3.06-101 4.3.2.4, 4.3.2.14, 4.3.2.22, 4.3.2.30: not marked as implemented by their `kz_mgn` rule IDs (the register invariant counts `KZ-NORM-` IDs only).
 - Quote problems (truncated or missing source text): 2.02-01 5.3.26; 3.02-113 Table 3, 4.3.2.11 (partial); 3.02-107 4.2.2.3, 4.2.2.63; 3.02-110 4.4.3.9; 3.06-101 4.3.2.28; 3.02-101 4.4.4.30; 2.02-01 5.3.44.
 - Needs new inputs or unclear text: 3.02-101 4.4.3.17 lifts; 4.2.21 AccessibleDwelling; 2.02-01 5.3.8/5.3.9 stairwell grouping, 5.3.52 airlock doors, 5.2.1, 5.2.4, 5.3.10; 3.02-11 5.4.3.14 ("spacious"), 5.4.3.15, 5.4.3.16; 3.02-110 4.4.3.13; 3.02-113 4.3.2.2; 3.06-101 4.3.1.11, 4.3.4.2, 4.3.5.4; 2.04-01 5.2.1; 2.04-107 5.1.4; 4.8.2; table-7 notes; annex definitions.
-- Caveats on new rules: 4.4.3.3 treats `ELEVATOR` as passenger (a freight lift typed ELEVATOR would be judged); 4.3.26 uses `FireLiftCount` as the per-compartment count and ignores `UndergroundStoreyCount` (it never raises the minimum above 1); 4.4.1.9 conference halls are in scope only through `MultiUseOfficeScope`.
+- Caveats on new rules (updated W68): 4.4.3.3 (3.02-109) now needs `Axiom_KzNorm.LiftUse` (`passenger`, `freight` or `fire`) on an `ELEVATOR`; an undeclared use is `insufficient_data`, freight and fire lifts are `not_applicable`. 4.3.26 needs `FireCompartmentCount` (only 1 is decided) and `UndergroundStoreyCount` (2 or more stays `insufficient_data`); 4.4.1.9 conference halls are in scope only through `MultiUseOfficeScope`.
+- W68: 2.02-01 5.2.2 doors with `Pset_DoorCommon.FireExit` unset are `not_evaluated` unless their operation or `Turnstile` would already break the clause (then `insufficient_data` asks for the flag); blocked operations now include `DOUBLE_DOOR_SLIDING` and IFC4 `LIFTING_*`.
+
+## New `Axiom_KzNorm` inputs (W67 review)
+
+Models exported before these inputs existed turn the listed results into `insufficient_data` until the author adds them:
+
+| Input | On | Clause | Values and effect |
+| --- | --- | --- | --- |
+| `FireCompartmentCount` | `IfcBuilding` | 3.02-109 4.3.26 | whole number; 1 is decided, any other value stays insufficient (count per compartment needed) |
+| `UndergroundStoreyCount` | `IfcBuilding` | 3.02-109 4.3.26 | whole number; 2 or more stays insufficient (fire lift of the underground space) |
+| `LiftUse` | `IfcTransportElement` | 3.02-109 4.4.3.3 | `passenger`, `freight` or `fire`; only `passenger` is checked |
+
+Passes of declared rules carry `evidence.basis` (declared by the model author, not independently verified); the label is set from the register `basis:` field (`src/axiom/rules/kz_norms/common.py`).

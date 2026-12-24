@@ -8,7 +8,7 @@ from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE
 
-from .common import PRESCHOOL_STANDARD, dimension
+from .common import PRESCHOOL_STANDARD, dimension, label_declared, register_basis
 from .doors import FIRE_STANDARD
 from .measure import INPUTS, declared_bool, declared_length
 from .properties import ALL_USES, SCHOOL, SCHOOL_STANDARD, SELF_CLOSING, _missing_properties, _property_rule
@@ -64,6 +64,8 @@ _LOBBY_DOOR = _property_rule(
     when={"CommonCorridorStairwellOrLiftLobbyDoor": True},
     require={SELF_CLOSING: True, "HasRebateSeals": True},
 )
+
+
 def _flag(name: str) -> str:
     return f"{INPUTS}.{name}"
 
@@ -160,7 +162,7 @@ RULES = (
                 f"{INPUTS}.{ROOF_COVERING_WIDTH}",
             ),
         ),
-        check=_roof_egress_covering,
+        check=label_declared(_roof_egress_covering, register_basis(_ROOF_MATERIAL.meta.id)),
     ),
     _property_rule(
         FIRE_STANDARD,
@@ -190,6 +192,6 @@ RULES = (
         meta=replace(
             _LOBBY_DOOR.meta, required_inputs=(*_LOBBY_DOOR.meta.required_inputs, *map(_flag, SCOPE_FLAGS))
         ),
-        check=_stairwell_or_pressurised_lobby,
+        check=label_declared(_stairwell_or_pressurised_lobby, register_basis(_LOBBY_DOOR.meta.id)),
     ),
 )

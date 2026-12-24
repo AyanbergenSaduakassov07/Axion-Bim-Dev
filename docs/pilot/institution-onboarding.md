@@ -65,6 +65,14 @@ The current register contains **41 norm documents**, and Axiom implements **205 
 
 The register is draft and awaits verification by a Kazakhstan specialist. The checks cover only implemented clauses and their modeled inputs. Structural design and safety, legal compliance, official Госэкспертиза conclusions, and review of DWG drawings or scanned PDFs remain outside this workflow. Manifest and acceptance-certificate SHA-256 digests verify integrity. The pilot has no electronic digital signature (ЭЦП). Machine-drafted Russian and Kazakh translations await native review. Cross-check wording against the source clause before citing it. [Russian pilot scope](scope.ru.md), [Kazakh pilot scope](scope.kk.md), [rollout status](../../README.md).
 
+### New `Axiom_KzNorm` inputs (СП РК 3.02-109-2012 lift clauses)
+
+Models exported before these inputs existed return `insufficient_data` for the clauses below until the author adds them to the `Axiom_KzNorm` property set:
+
+- `FireCompartmentCount` (whole number, on `IfcBuilding`): clause 4.3.26 counts fire lifts per fire compartment; a value other than 1 stays `insufficient_data`.
+- `UndergroundStoreyCount` (whole number, on `IfcBuilding`): clause 4.3.26 needs it to tell whether an underground space has several storeys; 2 or more stays `insufficient_data`.
+- `LiftUse` (`passenger`, `freight` or `fire`, on `IfcTransportElement`): clause 4.4.3.3 applies to passenger lifts only; a lift without it stays `insufficient_data`.
+
 ## Data handling and recovery
 
 IFC files are stored by content hash, while project metadata and check results are stored in SQLite. The default pilot keeps files, results and metadata on the host. Keep Copilot egress off. Leave `AXIOM_ALERT_WEBHOOK` unset unless your institution approves the destination for job-failure notifications. Manual bSDD dictionary downloads require outbound access. Limit access to project members and handle raw models, backups and exports under your institution's data policy. [Russian pilot scope](scope.ru.md).

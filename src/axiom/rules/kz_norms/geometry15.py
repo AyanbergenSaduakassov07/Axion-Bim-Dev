@@ -26,7 +26,8 @@ FIRE_LIFT_HEIGHT = 50  # м, 4.3.26 and 4.3.15
 FIRE_LIFT_DISTANCE = 60  # м, 4.3.15
 CONTROL_PANEL_DISTANCE = 3  # м, 4.4.3.14
 OFFICE_WORDS = ("офис", "office", "комната для перерыва", "break room")
-BLOCKED_OPERATIONS = ("SLIDING", "ROLLINGUP", "REVOLVING")
+# 5.2.2: sliding, lifting (подъёмно-опускные), rolling and revolving doors; IFC4 spellings included
+BLOCKED_OPERATIONS = ("SLIDING", "DOUBLE_DOOR_SLIDING", "LIFTING", "ROLLINGUP", "REVOLVING")
 
 
 def _office_height(space: entity_instance) -> CheckResult:
@@ -126,10 +127,14 @@ def _exit_door(door: entity_instance) -> CheckResult:
     exit_flag = get_pset(door, "Pset_DoorCommon", "FireExit")
     if exit_flag is False:
         return NOT_APPLICABLE
-    if exit_flag is not True:
-        return missing("property:unknown", "Pset_DoorCommon.FireExit")
     operation = _operation(door)
-    if declared_bool(door, "Turnstile") is True or (operation and operation.startswith(BLOCKED_OPERATIONS)):
+    blocked = declared_bool(door, "Turnstile") is True or bool(
+        operation and operation.startswith(BLOCKED_OPERATIONS)
+    )
+    if exit_flag is not True:
+        # only a door that would break 5.2.2 if it were an exit needs the flag; the rest is not evaluated
+        return missing("property:unknown", "Pset_DoorCommon.FireExit") if blocked else UNMATCHED
+    if blocked:
         return CheckResult(
             CheckStatus.FAIL,
             "door:operation",

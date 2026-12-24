@@ -17,7 +17,7 @@ from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
 from axiom.rules.kz_fire.exits import _door_exit_role
 from axiom.rules.kz_mgn import DOOR_PSET
 
-from .common import PUBLIC_TYPES, NormRule, missing, rule
+from .common import DECLARED_BASIS, PUBLIC_TYPES, NormRule, missing, rule
 from .doors import FIRE_STANDARD
 from .measure import INPUTS, declared_bool
 
@@ -39,12 +39,6 @@ def _value(element: entity_instance, name: str) -> bool | None:
     if declared is None and name == FIRE_EXIT and _door_exit_role(element) != "unknown":
         return True  # positive evidence only: external boundary or stair, never inferred "internal"
     return declared
-
-
-DECLARED_BASIS = (
-    "заявлено автором модели (флаг Axiom_KzNorm); независимо не проверено "
-    "(declared by the model author (Axiom_KzNorm flag); not independently verified)"
-)
 
 
 def _missing_properties(names: list[str]) -> CheckResult:

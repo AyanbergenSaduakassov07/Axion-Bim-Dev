@@ -12,7 +12,16 @@ from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import PASS
 from axiom.rules.kz_mgn import _width
 
-from .common import Measurement, NormRule, labels, matches, missing, normalize
+from .common import (
+    Measurement,
+    NormRule,
+    label_declared,
+    labels,
+    matches,
+    missing,
+    normalize,
+    register_basis,
+)
 
 INPUTS = "Axiom_KzNorm"
 
@@ -72,4 +81,5 @@ def measurement_missing(measurement: Measurement) -> CheckResult:
 def table_id(norm: NormRule, table: int) -> NormRule:
     # Keep the printed Cyrillic citation while following the wave-1 table ID convention.
     prefix = f"KZ-NORM-{norm.meta.source.reference.split()[-1]}"
-    return norm._replace(meta=replace(norm.meta, id=f"{prefix}-table-{table}"))
+    meta = replace(norm.meta, id=f"{prefix}-table-{table}")
+    return norm._replace(meta=meta, check=label_declared(norm.check, register_basis(meta.id)))

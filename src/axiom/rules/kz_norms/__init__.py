@@ -224,6 +224,7 @@ def run_norms(
 ) -> AuditOutput:
     """Read a model or IFC path without modifying it."""
     model = ifc if isinstance(ifc, ifcopenshell.file) else ifcopenshell.open(str(ifc))
+    geometry11.clear_caches()  # per-model caches must not outlive the model they were built for
     types = {
         building: resolve_building_use(building, building_use) for building in model.by_type("IfcBuilding")
     }
