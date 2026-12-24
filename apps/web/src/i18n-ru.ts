@@ -1216,7 +1216,7 @@ export const ru: Record<string, string> = {
   "Declared by the designer": "Заявлено проектировщиком",
   "Declared by the designer, not verified against geometry": "Заявлено проектировщиком (не проверено по геометрии)",
   "Index {score} of 100 over {covered}% of checks run; {rest}% not checked": "Индекс {score} из 100 по {covered}% выполненных проверок; {rest}% не проверено",
-  "{n} KZ-norm findings are advisory and do not affect the result: the norm register is not verified by a KZ specialist.": "Замечаний по нормам РК: {n}. Они носят рекомендательный характер и не влияют на результат: реестр норм не проверен специалистом РК.",
+  "{n} KZ-norm findings are advisory: they do not block acceptance but still appear as findings, and the norm register is not verified by a KZ specialist.": "Замечаний по нормам РК: {n}. Они не блокируют приёмку, но остаются в списке замечаний: реестр норм не проверен специалистом РК.",
   "Deliveries without blocking findings": "Поставки без блокирующих замечаний",
   "Deliveries with blocking findings": "Поставки с блокирующими замечаниями",
   "The server is not reachable. Tell your administrator.": "Сервер недоступен. Сообщите администратору.",

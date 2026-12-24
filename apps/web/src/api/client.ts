@@ -164,6 +164,10 @@ let signInNeeded = false;
 let expired = false;
 /** The current token has had at least one request accepted, so a later 401 means it expired or was revoked. */
 let accepted = token != null; // a stored token came from an earlier sign-in in this tab
+/** Who held the session in this tab (password sign-in name); null when unknown, e.g. an API token. */
+let owner: string | null = null;
+/** Bumps whenever the page must be rebuilt: only the same known user re-authenticating after expiry keeps it. */
+let epoch = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
@@ -175,7 +179,10 @@ export const auth = {
   token: () => token,
   signInNeeded: () => signInNeeded,
   expired: () => expired,
-  setToken(next: string | null) {
+  epoch: () => epoch,
+  setToken(next: string | null, who: string | null = null) {
+    if (!(expired && who != null && who === owner)) epoch += 1; // a different or unknown account never inherits unsent input
+    owner = who;
     token = next?.trim() || null;
     signInNeeded = false;
     expired = false;

@@ -1189,7 +1189,7 @@ export const kk: Record<string, string> = {
   "Declared by the designer": "Жобалаушы мәлімдеген",
   "Declared by the designer, not verified against geometry": "Жобалаушы мәлімдеген (геометрия бойынша тексерілмеген)",
   "Index {score} of 100 over {covered}% of checks run; {rest}% not checked": "Индекс 100-ден {score}, орындалған тексерулердің {covered}%; {rest}% тексерілмеген",
-  "{n} KZ-norm findings are advisory and do not affect the result: the norm register is not verified by a KZ specialist.": "ҚР нормалары бойынша ескертпелер: {n}. Олар кеңес беру сипатында және нәтижеге әсер етпейді: нормалар тізілімін ҚР маманы тексермеген.",
+  "{n} KZ-norm findings are advisory: they do not block acceptance but still appear as findings, and the norm register is not verified by a KZ specialist.": "ҚР нормалары бойынша ескертпелер: {n}. Олар қабылдауға кедергі келтірмейді, бірақ ескертпелер тізімінде қалады: нормалар тізілімін ҚР маманы тексермеген.",
   "Deliveries without blocking findings": "Бұғаттайтын ескертпесіз жеткізілімдер",
   "Deliveries with blocking findings": "Бұғаттайтын ескертпелері бар жеткізілімдер",
   "The server is not reachable. Tell your administrator.": "Сервер қолжетімсіз. Әкімшіге хабарлаңыз.",

@@ -165,6 +165,7 @@ class Conclusion(BaseModel):
     sections: list[SectionBlock]
     summary: Summary
     _run: tuple[tuple[str, str], ...] = PrivateAttr(default=())  # export header; kept out of the API schema
+    _advisory_kz: int = PrivateAttr(default=0)  # open findings of unverified KZ norms; set by the service
 
 
 @cache
@@ -495,6 +496,8 @@ def blocks(c: Conclusion) -> list[tuple[str, str]]:
             f"нужен ввод: {sm.needs_input_count}.",
         )
     )
+    if c._advisory_kz:
+        out.append(("p", _ADVISORY_RU.format(n=c._advisory_kz)))
     out += [("p", f"{k.label}: {_CHECK_RU[k.status]}. {k.evidence}") for k in sm.checks]
     for t in sm.tep:
         measured = f"{t.measured:g} {t.unit}" if t.measured is not None else "не измерено"
@@ -506,6 +509,10 @@ def blocks(c: Conclusion) -> list[tuple[str, str]]:
     return out
 
 
+_ADVISORY_RU = (
+    "Замечаний по нормам РК: {n}. Они не блокируют приёмку, но остаются в списке замечаний: "
+    "реестр норм не проверен специалистом РК."
+)
 _MD = {"h1": "# {}", "h2": "## {}", "h3": "### {}", "li": "- {}", "q": "  > {}", "p": "{}", "note": "*{}*"}
 
 

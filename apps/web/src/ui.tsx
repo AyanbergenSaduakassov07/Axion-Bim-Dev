@@ -166,6 +166,7 @@ export function Shell() {
   const signInNeeded = useSyncExternalStore(auth.subscribe, auth.signInNeeded);
   const expired = useSyncExternalStore(auth.subscribe, auth.expired);
   const publicPage = useLocation().pathname.startsWith("/invite/"); // invite links work before signing in
+  const epoch = useSyncExternalStore(auth.subscribe, auth.epoch);
   const gated = signInNeeded && !publicPage;
   const qc = useQueryClient();
   const signOut = () => {
@@ -224,7 +225,7 @@ export function Shell() {
       <main id="main" className="flex-1 p-4">
         {gated && <SignIn />}
         {/* An expired session keeps the page mounted (hidden), so unsent form input survives the re-sign-in. */}
-        {(!gated || expired) && <div hidden={gated} inert={gated}><Outlet /></div>}
+        {(!gated || expired) && <div key={epoch} hidden={gated} inert={gated}><Outlet /></div>}
       </main>
     </div>
   );

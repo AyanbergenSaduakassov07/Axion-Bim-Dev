@@ -68,7 +68,7 @@ def test_csv_has_one_row_per_finding(rev2_audit):
     first = reports.build(engine, audit_id - 1)  # rev1 audit has failures
     body = reports.render(first, "csv")
     assert body.startswith("\ufeff")  # utf-8-sig: Cyrillic opens correctly in Excel
-    rows = list(csv.DictReader(io.StringIO(body.lstrip("\ufeff"))))[:-1]  # last row is the disclaimer
+    rows = list(csv.DictReader(io.StringIO(body.lstrip("\ufeff"))))
     assert len(rows) == len(first["findings"]) > 0
     assert {"global_id", "rule_id", "status", "expected", "actual"} <= rows[0].keys()
 
@@ -212,7 +212,7 @@ def test_every_export_carries_the_disclaimer(rev2_audit, lang):
     assert text in html
     assert html.index(text) < html.index("<h2>")  # first visible banner, before any section
     csv_body = reports.render(report, "csv", lang)
-    assert list(csv.reader(io.StringIO(csv_body.lstrip("\ufeff"))))[-1] == [text]
+    assert {r["disclaimer"] for r in csv.DictReader(io.StringIO(csv_body.lstrip("\ufeff")))} == {text}
     wb = load_workbook(BytesIO(reports.render(report, "xlsx", lang)))
     assert wb.sheetnames[0] == "Disclaimer" and wb["Disclaimer"]["A1"].value == text
 
@@ -225,7 +225,7 @@ def test_csv_neutralises_formula_injection():
             for m in ("=1+1", "+1", "-1", "@SUM(A1)", "\tx", "\rx", "plain")
         ],
     }
-    rows = list(csv.DictReader(io.StringIO(reports.render(report, "csv").lstrip("\ufeff"))))[:-1]
+    rows = list(csv.DictReader(io.StringIO(reports.render(report, "csv").lstrip("\ufeff"))))
     assert [r["message"] for r in rows] == [
         "'=1+1",
         "'+1",

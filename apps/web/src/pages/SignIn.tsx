@@ -26,7 +26,7 @@ export function SignIn() {
     try {
       const s = await postJson<Session>("/auth/login", { name: name.trim(), password });
       qc.clear(); // nothing cached from another account survives
-      auth.setToken(s.token);
+      auth.setToken(s.token, name.trim());
     } catch (err) {
       setError(loginError(err, t));
     } finally {

@@ -833,7 +833,7 @@ def audit_report(
     },
     dependencies=[require("read", ("audit", "audit_id"))],
 )
-def audit_submission(request: Request, db: Db, audit_id: int, lang: Lang = "en") -> Response:
+def audit_submission(request: Request, db: Db, audit_id: int, lang: Lang = "ru") -> Response:
     """Download the draft Kazakhstan expertise package for an audit."""
     try:
         body = submissions.build(db, request.app.state.settings.files_dir, audit_id, lang)

@@ -49,7 +49,7 @@
     {% elif x.code == "required_checks_incomplete" %}{{ _("{n} required checks are unresolved: {rules}.", n=x.n, rules=x.rule_ids | join(", ")) }}
     {% elif x.code == "rerun_required" %}{{ _("Legacy audit — rerun required") }}{% endif %}</li>
   {% endfor %}
-  {% if advisory_kz %}<li class="muted" data-testid="kz-advisory">{{ _("{n} KZ-norm findings are advisory and do not affect the result: the norm register is not verified by a KZ specialist.", n=advisory_kz) }}</li>{% endif %}
+  {% if advisory_kz %}<li class="muted" data-testid="kz-advisory">{{ _("{n} KZ-norm findings are advisory: they do not block acceptance but still appear as findings, and the norm register is not verified by a KZ specialist.", n=advisory_kz) }}</li>{% endif %}
   </ul>
   <p class="muted">{{ _("Gate policy: minimum MHI {minimum}; blocking severity {severity}; requirements file required: {ids}.", minimum="%.0f" | nf(gate.policy.min_score), severity=tok(gate.policy.block_severity), ids=_("yes") if gate.policy.require_ids else _("no")) }} {{ _("The decision concerns the information in the model file. It is not a structural or safety assessment.") }}</p>
 </section>
