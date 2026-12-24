@@ -2,6 +2,12 @@
 
 > **Status update (2026-12-21):** Packages #1 (claims guard), #3 (`axiom doctor`), #4 (coverage statement), #5 (`СП РК 2.02-101-2022` added to register as `source_unavailable`), #6 (`/livez` + `/health` counts + alert webhook), #7 (backup rotation `--keep` + `scripts/restore_drill.sh`), #8 (`needs_input_findings` + `reference_findings` wired into audits, excluded from gate), #9 (export presets), #10 (`docs/pilot/runbook.md`, `docs/pilot/scope.ru.md`, integrity-hash wording in `report.html.j2`), #11 (partial clash timeout handling in `_shared_pairs`), and #13 (`test_bsi_upstream.py` already present) are implemented. Register now has **41 documents**, **205 of 248 checkable clauses** implemented (waves 7–12 merged, wave 13 on `agent/w13`: 20 declared-condition rules in `geometry13.py`). Landing bSI counts updated to **71**. Remaining items require owner sign-offs, norm texts, live Revit/Archicad verification, or Wave 11+.
 
+> **Status update (2026-12-25, done-gate):** Packages #14 (`docs/standards/kz-sp-rk-1.02-11x.md` exists), #15 (register has no `needs_reading` flags; `tests/test_norm_register.py` passed) and #17 (`src/axiom/rules/kz_norms/geometry10.py` to `geometry15.py`; `tests/test_kz_norms_wave10.py` passed) are implemented. #2 and #12 are NOT done: `apps/web/e2e/verdict.spec.ts` fails in the A4 run and `perf.spec.ts` is skipped without `AXIOM_PERF_IFC`.
+
+Owner-blocked: #16 needs Gosexpertiza (G-11) to state the match criteria and tolerances for the 6 "possible" 1.02-117 items; the 117 text gives none, so they stay `insufficient_data`.
+Owner-blocked: #18 needs a human to run USACE COBie QC Reporter (Java) on one corpus model and record the result in `docs/standards/cobie-validation.md`; no third-party tool has checked Axiom's COBie output yet.
+
+
 Base: `main` 9ccd6e8. Goal (owner): the IFC audit engine is finished and safe to run in a pilot with nobody from
 Axiom in the room. All numbers below were measured on 9ccd6e8 unless marked **unknown**. In-flight lanes
 (`fold`, `flake2`, `w9`, `ref`, `mem`, `w7`, `w8-routes2`) are not merged yet. Their results change the KZ counts.
@@ -114,7 +120,7 @@ other Par package; **serial** packages touch `norm-register.yaml` or `kz_norms/_
 | 14 | СП РК 1.02-11x map: quote and classify the clauses of 1.02-111/112/113/115/116 the same way as the 117 map | `docs/standards/kz-sp-rk-1.02-11x.md` (new) | review only (docs) | A | Par |
 | 15 | Resolve the 14 `needs_reading` flags from the source texts | `norm-register.yaml` | `tests/test_norm_register.py` | A then S | serial |
 | 16 | 1.02-117: close the 6 "possible" items (G-11) | per `docs/standards/kz-sp-rk-1.02-117.md` | new cases in the 117 tests | S | Par |
-| 17 | Next KZ geometry wave from the leftovers of `w54`/`w56` after the merges | `src/axiom/rules/kz_norms/geometry9.py` (new) | `tests/test_kz_norms_wave10.py` | X | serial |
+| 17 | Next KZ geometry wave from the leftovers of `w54`/`w56` after the merges | `src/axiom/rules/kz_norms/geometry10.py` to `geometry15.py` | `tests/test_kz_norms_wave10.py` | X | serial |
 | 18 | COBie: pick a public validator and cross-check one corpus model | `docs/standards/cobie-validation.md` | **unknown** until a validator is chosen | A | Par |
 
 ## 4. Owner-only items
