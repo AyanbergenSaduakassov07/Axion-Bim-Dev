@@ -72,6 +72,11 @@ async function expectOneVerdict(page: Page, request: APIRequestContext, ids: { p
   const banner = /<h2>Automated information check result[^<]*<\/h2>\s*<div class="banner"><b>([^<]*)<\/b>/.exec(html)?.[1];
   expect(banner).toBe(BANNER[expected]);
   // certificate: frozen payload and the UI line after issuing
+  if (expected === "undecided") {
+    // an undecided gate is not a delivery decision: nothing to certify (409)
+    expect((await request.post(`${API}/audits/${auditId}/certificates`, { data: { issued_by: "verdict-e2e" } })).status()).toBe(409);
+    return;
+  }
   const cert = await json<{ payload: { decision: Decision } }>(request.post(`${API}/audits/${auditId}/certificates`, { data: { issued_by: "verdict-e2e" } }));
   expect(cert.payload.decision).toBe(expected);
   await page.reload();

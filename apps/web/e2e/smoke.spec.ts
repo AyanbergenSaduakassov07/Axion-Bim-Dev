@@ -56,8 +56,8 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/quality.png`, fullPage: true });
 
   // groups load their rows on expand; the search is an exact GlobalId filter on the server (P23 T27)
-  const collapsed = list.getByRole("button", { expanded: false }); // live locator: each click removes one
-  while (await collapsed.count()) await collapsed.first().click();
+  // open one group only: the table caps open groups (MAX_OPEN_RULES), so expanding all of them never terminates
+  await list.getByRole("button", { name: /^MAT-001/ }).click();
   const c3 = (await list.getByRole("row").filter({ hasText: "C3" }).first().getByRole("gridcell").nth(2).textContent())!.trim();
   await page.getByLabel("GlobalId", { exact: true }).fill(c3);
   await expect(page.getByTestId("finding-count")).toHaveText("2 of 2 findings");

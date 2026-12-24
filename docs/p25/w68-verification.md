@@ -54,3 +54,17 @@ Still open:
 - `gates` (new): public-claims test, full pytest, writes `.done-gate/suite-green` from `git rev-parse HEAD` (full-history checkout), then `scripts/done_gate.py`.
 - `perf-smoke` (new): `benchmarks.clash_scale --target-mb 5` (synthetic federation; exits non-zero when its gates fail). The 73 MB hospital model is not in git, so the Playwright perf spec cannot run in CI.
 - Jobs not run on GitHub here; YAML parses and the commands were run locally except full pytest.
+
+## W68b e2e fixes and reruns (2026-12-25, branch `agent/w68b-e2e`)
+
+Spec fixes (`apps/web/e2e/`):
+- `calculations.spec.ts:6`: copy was current (`Calculations are a register. They never change...`); only the `getByRole('note')` locator clashed with the result banner. Now filtered by text.
+- `verdict.spec.ts` "missing input" (:87): app is right. `POST /audits/{id}/certificates` returns 409 on an undecided gate (`GateUndecided`), so the spec now asserts 409 and stops instead of expecting a certificate.
+- `smoke.spec.ts:9`: the "expand every group" loop never ended because the table caps open groups (`MAX_OPEN_RULES`) and 18 findings span more rules; now opens only `MAT-001`.
+
+Reruns (`CI=1 npx playwright test`, auth-off + auth-on):
+- Run A (before the smoke fix): 58 passed, 2 failed (`clash.spec:66` once, `smoke.spec:9`), 4 skipped, 5.3 min.
+- Run B (after all fixes): 51 passed, 9 failed, 4 skipped, 6.0 min. Failures: clash:25, clash:66, revisions:28/:63/:86, verdict:86/:99/:105, viewer:78. Each fails with a job ending `error`. Server log: `job child exited with code -11` and `job 24 (pipeline) failed [worker_crashed]`.
+- Isolated rerun of calculations, verdict, clash, revisions (auth-off): 10 passed, then 12/12 on the specs above after the fixes, so the specs are not wrong.
+
+App note (not edited): src/axiom jobs worker (job child process) segfaults (exit -11) intermittently under the full parallel suite; 0 to 7 specs fail per run depending on timing. A native crash in the pipeline/geometry child needs a backend owner. `clash.spec:25`/`:66` also showed "Tolerance 500 mm" where the spec expects "Clearance 50 mm" in run B (likely downstream of the crash, unconfirmed).
