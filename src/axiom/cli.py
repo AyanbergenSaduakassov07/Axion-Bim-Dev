@@ -106,7 +106,9 @@ def user_add(name: str) -> None:
 def user_token(name: str, label: str | None = typer.Option(None, "--label")) -> None:
     """Issue a bearer token and print it once."""
     engine = _user_engine()
-    typer.echo(auth_service.issue_token(engine, _user_id(engine, name), label))
+    typer.echo(
+        auth_service.issue_token(engine, _user_id(engine, name), label, load_settings().token_max_days)
+    )
 
 
 @user_app.command("passwd")

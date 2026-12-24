@@ -388,15 +388,45 @@ def test_restart_cleans_interrupted_upload(idle):
 
 
 def test_startup_backfills_legacy_token_expiry(tmp_path):
-
     s = _settings(tmp_path, auth=True, token_max_days=10)
     engine = get_engine(s.db_url)
     migrate(engine)
     uid = accounts.create_user(engine, "legacy")
-    accounts.issue_token(engine, uid)
+    token = accounts.issue_token(engine, uid)
+    old = datetime.now(UTC) - timedelta(days=200)
     with engine.begin() as conn:
-        conn.execute(api_tokens.update().values(expires_at=None))
+        conn.execute(api_tokens.update().values(expires_at=None, created_at=old))
     with TestClient(create_app(s, run_jobs=False)), engine.connect() as conn:
+        expires = conn.execute(select(api_tokens.c.expires_at)).scalar_one().replace(tzinfo=UTC)
+    # grace window from startup, never in the past
+    assert abs(expires - (datetime.now(UTC) + timedelta(days=10))) < timedelta(minutes=5)
+    assert accounts.user_for_token(engine, token, 10) is not None
+    with engine.begin() as conn:
+        conn.execute(api_tokens.update().values(expires_at=datetime.now(UTC) - timedelta(seconds=1)))
+    assert accounts.user_for_token(engine, token, 10) is None
+
+
+def test_backfill_leaves_session_rows_alone(tmp_path):
+    s = _settings(tmp_path, auth=True)
+    engine = get_engine(s.db_url)
+    migrate(engine)
+    uid = accounts.create_user(engine, "sess")
+    with engine.begin() as conn:
+        conn.execute(
+            api_tokens.insert().values(user_id=uid, token_sha256="x" * 64, kind="session", expires_at=None)
+        )
+    with TestClient(create_app(s, run_jobs=False)), engine.connect() as conn:
+        assert conn.execute(select(api_tokens.c.expires_at)).scalar_one() is None
+
+
+def test_cli_issued_token_uses_the_configured_max_days(tmp_path, monkeypatch):
+    monkeypatch.setenv("AXIOM_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("AXIOM_TOKEN_MAX_DAYS", "10")
+    engine = get_engine(load_settings().db_url)
+    migrate(engine)
+    accounts.create_user(engine, "cli")
+    assert CliRunner().invoke(cli, ["user", "token", "cli"]).exit_code == 0
+    with engine.connect() as conn:
         created, expires = conn.execute(select(api_tokens.c.created_at, api_tokens.c.expires_at)).one()
     assert expires - created == timedelta(days=10)
 

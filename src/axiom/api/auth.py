@@ -42,7 +42,12 @@ async def current_user(
     if credentials is None:
         credentials = await _bearer(request)
     if credentials is not None:
-        user = await run_in_threadpool(auth.user_for_token, request.app.state.engine, credentials.credentials)
+        user = await run_in_threadpool(
+            auth.user_for_token,
+            request.app.state.engine,
+            credentials.credentials,
+            request.app.state.settings.token_max_days,
+        )
         if user is not None:
             request.state.user = user
             request.state.bearer_token = credentials.credentials

@@ -21,6 +21,7 @@ from axiom.auth import (
     validate_password,
     verify_password,
 )
+from axiom.config import DEFAULT_TOKEN_MAX_DAYS
 from axiom.repo import auth as repo
 from axiom.repo.projects import find_project
 
@@ -103,10 +104,12 @@ def project_id_for_name(engine: Engine, name: str) -> int | None:
         return find_project(conn, name)
 
 
-def issue_token(engine: Engine, user_id: int, label: str | None = None) -> str:
+def issue_token(
+    engine: Engine, user_id: int, label: str | None = None, max_days: int = DEFAULT_TOKEN_MAX_DAYS
+) -> str:
     token = new_token()
     with engine.begin() as conn:
-        repo.insert_token(conn, user_id, hash_token(token), label)
+        repo.insert_token(conn, user_id, hash_token(token), label, max_days=max_days)
     return token
 
 
@@ -115,9 +118,9 @@ def revoke_token(engine: Engine, token_id: int) -> None:
         repo.revoke_token(conn, token_id)
 
 
-def user_for_token(engine: Engine, token: str) -> User | None:
+def user_for_token(engine: Engine, token: str, max_days: int = DEFAULT_TOKEN_MAX_DAYS) -> User | None:
     with engine.begin() as conn:
-        return repo.user_for_token(conn, hash_token(token))
+        return repo.user_for_token(conn, hash_token(token), max_days)
 
 
 def _invalid_credentials() -> TeamError:
