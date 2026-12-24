@@ -142,8 +142,8 @@ export function useRequestComparison(base: number, head: number) {
   useEffect(() => {
     if (job?.status === "done") qc.invalidateQueries({ queryKey: ["comparisons", head] });
   }, [job?.status, head, qc]);
-  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "failed");
-  const error = m.error?.message ?? (job?.status === "failed" ? job.error_message ?? "" : null);
+  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "error");
+  const error = m.error?.message ?? (job?.status === "error" ? job.error_message ?? "" : null);
   return { start: () => m.mutate(), busy, error };
 }
 
@@ -158,8 +158,8 @@ export function useReaudit(revisionId: number) {
       qc.invalidateQueries({ queryKey: ["audits", revisionId] });
     }
   }, [job?.status, revisionId, qc]);
-  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "failed");
-  const error = m.error?.message ?? (job?.status === "failed" ? job.error_message ?? "" : null);
+  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "error");
+  const error = m.error?.message ?? (job?.status === "error" ? job.error_message ?? "" : null);
   return { start: () => m.mutate(), busy, error };
 }
 
