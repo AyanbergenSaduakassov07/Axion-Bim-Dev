@@ -88,7 +88,8 @@ def _fold(
     model_id: int, meta: RuleMeta, rows: list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]
 ) -> Finding:
     """One finding for many elements missing one input; all ids in evidence, FOLD_LIMIT as preview."""
-    element, result, use = rows[0]
+    # one issue_key, mixed statuses: INSUFFICIENT_DATA outranks NOT_EVALUATED
+    element, result, use = min(rows, key=lambda row: row[1].status != CheckStatus.INSUFFICIENT_DATA)
     if len(rows) == 1:
         return _reported(model_id, meta, element, replace(result, evidence={**result.evidence, **use}))
     uses: list[BuildingUseEvidence] = []

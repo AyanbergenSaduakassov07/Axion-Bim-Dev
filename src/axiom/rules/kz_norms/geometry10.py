@@ -23,6 +23,7 @@ from .common import (
     dimension,
     floor_area,
     missing,
+    note_input,
     rule,
 )
 from .geometry5 import ACCESS_TYPES
@@ -58,7 +59,10 @@ def _number(element: entity_instance, key: str) -> Number:
     """Unit-less declared value (percent, ratio, count); booleans and non-finite values are missing."""
     value = get_pset(element, INPUTS, key)
     source = f"{INPUTS}.{key}"
-    return (value, source) if type(value) in (int, float) and math.isfinite(value) else (None, source)
+    if type(value) in (int, float) and math.isfinite(value):
+        note_input(key)
+        return value, source
+    return None, source
 
 
 def _magnitude(element: entity_instance, key: str) -> Number:

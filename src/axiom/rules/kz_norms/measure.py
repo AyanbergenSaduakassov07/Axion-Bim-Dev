@@ -20,6 +20,7 @@ from .common import (
     matches,
     missing,
     normalize,
+    note_input,
     register_basis,
 )
 
@@ -41,12 +42,18 @@ def tagged_use(
 
 def declared_length(element: entity_instance, key: str, *sets: str) -> Measurement:
     value, source = _width(element, key, *sets, INPUTS)
+    if source == f"{INPUTS}.{key}":
+        note_input(key)
     return value, source or f"{INPUTS}.{key}"
 
 
 def declared_bool(element: entity_instance, key: str, pset: str = INPUTS) -> bool | None:
     value = get_pset(element, pset, key)
-    return value if type(value) is bool else None
+    if type(value) is bool:
+        if pset == INPUTS:
+            note_input(key)
+        return value
+    return None
 
 
 def condition(element: entity_instance, key: str, expected: bool = True) -> CheckResult:

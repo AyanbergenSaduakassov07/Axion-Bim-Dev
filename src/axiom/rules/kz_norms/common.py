@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import replace
 from functools import cache, wraps
 from typing import Literal, NamedTuple, NotRequired
@@ -122,20 +123,32 @@ def register_basis(rule_id: str) -> str | None:
     return _register_basis().get(rule_id)
 
 
+_USED_INPUTS: ContextVar[list[str] | None] = ContextVar("_USED_INPUTS", default=None)
+
+
+def note_input(key: str) -> None:
+    """Input readers call this once a model-declared Axiom_KzNorm value was read AND passed validation."""
+    used = _USED_INPUTS.get()
+    if used is not None and key not in used:
+        used.append(key)
+
+
 def label_declared(
     check: Callable[[entity_instance], CheckResult], basis: str | None, inputs: tuple[str, ...] = ()
 ) -> Callable[[entity_instance], CheckResult]:
-    """A PASS says it rests on model-author input only when the element carries an Axiom_KzNorm input."""
+    """A PASS cites only the Axiom_KzNorm inputs the check read and validated (`note_input`)."""
     if basis != "declared":
         return check
 
     @wraps(check)
     def labelled(element: entity_instance) -> CheckResult:
-        result = check(element)
-        if result.status != CheckStatus.PASS or "basis" in result.evidence:
-            return result
-        used = [n for n in inputs if "." not in n and get_pset(element, "Axiom_KzNorm", n) is not None]
-        if not used:
+        used: list[str] = []
+        token = _USED_INPUTS.set(used)
+        try:
+            result = check(element)
+        finally:
+            _USED_INPUTS.reset(token)
+        if result.status != CheckStatus.PASS or "basis" in result.evidence or not used:
             return result
         return replace(result, evidence={**result.evidence, "basis": DECLARED_BASIS, "declared_inputs": used})
 

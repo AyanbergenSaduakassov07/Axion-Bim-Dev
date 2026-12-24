@@ -12,7 +12,18 @@ from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE
 
-from .common import UNMATCHED, NormRule, dimension, labels, matches, missing, room_height, rule, undecided
+from .common import (
+    UNMATCHED,
+    NormRule,
+    dimension,
+    labels,
+    matches,
+    missing,
+    note_input,
+    room_height,
+    rule,
+    undecided,
+)
 from .geometry6 import _condition
 from .geometry10 import _count, _flagged, _len, _number
 from .geometry11 import EVAC_STANDARD, EVAC_TYPES
@@ -51,6 +62,7 @@ def _passenger_lift_speed(lift: entity_instance) -> CheckResult:
         return missing("property:unknown", f"{INPUTS}.LiftUse")
     if use != "passenger":
         return NOT_APPLICABLE
+    note_input("LiftUse")
     return dimension(_number(lift, "RatedSpeedMps"), "м/с", minimum=LIFT_SPEED[0], maximum=LIFT_SPEED[1])
 
 

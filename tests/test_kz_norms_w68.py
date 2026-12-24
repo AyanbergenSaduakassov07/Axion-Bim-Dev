@@ -1,5 +1,7 @@
 """W68 norm items: egress door scope and operations, declared-basis label, register basis wiring."""
 
+from types import SimpleNamespace
+
 import ifcopenshell
 import ifcopenshell.api
 import pytest
@@ -8,7 +10,8 @@ from ifcopenshell.util.element import get_pset
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import PASS
-from axiom.rules.kz_norms import NORM_RULES, common, geometry11, geometry15, run_norms
+from axiom.rules.kz_norms import NORM_RULES, _fold, common, geometry11, geometry15, run_norms
+from axiom.rules.kz_norms.measure import declared_bool
 from tests.test_kz_mgn import _pset
 from tests.test_kz_norms import _fixture, _part, _quantity
 from tests.test_kz_norms_audit1222 import INPUTS, _exit_door, counts, mixed
@@ -51,11 +54,37 @@ def test_wrapper_labels_only_declared_pass() -> None:
     fail = CheckResult(CheckStatus.FAIL, "x")
     model, building = _fixture("multifunctional")
     mixed(building, FireLiftCount=1)
-    labelled = common.label_declared(lambda _: PASS, "declared", ("FireLiftCount", "Pset_X.Y"))(building)
-    assert labelled.evidence == {"basis": common.DECLARED_BASIS, "declared_inputs": ["FireLiftCount"]}
-    assert common.label_declared(lambda _: PASS, "derived", ("FireLiftCount",))(building) is PASS
-    assert common.label_declared(lambda _: fail, "declared", ("FireLiftCount",))(building) is fail
-    assert common.label_declared(lambda _: PASS, "declared", ("Other",))(building) is PASS
+
+    def reads(element):
+        declared_bool(element, "FireLiftCount")  # not a bool: read but invalid, so not a used input
+        return PASS
+
+    def reads_flag(element):
+        declared_bool(element, "Flag")
+        return PASS
+
+    mixed(building, Flag=True)
+    labelled = common.label_declared(reads_flag, "declared", ("Flag",))(building)
+    assert labelled.evidence == {"basis": common.DECLARED_BASIS, "declared_inputs": ["Flag"]}
+    assert common.label_declared(reads, "declared", ("FireLiftCount",))(building) is PASS
+    assert common.label_declared(reads_flag, "derived", ("Flag",))(building) is PASS
+    assert common.label_declared(lambda _: fail, "declared", ("Flag",))(building) is fail
+
+
+def test_office_label_ignores_unread_key_and_invalid_value() -> None:
+    model, building = _fixture("multifunctional")
+    space = _part(building, "IfcSpace", "Офис")
+    _quantity(space, "Qto_SpaceBaseQuantities", "FinishCeilingHeight", 2700)
+    check = next(r for r in geometry15.RULES if r.meta.id.endswith("-4.4.1.9")).check
+    mixed(space, FinishCeilingHeight=2700.0)  # the rule reads Qto_SpaceBaseQuantities, not this key
+    result = check(space)
+    assert result.status == CheckStatus.PASS
+    assert "basis" not in result.evidence
+    mixed(space, MultiUseOfficeScope="yes")  # not a bool: rule ignores it
+    result = check(space)
+    assert result.status == CheckStatus.PASS
+    assert "basis" not in result.evidence
+    assert "declared_inputs" not in result.evidence
 
 
 def test_pass_rows_are_counted_but_not_reported_as_findings() -> None:
@@ -138,3 +167,16 @@ def test_unset_fire_exit_finding_names_the_door_not_room_tags() -> None:
     assert finding.issue_key == "door:fire_exit_unknown"
     assert "Pset_DoorCommon.FireExit" in finding.message
     assert "тега помещения" not in finding.message and "room_use" not in finding.issue_key
+
+
+def test_fold_takes_worst_status_and_keeps_every_element_id() -> None:
+    meta = next(r for r in NORM_RULES if r.meta.id.endswith("-4.4.1.9")).meta
+    use = {"building_use": "multifunctional"}
+    soft = CheckResult(CheckStatus.NOT_EVALUATED, "door:fire_exit_unknown", message="soft")
+    hard = CheckResult(CheckStatus.INSUFFICIENT_DATA, "door:fire_exit_unknown", message="hard")
+    rows = [(SimpleNamespace(GlobalId=f"g{i}"), r, use) for i, r in enumerate((soft, hard, soft))]
+    for ordered in (rows, rows[::-1]):
+        finding = _fold(1, meta, ordered)
+        assert finding.status == CheckStatus.INSUFFICIENT_DATA
+        assert "hard" in finding.message
+        assert sorted(finding.evidence["element_ids"]) == ["g0", "g1", "g2"]
