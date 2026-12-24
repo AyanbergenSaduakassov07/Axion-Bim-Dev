@@ -1,5 +1,6 @@
 // Thin fetch client. Types are generated from the backend OpenAPI (npm run gen:api).
 import type { components } from "./schema";
+import { TABS_STORAGE } from "../shell/tabs.ts";
 
 type S = components["schemas"];
 export type Project = S["ProjectRoleOut"];
@@ -178,11 +179,26 @@ let epoch = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-/** Copilot chats are saved per project in this browser; they belong to the session that wrote them. */
-function clearChats() {
+/** Short one-way digest (cyrb53) so a token-only session gets its own storage scope without storing the token. */
+function digest(text: string): string {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** Chats and open tabs belong to the session that wrote them; drop only the departing scope's, other tabs keep theirs. */
+function clearScope(scope: string) {
+  const chats = `axiom.chats.${scope}.`;
   try {
     const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
-    for (const k of keys) if (k.startsWith("axiom.chats.")) localStorage.removeItem(k);
+    for (const k of keys) if (k.startsWith(chats) && /^\d+$/.test(k.slice(chats.length))) localStorage.removeItem(k);
+    localStorage.removeItem(`${TABS_STORAGE}.${scope}`);
   } catch {
     // storage blocked or absent: nothing was saved
   }
@@ -198,11 +214,12 @@ export const auth = {
   expired: () => expired,
   epoch: () => epoch,
   /** Suffix for browser-stored per-user data (chats, tabs, author name), so one account never reads or writes another's. */
-  scope: () => (owner ? encodeURIComponent(owner) : "-"), // shortcut: API-token sessions share "-", they carry no name
+  /** Named sign-ins scope by name (kept across expiry); token-only sign-ins by a digest of the token; "-" when signed out. */
+  scope: () => (owner ? encodeURIComponent(owner) : token ? `t:${digest(token)}` : "-"), // ":" never survives encodeURIComponent, so no clash with names
   setToken(next: string | null, who: string | null = null) {
     if (!(expired && who != null && who === owner)) {
       epoch += 1; // a different or unknown account never inherits unsent input
-      clearChats();
+      clearScope(auth.scope()); // computed before owner/token change: the identity being left
     }
     owner = who;
     token = next?.trim() || null;
@@ -238,13 +255,14 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   const headers = new Headers(init?.headers);
   if (token) headers.set("authorization", `Bearer ${token}`);
   const sent = epoch; // a reply to an earlier session must not change this one's auth state
+  const sentWith = token; // same-user re-login keeps the epoch, so the token tells the old session apart
   let res: Response;
   try {
     res = await fetch(url, { ...init, headers });
   } catch {
     throw new ApiError(0, "network", "The server is not reachable.");
   }
-  if (sent !== epoch) return res;
+  if (sent !== epoch || sentWith !== token) return res;
   if (res.ok && token) accepted = true;
   if (res.status === 401 && !signInNeeded) {
     signInNeeded = true;
