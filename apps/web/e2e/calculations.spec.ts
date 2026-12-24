@@ -14,7 +14,7 @@ test("P24 T5: register a calculation with a CSV, try to check it, find it in the
   await page.getByRole("tab", { name: "Calculate", exact: true }).click();
   await page.getByRole("tabpanel", { name: "Calculate", exact: true }).getByRole("link", { name: "Calculations", exact: true }).click();
   await expect(page).toHaveURL(`/projects/${id}/calculations`);
-  await expect(page.getByRole("note")).toContainText("They never change the gate, the score or the findings.");
+  await expect(page.getByRole("note").filter({ hasText: "Calculations are a register." })).toContainText("They never change the gate, the score or the findings.");
 
   await page.getByRole("button", { name: "New calculation" }).click();
   const form = page.getByRole("form", { name: "New calculation" });

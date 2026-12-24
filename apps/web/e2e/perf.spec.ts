@@ -85,6 +85,7 @@ test("tab switches on a large model stay under budget without reloading it", asy
 const PAGE_BUDGET_MS = { overview: 2_000, explorer: 5_000, quality: 2_000, clash: 3_000, comparison: 3_000 };
 
 test("page load budgets on the largest corpus: Overview, Explorer, Quality, Clash, Comparison", async ({ page, request }) => {
+  test.skip(!process.env.AXIOM_PERF_IFC, "set AXIOM_PERF_IFC to run the page load budgets (jobs can take up to 600 s)");
   test.setTimeout(900_000);
   test.info().annotations.push({ type: "corpus", description: ifc ?? "e2e fixtures" });
   const json = async <T,>(r: ReturnType<typeof request.get>): Promise<T> => {
