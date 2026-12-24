@@ -100,7 +100,7 @@ def test_json_and_html_keep_counts_cap_detail_and_csv_stays_complete():
     out = json.loads(render(report, "json"))
     assert len(out["findings"]) == DETAIL_CAP and out["counts"] == report["counts"]
     assert out["findings_omitted"] == [{"rule_id": "MAT-001", "n": BULK - DETAIL_CAP}]
-    assert len(render(report, "csv").splitlines()) == BULK + 2  # disclaimer + header
+    assert len(render(report, "csv").splitlines()) == BULK + 2  # header + disclaimer
 
 
 def test_api_html_report_shows_the_omitted_line(client, audit):
@@ -121,13 +121,15 @@ def test_api_xlsx_report_matches_uncapped_csv_and_summarizes_the_audit(client, a
     )
     assert response.headers["content-disposition"] == f'attachment; filename="axiom-audit-{audit}.xlsx"'
 
-    csv_rows = list(csv.reader(StringIO(client.post(url, params={"format": "csv"}).text)))
+    csv_rows = list(csv.reader(StringIO(client.post(url, params={"format": "csv"}).text.lstrip("\ufeff"))))
     with BytesIO(response.content) as data:
         workbook = load_workbook(data)
     assert workbook.sheetnames == ["Disclaimer", "Findings", "Summary"]
     header, *findings_rows = workbook["Findings"].values
-    assert list(header[:-1]) == csv_rows[1] and header[-1] == "status_label"  # csv row 0 is the disclaimer
-    assert [["" if cell is None else str(cell) for cell in row[:-1]] for row in findings_rows] == csv_rows[2:]
+    assert list(header[:-1]) == csv_rows[0] and header[-1] == "status_label"  # last csv row is the disclaimer
+    assert [["" if cell is None else str(cell) for cell in row[:-1]] for row in findings_rows] == csv_rows[
+        1:-1
+    ]
     assert sum(row[header.index("rule_id")] == "BULK-1" for row in findings_rows) == BULK
 
     summary = list(workbook["Summary"].values)

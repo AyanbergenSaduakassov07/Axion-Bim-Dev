@@ -1994,15 +1994,19 @@
       "CertificateIn": {
         "properties": {
           "issued_by": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Issued By",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By"
           }
         },
-        "required": [
-          "issued_by"
-        ],
         "title": "CertificateIn",
         "type": "object"
       },
@@ -4786,6 +4790,15 @@
             ],
             "title": "Actual"
           },
+          "basis": {
+            "enum": [
+              "derived",
+              "declared"
+            ],
+            "readOnly": true,
+            "title": "Basis",
+            "type": "string"
+          },
           "category": {
             "$ref": "#/components/schemas/Category"
           },
@@ -4917,7 +4930,8 @@
           "expected",
           "actual",
           "message",
-          "evidence"
+          "evidence",
+          "basis"
         ],
         "title": "FindingOut",
         "type": "object"
@@ -13045,7 +13059,7 @@
         "summary": "List Certificates"
       },
       "post": {
-        "description": "Freeze the current gate decision of this audit with its hashes (D-42).",
+        "description": "Freeze this audit's gate decision with its hashes (D-42). Issuer is the signed-in user.",
         "operationId": "issue_certificate_api_v1_audits__audit_run_id__certificates_post",
         "parameters": [
           {

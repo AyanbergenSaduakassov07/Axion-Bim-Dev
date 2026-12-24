@@ -10,7 +10,7 @@ import html
 import re
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from functools import cache
 from typing import Any, Literal
 
@@ -436,6 +436,8 @@ def run_header(
     when = "—"
     if audited_at:
         moment = datetime.fromisoformat(audited_at)
+        if moment.tzinfo is None:  # stored audit times are UTC; astimezone would read naive as server-local
+            moment = moment.replace(tzinfo=UTC)
         when = moment.astimezone(_ASTANA).strftime("%d.%m.%Y %H:%M (Астана)")
     return (
         ("Файл модели", file_name),

@@ -10,6 +10,13 @@ from axiom.i18n import Lang
 from axiom.report import FORMATS, render
 from axiom.report.bcf import to_bcf
 
+FORMAT_NOTES = {  # kk falls back to ru until a reviewed kk string exists
+    "en": "Qportal / epsd.kz has not published an official submission format. "
+    "This draft is pending Gosexpertiza guidance.",
+    "ru": "Qportal / epsd.kz не опубликовал официальный формат подачи. "
+    "Этот черновик ожидает разъяснений Госэкспертизы.",
+}
+
 
 def build_submission(
     report: dict,
@@ -17,7 +24,7 @@ def build_submission(
     requirements: dict[str, bytes],
     certificate: dict | None = None,
     *,
-    lang: Lang = "en",
+    lang: Lang = "ru",
 ) -> bytes:
     """Package the stored revision, reports, open issues and recorded requirements."""
     created_at = report["reproducibility"].get("created_at") or "1980-01-01T00:00:00Z"
@@ -56,8 +63,7 @@ def build_submission(
         manifest = {
             "format": "axiom-submission/0-draft",
             "official_format": None,
-            "format_note": "Qportal / epsd.kz has not published an official submission format. "
-            "This draft is pending Gosexpertiza guidance.",
+            "format_note": FORMAT_NOTES.get(lang, FORMAT_NOTES["ru"]),
             "entries": manifest_entries,
         }
         archive.writestr(ZipInfo("manifest.json"), _json(manifest), compress_type=ZIP_DEFLATED)

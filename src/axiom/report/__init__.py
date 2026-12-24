@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -15,7 +16,9 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, Cell
 from openpyxl.worksheet._write_only import WriteOnlyWorksheet
 
+from axiom.findings import basis_of
 from axiom.i18n import localize_finding, token, tr
+from axiom.report.headers import CSV_HEADERS, SUMMARY_HEADERS
 from axiom.report.sources import norm_coverage
 
 FORMAT_VERSION = "axiom-report/1"
@@ -35,7 +38,7 @@ SUFFIX = {"bcf21": ".bcf", "bcf21-grouped": ".bcf"}  # file extension when it di
 CSV_FIELDS = (
     "global_id", "element_name", "ifc_class", "rule_id", "rule_version", "status", "severity",
     "category", "dimension", "expected", "actual", "message", "identity_key",
-    "state", "assignee", "due_date", "note", "concept",
+    "state", "assignee", "due_date", "note", "concept", "basis",
 )  # fmt: skip
 
 # Pre-check wording only; kk falls back to ru until a reviewed kk string exists.
@@ -43,6 +46,8 @@ DISCLAIMERS = {
     "en": "Pre-check only; not a Gosexpertiza conclusion or legal approval",
     "ru": "Предварительная проверка, не заключение Госэкспертизы и не юридическое одобрение",
 }
+KZ_DESIGNATION = re.compile(r"(^|\s)РК(\s|$)")  # same test as advisoryKz in apps/web
+NUMBER = re.compile(r"-\d+([.,]\d+)?")
 COMMA_LANGS = ("ru", "kk")
 
 
@@ -99,7 +104,9 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
     if fmt == "html":
         return _env.get_template("report.html.j2").render(
             r=report,
-            norm_cov=norm_coverage(report["counts"], report["rules"]),
+            norm_cov=(norm_cov := norm_coverage(report["counts"], report["rules"])),
+            advisory_kz=sum(n["failed"] for n in norm_cov if KZ_DESIGNATION.search(n["designation"])),
+            basis_of=lambda f: basis_of(f.get("evidence")),
             lang=lang,
             disclaimer=disclaimer(lang),
             _=lambda text, **v: tr(lang, text, **v),
@@ -114,7 +121,13 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
 
 def _csv_safe(value: object) -> object:
     """Spreadsheet formula injection: a leading = + - @ tab or CR makes Excel evaluate the cell."""
-    return "'" + value if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+    if (
+        isinstance(value, str)
+        and value[:1] in ("=", "+", "-", "@", "\t", "\r")
+        and not NUMBER.fullmatch(value)
+    ):
+        return "'" + value
+    return value
 
 
 def _csv(findings: list[dict], *, concept: bool = False, lang: str = "en") -> str:
@@ -122,16 +135,21 @@ def _csv(findings: list[dict], *, concept: bool = False, lang: str = "en") -> st
     out = io.StringIO()
     out.write("\ufeff")
     w = csv.writer(out, lineterminator="\n")
-    w.writerow((disclaimer(lang),))
-    w.writerow(CSV_FIELDS)
+    w.writerow(
+        CSV_HEADERS.get(lang, CSV_FIELDS)
+    )  # header stays line 1 for importers; the disclaimer closes the file
     for row in _finding_rows(findings, concept):
         w.writerow(_csv_safe(row.get(field)) for field in CSV_FIELDS)
+    w.writerow((disclaimer(lang),))
     return out.getvalue()
 
 
 def _finding_rows(findings: list[dict], concept: bool) -> Iterator[dict]:
     for finding in findings:
-        yield {"state": "open", **finding, **(finding.get("issue") or {}), "concept": concept}
+        yield {
+            "state": "open", **finding, **(finding.get("issue") or {}), "concept": concept,
+            "basis": basis_of(finding.get("evidence")),
+        }  # fmt: skip
 
 
 def _shown(lang: str, value: str | None) -> str | None:
@@ -149,8 +167,9 @@ def _xlsx(report: dict, lang: str = "en") -> bytes:
     note.column_dimensions["A"].width = 100
     note.append((disclaimer(lang),))
     findings = workbook.create_sheet("Findings")
-    _widths(findings, (24, 28, 18, 26, 10, 20, 12, 16, 16, 24, 24, 60, 24, 12, 16, 12, 30, 10, 20))
-    findings.append((*CSV_FIELDS, "status_label"))
+    _widths(findings, (24, 28, 18, 26, 10, 20, 12, 16, 16, 24, 24, 60, 24, 12, 16, 12, 30, 10, 12, 20))
+    sh = SUMMARY_HEADERS.get(lang, SUMMARY_HEADERS["en"])
+    findings.append((*CSV_HEADERS.get(lang, CSV_FIELDS), sh[11]))
     counts: Counter[tuple[str, str]] = Counter()
     for row in _finding_rows(report["findings"], report["audit"].get("concept", False)):
         label = token(lang, row.get("status"))
@@ -159,13 +178,13 @@ def _xlsx(report: dict, lang: str = "en") -> bytes:
 
     summary = workbook.create_sheet("Summary")
     _widths(summary, (28, 18, 16, 36, 12, 12, 40))
-    summary.append(("Gate decision", _shown(lang, (report.get("gate") or {}).get("decision"))))
+    summary.append((sh[0], _shown(lang, (report.get("gate") or {}).get("decision"))))
     summary.append(())
-    summary.append(("Severity", "Status", "Count"))
+    summary.append(sh[1:4])
     for (severity, status), count in sorted(counts.items()):
         summary.append((_shown(lang, severity), _shown(lang, status), count))
     summary.append(())
-    summary.append(("Rule", "Version", "Source kind", "Reference", "Edition", "Clause", "URI"))
+    summary.append(sh[4:11])
     for rule in report.get("rules") or ():
         source = rule.get("source") or {}
         fields = (source.get(field) for field in ("kind", "reference", "edition", "clause", "uri"))
