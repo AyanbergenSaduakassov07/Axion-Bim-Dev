@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from functools import cache, partial
 
@@ -36,7 +35,7 @@ from .common import (
 )
 from .geometry5 import ACCESS_TYPES
 from .geometry6 import _condition, _scoped
-from .measure import INPUTS, checks, declared_bool, declared_length
+from .measure import INPUTS, checks, declared_bool, declared_length, declared_number
 from .residential import STANDARD as RESIDENTIAL_STANDARD
 
 BOUNDARIES = "IfcRelSpaceBoundary с InternalOrExternalBoundary"
@@ -133,10 +132,7 @@ def _entrance_surface(space: entity_instance) -> CheckResult:
     case = get_pset(space, INPUTS, "AccessibleEntranceSurface")
     if case not in ("ramped_landing", "entrance_landing", "vestibule"):
         return NOT_APPLICABLE if case == "other" else UNMATCHED
-    value = get_pset(space, INPUTS, "EntranceCrossfallPercent")
-    source = f"{INPUTS}.EntranceCrossfallPercent"
-    crossfall = value if type(value) in (int, float) and math.isfinite(value) else None
-    slope = dimension((crossfall, source), "%", minimum=1, maximum=2)
+    slope = dimension(declared_number(space, "EntranceCrossfallPercent"), "%", minimum=1, maximum=2)
     if case != "ramped_landing":
         return slope
     return checks(

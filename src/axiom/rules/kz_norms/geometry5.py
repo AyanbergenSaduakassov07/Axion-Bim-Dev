@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_pset
 
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE
@@ -22,7 +21,7 @@ from .common import (
     rule,
     space_width,
 )
-from .measure import INPUTS, declared_bool, declared_length, tagged_use
+from .measure import INPUTS, declared_bool, declared_count, declared_length, tagged_use
 from .residential import STANDARD as RESIDENTIAL_STANDARD
 
 ADMIN_STANDARD = ("СП РК 3.02-108-2013", "Астана 2024, официальное издание")
@@ -72,9 +71,9 @@ def _reception_area(space: entity_instance) -> CheckResult:
         return NOT_APPLICABLE
     if reception is None:
         return UNMATCHED
-    stations = get_pset(space, INPUTS, "WorkstationCount")
-    if type(stations) is not int or stations < 1:
-        return missing("workstations:unknown", f"{INPUTS}.WorkstationCount")
+    stations, source = declared_count(space, "WorkstationCount", minimum=1)  # no workstation, no reception
+    if stations is None:
+        return missing("workstations:unknown", source)
     minimum = {1: 12.0, 2: 18.0}.get(stations)
     if minimum is None:
         return NOT_APPLICABLE

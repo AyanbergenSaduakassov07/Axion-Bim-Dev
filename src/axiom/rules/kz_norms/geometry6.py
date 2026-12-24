@@ -27,7 +27,7 @@ from .common import (
 )
 from .doors import FIRE_STANDARD
 from .geometry5 import ACCESS_TYPES, ADMIN_STANDARD
-from .measure import INPUTS, checks, condition, declared_bool, declared_length
+from .measure import INPUTS, checks, condition, declared_bool, declared_count, declared_length
 from .residential import STANDARD as RESIDENTIAL_STANDARD
 from .stairs import STAIR_PSET, STAIR_QTO
 
@@ -98,9 +98,9 @@ def _child_guard(guard: entity_instance) -> CheckResult:
     use = get_pset(guard, INPUTS, "ChildGuardCase")
     height = _declared(guard, "GuardHeight")
     if use == "porch":
-        count = get_pset(guard, INPUTS, "PorchStepCount")
-        if type(count) is not int or count < 0:
-            return missing("property:unknown", f"{INPUTS}.PorchStepCount")
+        count, source = declared_count(guard, "PorchStepCount")  # 0 is real: a porch without steps
+        if count is None:
+            return missing("property:unknown", source)
         return dimension(height, "м", minimum=0.8) if count >= 3 else NOT_APPLICABLE
     if use not in ("stair", "special_preschool_stair"):
         return NOT_APPLICABLE if use == "other" else UNMATCHED
@@ -255,9 +255,9 @@ def _staff_lift(lift: entity_instance) -> CheckResult:
 
 
 def _lobby_width(space: entity_instance) -> CheckResult:
-    rows = get_pset(space, INPUTS, "LiftRowCount")
-    if type(rows) is not int or rows not in (1, 2):
-        return missing("lift_rows:unknown", f"{INPUTS}.LiftRowCount (1 или 2)")
+    rows, source = declared_count(space, "LiftRowCount", minimum=1)
+    if rows not in (1, 2):
+        return missing("lift_rows:unknown", f"{source} (1 или 2)")
     shallow, shallow_source = declared_length(space, "ShallowestCabinDepth")
     deep, deep_source = declared_length(space, "DeepestCabinDepth")
     if shallow is None or deep is None:

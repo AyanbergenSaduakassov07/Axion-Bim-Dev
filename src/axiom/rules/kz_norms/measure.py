@@ -40,11 +40,41 @@ def tagged_use(
     return found[0] if len(found) == 1 else None
 
 
+def _invalid(source: str, value: float) -> str:
+    return f"{source} (invalid value / недопустимое значение: {value:g})"
+
+
 def declared_length(element: entity_instance, key: str, *sets: str) -> Measurement:
+    """Declared length in metres; a negative value is invalid (zero stays missing, as `_width` treats it)."""
     value, source = _width(element, key, *sets, INPUTS)
-    if source == f"{INPUTS}.{key}":
+    own = f"{INPUTS}.{key}"
+    if value is None:
+        raw, _ = declared_number(element, key, note=False)
+        return None, _invalid(own, raw) if raw is not None and raw < 0 else own
+    if source == own:
         note_input(key)
-    return value, source or f"{INPUTS}.{key}"
+    return value, source
+
+
+def declared_number(element: entity_instance, key: str, *, note: bool = True) -> tuple[float | None, str]:
+    """Signed unit-less value through the shared domain reader (slopes stay valid when negative)."""
+    from .geometry10 import _read_number  # noqa: PLC0415  (lazy: geometry10 imports this module)
+
+    value, source = _read_number(element, key)
+    if value is not None and note:
+        note_input(key)
+    return value, source
+
+
+def declared_count(element: entity_instance, key: str, *, minimum: int = 0) -> tuple[int | None, str]:
+    """Whole-number count >= `minimum`; anything else is an invalid input, not listed as declared."""
+    value, source = declared_number(element, key, note=False)
+    if value is None:
+        return None, source
+    if value < minimum or not float(value).is_integer():
+        return None, _invalid(source, value)
+    note_input(key)
+    return int(value), source
 
 
 def declared_bool(element: entity_instance, key: str, pset: str = INPUTS) -> bool | None:

@@ -14,6 +14,7 @@ from .measure import (
     checks,
     condition,
     declared_bool,
+    declared_count,
     declared_length,
     measurement_missing,
     table_id,
@@ -127,10 +128,10 @@ def _housing_class(space: entity_instance) -> str | None:
 
 
 def _apartment_area(space: entity_instance) -> CheckResult:
-    count = get_pset(space, INPUTS, "HabitableRooms")
+    count, source = declared_count(space, "HabitableRooms", minimum=1)
     multilevel = declared_bool(space, "Multilevel")
-    if type(count) is not int or count <= 0 or multilevel is None:
-        return missing("dwelling:unknown", f"{INPUTS}.HabitableRooms и {INPUTS}.Multilevel")
+    if count is None or multilevel is None:
+        return missing("dwelling:unknown", f"{source} и {INPUTS}.Multilevel")
     if count > len(AREA_LIMITS):
         return missing("dwelling:brief", "норму площади по заданию на проектирование")
     addition, _, _, tolerance = AREA_NOTES
