@@ -88,7 +88,8 @@ def _fold(
     model_id: int, meta: RuleMeta, rows: list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]
 ) -> Finding:
     """One finding for many elements missing one input; all ids in evidence, FOLD_LIMIT as preview."""
-    element, result, use = rows[0]
+    # one issue_key, mixed statuses: INSUFFICIENT_DATA outranks NOT_EVALUATED
+    element, result, use = min(rows, key=lambda row: row[1].status != CheckStatus.INSUFFICIENT_DATA)
     if len(rows) == 1:
         return _reported(model_id, meta, element, replace(result, evidence={**result.evidence, **use}))
     uses: list[BuildingUseEvidence] = []
@@ -140,6 +141,7 @@ def _run_rule(
     findings: list[Finding] = []
     counts: Counter[str] = Counter()
     unmatched_buildings = set()
+    unmatched_count = 0
     insufficient: dict[str, list[tuple[entity_instance, CheckResult, BuildingUseEvidence]]] = {}
     mixed: set[entity_instance] = set()
     unusable = not types or any(use["building_use"] is None for use in types.values())
@@ -182,7 +184,8 @@ def _run_rule(
         counts[result.status] += 1
         if result is UNMATCHED:
             unmatched_buildings.add(building)
-        elif result.status is CheckStatus.INSUFFICIENT_DATA:
+            unmatched_count += 1
+        elif result.status in (CheckStatus.INSUFFICIENT_DATA, CheckStatus.NOT_EVALUATED):
             insufficient.setdefault(result.issue_key, []).append((element, result, use))
         elif result.status in REPORTED:
             result = replace(result, evidence={**result.evidence, **use})
@@ -198,7 +201,7 @@ def _run_rule(
             evidence={"missing_inputs": ["zone use"], **types[next(iter(mixed))]},
         )
         findings.append(_reported(model_id, meta, None, result))
-    if unmatched := counts[CheckStatus.NOT_EVALUATED]:
+    if unmatched := unmatched_count:
         uses = [use for building, use in types.items() if building in unmatched_buildings]
         evidence = uses[0] if len(uses) == 1 else {"building_uses": uses}
         result = replace(
@@ -223,6 +226,11 @@ def run_norms(
     ifc: Path | ifcopenshell.file, model_id: int, *, building_use: str | None = None
 ) -> AuditOutput:
     """Read a model or IFC path without modifying it."""
+    with geometry11.audit_run():  # per-run caches die with the run, never serve an edited model
+        return _run_norms(ifc, model_id, building_use)
+
+
+def _run_norms(ifc: Path | ifcopenshell.file, model_id: int, building_use: str | None) -> AuditOutput:
     model = ifc if isinstance(ifc, ifcopenshell.file) else ifcopenshell.open(str(ifc))
     types = {
         building: resolve_building_use(building, building_use) for building in model.by_type("IfcBuilding")
