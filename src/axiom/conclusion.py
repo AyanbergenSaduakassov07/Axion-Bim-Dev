@@ -79,7 +79,7 @@ _LEVEL_KEYS = ("ResponsibilityLevel", "УровеньОтветственнос�
 _SZZ_KEYS = ("SanitaryProtectionZone", "SZZ", "СЗЗ")
 
 Verdict = Literal["no_blocking_remarks", "remarks_to_fix", "cannot_assess"]
-SectionVerdict = Literal["conforms", "remarks", "cannot_assess"]
+SectionVerdict = Literal["conforms", "partly_assessed", "remarks", "cannot_assess"]
 _VERDICT_RU = {
     "no_blocking_remarks": "Блокирующих замечаний по выполненным проверкам нет",
     "remarks_to_fix": "Есть замечания к устранению",
@@ -87,6 +87,7 @@ _VERDICT_RU = {
 }
 _SECTION_VERDICT_RU = {
     "conforms": "Замечаний по выполненным проверкам нет",
+    "partly_assessed": "Проверено частично: по выполненным проверкам замечаний нет, нужны исходные данные",
     "remarks": "Есть замечания",
     "cannot_assess": "Оценить невозможно",
 }
@@ -374,7 +375,7 @@ def build_conclusion(  # noqa: PLR0913 - one input per source
         if found[code]:
             verdict: SectionVerdict = "remarks"
         elif code in evaluated and itz != "missing":
-            verdict = "conforms"
+            verdict = "partly_assessed" if needed[code] else "conforms"
         else:
             verdict = "cannot_assess"
         blocks.append(

@@ -12,6 +12,7 @@ from axiom.extract.snapshot import Element, Snapshot
 
 QUANTITY_REL_TOL = 1e-6  # SI values from different unit systems differ by float noise only
 QUANTITY_ABS_TOL = 1e-9
+MOVE_TOL_M = 0.001  # origins are rounded to 0.1 mm; below 1 mm is export noise
 UNSTABLE_SHARE = 0.5  # removed AND added > 50% of a class -> GlobalIds were probably regenerated
 
 ATTRS = {
@@ -27,9 +28,9 @@ class Change:
     kind: str  # added | removed | modified
     global_id: str
     ifc_class: str
-    path: str | None = (
-        None  # attr:Name | pset:P.N | qto:Q.N | material | classification | container | representation
-    )
+    # attr:Name | pset:P.N | qto:Q.N | material | classification | container | storey | class | placement
+    # | representation | identity
+    path: str | None = None
     old: Any = None
     new: Any = None
 
@@ -97,6 +98,8 @@ def _modified(a: Element, b: Element) -> Iterator[Change]:
     def change(path: str, old: Any, new: Any) -> Change:
         return Change("modified", b.global_id, b.ifc_class, path, old, new)
 
+    if a.ifc_class != b.ifc_class:
+        yield change("class", a.ifc_class, b.ifc_class)
     for label, attr in ATTRS.items():
         if getattr(a, attr) != getattr(b, attr):
             yield change(f"attr:{label}", getattr(a, attr), getattr(b, attr))
@@ -110,6 +113,10 @@ def _modified(a: Element, b: Element) -> Iterator[Change]:
         yield change("classification", [list(x) for x in ca], [list(x) for x in cb])
     if a.container_global_id != b.container_global_id:
         yield change("container", a.container_global_id, b.container_global_id)
+    elif a.storey_global_id != b.storey_global_id:  # the container (a space, say) moved storeys
+        yield change("storey", a.storey_global_id, b.storey_global_id)
+    if a.origin_m is not None and b.origin_m is not None and math.dist(a.origin_m, b.origin_m) > MOVE_TOL_M:
+        yield change("placement", list(a.origin_m), list(b.origin_m))
     if (a.has_representation, a.representation_types) != (b.has_representation, b.representation_types):
         yield change("representation", list(a.representation_types), list(b.representation_types))
 

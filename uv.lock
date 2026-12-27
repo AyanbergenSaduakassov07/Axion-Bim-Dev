@@ -86,6 +86,7 @@ dependencies = [
     { name = "defusedxml" },
     { name = "ezdxf" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "ifcopenshell" },
     { name = "ifctester" },
     { name = "jinja2" },
@@ -109,7 +110,6 @@ mcp = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "pytest" },
     { name = "reportlab" },
     { name = "ruff" },
@@ -123,6 +123,7 @@ requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "ezdxf", specifier = ">=1.4.5" },
     { name = "fastapi", specifier = ">=0.162.2" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "ifcopenshell", specifier = "==0.9.0.post1" },
     { name = "ifctester", specifier = "==0.9.0" },
     { name = "jinja2", specifier = ">=3.1" },
@@ -143,7 +144,6 @@ provides-extras = ["mcp"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = ">=0.28.1" },
     { name = "pytest", specifier = ">=8" },
     { name = "reportlab", specifier = ">=4.2" },
     { name = "ruff", specifier = ">=0.7" },

@@ -13,7 +13,7 @@ from axiom.coordination import model_sections
 from axiom.i18n import Lang, tr
 from axiom.repo import audits, browse, issues
 from axiom.repo import clash as clash_repo
-from axiom.score.gate import OPEN_STATUSES, VERDICTS
+from axiom.score.gate import OPEN_STATUSES, VERDICTS, ids_evaluated
 from axiom.services import gate
 from axiom.services.clash import DEFAULT_IGNORE_RULES, DEFAULT_TOLERANCE_M, issue_key
 
@@ -180,7 +180,8 @@ def _file(conn: Connection, audit: Row, rev: Row, summary: dict) -> PreCheckLine
     )
 
 
-def _itz(conn: Connection, audit: Row, project: Row, counts: RuleCounts) -> PreCheckLine:
+def _itz(conn: Connection, audit: Row, project: Row, summary: dict) -> PreCheckLine:
+    counts: RuleCounts = summary["counts"]
     actual = {m.name: m.section for m in browse.list_models(conn, project.id)}
     sections = model_sections(project.required_sections, actual)
     ids = _tally(counts, _IDS)
@@ -191,7 +192,11 @@ def _itz(conn: Connection, audit: Row, project: Row, counts: RuleCounts) -> PreC
         check
         for check, complete in (
             ("required section coverage", sections["status"] != "not_evaluated"),
-            ("IDS conformance", _complete(ids)),
+            (
+                "IDS conformance",
+                _complete(ids)
+                and ids_evaluated(counts, summary.get("rules", ()), summary.get("ids_version_mismatch")),
+            ),
         )
         if not complete
     )
@@ -296,7 +301,7 @@ def gosexpertiza_precheck(conn: Connection, audit_id: int) -> PreCheck:
     return PreCheck(
         lines=(
             _file(conn, audit, rev, summary),
-            _itz(conn, audit, project, summary["counts"]),
+            _itz(conn, audit, project, summary),
             _documentation(audit, summary["counts"]),
             _clashes(conn, rev, project.id),
         )

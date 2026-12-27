@@ -45,15 +45,22 @@ def extract(path: str | Path) -> Snapshot:
         f = ifcopenshell.open(str(path))
     except ifcopenshell.Error as error:  # corrupt or truncated STEP, unknown schema
         raise ValueError(f"{path.name} is not a readable IFC file: {error}") from error
-    length_scale = uu.calculate_unit_scale(f)
+    length_scale = uu.calculate_unit_scale(f)  # 1.0 when undeclared: positions below are then unknown
+    metric = has_length_unit(f)
+    if not metric:
+        log.warning("%s declares no length unit: positions and elevations are unknown", path.name)
     pool: dict = {}
     elements = tuple(
-        _element(f, el, length_scale, pool)
+        _element(f, el, length_scale if metric else None, pool)
         for el in f.by_type("IfcElement")
         if not any(el.is_a(c) for c in EXCLUDED_CLASSES)
     )
     log.info("extracted %d elements from %s", len(elements), path.name)
-    return Snapshot(meta=_meta(f, path, length_scale), spatial=_spatial(f, length_scale), elements=elements)
+    return Snapshot(
+        meta=_meta(f, path, length_scale),
+        spatial=_spatial(f, length_scale if metric else None),
+        elements=elements,
+    )
 
 
 def _share(pool: dict, obj: PropertyValue | Quantity, *key: object) -> PropertyValue | Quantity:
@@ -87,6 +94,12 @@ def _meta(f: ifcopenshell.file, path: Path, length_scale: float) -> RevisionMeta
         file_size=path.stat().st_size,
         has_grid_axes=has_grid_axes(f),
     )
+
+
+def has_length_unit(f: ifcopenshell.file) -> bool:
+    """Without a declared length unit a millimetre file would silently read as metres."""
+    unit = uu.get_project_unit(f, "LENGTHUNIT") if f.by_type("IfcProject") else None
+    return unit is not None and (unit.is_a("IfcSIUnit") or unit.is_a("IfcConversionBasedUnit"))
 
 
 def has_grid_axes(f: ifcopenshell.file) -> bool:
@@ -191,7 +204,7 @@ def _dms(parts) -> float:
     return sum(float(v) / 60**i for i, v in enumerate(parts))
 
 
-def _spatial(f: ifcopenshell.file, length_scale: float) -> tuple[SpatialNode, ...]:
+def _spatial(f: ifcopenshell.file, length_scale: float | None) -> tuple[SpatialNode, ...]:
     nodes = []
     spatial_class = "IfcSpatialStructureElement" if f.schema == "IFC2X3" else "IfcSpatialElement"
     for el in [*f.by_type("IfcProject"), *f.by_type("IfcSpatialStructureElement")]:
@@ -205,14 +218,16 @@ def _spatial(f: ifcopenshell.file, length_scale: float) -> tuple[SpatialNode, ..
                 ifc_class=el.is_a(),
                 name=el.Name,
                 parent_global_id=_gid(parent) if parent else None,
-                elevation_m=elevation * length_scale if elevation is not None else None,
+                elevation_m=elevation * length_scale
+                if elevation is not None and length_scale is not None
+                else None,
             )
         )
     return tuple(nodes)
 
 
 def _element(
-    f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scale: float, pool: dict
+    f: ifcopenshell.file, el: ifcopenshell.entity_instance, length_scale: float | None, pool: dict
 ) -> Element:
     container = ue.get_container(el)
     storey = ue.get_container(el, ifc_class="IfcBuildingStorey")
@@ -245,9 +260,11 @@ def _element(
     )
 
 
-def _origin(el: ifcopenshell.entity_instance, length_scale: float) -> tuple[float, float, float] | None:
+def _origin(
+    el: ifcopenshell.entity_instance, length_scale: float | None
+) -> tuple[float, float, float] | None:
     placement = el.ObjectPlacement
-    if placement is None:
+    if placement is None or length_scale is None:
         return None
     # shortcut: non-local placement chains have no origin until their transforms are supported.
     seen: set[int] = set()

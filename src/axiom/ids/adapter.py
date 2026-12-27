@@ -6,18 +6,21 @@ IfcTester decides every requirement; this module only translates its verdicts. M
 - prohibited spec (maxOccurs=0) -> one fail per applicable entity
 - otherwise one pass/fail per (applicable entity, requirement facet)
 - entity facets match one exact class, so subclasses present in the file get a coverage warning
+- an entity without GlobalId is keyed on the spec and a descriptor of its own attributes, not the step id.
+  Waivers stored under the earlier shared key match nothing now: those findings reopen for a new decision.
 """
 
 from __future__ import annotations
 
 import logging
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.util.element as ue
 from ifctester import ids
 from ifctester.facet import Entity
 from xmlschema import XMLSchemaValidationError
@@ -80,6 +83,9 @@ def run_ids(ifc_path: Path, ids_path: Path, model_id: int) -> AuditOutput:
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
     metas: list[RuleMeta] = []
+    # step id -> identity of an entity that has no GlobalId; numbered over all specs at once
+    applicable = {e.id(): e for s in specs.specifications if s.is_ifc_version for e in s.applicable_entities}
+    anchors = _anchor(applicable.values())
     for i, spec in enumerate(specs.specifications):
         meta = _meta(spec, version)
         if meta.id in counts:  # two specs share a name/identifier: keep both tallies
@@ -88,11 +94,42 @@ def run_ids(ifc_path: Path, ids_path: Path, model_id: int) -> AuditOutput:
         for r in _spec_results(i, spec, model):
             tally[r.status.value] += 1
             if r.status in REPORTED:
-                findings.append(_finding(model_id, meta, spec, r))
+                findings.append(_finding(model_id, meta, spec, r, anchors))
         metas.append(meta)
         counts[meta.id] = dict(tally)
     log.info("IDS %s: %d specs, %d findings", Path(ids_path).name, len(metas), len(findings))
     return AuditOutput(tuple(findings), counts, version, tuple(metas))
+
+
+def _anchor(entities) -> dict[int, str]:
+    """Give each entity without GlobalId a key from its class, attributes and property sets. Identical
+    twins are numbered in file order and keyed on their count too, so adding or removing one reopens
+    them all instead of moving a waiver."""
+    twins: dict[str, list[int]] = defaultdict(list)
+    for el in sorted(entities, key=lambda e: e.id()):
+        if getattr(el, "GlobalId", None):
+            continue
+        info = el.get_info(include_identifier=False, recursive=False)
+        parts = sorted(
+            f"{name}={value.is_a() if isinstance(value, ifcopenshell.entity_instance) else value!r}"
+            for name, value in info.items()
+            if not isinstance(value, tuple)  # aggregates hold step ids
+        )
+        if psets := ue.get_psets(el):
+            parts.append(f"psets={_content(psets)!r}")
+        twins["|".join(parts)].append(el.id())
+    anchors: dict[int, str] = {}
+    for descriptor, steps in twins.items():
+        count = f"/{len(steps)}" if len(steps) > 1 else ""
+        anchors.update({step: f"{descriptor}#{n}{count}" for n, step in enumerate(steps)})
+    return anchors
+
+
+def _content(value):
+    """Property values in a stable order, without the step ids `get_psets` adds."""
+    if isinstance(value, dict):
+        return sorted((k, _content(v)) for k, v in value.items() if k != "id")
+    return [_content(v) for v in value] if isinstance(value, list | tuple) else value
 
 
 def ids_version_mismatch(ifc_path: Path, ids_path: Path) -> str | None:
@@ -205,11 +242,15 @@ def _coverage(i: int, spec: ids.Specification, model: ifcopenshell.file) -> Iter
                 )
 
 
-def _finding(model_id: int, meta: RuleMeta, spec: ids.Specification, r: IdsResult) -> Finding:
+def _finding(
+    model_id: int, meta: RuleMeta, spec: ids.Specification, r: IdsResult, anchors: dict[int, str]
+) -> Finding:
     el = r.element
     gid = getattr(el, "GlobalId", None) if el is not None else None
     return Finding(
-        identity_key=identity_key(model_id, meta.id, gid, r.issue_key),
+        identity_key=identity_key(
+            model_id, meta.id, gid or (anchors.get(el.id()) if el is not None else None), r.issue_key
+        ),
         rule_id=meta.id,
         rule_version=meta.version,
         status=r.status,
