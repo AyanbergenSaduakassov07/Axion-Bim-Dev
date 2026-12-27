@@ -31,8 +31,9 @@ def upgrade() -> None:
         sa.CheckConstraint("role IN ('viewer', 'editor', 'owner')", name="ck_invites_role"),
     )
     op.create_index("ix_invites_project_id", "invites", ["project_id"])
-    op.execute(
-        sa.DDL("""
+    if op.get_bind().dialect.name == "sqlite":
+        op.execute(
+            sa.DDL("""
         CREATE TRIGGER revoke_sessions_on_disable AFTER UPDATE OF disabled_at ON users
         WHEN OLD.disabled_at IS NULL AND NEW.disabled_at IS NOT NULL
         BEGIN
@@ -40,11 +41,33 @@ def upgrade() -> None:
             WHERE user_id = NEW.id AND kind = 'session' AND revoked_at IS NULL;
         END
     """)
-    )
+        )
+    else:
+        op.execute(
+            sa.DDL("""
+            CREATE FUNCTION revoke_sessions_on_disable() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                UPDATE api_tokens SET revoked_at = CURRENT_TIMESTAMP
+                WHERE user_id = NEW.id AND kind = 'session' AND revoked_at IS NULL;
+                RETURN NEW;
+            END $$
+        """)
+        )
+        op.execute(
+            sa.DDL("""
+            CREATE TRIGGER revoke_sessions_on_disable AFTER UPDATE OF disabled_at ON users
+            FOR EACH ROW WHEN (OLD.disabled_at IS NULL AND NEW.disabled_at IS NOT NULL)
+            EXECUTE FUNCTION revoke_sessions_on_disable()
+        """)
+        )
 
 
 def downgrade() -> None:
-    op.execute(sa.DDL("DROP TRIGGER revoke_sessions_on_disable"))
+    if op.get_bind().dialect.name == "sqlite":
+        op.execute(sa.DDL("DROP TRIGGER revoke_sessions_on_disable"))
+    else:
+        op.execute(sa.DDL("DROP TRIGGER revoke_sessions_on_disable ON users"))
+        op.execute(sa.DDL("DROP FUNCTION revoke_sessions_on_disable()"))
     op.drop_table("invites")
     tokens = sa.table("api_tokens", sa.column("kind"), sa.column("expires_at"), sa.column("revoked_at"))
     # The previous schema cannot enforce expiration.

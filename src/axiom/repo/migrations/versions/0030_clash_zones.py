@@ -15,13 +15,22 @@ _MODE_CONSTRAINT = "ck_clash_runs_mode"
 
 def _rebuild_runs(*, zones: bool) -> None:
     connection = op.get_bind()
+    modes = "'hard', 'clearance', 'zones'" if zones else "'hard', 'clearance'"
+    if connection.dialect.name != "sqlite":
+        op.drop_constraint(op.f(_MODE_CONSTRAINT), "clash_runs", type_="check")
+        op.create_check_constraint(op.f(_MODE_CONSTRAINT), "clash_runs", f"mode IN ({modes})")
+        if zones:
+            op.add_column("clash_runs", sa.Column("zone_names", sa.JSON()))
+        else:
+            op.drop_column("clash_runs", "zone_names")
+        return
+
     sqlite = connection.connection.driver_connection
     if not sqlite.in_transaction:
         connection.exec_driver_sql("BEGIN")
 
     runs = sa.Table("clash_runs", sa.MetaData(), autoload_with=connection)
     runs.constraints.remove(next(c for c in runs.constraints if c.name == _MODE_CONSTRAINT))
-    modes = "'hard', 'clearance', 'zones'" if zones else "'hard', 'clearance'"
     # Keep the check inline so 0019 can still drop the mode column on downgrade.
     runs.append_column(
         sa.Column(
@@ -34,7 +43,6 @@ def _rebuild_runs(*, zones: bool) -> None:
         replace_existing=True,
     )
 
-    # shortcut: SQLite-only foreign-key toggle; add a dialect branch when PostgreSQL lands (S5).
     # The table swap would cascade-delete existing clash results with foreign keys enabled.
     foreign_keys = sqlite.getconfig(SQLITE_DBCONFIG_ENABLE_FKEY)
     sqlite.setconfig(SQLITE_DBCONFIG_ENABLE_FKEY, False)

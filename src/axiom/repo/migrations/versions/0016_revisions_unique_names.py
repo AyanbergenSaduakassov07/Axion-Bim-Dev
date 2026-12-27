@@ -41,6 +41,8 @@ _REVISIONS = sa.Table(
 
 def _rebuild(hash_name: str, seq_name: str) -> None:
     connection = op.get_bind()
+    if connection.dialect.name != "sqlite":
+        return  # 0001 already used the distinct names there
     sqlite_connection = connection.connection.driver_connection
     if not sqlite_connection.in_transaction:
         connection.exec_driver_sql("BEGIN")
