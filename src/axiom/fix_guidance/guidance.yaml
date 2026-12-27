@@ -1,0 +1,445 @@
+# How-to-fix data. rules: first fnmatch `match` wins; revit/archicad list keys of `steps`.
+# reexport: false = nothing to change in the model. Kazakh text is machine drafted, not reviewed.
+element: {en: the element, ru: элемент, kk: элемент}
+
+notes:
+  - en: The Archicad steps have not been run end to end in a licensed Archicad; menu names may differ by version.
+    ru: Шаги для Archicad не проверялись целиком в лицензионном Archicad; названия меню зависят от версии.
+    kk: Archicad қадамдары лицензиялы Archicad-та толық тексерілмеген; мәзір атаулары нұсқаға қарай өзгеруі мүмкін.
+
+properties:
+  pset:
+    revit:
+      en: "Set {prop} on {cls}: add a parameter \"{name}\" with the IFC data type via Manage > Project Parameters (IFC shared parameter file) and keep Export IFC common property sets on (File > Export > IFC > Modify setup > Property Sets)."
+      ru: "Задайте {prop} для {cls}: добавьте параметр «{name}» с типом данных IFC через Manage > Project Parameters (файл общих параметров IFC) и включите Export IFC common property sets (File > Export > IFC > Modify setup > Property Sets)."
+      kk: "{cls} үшін {prop} беріңіз: Manage > Project Parameters арқылы IFC деректер типі бар «{name}» параметрін қосыңыз (IFC ортақ параметрлер файлы) және Export IFC common property sets қосулы болсын (File > Export > IFC > Modify setup > Property Sets)."
+    archicad:
+      en: "Set {prop} on {cls}: File > Interoperability > IFC > IFC Project Manager, select the element and set the property (New if it is missing); for a whole class use Property Mapping in the export translator."
+      ru: "Задайте {prop} для {cls}: File > Interoperability > IFC > IFC Project Manager, выберите элемент и задайте свойство (New, если его нет); для всего класса используйте Property Mapping в экспортном трансляторе."
+      kk: "{cls} үшін {prop} беріңіз: File > Interoperability > IFC > IFC Project Manager ашып, элементті таңдап, қасиетті толтырыңыз (жоқ болса New); бүкіл класс үшін экспорт трансляторындағы Property Mapping қолданыңыз."
+  axiom:
+    revit:
+      en: "Set the custom property {prop} on {cls}: create the parameter \"{name}\", list it under property set {pset} in a user-defined property set text file, and enable Export user defined property sets (Modify setup > Property Sets). Flags must be Yes/No, measurements numbers (unit is in the name suffix). Enter only a value verified from the design."
+      ru: "Задайте пользовательское свойство {prop} для {cls}: создайте параметр «{name}», укажите его в наборе {pset} в текстовом файле пользовательских наборов свойств и включите Export user defined property sets (Modify setup > Property Sets). Флаги — Да/Нет, размеры — числа (единица в суффиксе имени). Вносите только значение, проверенное по проекту."
+      kk: "{cls} үшін {prop} пайдаланушы қасиетін беріңіз: «{name}» параметрін жасап, оны пайдаланушы қасиеттер жиынының мәтіндік файлында {pset} жиынына жазыңыз және Export user defined property sets қосыңыз (Modify setup > Property Sets). Жалаушалар — Иә/Жоқ, өлшемдер — сандар (бірлігі атау соңында). Тек жоба бойынша тексерілген мәнді енгізіңіз."
+    archicad:
+      en: "Set the custom property {prop} on {cls}: in IFC Project Manager (File > Interoperability > IFC) click New, property set {pset}, property {name}, type IfcBoolean for flags or a number type for measurements (unit is in the name suffix). Enter only a value verified from the design."
+      ru: "Задайте пользовательское свойство {prop} для {cls}: в IFC Project Manager (File > Interoperability > IFC) нажмите New, набор {pset}, свойство {name}, тип IfcBoolean для флагов или числовой для размеров (единица в суффиксе имени). Вносите только значение, проверенное по проекту."
+      kk: "{cls} үшін {prop} пайдаланушы қасиетін беріңіз: IFC Project Manager-де (File > Interoperability > IFC) New басып, {pset} жиыны, {name} қасиеті, жалаушаларға IfcBoolean, өлшемдерге сандық тип (бірлігі атау соңында). Тек жоба бойынша тексерілген мәнді енгізіңіз."
+  qto:
+    revit:
+      en: "{prop} is a base quantity of {cls}: enable Export base quantities (File > Export > IFC > Modify setup > Property Sets) and check the element geometry it is computed from."
+      ru: "{prop} — базовое количество ({cls}): включите Export base quantities (File > Export > IFC > Modify setup > Property Sets) и проверьте геометрию, по которой оно считается."
+      kk: "{prop} — негізгі көлем ({cls}): Export base quantities қосыңыз (File > Export > IFC > Modify setup > Property Sets) және ол есептелетін геометрияны тексеріңіз."
+    archicad:
+      en: "{prop} is a base quantity of {cls}: in the export translator's Data Conversion preset check IFC Base Quantities, and check the element geometry."
+      ru: "{prop} — базовое количество ({cls}): в пресете Data Conversion экспортного транслятора включите IFC Base Quantities и проверьте геометрию элемента."
+      kk: "{prop} — негізгі көлем ({cls}): экспорт трансляторының Data Conversion пресетінде IFC Base Quantities белгілеңіз және элемент геометриясын тексеріңіз."
+
+steps:
+  reexport_revit:
+    en: "Export again (File > Export > IFC, with Store the IFC GUID on) and upload the file as a new revision."
+    ru: "Экспортируйте заново (File > Export > IFC, с включённым Store the IFC GUID) и загрузите файл как новую ревизию."
+    kk: "Қайта экспорттаңыз (File > Export > IFC, Store the IFC GUID қосулы) және файлды жаңа ревизия ретінде жүктеңіз."
+  reexport_archicad:
+    en: "Export again (File > Save As, type IFC, same translator) and upload the file as a new revision."
+    ru: "Экспортируйте заново (File > Save As, тип IFC, тот же транслятор) и загрузите файл как новую ревизию."
+    kk: "Қайта экспорттаңыз (File > Save As, IFC типі, сол транслятор) және файлды жаңа ревизия ретінде жүктеңіз."
+  open_issue_revit:
+    en: "Export the findings as BCF 2.1, open them in a Revit BCF add-in and click the issue to select the element."
+    ru: "Выгрузите замечания в BCF 2.1, откройте в BCF-надстройке Revit и щёлкните замечание, чтобы выделить элемент."
+    kk: "Ескертулерді BCF 2.1 ретінде шығарып, Revit BCF қосымшасында ашып, элементті таңдау үшін ескертуді басыңыз."
+  open_issue_archicad:
+    en: "Export the findings as BCF 2.1, import them in the Issue Organizer and select the issue to highlight the element."
+    ru: "Выгрузите замечания в BCF 2.1, импортируйте в Issue Organizer и выберите замечание, чтобы подсветить элемент."
+    kk: "Ескертулерді BCF 2.1 ретінде шығарып, Issue Organizer-ге импорттап, элементті бөлектеу үшін ескертуді таңдаңыз."
+  export_setup_revit:
+    en: "Use IFC4 Reference View or IFC2x3 Coordination View 2.0 and a current Revit IFC exporter (File > Export > IFC > Modify setup)."
+    ru: "Используйте IFC4 Reference View или IFC2x3 Coordination View 2.0 и актуальный IFC-экспортёр Revit (File > Export > IFC > Modify setup)."
+    kk: "IFC4 Reference View немесе IFC2x3 Coordination View 2.0 және Revit IFC экспорттаушысының жаңа нұсқасын қолданыңыз (File > Export > IFC > Modify setup)."
+  export_setup_archicad:
+    en: "Use a translator with IFC4 Reference View or IFC2x3 Coordination View 2.0 (File > Interoperability > IFC > IFC Translators)."
+    ru: "Используйте транслятор с IFC4 Reference View или IFC2x3 Coordination View 2.0 (File > Interoperability > IFC > IFC Translators)."
+    kk: "IFC4 Reference View немесе IFC2x3 Coordination View 2.0 бар трансляторды қолданыңыз (File > Interoperability > IFC > IFC Translators)."
+  remodel:
+    en: "Fix the element geometry: remove duplicate points, self-intersections and broken faces, or model it again with a native tool instead of an imported or mesh object."
+    ru: "Исправьте геометрию: уберите повторяющиеся точки, самопересечения и разорванные грани или смоделируйте элемент заново штатным инструментом вместо импортированной или сеточной геометрии."
+    kk: "Элемент геометриясын түзетіңіз: қайталанатын нүктелерді, өзімен қиылысуды және бұзылған қырларды алып тастаңыз немесе импортталған не торлы нысанның орнына штаттық құралмен қайта модельдеңіз."
+  unique_guid:
+    en: "Recreate (copy, then delete the original) the elements sharing one GlobalId, and check any manually set IfcGUID parameter for duplicates."
+    ru: "Пересоздайте (скопируйте и удалите оригинал) элементы с одинаковым GlobalId и проверьте на дубли вручную заданный параметр IfcGUID."
+    kk: "GlobalId бірдей элементтерді қайта жасаңыз (көшіріп, түпнұсқасын жойыңыз) және қолмен берілген IfcGUID параметрінде қайталану жоқ екенін тексеріңіз."
+  move_near:
+    en: "Check whether the element is meant to be that far away; move stray copies back or delete them, and check the units of imported geometry."
+    ru: "Проверьте, должен ли элемент стоять так далеко; верните или удалите случайные копии и проверьте единицы импортированной геометрии."
+    kk: "Элемент шынымен сонша алыс тұруы керек пе, тексеріңіз; кездейсоқ көшірмелерді қайтарыңыз не жойыңыз және импортталған геометрия бірліктерін тексеріңіз."
+  storey_revit:
+    en: "Host the element on the correct level and make sure that level has Building Story ticked in its properties."
+    ru: "Привяжите элемент к правильному уровню и убедитесь, что в свойствах уровня отмечено Building Story."
+    kk: "Элементті дұрыс деңгейге байланыстырыңыз және деңгей қасиеттерінде Building Story белгіленгенін тексеріңіз."
+  storey_archicad:
+    en: "Set the element's home story to the correct story and keep that story and its layer in the export (element settings; menu path unverified)."
+    ru: "Назначьте элементу правильный домашний этаж и включите этаж и слой в экспорт (параметры элемента; путь меню не проверен)."
+    kk: "Элементке дұрыс негізгі қабатты беріңіз, қабат пен оның қабаттамасын (layer) экспортқа қосыңыз (элемент баптаулары; мәзір жолы тексерілмеген)."
+  levels_unique:
+    en: "Give every building storey a unique name and a distinct elevation; exclude helper levels from the export (Revit: untick Building Story; Archicad: merge or rename stories)."
+    ru: "Дайте каждому этажу уникальное имя и свою отметку; исключите вспомогательные уровни из экспорта (Revit: снимите Building Story; Archicad: объедините или переименуйте этажи)."
+    kk: "Әр қабатқа бірегей атау мен жеке белгі (биіктік) беріңіз; көмекші деңгейлерді экспорттан шығарыңыз (Revit: Building Story белгісін алыңыз; Archicad: қабаттарды біріктіріңіз не атын өзгертіңіз)."
+  material_revit:
+    en: "Assign a material in the element type's structure or material parameter (IfcMaterial / layer set in IFC)."
+    ru: "Назначьте материал в структуре типа или в параметре материала (в IFC — IfcMaterial или набор слоёв)."
+    kk: "Тип құрылымында немесе материал параметрінде материал беріңіз (IFC-те IfcMaterial не қабаттар жиыны)."
+  material_archicad:
+    en: "Assign a Building Material (Options > Element Attributes > Building Materials) to the element or its composite."
+    ru: "Назначьте элементу или его многослойной конструкции строительный материал (Options > Element Attributes > Building Materials)."
+    kk: "Элементке немесе оның көпқабатты құрылымына құрылыс материалын беріңіз (Options > Element Attributes > Building Materials)."
+  layers:
+    en: "Give every layer of the wall, floor, roof or ceiling build-up a material and a thickness above zero."
+    ru: "У каждого слоя стены, перекрытия, крыши или потолка задайте материал и толщину больше нуля."
+    kk: "Қабырға, аражабын, шатыр не төбе құрылымының әр қабатына материал мен нөлден үлкен қалыңдық беріңіз."
+  name_element:
+    en: "Fill in the element name (IfcRoot.Name): in Revit it comes from family and type names; in Archicad from the element ID or IFC Name attribute (menu path unverified)."
+    ru: "Заполните имя элемента (IfcRoot.Name): в Revit оно берётся из имён семейства и типа, в Archicad — из ID элемента или атрибута IFC Name (путь меню не проверен)."
+    kk: "Элемент атауын толтырыңыз (IfcRoot.Name): Revit-те ол отбасы мен тип атауынан, Archicad-та элемент ID-інен не IFC Name атрибутынан алынады (мәзір жолы тексерілмеген)."
+  classify_revit:
+    en: "Assign a classification code to the element type and set up the system under Modify setup > Property Sets > Classification Settings."
+    ru: "Назначьте типу элемента код классификации и настройте систему в Modify setup > Property Sets > Classification Settings."
+    kk: "Элемент типіне классификация кодын беріңіз және жүйені Modify setup > Property Sets > Classification Settings ішінде баптаңыз."
+  classify_archicad:
+    en: "Assign an Archicad Classification to the element and check Classifications in the translator's Data Conversion preset."
+    ru: "Назначьте элементу классификацию Archicad и включите Classifications в пресете Data Conversion транслятора."
+    kk: "Элементке Archicad классификациясын беріңіз және транслятордың Data Conversion пресетінде Classifications белгілеңіз."
+  code_check:
+    en: "Compare the code with the classification dictionary named in the finding and correct its format or value."
+    ru: "Сверьте код со словарём классификации, указанным в замечании, и исправьте формат или значение."
+    kk: "Кодты ескертуде көрсетілген классификация сөздігімен салыстырып, пішімін не мәнін түзетіңіз."
+  quantities_revit:
+    en: "Enable Export base quantities (File > Export > IFC > Modify setup > Property Sets)."
+    ru: "Включите Export base quantities (File > Export > IFC > Modify setup > Property Sets)."
+    kk: "Export base quantities қосыңыз (File > Export > IFC > Modify setup > Property Sets)."
+  quantities_archicad:
+    en: "Check IFC Base Quantities in the export translator's Data Conversion preset."
+    ru: "Включите IFC Base Quantities в пресете Data Conversion экспортного транслятора."
+    kk: "Экспорт трансляторының Data Conversion пресетінде IFC Base Quantities белгілеңіз."
+  quantities_check:
+    en: "If a quantity is zero or implausible, check the element geometry and project length units, and delete hand-typed quantity values."
+    ru: "Если количество нулевое или неправдоподобное, проверьте геометрию элемента и единицы проекта и удалите значения, введённые вручную."
+    kk: "Көлем нөл не шындыққа жанаспаса, элемент геометриясы мен жоба бірліктерін тексеріп, қолмен енгізілген мәндерді жойыңыз."
+  read_ids:
+    en: "Read the required property or value in the finding (from the IDS specification) and set it on the listed elements with the stated data type."
+    ru: "Возьмите из замечания требуемое свойство или значение (из спецификации IDS) и задайте его указанным элементам с нужным типом данных."
+    kk: "Ескертуден талап етілген қасиет не мәнді (IDS спецификациясынан) қарап, көрсетілген элементтерге тиісті деректер типімен беріңіз."
+  psets_revit:
+    en: "Set it as a parameter with the exact IFC name (Manage > Project Parameters); custom sets go through Export user defined property sets."
+    ru: "Задайте параметр с точным именем IFC (Manage > Project Parameters); пользовательские наборы выгружаются через Export user defined property sets."
+    kk: "IFC-тегі дәл атаумен параметр беріңіз (Manage > Project Parameters); пайдаланушы жиындары Export user defined property sets арқылы шығады."
+  psets_archicad:
+    en: "Set it in IFC Project Manager (File > Interoperability > IFC) or map it in the translator's Property Mapping."
+    ru: "Задайте его в IFC Project Manager (File > Interoperability > IFC) или сопоставьте в Property Mapping транслятора."
+    kk: "Оны IFC Project Manager-де (File > Interoperability > IFC) беріңіз немесе транслятордың Property Mapping-інде сәйкестендіріңіз."
+  psets_standard:
+    en: "Names starting with Pset_ or Qto_ are reserved: use the buildingSMART name and data type exactly, and rename your own sets without that prefix."
+    ru: "Имена с префиксом Pset_ и Qto_ зарезервированы: используйте точные имя и тип buildingSMART, а свои наборы назовите без этого префикса."
+    kk: "Pset_ және Qto_ префиксті атаулар резервте: buildingSMART атауы мен деректер типін дәл қолданыңыз, өз жиындарыңызды бұл префикссіз атаңыз."
+  naming:
+    en: "Rename the file/container to the project naming convention shown in the finding and upload it under that name."
+    ru: "Переименуйте файл (контейнер) по проектному соглашению из замечания и загрузите под этим именем."
+    kk: "Файлды (контейнерді) ескертуде көрсетілген жоба атау келісіміне сай атап, сол атаумен жүктеңіз."
+  status_code:
+    en: "Set the revision code and suitability status of the revision in Axiom to values allowed by the project standard."
+    ru: "Укажите в Axiom код ревизии и статус пригодности, разрешённые стандартом проекта."
+    kk: "Axiom-да ревизия коды мен жарамдылық мәртебесін жоба стандарты рұқсат еткен мәндермен көрсетіңіз."
+  space_boundaries_revit:
+    en: "Under Modify setup > General set Space boundaries to 1st level and export IFC2x3 Coordination View 2.0 (IFC4 Reference View excludes boundaries); check that rooms are placed and bounded."
+    ru: "В Modify setup > General установите Space boundaries = 1st level и экспортируйте IFC2x3 Coordination View 2.0 (IFC4 Reference View границы не включает); проверьте, что помещения размещены и замкнуты."
+    kk: "Modify setup > General ішінде Space boundaries = 1st level қойып, IFC2x3 Coordination View 2.0 экспорттаңыз (IFC4 Reference View шекараларды қамтымайды); бөлмелер орналастырылып, тұйықталғанын тексеріңіз."
+  space_boundaries_archicad:
+    en: "Check IFC Space Boundaries in the Data Conversion preset, with IFC2x3 CV2.0 or IFC4 DTV; update zones so their boundaries close."
+    ru: "Включите IFC Space Boundaries в пресете Data Conversion (IFC2x3 CV2.0 или IFC4 DTV) и обновите зоны, чтобы контуры замыкались."
+    kk: "Data Conversion пресетінде IFC Space Boundaries белгілеңіз (IFC2x3 CV2.0 не IFC4 DTV) және контурлар тұйықталуы үшін аймақтарды жаңартыңыз."
+  rooms:
+    en: "Make sure rooms (Revit Rooms) or Zones (Archicad) are placed, named and exported as IfcSpace."
+    ru: "Убедитесь, что помещения (Rooms в Revit) или зоны (Zones в Archicad) размещены, названы и выгружаются как IfcSpace."
+    kk: "Бөлмелер (Revit Rooms) не аймақтар (Archicad Zones) орналастырылып, аталып, IfcSpace ретінде экспортталатынын тексеріңіз."
+  openings:
+    en: "Place doors and windows in their host wall with the native door/window tool; delete openings left without a host."
+    ru: "Вставляйте двери и окна в стену штатным инструментом двери/окна; удалите проёмы без основного элемента."
+    kk: "Есік пен терезені штаттық құралмен негізгі қабырғаға орнатыңыз; негізі жоқ ойықтарды жойыңыз."
+  consistency:
+    en: "The two related elements in the finding disagree: decide which value is right and set the same property on both."
+    ru: "У двух связанных элементов из замечания значения расходятся: определите верное и задайте это свойство обоим."
+    kk: "Ескертудегі байланысты екі элементтің мәндері сәйкес емес: дұрысын анықтап, қасиетті екеуіне де бірдей беріңіз."
+  georef:
+    en: "Set the project's real coordinates and coordinate system (Revit: Modify setup > General > Coordinate base, shared coordinates; Archicad: project location settings, menu path unverified) with a valid EPSG code and metric units agreed with the surveyor."
+    ru: "Задайте реальные координаты и систему координат проекта (Revit: Modify setup > General > Coordinate base, общие координаты; Archicad: настройки местоположения проекта, путь меню не проверен) с верным кодом EPSG и метрическими единицами, согласованными с геодезистом."
+    kk: "Жобаның нақты координаттары мен координаттар жүйесін беріңіз (Revit: Modify setup > General > Coordinate base, ортақ координаттар; Archicad: жоба орналасуының баптаулары, мәзір жолы тексерілмеген), геодезистпен келісілген дұрыс EPSG коды және метрлік бірліктермен."
+  alignment:
+    en: "Alignment data comes from civil design software: rebuild the alignment there and export IFC 4X3 again. Revit and Archicad menu paths for alignments are unverified."
+    ru: "Данные трасс создаются в дорожном/инфраструктурном ПО: перестройте трассу там и заново экспортируйте IFC 4X3. Пути меню Revit и Archicad для трасс не проверены."
+    kk: "Трасса деректері инфрақұрылымдық бағдарламада жасалады: трассаны сонда қайта құрып, IFC 4X3 қайта экспорттаңыз. Revit пен Archicad-тағы трасса мәзір жолдары тексерілмеген."
+  operation_type:
+    en: "Set the door operation type or window partitioning type from the standard IFC values; use USERDEFINED only with a filled user-defined value. For stairs, keep flights, landings and railings as parts of the stair."
+    ru: "Задайте тип открывания двери или членения окна из стандартных значений IFC; USERDEFINED — только с заполненным пользовательским значением. У лестниц держите марши, площадки и ограждения частями лестницы."
+    kk: "Есіктің ашылу типін не терезенің бөліну типін стандартты IFC мәндерінен беріңіз; USERDEFINED тек толтырылған пайдаланушы мәнімен. Баспалдақта марштар, алаңдар мен қоршаулар баспалдақтың бөліктері болсын."
+  ifc_class:
+    en: "Set the correct IFC class and predefined type (Revit: IfcExportAs parameter, value IfcClass.TYPE; Archicad: element classification / IFC type mapping)."
+    ru: "Задайте верный класс IFC и PredefinedType (Revit: параметр IfcExportAs, значение IfcClass.TYPE; Archicad: классификация элемента / сопоставление типов IFC)."
+    kk: "Дұрыс IFC класы мен PredefinedType беріңіз (Revit: IfcExportAs параметрі, мәні IfcClass.TYPE; Archicad: элемент классификациясы / IFC типтерін сәйкестендіру)."
+  groups:
+    en: "Remove the group that contains itself directly or through another group, then regroup."
+    ru: "Уберите группу, которая прямо или через другую группу содержит саму себя, и сгруппируйте заново."
+    kk: "Өзін тікелей не басқа топ арқылы қамтитын топты алып тастап, қайта топтаңыз."
+  door_width:
+    en: "Check the door's size in its type; make the leaf or opening large enough for the limit in the finding, or provide the true clear size as ClearWidth / ClearHeight."
+    ru: "Проверьте размеры типа двери: увеличьте полотно или проём до предела из замечания либо укажите фактический размер в свету (ClearWidth / ClearHeight)."
+    kk: "Есік типінің өлшемдерін тексеріңіз: жақтауды не ойықты ескертудегі шекке дейін үлкейтіңіз немесе нақты таза өлшемді ClearWidth / ClearHeight ретінде беріңіз."
+  door_flags:
+    en: "Mark the doors the check selects with Pset_DoorCommon.FireExit (evacuation exit) or HandicapAccessible (accessible route)."
+    ru: "Отметьте нужные двери свойствами Pset_DoorCommon.FireExit (эвакуационный выход) или HandicapAccessible (доступный путь)."
+    kk: "Тиісті есіктерді Pset_DoorCommon.FireExit (эвакуациялық шығу) не HandicapAccessible (қолжетімді жол) қасиеттерімен белгілеңіз."
+  ramp:
+    en: "Adjust the ramp length or rise and the flight width to the limits in the finding, and provide Pset_RampFlightCommon.Slope and ClearWidth."
+    ru: "Подберите длину или высоту подъёма и ширину марша пандуса под пределы из замечания и заполните Pset_RampFlightCommon.Slope и ClearWidth."
+    kk: "Пандустың ұзындығын не көтерілуін және марш енін ескертудегі шектерге келтіріп, Pset_RampFlightCommon.Slope мен ClearWidth толтырыңыз."
+  stair:
+    en: "Adjust the stair to the limits in the finding (riser, tread, width, headroom, landing, guard) and model flights, landings and railings as one stair assembly."
+    ru: "Приведите лестницу к пределам из замечания (подступенок, проступь, ширина, высота прохода, площадка, ограждение) и моделируйте марши, площадки и ограждения одной лестницей."
+    kk: "Баспалдақты ескертудегі шектерге келтіріңіз (басқыш биіктігі мен ені, марш ені, өту биіктігі, алаң, қоршау) және марш, алаң, қоршауды бір баспалдақ жиыны етіп модельдеңіз."
+  egress_space:
+    en: "Give rooms clear names (corridor etc.), set the building functional class (Pset_BuildingCommon.OccupancyType) and room occupancy (Pset_SpaceOccupancyRequirements.OccupancyNumber), export space boundaries, then fix the layout or exits if a limit is exceeded."
+    ru: "Дайте помещениям понятные названия (коридор и т. п.), задайте функциональный класс здания (Pset_BuildingCommon.OccupancyType) и число людей (Pset_SpaceOccupancyRequirements.OccupancyNumber), выгрузите границы помещений; при превышении предела измените планировку или выходы."
+    kk: "Бөлмелерге түсінікті атау беріңіз (дәліз т.б.), ғимараттың функционалдық класын (Pset_BuildingCommon.OccupancyType) және адам санын (Pset_SpaceOccupancyRequirements.OccupancyNumber) беріп, бөлме шекараларын экспорттаңыз; шек асса, жоспарлауды не шығуларды өзгертіңіз."
+  building_use:
+    en: "State the building use on IfcBuilding (Pset_BuildingCommon.OccupancyType or Axiom_KzNorm.BuildingUse) or in the Axiom project settings, and name rooms by their purpose."
+    ru: "Укажите назначение здания на IfcBuilding (Pset_BuildingCommon.OccupancyType или Axiom_KzNorm.BuildingUse) или в настройках проекта Axiom и называйте помещения по назначению."
+    kk: "Ғимараттың мақсатын IfcBuilding-те (Pset_BuildingCommon.OccupancyType не Axiom_KzNorm.BuildingUse) немесе Axiom жоба баптауларында көрсетіп, бөлмелерді мақсаты бойынша атаңыз."
+  norm_value:
+    en: "Read the clause and the expected value in the finding: if a value is missing, provide the named property; if it is outside the limit, change the design. A specialist should confirm the clause, the check is a draft."
+    ru: "Прочитайте пункт и ожидаемое значение в замечании: если значения нет — заполните названное свойство, если оно вне предела — измените проект. Пункт должен подтвердить специалист: проверка черновая."
+    kk: "Ескертудегі тармақ пен күтілетін мәнді оқыңыз: мән жоқ болса, аталған қасиетті толтырыңыз; шектен тыс болса, жобаны өзгертіңіз. Тармақты маман растауы керек: тексеру жоба (черновик) күйінде."
+  nothing_reference:
+    en: "Nothing to fix in the model: this clause is a definition or method without a limit, listed for reference."
+    ru: "В модели исправлять нечего: пункт — определение или метод без предела, приведён для справки."
+    kk: "Модельде түзететін ештеңе жоқ: бұл тармақ — шегі жоқ анықтама не әдіс, анықтама үшін берілген."
+  manual_input:
+    en: "Not fixable by a model property yet: check this clause manually using the input named in the finding."
+    ru: "Свойством модели это пока не исправить: проверьте пункт вручную по данным, названным в замечании."
+    kk: "Мұны әзірге модель қасиетімен түзетуге болмайды: тармақты ескертуде аталған дерек бойынша қолмен тексеріңіз."
+  passport:
+    en: "Fill in or correct the project, site or building data named in the finding (project information in the authoring tool; menu path unverified)."
+    ru: "Заполните или исправьте данные проекта, участка или здания из замечания (сведения о проекте в программе; путь меню не проверен)."
+    kk: "Ескертуде аталған жоба, учаске не ғимарат деректерін толтырыңыз не түзетіңіз (бағдарламадағы жоба мәліметтері; мәзір жолы тексерілмеген)."
+  tep:
+    en: "The declared indicator differs from the measured one or is missing: check rooms/zones and storeys, then correct the declared IFC quantity."
+    ru: "Заявленный показатель расходится с измеренным или отсутствует: проверьте помещения/зоны и этажи, затем исправьте заявленное количество IFC."
+    kk: "Мәлімделген көрсеткіш өлшенгеннен өзгеше не жоқ: бөлмелер/аймақтар мен қабаттарды тексеріп, мәлімделген IFC көлемін түзетіңіз."
+
+rules:
+  - match: GEO-001
+    summary: {en: "Element has no body geometry", ru: "У элемента нет объёмной геометрии", kk: "Элементтің көлемдік геометриясы жоқ"}
+    revit: [open_issue_revit, remodel, export_setup_revit]
+    archicad: [open_issue_archicad, remodel, export_setup_archicad]
+  - match: GEO-002
+    summary: {en: "GlobalId is used more than once", ru: "GlobalId повторяется", kk: "GlobalId қайталанады"}
+    revit: [open_issue_revit, unique_guid]
+    archicad: [open_issue_archicad, unique_guid]
+  - match: GEO-003
+    summary: {en: "Element is far from the rest of the model", ru: "Элемент далеко от остальной модели", kk: "Элемент модельдің қалған бөлігінен алыс"}
+    revit: [open_issue_revit, move_near]
+    archicad: [open_issue_archicad, move_near]
+  - match: SPA-001
+    summary: {en: "Element is not assigned to a storey", ru: "Элемент не привязан к этажу", kk: "Элемент қабатқа байланыстырылмаған"}
+    revit: [open_issue_revit, storey_revit]
+    archicad: [open_issue_archicad, storey_archicad]
+  - match: SPA-002
+    summary: {en: "Storey names or elevations clash", ru: "Имена или отметки этажей совпадают", kk: "Қабат атаулары не белгілері сәйкес келеді"}
+    revit: [levels_unique]
+    archicad: [levels_unique]
+  - match: MAT-001
+    summary: {en: "Structural element has no material", ru: "У конструктивного элемента нет материала", kk: "Конструкциялық элементтің материалы жоқ"}
+    revit: [open_issue_revit, material_revit]
+    archicad: [open_issue_archicad, material_archicad]
+  - match: MET-001
+    summary: {en: "Element has no name", ru: "У элемента нет имени", kk: "Элементтің атауы жоқ"}
+    revit: [open_issue_revit, name_element]
+    archicad: [open_issue_archicad, name_element]
+  - match: CLS-001
+    summary: {en: "Element has no classification", ru: "У элемента нет классификации", kk: "Элементтің классификациясы жоқ"}
+    revit: [classify_revit]
+    archicad: [classify_archicad]
+  - match: CLS-00[23]
+    summary: {en: "Classification code is wrong", ru: "Неверный код классификации", kk: "Классификация коды қате"}
+    revit: [code_check, classify_revit]
+    archicad: [code_check, classify_archicad]
+  - match: QTO-00[123]
+    summary: {en: "Base quantities are missing or implausible", ru: "Базовые количества отсутствуют или неправдоподобны", kk: "Негізгі көлемдер жоқ не шындыққа жанаспайды"}
+    revit: [quantities_revit, quantities_check]
+    archicad: [quantities_archicad, quantities_check]
+  - match: IFC-SCHEMA
+    summary: {en: "File breaks the IFC schema", ru: "Файл нарушает схему IFC", kk: "Файл IFC схемасын бұзады"}
+    revit: [open_issue_revit, export_setup_revit]
+    archicad: [open_issue_archicad, export_setup_archicad]
+  - match: IDS:*
+    summary: {en: "An information requirement (IDS) is not met", ru: "Не выполнено информационное требование (IDS)", kk: "Ақпараттық талап (IDS) орындалмаған"}
+    revit: [read_ids, psets_revit]
+    archicad: [read_ids, psets_archicad]
+  - match: ISO19650-NAME-001
+    summary: {en: "File name breaks the naming convention", ru: "Имя файла не по соглашению", kk: "Файл атауы келісімге сай емес"}
+    revit: [naming]
+    archicad: [naming]
+    reexport: false
+  - match: ISO19650-STATUS-001
+    summary: {en: "Revision code or status is not allowed", ru: "Недопустимый код ревизии или статус", kk: "Ревизия коды не мәртебесі рұқсат етілмеген"}
+    revit: [status_code]
+    archicad: [status_code]
+    reexport: false
+  - match: MVD-001
+    summary: {en: "Declared model view is missing or unknown", ru: "Вид модели (MVD) не указан или неизвестен", kk: "Модель көрінісі (MVD) көрсетілмеген не белгісіз"}
+    revit: [export_setup_revit]
+    archicad: [export_setup_archicad]
+  - match: MVD-002
+    summary: {en: "Entities outside IFC4 Reference View", ru: "Сущности вне IFC4 Reference View", kk: "IFC4 Reference View-ден тыс нысандар"}
+    revit: [export_setup_revit]
+    archicad: [export_setup_archicad]
+  - match: OPN-00[12]
+    summary: {en: "Opening and door/window are not linked to a host", ru: "Проём или дверь/окно не связаны с основой", kk: "Ойық не есік/терезе негізге байланыспаған"}
+    revit: [open_issue_revit, openings]
+    archicad: [open_issue_archicad, openings]
+  - match: SPB-00[12]
+    summary: {en: "Room boundaries are missing or open", ru: "Границы помещения отсутствуют или не замкнуты", kk: "Бөлме шекаралары жоқ не тұйықталмаған"}
+    revit: [rooms, space_boundaries_revit]
+    archicad: [rooms, space_boundaries_archicad]
+  - match: LOD-00[13]
+    summary: {en: "Room has no height or area quantity", ru: "У помещения нет высоты или площади", kk: "Бөлменің биіктігі не ауданы жоқ"}
+    revit: [rooms, quantities_revit]
+    archicad: [rooms, quantities_archicad]
+  - match: LOD-00[24]
+    summary: {en: "Layers lack material or thickness", ru: "У слоёв нет материала или толщины", kk: "Қабаттарда материал не қалыңдық жоқ"}
+    revit: [layers, material_revit]
+    archicad: [layers, material_archicad]
+  - match: PROP-CONSISTENCY:*
+    summary: {en: "Related elements have different values", ru: "Значения связанных элементов расходятся", kk: "Байланысты элементтердің мәндері әртүрлі"}
+    revit: [consistency, psets_revit]
+    archicad: [consistency, psets_archicad]
+  - match: bSI-PSE*
+    summary: {en: "Property or property set breaks the standard", ru: "Свойство или набор свойств не по стандарту", kk: "Қасиет не қасиеттер жиыны стандартқа сай емес"}
+    revit: [psets_standard, psets_revit]
+    archicad: [psets_standard, psets_archicad]
+  - match: bSI-QTY*
+    summary: {en: "Quantity set breaks the standard", ru: "Набор количеств не по стандарту", kk: "Көлемдер жиыны стандартқа сай емес"}
+    revit: [psets_standard, quantities_revit]
+    archicad: [psets_standard, quantities_archicad]
+  - match: bSI-SPS*
+    summary: {en: "Spatial structure is wrong", ru: "Нарушена пространственная структура", kk: "Кеңістіктік құрылым бұзылған"}
+    revit: [open_issue_revit, storey_revit, export_setup_revit]
+    archicad: [open_issue_archicad, storey_archicad, export_setup_archicad]
+  - match: bSI-GRF*
+    summary: {en: "Georeferencing is inconsistent", ru: "Ошибка геопривязки", kk: "Геобайланыстыру қатесі"}
+    revit: [georef]
+    archicad: [georef]
+  - match: bSI-A[L]*
+    summary: {en: "Alignment data is inconsistent", ru: "Ошибка данных трассы", kk: "Трасса деректерінің қатесі"}
+    revit: [alignment]
+    archicad: [alignment]
+  - match: bSI-LIP*
+    summary: {en: "Linear placement is inconsistent", ru: "Ошибка линейного размещения", kk: "Сызықтық орналастыру қатесі"}
+    revit: [alignment]
+    archicad: [alignment]
+  - match: bSI-RFT*
+    summary: {en: "Referents are inconsistent", ru: "Ошибка опорных пунктов трассы", kk: "Трасса тірек нүктелерінің қатесі"}
+    revit: [alignment]
+    archicad: [alignment]
+  - match: bSI-BLT*
+    summary: {en: "Door, window or stair is built wrong", ru: "Неверно задана дверь, окно или лестница", kk: "Есік, терезе не баспалдақ қате берілген"}
+    revit: [open_issue_revit, operation_type]
+    archicad: [open_issue_archicad, operation_type]
+  - match: bSI-GRP*
+    summary: {en: "Groups form a loop", ru: "Группы зациклены", kk: "Топтар тұйық циклге түскен"}
+    revit: [groups]
+    archicad: [groups]
+  - match: bSI-OJT*
+    summary: {en: "Object predefined type is wrong", ru: "Неверный PredefinedType объекта", kk: "Нысанның PredefinedType мәні қате"}
+    revit: [open_issue_revit, ifc_class]
+    archicad: [open_issue_archicad, ifc_class]
+  - match: bSI-IFC*
+    summary: {en: "Schema version, entity or view is not allowed", ru: "Недопустимая версия, сущность или вид IFC", kk: "IFC нұсқасы, нысаны не көрінісі рұқсат етілмеген"}
+    revit: [export_setup_revit]
+    archicad: [export_setup_archicad]
+  - match: bSI-PJS*
+    summary: {en: "Project setup or units are wrong", ru: "Неверные настройки проекта или единицы", kk: "Жоба баптаулары не бірліктері қате"}
+    revit: [export_setup_revit, unique_guid]
+    archicad: [export_setup_archicad, unique_guid]
+  - match: bSI-OJP*
+    summary: {en: "Part is placed wrong relative to its assembly", ru: "Часть неверно размещена относительно сборки", kk: "Бөлік жиынға қатысты қате орналасқан"}
+    revit: [open_issue_revit, remodel, export_setup_revit]
+    archicad: [open_issue_archicad, remodel, export_setup_archicad]
+  - match: bSI-GEM*
+    summary: {en: "Geometry representation is invalid", ru: "Неверное геометрическое представление", kk: "Геометриялық кескін қате"}
+    revit: [open_issue_revit, remodel, export_setup_revit]
+    archicad: [open_issue_archicad, remodel, export_setup_archicad]
+  - match: bSI-BRP*
+    summary: {en: "Solid faces are broken", ru: "Грани тела повреждены", kk: "Дене қырлары бұзылған"}
+    revit: [open_issue_revit, remodel]
+    archicad: [open_issue_archicad, remodel]
+  - match: bSI-SWE*
+    summary: {en: "Profile is invalid", ru: "Неверный профиль", kk: "Профиль қате"}
+    revit: [open_issue_revit, remodel]
+    archicad: [open_issue_archicad, remodel]
+  - match: bSI-BBX*
+    summary: {en: "Bounding box representation is wrong", ru: "Неверный габаритный контейнер", kk: "Габариттік контейнер қате"}
+    revit: [export_setup_revit]
+    archicad: [export_setup_archicad]
+  - match: bSI-TAS*
+    summary: {en: "Tessellated geometry is invalid", ru: "Неверная тесселированная геометрия", kk: "Тесселяцияланған геометрия қате"}
+    revit: [open_issue_revit, remodel]
+    archicad: [open_issue_archicad, remodel]
+  - match: bSI-MPD*
+    summary: {en: "Representation type and identifier do not match", ru: "Тип и идентификатор представления не согласованы", kk: "Кескін типі мен идентификаторы сәйкес емес"}
+    revit: [export_setup_revit]
+    archicad: [export_setup_archicad]
+  - match: KZ-MGN-00[23]
+    summary: {en: "Ramp slope or width for accessibility", ru: "Уклон или ширина пандуса для МГН", kk: "Пандустың еңісі не ені (ЖАТ)"}
+    revit: [open_issue_revit, ramp]
+    archicad: [open_issue_archicad, ramp]
+  - match: KZ-MGN-001
+    summary: {en: "Accessible door clear width", ru: "Ширина доступной двери в свету", kk: "Қолжетімді есіктің таза ені"}
+    revit: [open_issue_revit, door_flags, door_width]
+    archicad: [open_issue_archicad, door_flags, door_width]
+  - match: KZ-FIRE-00[127]
+    summary: {en: "Evacuation exit size", ru: "Размер эвакуационного выхода", kk: "Эвакуациялық шығу өлшемі"}
+    revit: [open_issue_revit, door_flags, door_width]
+    archicad: [open_issue_archicad, door_flags, door_width]
+  - match: KZ-FIRE-00[34568]
+    summary: {en: "Evacuation stair dimensions", ru: "Размеры эвакуационной лестницы", kk: "Эвакуациялық баспалдақ өлшемдері"}
+    revit: [open_issue_revit, stair]
+    archicad: [open_issue_archicad, stair]
+  - match: KZ-FIRE-01[016]
+    summary: {en: "Evacuation stair, landing or guard", ru: "Эвакуационная лестница, площадка или ограждение", kk: "Эвакуациялық баспалдақ, алаң не қоршау"}
+    revit: [open_issue_revit, stair]
+    archicad: [open_issue_archicad, stair]
+  - match: KZ-FIRE-0*
+    summary: {en: "Evacuation rooms, corridors and exits", ru: "Эвакуация из помещений и коридоров", kk: "Бөлмелер мен дәліздерден эвакуация"}
+    revit: [rooms, egress_space, space_boundaries_revit]
+    archicad: [rooms, egress_space, space_boundaries_archicad]
+  - match: KZ-NORM-*
+    summary: {en: "Kazakhstan norm clause", ru: "Пункт норм РК", kk: "ҚР нормасының тармағы"}
+    revit: [norm_value, building_use]
+    archicad: [norm_value, building_use]
+  - match: KZ-REF-*
+    summary: {en: "Reference clause", ru: "Справочный пункт", kk: "Анықтамалық тармақ"}
+    revit: [nothing_reference]
+    archicad: [nothing_reference]
+    reexport: false
+  - match: KZ-INPUT-*
+    summary: {en: "Clause needs data checked by hand", ru: "Пункт требует ручной проверки", kk: "Тармақ қолмен тексеруді талап етеді"}
+    revit: [manual_input]
+    archicad: [manual_input]
+    reexport: false
+  - match: AX-PASS-*
+    summary: {en: "Model passport data", ru: "Данные паспорта модели", kk: "Модель паспортының деректері"}
+    revit: [passport]
+    archicad: [passport]
+  - match: AX-TEP-*
+    summary: {en: "Technical-economic indicator", ru: "Технико-экономический показатель", kk: "Техникалық-экономикалық көрсеткіш"}
+    revit: [tep, rooms]
+    archicad: [tep, rooms]
