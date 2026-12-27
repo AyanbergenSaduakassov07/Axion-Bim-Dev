@@ -92,7 +92,7 @@ def test_csv_keeps_machine_header_and_reads_cleanly_in_every_language():
     for lang, text in (
         ("en", "Pre-check only"),
         ("ru", "Предварительная проверка"),
-        ("kk", "Предварительная проверка"),
+        ("kk", "Алдын ала тексеру"),
     ):
         body = render(_report(findings), "csv", lang)
         assert body.startswith("\ufeff") and body[1:].split("\n")[0] == ",".join(CSV_FIELDS)
