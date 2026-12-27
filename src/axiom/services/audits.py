@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from base64 import b64encode
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from sqlalchemy import Engine
 from axiom import __version__
 from axiom.audit_evidence import build_manifest, runtime_identity
 from axiom.extract import file_sha256
-from axiom.findings import Finding
+from axiom.findings import Finding, identity_key
 from axiom.ids import ids_version_mismatch, run_ids
 from axiom.passport import read_passport
 from axiom.quantities import run_qto_002
@@ -226,11 +226,41 @@ def _with_ids(
 
 def _merge(rules: AuditOutput, checks: AuditOutput) -> AuditOutput:
     """IDS results join rule results; ruleset_version keeps identifying the built-in rules only."""
+    checks = _renamed_duplicates(checks, set(rules.counts))
     return AuditOutput(
         rules.findings + checks.findings,
         {**rules.counts, **checks.counts},
         rules.ruleset_version,
         rules.rules + checks.rules,
+    )
+
+
+def _renamed_duplicates(checks: AuditOutput, taken: set[str]) -> AuditOutput:
+    """A later IDS spec reusing an identifier (customer file, then a pack) gets `#2`, never replaces it."""
+    names: dict[str, str] = {}
+    used = taken | set(checks.counts)
+    for rule_id in checks.counts:
+        if rule_id in taken:
+            n = 2
+            while f"{rule_id}#{n}" in used:
+                n += 1
+            names[rule_id] = f"{rule_id}#{n}"
+            used.add(names[rule_id])
+    if not names:
+        return checks
+
+    def rename(f: Finding) -> Finding:
+        if (new := names.get(f.rule_id)) is None:
+            return f
+        # derived from the old key, so still stable across revisions of one model
+        key = identity_key(0, new, f.global_id, f.identity_key)
+        return f.model_copy(update={"rule_id": new, "identity_key": key})
+
+    return AuditOutput(
+        tuple(map(rename, checks.findings)),
+        {names.get(rule_id, rule_id): c for rule_id, c in checks.counts.items()},
+        checks.ruleset_version,
+        tuple(replace(m, id=names.get(m.id, m.id)) for m in checks.rules),
     )
 
 
