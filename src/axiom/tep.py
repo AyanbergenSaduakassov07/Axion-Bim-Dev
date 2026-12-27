@@ -18,7 +18,7 @@ from shapely import box, union_all
 from shapely.errors import GEOSException
 from shapely.geometry.base import BaseGeometry
 
-from axiom.extract.extractor import EXCLUDED_CLASSES
+from axiom.extract.extractor import EXCLUDED_CLASSES, has_length_unit
 from axiom.inspect import _property_definitions
 from axiom.passport import containing_building
 from axiom.quantities.geometry import plan_projection, plan_shape, space_footprint, worker_threads
@@ -474,7 +474,7 @@ def _split_volume(
 
 def _envelope(levels: list[_Storey], top: float | None, rule_set: RuleSet = "axiom") -> _Envelope:
     populated = [level for level in levels if level.element_count]
-    if not levels or any(level.datum is None for level in populated):
+    if not populated or any(level.datum is None for level in populated):
         return _Envelope()
     occupied = sorted(populated, key=lambda level: level.datum)
     above = _above_ground(occupied, top)
@@ -604,7 +604,10 @@ def measure_tep(
 
     rule_set: "axiom" (own method), "kz_residential" (СП РК 3.02-101-2012 Прил. А) or "kz_public"
     (СП РК 3.02-107-2014* Прил. Б). None picks one per building from its declared use or the project setting.
+    A model without a declared length unit has no measurable or comparable values: returns [].
     """
+    if not has_length_unit(model):
+        return []
     scales = {unit: calculate_unit_scale(model, kind) for unit, kind in _UNIT_TYPE.items()}
     buildings = {entity: [] for entity in model.by_type("IfcBuilding")}
     building_by_storey = {

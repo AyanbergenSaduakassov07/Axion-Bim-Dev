@@ -176,7 +176,9 @@ def test_site_coordinates_not_evaluated_without_a_site():
 
 def _grid_delivery(path: Path, levels: tuple[tuple[str, float | None], ...], v_tag: str | None) -> Path:
     model = ifcopenshell.file(schema="IFC4")
-    model.create_entity("IfcProject", GlobalId=ifcopenshell.guid.new())
+    metre = model.create_entity("IfcSIUnit", UnitType="LENGTHUNIT", Name="METRE")
+    units = model.create_entity("IfcUnitAssignment", Units=[metre])
+    model.create_entity("IfcProject", GlobalId=ifcopenshell.guid.new(), UnitsInContext=units)
     for name, elevation in levels:
         model.create_entity(
             "IfcBuildingStorey", GlobalId=ifcopenshell.guid.new(), Name=name, Elevation=elevation

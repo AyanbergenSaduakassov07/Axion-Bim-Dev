@@ -6,6 +6,8 @@ IfcTester decides every requirement; this module only translates its verdicts. M
 - prohibited spec (maxOccurs=0) -> one fail per applicable entity
 - otherwise one pass/fail per (applicable entity, requirement facet)
 - entity facets match one exact class, so subclasses present in the file get a coverage warning
+- an entity without GlobalId is keyed on the spec and a descriptor of its own attributes, not the step id.
+  Waivers stored under the earlier shared key match nothing now: those findings reopen for a new decision.
 """
 
 from __future__ import annotations
@@ -80,19 +82,39 @@ def run_ids(ifc_path: Path, ids_path: Path, model_id: int) -> AuditOutput:
     findings: list[Finding] = []
     counts: dict[str, dict[str, int]] = {}
     metas: list[RuleMeta] = []
+    anchors: dict[int, str] = {}  # step id -> identity of an entity that has no GlobalId
+    seen: Counter = Counter()
     for i, spec in enumerate(specs.specifications):
         meta = _meta(spec, version)
         if meta.id in counts:  # two specs share a name/identifier: keep both tallies
             meta = replace(meta, id=f"{meta.id}#{i}")
         tally: Counter = Counter()
+        _anchor(spec.applicable_entities if spec.is_ifc_version else (), anchors, seen)
         for r in _spec_results(i, spec, model):
             tally[r.status.value] += 1
             if r.status in REPORTED:
-                findings.append(_finding(model_id, meta, spec, r))
+                findings.append(_finding(model_id, meta, spec, r, anchors))
         metas.append(meta)
         counts[meta.id] = dict(tally)
     log.info("IDS %s: %d specs, %d findings", Path(ids_path).name, len(metas), len(findings))
     return AuditOutput(tuple(findings), counts, version, tuple(metas))
+
+
+def _anchor(entities, anchors: dict[int, str], seen: Counter) -> None:
+    """Give each entity without GlobalId a key from its class and attributes; identical twins are
+    numbered in file order."""
+    for el in sorted(entities, key=lambda e: e.id()):
+        if getattr(el, "GlobalId", None) or el.id() in anchors:
+            continue
+        info = el.get_info(include_identifier=False, recursive=False)
+        parts = sorted(
+            f"{name}={value.is_a() if isinstance(value, ifcopenshell.entity_instance) else value!r}"
+            for name, value in info.items()
+            if not isinstance(value, tuple)  # aggregates hold step ids
+        )
+        descriptor = "|".join(parts)
+        anchors[el.id()] = f"{descriptor}#{seen[descriptor]}"
+        seen[descriptor] += 1
 
 
 def ids_version_mismatch(ifc_path: Path, ids_path: Path) -> str | None:
@@ -205,11 +227,15 @@ def _coverage(i: int, spec: ids.Specification, model: ifcopenshell.file) -> Iter
                 )
 
 
-def _finding(model_id: int, meta: RuleMeta, spec: ids.Specification, r: IdsResult) -> Finding:
+def _finding(
+    model_id: int, meta: RuleMeta, spec: ids.Specification, r: IdsResult, anchors: dict[int, str]
+) -> Finding:
     el = r.element
     gid = getattr(el, "GlobalId", None) if el is not None else None
     return Finding(
-        identity_key=identity_key(model_id, meta.id, gid, r.issue_key),
+        identity_key=identity_key(
+            model_id, meta.id, gid or (anchors.get(el.id()) if el is not None else None), r.issue_key
+        ),
         rule_id=meta.id,
         rule_version=meta.version,
         status=r.status,

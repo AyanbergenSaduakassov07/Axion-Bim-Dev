@@ -12,6 +12,24 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
+  runtime-deps:
+    # the Docker image installs --no-dev: every module must import without the dev group
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --no-dev
+      # mcp_server needs the optional `mcp` extra (which would also pull httpx in and hide a missing one)
+      - run: |
+          uv run --no-sync python - <<'PY'
+          import importlib, pkgutil
+          import axiom
+          for m in pkgutil.walk_packages(axiom.__path__, "axiom."):
+              if m.name != "axiom.mcp_server" and ".migrations" not in m.name:
+                  importlib.import_module(m.name)
+          PY
   web:
     runs-on: ubuntu-latest
     defaults:

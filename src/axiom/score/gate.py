@@ -6,9 +6,11 @@ A delivery is never `accepted` when the score or the client requirements (IDS) w
 too few checks reached a verdict to support one.
 
 Owner decision 2026-11-30: a fail from a `project_rule` or `heuristic` rule is Axiom guidance, not a
-standard. It stays visible and counts as a comment (`accepted_with_comments`), never `rejected`. Blocking
-sources: ISO 16739 schema, `ifc_spec` rules and IDS. Owner decision 2026-12-05 (D-60): the MHI is advisory,
-so a score under the floor is a comment, never a rejection.
+standard. It stays visible and counts as a comment (`accepted_with_comments`), never `rejected`. Only the
+other sources (ISO 16739 schema, `ifc_spec` rules, IDS) can reject, and only for an open `fail` at
+`GatePolicy.block_severity` or above. The default is `critical`, so under the default policy a `high` or
+lower fail, which includes every IDS requirement fail, is a comment. Owner decision 2026-12-05 (D-60): the
+MHI is advisory, so a score under the floor is a comment, never a rejection.
 """
 
 from __future__ import annotations
@@ -27,6 +29,8 @@ VERDICTS = ("pass", "fail", "warning")
 MIN_COVERAGE = 80.0  # % of checks that reached a verdict (MHI coverage)
 SCHEMA_RELAXED_STAGES = ("concept", "design")  # owner decision P20/C2 (L2); unset stage stays strict
 ADVISORY_KINDS = ("project_rule", "heuristic")  # RuleSource.kind values that never reject
+# reference of a standards-pack rule: "<pack>@<version> [<status>] <spec>"
+PACK_REFERENCE = re.compile(r"\S+@\S+ \[\w+\] ")
 WHERE_RULE_LAYER = "express_rules"
 ALWAYS_BLOCKING_SCHEMA = ("schema:IfcRoot.UR1",)  # duplicate GlobalIds break identity at any stage
 _LEGACY_EMPTY_AGGREGATE = re.compile(
@@ -115,9 +119,22 @@ def advisory_keys(findings: Iterable, rule_kinds: dict[str, str]) -> set[str]:
     }
 
 
-def ids_evaluated(counts: dict[str, dict[str, int]]) -> bool:
-    """True when at least one IDS specification reached a verdict; all not_applicable is not a check."""
-    return any(c.get(s, 0) for rule, c in counts.items() if rule.startswith("IDS:") for s in VERDICTS)
+def ids_evaluated(
+    counts: dict[str, dict[str, int]], rules: Iterable[dict] = (), version_mismatch: str | None = None
+) -> bool:
+    """True when the IDS reached a verdict; all not_applicable is not a check. With a customer IDS among
+    the audit's `rules`, only its own specifications count (a passing pack rule does not stand in), and a
+    `version_mismatch` (no customer requirement targets the model's schema) is never a check."""
+    if version_mismatch:
+        return False
+    customer = {
+        r["id"]
+        for r in rules
+        if (src := r.get("source") or {}).get("kind") == "ids"
+        and not PACK_REFERENCE.match(src.get("reference") or "")
+    }
+    wanted = customer or {rule for rule in counts if rule.startswith("IDS:")}
+    return any(counts.get(rule, {}).get(s, 0) for rule in wanted for s in VERDICTS)
 
 
 def schema_blocks(stage: str | None) -> bool:

@@ -73,7 +73,8 @@ def by_rule(
     return {rid: v for rid, v in views if v is not None}
 
 
-VERDICTS = ("pass", "fail", "warning", "insufficient_data")
+VERDICTS = ("pass", "fail", "warning")
+RAN = (*VERDICTS, "insufficient_data")  # the rule was run, with or without a verdict
 DRAFT_KZ = "draft, not verified by a KZ specialist"
 
 
@@ -101,9 +102,9 @@ def norm_coverage(
     """
     register = register or _register()
 
-    def verdicts(rule_id: str) -> int:
+    def results(rule_id: str, statuses: tuple[str, ...]) -> int:
         c = counts.get(rule_id) or {}
-        return sum(c.get(k, 0) for k in VERDICTS)
+        return sum(c.get(k, 0) for k in statuses)
 
     ran: dict[str, Counter[str]] = {}
     for rule in rules:
@@ -112,8 +113,8 @@ def norm_coverage(
     registered = {
         row["implemented"] for d in register["documents"] for row in d["clauses"] if row.get("implemented")
     }
-    if not any(verdicts(rid) for rid in registered) and not any(
-        ran.get(d["designation"]) and sum(ran[d["designation"]][k] for k in VERDICTS)
+    if not any(results(rid, RAN) for rid in registered) and not any(
+        ran.get(d["designation"]) and sum(ran[d["designation"]][k] for k in RAN)
         for d in register["documents"]
     ):
         return []
@@ -121,7 +122,7 @@ def norm_coverage(
     for doc in register["documents"]:
         c = ran.get(doc["designation"], Counter())
         bucket = Counter(
-            ("implemented" if verdicts(row["implemented"]) else "not_run")
+            ("implemented" if results(row["implemented"], VERDICTS) else "not_run")
             if row.get("implemented")
             else "references"
             if row.get("coverage") == "reference"
