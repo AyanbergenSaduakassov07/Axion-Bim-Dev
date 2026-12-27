@@ -34,6 +34,28 @@ uv run axiom serve --host 127.0.0.1 --port 8000
 
 Put a reverse proxy (nginx / Caddy / Traefik) in front for HTTPS and HSTS.
 
+### Docker with TLS
+
+See [deploy-tls.md](deploy-tls.md) for the hostname and certificates. Then:
+
+```bash
+export AXIOM_ALLOWED_HOSTS=axiom.example.kz   # or put it in .env
+DC="docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml"
+$DC up -d --build          # fails if the API never becomes healthy
+$DC exec api axiom user add admin
+$DC exec api axiom user passwd admin
+```
+
+The override sets `AXIOM_PROJECT_QUOTA_MB` to 2048 unless the environment says otherwise.
+
+Back up inside the container, then copy the archive off the data volume:
+
+```bash
+$DC exec api sh -c 'mkdir -p /data/backups && axiom backup /data/backups/axiom-$(date +%F).tar.gz --keep 14'
+mkdir -p axiom-backups && $DC cp api:/data/backups/. axiom-backups
+scripts/restore_drill.sh axiom-backups/axiom-$(date +%F).tar.gz   # on a host with uv
+```
+
 ## 3. Monitoring
 
 - Liveness (unauthenticated, no data): `GET /api/v1/livez` → `{"status": "ok"}`
@@ -77,4 +99,4 @@ Failed or refused uploads leave no blob on disk, and queued uploads count toward
 - Kazakhstan norm checks (`standards/kz/norm-register.yaml`) are **draft, not verified by a KZ specialist**, and run in advisory mode only.
 - See [scope.ru.md](scope.ru.md) (Russian) and [scope.kk.md](scope.kk.md) (Kazakh, machine-drafted, pending native review) for the scope and non-goals page.
 
-Audit-chain append is only serialized on SQLite; PostgreSQL needs explicit serialization before use.
+PostgreSQL is not supported: the migrations fail on an empty PostgreSQL database, and concurrent audit-log appends fork the hash chain there. Use SQLite.
