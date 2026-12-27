@@ -124,7 +124,7 @@ def _csv(findings: list[dict], *, concept: bool = False, lang: str = "en") -> st
     w = csv.writer(out, lineterminator="\n")
     w.writerow(CSV_FIELDS)  # machine names on line 1; disclaimer is a column, not a footer
     for row in _finding_rows(findings, concept, lang):
-        w.writerow(csv_safe(row.get(field)) for field in CSV_FIELDS)
+        w.writerow(csv_safe(row.get(f), numeric=f in ("expected", "actual")) for f in CSV_FIELDS)
     return out.getvalue()
 
 

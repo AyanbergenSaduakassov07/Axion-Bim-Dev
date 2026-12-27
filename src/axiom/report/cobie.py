@@ -134,7 +134,10 @@ def _cell(value: object) -> str | int | float:
         value = value.strip()
         if not value or value.lower() == MISSING:
             return MISSING
-        return csv_safe(value)  # IFC text can be opened directly in a spreadsheet
+        # IFC text can be opened directly in a spreadsheet.
+        if value.startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
     return value if isinstance(value, (int, float)) else MISSING
 
 
@@ -503,7 +506,7 @@ def _write_csv(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summar
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
         for sheet, rows in sheets.items():
             buffer = io.StringIO(newline="")
-            csv.writer(buffer).writerows(rows)
+            csv.writer(buffer).writerows([csv_safe(v) for v in row] for row in rows)
             archive.writestr(f"{sheet}.csv", buffer.getvalue())
         archive.writestr("summary.json", json.dumps(summary, indent=2) + "\n")
 
