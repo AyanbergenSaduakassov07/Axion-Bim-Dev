@@ -41,8 +41,8 @@
 Команды выполняются из корня репозитория. Подробности TLS: [deploy-tls.md](deploy-tls.md) (на английском).
 
 1. Задайте имя сервера в конфигурации Caddy и в `.env`: `AXIOM_ALLOWED_HOSTS=<имя без схемы и порта>`.
-2. В `deploy/docker-compose.tls.yml` добавьте в `api.environment` значения `AXIOM_PROJECT_QUOTA_MB=2048` и
-   `AXIOM_COPILOT_EGRESS=off`, а в `api.volumes` каталог резервных копий, смонтированный в `/backups`.
+2. Задайте в `.env` `AXIOM_PROJECT_QUOTA_MB=2048`. В `deploy/docker-compose.tls.yml` добавьте в `api.environment`
+   значение `AXIOM_COPILOT_EGRESS=off`, а в `api.volumes` каталог резервных копий, смонтированный в `/backups`.
 3. Соберите образ и выполните проверку готовности:
 
 ```bash
@@ -61,7 +61,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api a
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api axiom user passwd <имя>
 ```
 
-6. Проверьте, что адрес открывается по HTTPS. Порты веб-части и API держите только на loopback.
+6. Проверьте, что адрес открывается по HTTPS. Не публикуйте порты веб-части и API на хосте.
 
 ### Резервные копии и данные
 

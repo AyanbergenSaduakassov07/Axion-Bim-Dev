@@ -1,8 +1,14 @@
-"""Static checks on the pilot TLS deploy pack (deploy/*.example, docker-compose.tls.yml)."""
+"""Configuration checks on the pilot TLS deploy pack (deploy/*.example, docker-compose.tls.yml)."""
 
+import json
+import os
 import re
+import shutil
+import subprocess
+from ipaddress import ip_network
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,13 +50,79 @@ def test_hsts_present():
         assert re.search(r"max-age=(\d{7,})", _text(name)), name
 
 
-def test_compose_override_references_existing_services():
-    base = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
-    override = yaml.safe_load((DEPLOY / "docker-compose.tls.yml").read_text())["services"]
-    for name, svc in override.items():
-        for dep in svc.get("depends_on", []):
-            assert dep in base, f"{name} depends on unknown {dep}"
-    assert set(override) - set(base) == {"proxy"}
-    assert "AXIOM_AUTH=on" in override["api"]["environment"]
+def test_proxy_targets_web():
     assert re.search(r"reverse_proxy\s+web:80", _text("Caddyfile.example"))
     assert re.search(r"proxy_pass\s+http://web:80", _text("nginx-tls.conf.example"))
+
+
+@pytest.fixture(scope="module")
+def tls():
+    if not shutil.which("docker"):
+        pytest.skip("Docker Compose CLI required for config rendering")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("AXIOM_", "COMPOSE_"))}
+    env["AXIOM_ALLOWED_HOSTS"] = "pilot.example.org"
+    return json.loads(
+        subprocess.check_output(
+            [
+                "docker",
+                "compose",
+                "--env-file",
+                os.devnull,
+                "-f",
+                "docker-compose.yml",
+                "-f",
+                "deploy/docker-compose.tls.yml",
+                "config",
+                "--format",
+                "json",
+            ],
+            cwd=ROOT,
+            env=env,
+        )
+    )
+
+
+def test_tls_trusts_only_proxy_addresses(tls):
+    subnet = ip_network(tls["networks"]["default"]["ipam"]["config"][0]["subnet"])
+    services = tls["services"]
+    addresses = {services[n]["networks"]["default"]["ipv4_address"] for n in ("web", "proxy")}
+    assert addresses == {str(subnet[10]), str(subnet[11])}
+    assert set(services["api"]["environment"]["AXIOM_TRUSTED_PROXIES"].split(",")) == addresses
+    assert not services["api"].get("ports")
+    assert not services["web"].get("ports")
+
+
+def test_tls_limits_and_readiness(tls):
+    services = tls["services"]
+    api = services["api"]
+    env = api["environment"]
+    assert env["AXIOM_AUTH"] == "on"
+    assert env["AXIOM_PROJECT_QUOTA_MB"] == "2048"
+    assert int(env["AXIOM_JOB_MEM_MB"]) * 1024**2 < int(api["mem_limit"])
+    probe = " ".join(api["healthcheck"]["test"])
+    assert "/api/v1/livez" in probe and "&& axiom store-check" in probe
+    assert services["web"]["depends_on"]["api"]["condition"] == "service_healthy"
+    assert services["proxy"]["depends_on"]["web"]["condition"] == "service_started"
+
+
+def _service_env(services: dict, name: str) -> dict[str, str]:
+    return dict(entry.split("=", 1) for entry in services[name]["environment"])
+
+
+def test_compose_passes_upload_limits():
+    env = _service_env(yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"], "api")
+    assert env["AXIOM_PROJECT_QUOTA_MB"] == "${AXIOM_PROJECT_QUOTA_MB:-0}"
+    assert env["AXIOM_MAX_UPLOAD_MB"] == f"${{AXIOM_MAX_UPLOAD_MB:-{MIN_BODY_MB}}}"
+
+
+def test_containers_are_hardened(tls):
+    allowed = {
+        "api": set(),
+        "web": {"CHOWN", "SETGID", "SETUID", "NET_BIND_SERVICE"},
+        "proxy": {"NET_BIND_SERVICE"},
+    }
+    for name, svc in tls["services"].items():
+        assert svc["cap_drop"] == ["ALL"], name
+        assert set(svc.get("cap_add", [])) == allowed[name]
+        assert "no-new-privileges:true" in svc["security_opt"], name
+        assert svc["mem_limit"], name

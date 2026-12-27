@@ -34,6 +34,30 @@ uv run axiom serve --host 127.0.0.1 --port 8000
 
 Put a reverse proxy (nginx / Caddy / Traefik) in front for HTTPS and HSTS.
 
+### Docker with TLS
+
+See [deploy-tls.md](deploy-tls.md) for the hostname and certificates. In the TLS override, add `- /var/backups/axiom:/backups` under `services.api.volumes`. Provision that host directory outside the checkout on separate storage, writable by UID 10001 and readable only by authorized operators.
+
+```bash
+export AXIOM_ALLOWED_HOSTS=axiom.example.kz   # or put it in .env
+DC="docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml"
+$DC up -d --build          # fails if the API never becomes healthy
+$DC exec api axiom user add admin
+$DC exec api axiom user passwd admin
+```
+
+The override sets `AXIOM_PROJECT_QUOTA_MB` to 2048 unless the environment says otherwise.
+
+Compose waits for both HTTP liveness and `axiom store-check` before starting web. Missing revision files fail readiness even when the API responds.
+
+Run the backup and drill on the host with `uv` installed. Use the same host directory as the mount above.
+
+```bash
+archive="axiom-$(date -u +%Y%m%dT%H%M%SZ).tar.gz" &&
+  $DC exec -T api axiom backup "/backups/$archive" --keep 14 &&
+  scripts/restore_drill.sh "/var/backups/axiom/$archive"
+```
+
 ## 3. Monitoring
 
 - Liveness (unauthenticated, no data): `GET /api/v1/livez` → `{"status": "ok"}`
@@ -48,7 +72,7 @@ Run daily (cron / systemd timer) to keep the latest 14 archives:
 uv run axiom backup /var/backups/axiom/axiom-$(date +%F).tar.gz --keep 14
 ```
 
-Verify recoverability weekly with the scripted restore drill (restores into a temporary directory, runs `PRAGMA integrity_check`, and cleans up):
+Verify recoverability weekly with the scripted restore drill (restores into a temporary directory, runs `axiom store-check --full` against the restored database and IFC directory, checks SQLite with `PRAGMA integrity_check`, and cleans up):
 
 ```bash
 scripts/restore_drill.sh /var/backups/axiom/axiom-$(date +%F).tar.gz
@@ -77,4 +101,4 @@ Failed or refused uploads leave no blob on disk, and queued uploads count toward
 - Kazakhstan norm checks (`standards/kz/norm-register.yaml`) are **draft, not verified by a KZ specialist**, and run in advisory mode only.
 - See [scope.ru.md](scope.ru.md) (Russian) and [scope.kk.md](scope.kk.md) (Kazakh, machine-drafted, pending native review) for the scope and non-goals page.
 
-Audit-chain append is only serialized on SQLite; PostgreSQL needs explicit serialization before use.
+PostgreSQL is not supported: the migrations fail on an empty PostgreSQL database, and concurrent audit-log appends fork the hash chain there. Use SQLite.

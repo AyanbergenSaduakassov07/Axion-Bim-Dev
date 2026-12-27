@@ -11,6 +11,7 @@ TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/axiom-restore-drill.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 uv run axiom restore "$ARCHIVE" --data-dir "$TMP_DIR"
+AXIOM_DATA_DIR="$TMP_DIR" AXIOM_DB_URL="sqlite:///$TMP_DIR/axiom.db" uv run axiom store-check --full
 python3 - "$TMP_DIR/axiom.db" <<'PY'
 import sqlite3
 import sys
