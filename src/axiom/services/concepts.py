@@ -10,8 +10,8 @@ from sqlalchemy.exc import IntegrityError
 
 from axiom.concept import ASSUMPTIONS, GENERATOR_VERSION, ConceptBriefV1, generate_ifc
 from axiom.config import Settings
-from axiom.repo import jobs as job_repo
 from axiom.repo import projects as repo
+from axiom.repo.db import write_transaction
 from axiom.services import browse, jobs, uploads
 
 
@@ -39,10 +39,21 @@ def create(
     manifest = {"brief": asdict(brief), "assumptions": list(ASSUMPTIONS),
                 "generator_version": GENERATOR_VERSION, "actor_id": actor_id}  # fmt: skip
     try:
-        with engine.begin() as conn:  # model, job and manifest commit together or not at all
+        with write_transaction(engine) as conn:  # model, job and manifest commit together or not at all
             model_id = repo.insert_model(conn, project_id, brief.name, manifest)
-            job_id = job_repo.insert_job(conn, "pipeline", uploads.pipeline_payload(model_id, sha))
+            job_id = jobs.enqueue_in_transaction(
+                conn,
+                "pipeline",
+                uploads.pipeline_payload(model_id, sha),
+                kinds=kinds,
+                user_id=actor_id,
+                max_active=settings.max_user_jobs,
+                max_per_hour=settings.max_user_uploads_per_hour,
+            )
             repo.set_concept_manifest(conn, model_id, {**manifest, "job_id": job_id})
+    except jobs.JobLimitError:
+        uploads.discard_unused_blob(engine, settings, sha)
+        raise
     except IntegrityError:  # a concurrent request took the name first: replay against its row
         if (replayed := _existing(engine, project_id, brief)) is None:
             raise
