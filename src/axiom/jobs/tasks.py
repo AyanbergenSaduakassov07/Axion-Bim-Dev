@@ -49,10 +49,6 @@ def grid_axes(path: Path) -> bool | None:
     return has_grid_axes(ifcopenshell.open(str(path)))
 
 
-def element(path: Path, global_id: str) -> inspector.Inspection:
-    return inspector.inspect_element(ifcopenshell.open(path), global_id)
-
-
 def structural_analysis(path: Path) -> structural.Analysis:
     return structural.read_analysis(ifcopenshell.open(path))
 

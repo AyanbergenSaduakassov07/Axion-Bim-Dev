@@ -13,7 +13,7 @@ def inspect_element(
     engine: Engine, files_dir: Path, revision_id: int, global_id: str
 ) -> inspector.Inspection:
     path = browse.revision_file(engine, files_dir, revision_id)
-    return isolated.call("axiom.jobs.tasks:element", path, global_id)
+    return isolated.call("axiom.inspect:inspect_file_element", path, global_id)
 
 
 def list_systems(engine: Engine, files_dir: Path, revision_id: int) -> list[inspector.System]:

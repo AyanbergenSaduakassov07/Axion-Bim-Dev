@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from time import monotonic
@@ -33,13 +34,14 @@ from axiom.api.routes import router
 from axiom.api.routes_calculations import router as calculations_router
 from axiom.api.routes_inspect import router as inspect_router
 from axiom.api.routes_pages import router as pages_router
+from axiom.api.team import request_ip
 from axiom.api.team import router as team_router
 from axiom.config import DEFAULT_HOSTS, Settings, load_settings
 from axiom.edit.writer import PreconditionError, UnsupportedEdit
-from axiom.jobs import Runner
+from axiom.jobs import Runner, isolated
 from axiom.jobs.cancellation import JobAlreadyStarted, JobNotFound, cancel
 from axiom.jobs.contracts import JobOut
-from axiom.jobs.isolated import IsolatedError
+from axiom.jobs.isolated import RETRY_AFTER_S, IsolatedError
 from axiom.jobs.messages import LIMIT_MESSAGES
 from axiom.query import QueryError, QueryRefused
 from axiom.repo.auth import backfill_token_expiry
@@ -63,28 +65,41 @@ from axiom.services.uploads import (
 )
 
 log = logging.getLogger(__name__)
-ANONYMOUS_AUDIT_LIMIT = 20  # audit rows for unauthenticated 401s per window
+ANONYMOUS_AUDIT_LIMIT = 20  # audit rows without a signed-in user, per client IP and window
+ANONYMOUS_AUDIT_CEILING = 200  # and for all IPs together
 ANONYMOUS_AUDIT_WINDOW_S = 60.0
+ISOLATED_STATUS = {"internal_error": 500, "busy": 503, "timeout": 504, "insufficient_disk_space": 507}
 
 
 class AnonymousAuditThrottle:
     """Caps the audit rows anyone can create without a token; the next row says how many were dropped."""
 
     def __init__(self, clock: Callable[[], float] = monotonic) -> None:
-        self.clock, self.start, self.count, self.dropped = clock, clock(), 0, 0
+        self.clock, self.start, self.dropped, self.warned = clock, clock(), 0, False
+        self.counts: Counter[str] = Counter()  # at most CEILING keys: only written rows add one
 
-    def admit(self) -> tuple[bool, str | None]:
+    def admit(self, ip: str) -> tuple[bool, str | None]:
         """(write a row, its detail). Called from the event loop only, so it needs no lock."""
         now = self.clock()
         if now - self.start >= ANONYMOUS_AUDIT_WINDOW_S:
-            self.start, self.count = now, 0
-        if self.count >= ANONYMOUS_AUDIT_LIMIT:
+            self.start, self.counts, self.warned = now, Counter(), False
+        if self.counts[ip] >= ANONYMOUS_AUDIT_LIMIT or self.counts.total() >= ANONYMOUS_AUDIT_CEILING:
             self.dropped += 1
+            if not self.warned:
+                log.warning("anonymous audit cap reached (client %s): dropping rows", ip)
+                self.warned = True
             return False, None
-        self.count += 1
-        detail = f"{self.dropped} anonymous 401 responses not logged" if self.dropped else None
+        self.counts[ip] += 1
+        detail = f"{self.dropped} anonymous responses not logged" if self.dropped else None
         self.dropped = 0
         return True, detail
+
+
+def _throttled(path: str, status: int) -> bool:
+    """User-less rows are capped, except successful sign-ins and the failures SignInThrottle bounds."""
+    if path == "/api/v1/auth/login":
+        return not (status < 400 or status == 401)
+    return not (status < 400 and path.startswith("/api/v1/invites/") and path.endswith("/accept"))
 
 
 def create_app(
@@ -98,6 +113,7 @@ def create_app(
     if not settings.auth and set(settings.allowed_hosts).difference(DEFAULT_HOSTS):
         raise ValueError("AXIOM_AUTH must be enabled for non-loopback AXIOM_ALLOWED_HOSTS")
     engine = get_engine(settings.db_url)
+    isolated.configure(settings)
     runner = Runner(engine, settings, kinds)
 
     @asynccontextmanager
@@ -221,12 +237,12 @@ def _install_audit_log(app: FastAPI) -> None:
             if download or request.method != "GET" or status in {401, 403}:
                 user = getattr(request.state, "user", None)
                 write, detail = True, None
-                # sign-in failures stay: SignInThrottle already bounds them
-                if status == 401 and user is None and request.url.path != "/api/v1/auth/login":
-                    write, detail = anonymous.admit()
+                userless = app.state.settings.auth and user is None
+                if userless and _throttled(request.url.path, status):
+                    write, detail = anonymous.admit(request_ip(request))
                 project_id = (
                     await run_in_threadpool(download_project_id, request)
-                    if download
+                    if download and write
                     else getattr(request.state, "project_id", None)
                 )
                 if write:
@@ -252,7 +268,10 @@ def _install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(IsolatedError)
     async def isolated_failed(_: Request, e: IsolatedError) -> JSONResponse:
-        return _error(500 if e.code == "internal_error" else 422, e.code, str(e))
+        response = _error(ISOLATED_STATUS.get(e.code, 422), e.code, str(e))
+        if e.code == "busy":
+            response.headers["Retry-After"] = str(RETRY_AFTER_S)
+        return response
 
     @app.exception_handler(NotABeam)
     async def not_a_beam(_: Request, e: NotABeam) -> JSONResponse:

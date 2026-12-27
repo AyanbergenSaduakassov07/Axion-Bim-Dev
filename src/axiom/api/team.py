@@ -99,12 +99,15 @@ def client_ip(peer: str, forwarded: str, trusted: tuple[str, ...]) -> str:
     return next((h for h in reversed(hops) if not is_trusted(h)), hops[0] if hops else peer)
 
 
-def _throttle(request: Request) -> tuple[auth.SignInThrottle, str]:
+def request_ip(request: Request) -> str:
     peer = request.client.host if request.client else ""
-    ip = client_ip(
+    return client_ip(
         peer, request.headers.get("x-forwarded-for", ""), request.app.state.settings.trusted_proxies
     )
-    return request.app.state.sign_in_throttle, ip
+
+
+def _throttle(request: Request) -> tuple[auth.SignInThrottle, str]:
+    return request.app.state.sign_in_throttle, request_ip(request)
 
 
 public = APIRouter(route_class=AuthOnlyRoute)

@@ -1,5 +1,6 @@
 """Read IFC attributes and domain relationships directly from an opened file."""
 
+from pathlib import Path
 from typing import Any, Literal, NotRequired
 
 import ifcopenshell
@@ -223,6 +224,11 @@ def inspect_element(ifc: ifcopenshell.file, global_id: str) -> Inspection:
         "systems": [_ref(group) for group in _in_step_order(groups) if group.is_a("IfcSystem")],
         "ports": _ports(obj),
     }
+
+
+def inspect_file_element(path: Path, global_id: str) -> Inspection:
+    """Job-child entry point: this module imports fast, so a click costs little more than the parse."""
+    return inspect_element(ifcopenshell.open(path), global_id)
 
 
 def list_systems(ifc: ifcopenshell.file) -> list[System]:
