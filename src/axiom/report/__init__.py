@@ -5,7 +5,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -16,6 +15,7 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, Cell
 from openpyxl.worksheet._write_only import WriteOnlyWorksheet
 
+from axiom.csv_safe import csv_safe
 from axiom.findings import basis_of
 from axiom.i18n import localize_finding, token, tr
 from axiom.report.headers import FIELD_NAMES, SUMMARY_HEADERS, XLSX_HEADERS
@@ -46,7 +46,6 @@ DISCLAIMERS = {
     "en": "Pre-check only; not a Gosexpertiza conclusion or legal approval",
     "ru": "Предварительная проверка, не заключение Госэкспертизы и не юридическое одобрение",
 }
-NUMBER = re.compile(r"-\d+([.,]\d+)?")
 COMMA_LANGS = ("ru", "kk")
 
 
@@ -118,17 +117,6 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
     raise ValueError(f"unknown report format {fmt!r}; use one of {', '.join(FORMATS)}")
 
 
-def _csv_safe(value: object) -> object:
-    """Spreadsheet formula injection: a leading = + - @ tab or CR makes Excel evaluate the cell."""
-    if (
-        isinstance(value, str)
-        and value[:1] in ("=", "+", "-", "@", "\t", "\r")
-        and not NUMBER.fullmatch(value)
-    ):
-        return "'" + value
-    return value
-
-
 def _csv(findings: list[dict], *, concept: bool = False, lang: str = "en") -> str:
     # BOM so Excel reads UTF-8; comma delimiter stays (XLSX is preferred for ru-locale Excel, see docs/pilot).
     out = io.StringIO()
@@ -136,7 +124,7 @@ def _csv(findings: list[dict], *, concept: bool = False, lang: str = "en") -> st
     w = csv.writer(out, lineterminator="\n")
     w.writerow(CSV_FIELDS)  # machine names on line 1; disclaimer is a column, not a footer
     for row in _finding_rows(findings, concept, lang):
-        w.writerow(_csv_safe(row.get(field)) for field in CSV_FIELDS)
+        w.writerow(csv_safe(row.get(field)) for field in CSV_FIELDS)
     return out.getvalue()
 
 

@@ -27,6 +27,8 @@ from ifcopenshell.util.unit import get_full_unit_name
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
+from axiom.csv_safe import csv_safe
+
 MISSING = "n/a"
 BASE = "Name CreatedBy CreatedOn"
 CATEGORY = f"{BASE} Category"
@@ -132,10 +134,7 @@ def _cell(value: object) -> str | int | float:
         value = value.strip()
         if not value or value.lower() == MISSING:
             return MISSING
-        # IFC text can be opened directly in a spreadsheet.
-        if value.startswith(("=", "+", "-", "@")):
-            return "'" + value
-        return value
+        return csv_safe(value)  # IFC text can be opened directly in a spreadsheet
     return value if isinstance(value, (int, float)) else MISSING
 
 
