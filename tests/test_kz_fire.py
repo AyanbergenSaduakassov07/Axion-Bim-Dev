@@ -905,7 +905,7 @@ def _size_corridor(
         (900.0, 2700.0, "Corridor", "fail", "corridor:width"),
         (1500.0, 1900.0, "Corridor", "fail", "corridor:height"),
         (900.0, 1700.0, "Corridor", "fail", "corridor:height"),
-        (995.0, 1995.0, "Corridor", "pass", None),
+        (995.0, 1995.0, "Corridor", "insufficient_data", "corridor:occupancy_unknown"),
         (900.0, 1900.0, "Office", "not_applicable", None),
     ],
 )
@@ -920,7 +920,7 @@ def test_corridor_clear_size(
 
     assert out.counts.get("KZ-FIRE-015") == {status: 1}
     assert _keys(out, "KZ-FIRE-015") == ({space.GlobalId: key} if key else {})
-    if key:
+    if status == "fail":
         (finding,) = [f for f in out.findings if f.rule_id == "KZ-FIRE-015"]
         assert finding.evidence["width_m"] == pytest.approx(width_mm / 1000)
         assert finding.evidence["height_m"] == pytest.approx(height_mm / 1000)
@@ -1267,14 +1267,16 @@ def test_apartment_travel_requires_position_and_a_target_on_the_same_level(
     [
         (None, 0.0, 60, 1, "fail", 50, "Rooms"),
         (None, 0.0, 60, 2, "pass", 50, "Rooms"),
-        (None, 0.0, 50, 1, "not_applicable", 50, "Rooms"),
+        (None, 0.0, 50, 1, "insufficient_data", 50, "Rooms"),
+        ("Ф4.3", 0.0, 50, 1, "not_applicable", 50, "Rooms"),
+        (None, 0.0, 10, 1, "not_applicable", 50, "Rooms"),
         ("Ф1.1", 0.0, 12, 1, "fail", 10, "Ф1.1"),
         ("Ф1.1", 0.0, 9, 1, "not_applicable", 10, "Ф1.1"),
         ("Ф1.1 / Ф1.3", -3000.0, 12, 1, "fail", 10, "Ф1.1"),
         (None, -3000.0, 20, 1, "fail", 15, "Basement"),
-        (None, -3000.0, 15, 1, "not_applicable", 15, "Basement"),
-        (None, -3000.0, None, 1, "not_applicable", 15, "Basement"),
-        (None, None, 20, 1, "not_applicable", 50, "Rooms"),
+        (None, -3000.0, 15, 1, "insufficient_data", 15, "Basement"),
+        (None, -3000.0, None, 1, "insufficient_data", 15, "Basement"),
+        (None, None, 20, 1, "insufficient_data", 50, "Rooms"),
     ],
 )
 def test_evacuation_exit_count_by_occupancy(
@@ -1303,7 +1305,13 @@ def test_evacuation_exit_count_by_occupancy(
     out = _run(tmp_path, model)
 
     assert out.counts.get("KZ-FIRE-014") == {status: 1}
-    assert _keys(out, "KZ-FIRE-014") == ({space.GlobalId: "exit:count"} if status == "fail" else {})
+    keys = _keys(out, "KZ-FIRE-014")
+    if status == "insufficient_data":
+        assert keys == {
+            space.GlobalId: "exit:occupancy_unknown" if occupancy is None else "exit:class_unknown"
+        }
+    else:
+        assert keys == ({space.GlobalId: "exit:count"} if status == "fail" else {})
     evidence = {"clause": "5.2.4", "occupancy": occupancy, "threshold": threshold, "exits": count}
     if status == "fail":
         (finding,) = [f for f in out.findings if f.rule_id == "KZ-FIRE-014"]
@@ -1341,3 +1349,37 @@ def test_evacuation_exit_count_requires_fire_exit_data_in_model(
     assert _keys(out, "KZ-FIRE-014") == {space.GlobalId: key}
     (finding,) = [f for f in out.findings if f.rule_id == "KZ-FIRE-014"]
     assert finding.actual == ("0 exit(s)" if status == "fail" else None)
+
+
+def test_corridor_without_served_rooms_has_unknown_occupancy(tmp_path: Path) -> None:
+    model = _model()
+    corridor = _size_corridor(model, 1100.0, 2700.0)
+    corridor.Name = "Corridor"
+
+    out = _run(tmp_path, model)
+
+    assert _keys(out, "KZ-FIRE-015") == {corridor.GlobalId: "corridor:occupancy_unknown"}
+
+
+@pytest.mark.parametrize("known", [10, 40, 50])
+def test_exit_width_with_an_unknown_served_space_is_insufficient(tmp_path: Path, known: int) -> None:
+    model = _model()
+    door = _exit(model, 1300, 2100, clear=1100)
+    _space_boundary(door, known)
+    _space_boundary(door, None)
+
+    out = _run(tmp_path, model)
+
+    assert _keys(out, OCCUPANCY_WIDTH) == {door.GlobalId: "exit:occupancy_unknown"}
+
+
+def test_exit_count_room_without_boundaries_is_insufficient(tmp_path: Path) -> None:
+    model = _model()
+    space = _element(model, "IfcSpace")
+    pset = ifcopenshell.api.run("pset.add_pset", model, product=space, name=common.SPACE_OCCUPANCY_PSET)
+    ifcopenshell.api.run("pset.edit_pset", model, pset=pset, properties={"OccupancyNumber": 60})
+    _exit(model, 1000, 2100)
+
+    out = _run(tmp_path, model)
+
+    assert _keys(out, "KZ-FIRE-014") == {space.GlobalId: "exit:boundaries_unknown"}

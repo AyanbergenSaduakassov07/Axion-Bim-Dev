@@ -6,14 +6,22 @@ from collections.abc import Callable
 from functools import cache, partial
 
 from ifcopenshell import entity_instance, file
-from ifcopenshell.util.element import get_pset
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
 from axiom.topology.egress import OUTSIDE, UNKNOWN, Reach, SpaceGraph, build_graph, separate_from
 
-from .common import HEALTHCARE_STANDARD, PUBLIC_STANDARD, PUBLIC_TYPES, UNMATCHED, NormRule, missing, rule
+from .common import (
+    HEALTHCARE_STANDARD,
+    PUBLIC_STANDARD,
+    PUBLIC_TYPES,
+    UNMATCHED,
+    NormRule,
+    declared_value,
+    missing,
+    rule,
+)
 from .doors import FIRE_STANDARD
 from .geometry5 import ACCESS_TYPES
 from .measure import INPUTS, checks, declared_bool
@@ -115,7 +123,7 @@ def _stage_exits(graph: SpaceGraph, space: entity_instance) -> CheckResult:
 
 def _shared_lobby(graph: SpaceGraph, space: entity_instance, *, more_than_two: bool) -> CheckResult:
     key = "StairwellDischargeIds"
-    value = get_pset(space, INPUTS, key)
+    value = declared_value(space, key)
     ids = value.split() if isinstance(value, str) else []
     if not ids or len(set(ids)) != len(ids) or space.GlobalId in ids or not set(ids) <= graph.spaces:
         return missing("route:inventory", f"{INPUTS}.{key}")
@@ -170,7 +178,7 @@ def _path_restrictions(
 def _designated_routes(graph: SpaceGraph, space: entity_instance, *, restriction: str) -> CheckResult:
     school = restriction == "TeachingSection"
     key = "SchoolCentreRoutes" if school else "EgressRoutes"
-    value = get_pset(space, INPUTS, key)
+    value = declared_value(space, key)
     paths = (
         [tuple(line.split()) for line in value.splitlines() if line.strip()] if isinstance(value, str) else []
     )

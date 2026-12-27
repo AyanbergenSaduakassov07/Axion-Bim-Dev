@@ -15,6 +15,7 @@ from axiom.rules.kz_fire.common import NOT_APPLICABLE
 from .common import (
     UNMATCHED,
     NormRule,
+    declared_value,
     dimension,
     labels,
     matches,
@@ -57,7 +58,7 @@ def _passenger_lift_speed(lift: entity_instance) -> CheckResult:
         return missing("property:unknown", "IfcTransportElement.PredefinedType")
     if kind != "ELEVATOR":
         return NOT_APPLICABLE
-    use = get_pset(lift, INPUTS, "LiftUse")  # 4.4.3.3 covers passenger lifts, not freight or fire lifts
+    use = declared_value(lift, "LiftUse")  # 4.4.3.3 covers passenger lifts, not freight or fire lifts
     if use not in ("passenger", "freight", "fire"):
         return missing("property:unknown", f"{INPUTS}.LiftUse")
     if use != "passenger":

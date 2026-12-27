@@ -133,10 +133,18 @@ def note_input(key: str) -> None:
         used.append(key)
 
 
+def declared_value(element: entity_instance, key: str, allowed: tuple[str, ...] | None = None) -> object:
+    """A raw Axiom_KzNorm value, noted as used; with `allowed`, only a listed code counts."""
+    value = get_pset(element, "Axiom_KzNorm", key)
+    if value is not None and (allowed is None or value in allowed):
+        note_input(key)
+    return value
+
+
 def label_declared(
     check: Callable[[entity_instance], CheckResult], basis: str | None, inputs: tuple[str, ...] = ()
 ) -> Callable[[entity_instance], CheckResult]:
-    """A PASS cites only the Axiom_KzNorm inputs the check read and validated (`note_input`)."""
+    """A PASS or FAIL cites only the Axiom_KzNorm inputs the check read (`note_input`)."""
     if basis != "declared":
         return check
 
@@ -148,7 +156,11 @@ def label_declared(
             result = check(element)
         finally:
             _USED_INPUTS.reset(token)
-        if result.status != CheckStatus.PASS or "basis" in result.evidence or not used:
+        if (
+            result.status not in (CheckStatus.PASS, CheckStatus.FAIL)
+            or "basis" in result.evidence
+            or not used
+        ):
             return result
         return replace(result, evidence={**result.evidence, "basis": DECLARED_BASIS, "declared_inputs": used})
 

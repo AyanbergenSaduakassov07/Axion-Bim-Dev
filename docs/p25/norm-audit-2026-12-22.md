@@ -23,7 +23,12 @@ cannot decide returns `insufficient_data` with a "Decidable after" note, never a
 | Lower risk | 3.06-101 4.3.2.5 | Undeclared door role is `not_evaluated`, not `not_applicable`. |
 | New (audit B Table 2) | 3.02-109 4.4.1.9, 4.4.3.3, 4.3.26, 4.3.15, 4.4.3.14; 2.02-01 5.2.2 | Implemented as declared-scope rules in `geometry15.py`; 5.2.2 is fail-only (blocked operation types or turnstile), a clean door stays insufficient. |
 
-Coverage after this round: 205 of 248 checkable clauses (19 derived, 186 declared). README, README.ru and pilot docs updated.
+Coverage after this round (as recorded then): 206 of 246 checkable clauses (19 derived, 187 declared).
+
+Coverage after W69: 222 of 256 checkable clauses (19 derived, 203 declared). Four more (3.06-101 4.3.2.4, 4.3.2.14,
+4.3.2.22, 4.3.2.30) are run by `KZ-MGN-*` and marked `implemented_by`. The checkable total grew because 16 former
+`needs_input` rows became declared checks and 7 definition rows became `reference`. Every other clause carries
+`decidable_after` in the register and is reported as `insufficient_data`.
 `docs/p25/w66-skipped.md` corrected: multifunctional use is supported when `"multifunctional"` is in `object_types`.
 
 ## Deferred
@@ -44,6 +49,9 @@ Models exported before these inputs existed turn the listed results into `insuff
 | `FireCompartmentCount` | `IfcBuilding` | 3.02-109 4.3.26 | whole number; 1 is decided, any other value stays insufficient (count per compartment needed) |
 | `UndergroundStoreyCount` | `IfcBuilding` | 3.02-109 4.3.26 | whole number; 2 or more stays insufficient (fire lift of the underground space) |
 | `LiftUse` | `IfcTransportElement` | 3.02-109 4.4.3.3 (speed of passenger lifts in high-rise buildings) | `passenger`, `freight` or `fire`; only `passenger` is checked |
+
+W69: FAIL results of declared rules now carry the label too, and the raw `Axiom_KzNorm` reads listed above are noted.
+A result decided by name or geometry alone, with no declared input read, stays `derived`.
 
 PASS rows carry no label in the audit output: passes are only counted (`AuditOutput.counts`) and never become findings, so nothing downstream sees PASS evidence. The check result of a declared rule (register `basis: declared`) does carry `evidence.basis` and `evidence.declared_inputs`, but only when the element holds an `Axiom_KzNorm` input the rule reads (`src/axiom/rules/kz_norms/common.py`); a pass decided by name and measured height alone is not labelled.
 
