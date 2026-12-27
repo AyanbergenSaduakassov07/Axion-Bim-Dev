@@ -1,6 +1,15 @@
-# How-to-fix data. rules: first fnmatch `match` wins; revit/archicad list keys of `steps`.
+# How-to-fix data. rules: first fnmatch `match` (one pattern or a list) wins; revit/archicad list keys of `steps`.
 # reexport: false = nothing to change in the model. Kazakh text is machine drafted, not reviewed.
-element: {en: the element, ru: элемент, kk: элемент}
+element: {en: "the element the rule reads", ru: "элемент, который читает правило", kk: "ереже оқитын элемент"}
+# IFC class the engine reads each property set from; other sets name no class
+owners:
+  Pset_BuildingCommon: IfcBuilding
+  Pset_SpaceCommon: IfcSpace
+  Pset_SpaceOccupancyRequirements: IfcSpace
+  Pset_DoorCommon: IfcDoor
+  Qto_DoorBaseQuantities: IfcDoor
+  Qto_SpaceBaseQuantities: IfcSpace
+  Axiom_KzNorm.BuildingUse: IfcBuilding
 
 notes:
   - en: The Archicad steps have not been run end to end in a licensed Archicad; menu names may differ by version.
@@ -165,14 +174,6 @@ steps:
     en: "Place doors and windows in their host wall with the native door/window tool; delete openings left without a host."
     ru: "Вставляйте двери и окна в стену штатным инструментом двери/окна; удалите проёмы без основного элемента."
     kk: "Есік пен терезені штаттық құралмен негізгі қабырғаға орнатыңыз; негізі жоқ ойықтарды жойыңыз."
-  consistency:
-    en: "The two related elements in the finding disagree: decide which value is right and set the same property on both."
-    ru: "У двух связанных элементов из замечания значения расходятся: определите верное и задайте это свойство обоим."
-    kk: "Ескертудегі байланысты екі элементтің мәндері сәйкес емес: дұрысын анықтап, қасиетті екеуіне де бірдей беріңіз."
-  georef:
-    en: "Set the project's real coordinates and coordinate system (Revit: Modify setup > General > Coordinate base, shared coordinates; Archicad: project location settings, menu path unverified) with a valid EPSG code and metric units agreed with the surveyor."
-    ru: "Задайте реальные координаты и систему координат проекта (Revit: Modify setup > General > Coordinate base, общие координаты; Archicad: настройки местоположения проекта, путь меню не проверен) с верным кодом EPSG и метрическими единицами, согласованными с геодезистом."
-    kk: "Жобаның нақты координаттары мен координаттар жүйесін беріңіз (Revit: Modify setup > General > Coordinate base, ортақ координаттар; Archicad: жоба орналасуының баптаулары, мәзір жолы тексерілмеген), геодезистпен келісілген дұрыс EPSG коды және метрлік бірліктермен."
   alignment:
     en: "Alignment data comes from civil design software: rebuild the alignment there and export IFC 4X3 again. Revit and Archicad menu paths for alignments are unverified."
     ru: "Данные трасс создаются в дорожном/инфраструктурном ПО: перестройте трассу там и заново экспортируйте IFC 4X3. Пути меню Revit и Archicad для трасс не проверены."
@@ -193,14 +194,6 @@ steps:
     en: "Check the door's size in its type; make the leaf or opening large enough for the limit in the finding, or provide the true clear size as ClearWidth / ClearHeight."
     ru: "Проверьте размеры типа двери: увеличьте полотно или проём до предела из замечания либо укажите фактический размер в свету (ClearWidth / ClearHeight)."
     kk: "Есік типінің өлшемдерін тексеріңіз: жақтауды не ойықты ескертудегі шекке дейін үлкейтіңіз немесе нақты таза өлшемді ClearWidth / ClearHeight ретінде беріңіз."
-  door_flags:
-    en: "Mark the doors the check selects with Pset_DoorCommon.FireExit (evacuation exit) or HandicapAccessible (accessible route)."
-    ru: "Отметьте нужные двери свойствами Pset_DoorCommon.FireExit (эвакуационный выход) или HandicapAccessible (доступный путь)."
-    kk: "Тиісті есіктерді Pset_DoorCommon.FireExit (эвакуациялық шығу) не HandicapAccessible (қолжетімді жол) қасиеттерімен белгілеңіз."
-  ramp:
-    en: "Adjust the ramp length or rise and the flight width to the limits in the finding, and provide Pset_RampFlightCommon.Slope and ClearWidth."
-    ru: "Подберите длину или высоту подъёма и ширину марша пандуса под пределы из замечания и заполните Pset_RampFlightCommon.Slope и ClearWidth."
-    kk: "Пандустың ұзындығын не көтерілуін және марш енін ескертудегі шектерге келтіріп, Pset_RampFlightCommon.Slope мен ClearWidth толтырыңыз."
   stair:
     en: "Adjust the stair to the limits in the finding (riser, tread, width, headroom, landing, guard) and model flights, landings and railings as one stair assembly."
     ru: "Приведите лестницу к пределам из замечания (подступенок, проступь, ширина, высота прохода, площадка, ограждение) и моделируйте марши, площадки и ограждения одной лестницей."
@@ -233,6 +226,78 @@ steps:
     en: "The declared indicator differs from the measured one or is missing: check rooms/zones and storeys, then correct the declared IFC quantity."
     ru: "Заявленный показатель расходится с измеренным или отсутствует: проверьте помещения/зоны и этажи, затем исправьте заявленное количество IFC."
     kk: "Мәлімделген көрсеткіш өлшенгеннен өзгеше не жоқ: бөлмелер/аймақтар мен қабаттарды тексеріп, мәлімделген IFC көлемін түзетіңіз."
+  consistency:
+    en: "Satisfy the comparison stated in the finding (equal, or left not less / not greater than right); the two property names may differ. If a value is missing, fill it in on that element."
+    ru: "Выполните сравнение, указанное в замечании (равенство либо левое не меньше / не больше правого); имена двух свойств могут различаться. Если значения нет, заполните его у этого элемента."
+    kk: "Ескертуде көрсетілген салыстыруды орындаңыз (теңдік не сол жақ оң жақтан кем емес / артық емес); екі қасиеттің атауы әртүрлі болуы мүмкін. Мән жоқ болса, сол элементте толтырыңыз."
+  georef:
+    en: "Set the project's real coordinates with a valid EPSG code, in units agreed with the surveyor (Revit 2024+: File > Export > IFC > Modify setup > Geographic Reference, Coordinate Base and Projected Coordinate System Reference; older versions differ. Archicad: project location settings, menu path unverified)."
+    ru: "Задайте реальные координаты проекта с верным кодом EPSG в единицах, согласованных с геодезистом (Revit 2024+: File > Export > IFC > Modify setup > Geographic Reference, Coordinate Base и Projected Coordinate System Reference; в старых версиях иначе. Archicad: настройки местоположения проекта, путь меню не проверен)."
+    kk: "Жобаның нақты координаттарын дұрыс EPSG кодымен, геодезистпен келісілген бірліктерде беріңіз (Revit 2024+: File > Export > IFC > Modify setup > Geographic Reference, Coordinate Base және Projected Coordinate System Reference; ескі нұсқаларда басқаша. Archicad: жоба орналасуының баптаулары, мәзір жолы тексерілмеген)."
+  fire_exit_flag:
+    en: "Set Pset_DoorCommon.FireExit to true only on doors that really are evacuation exits in the design, and false on the others."
+    ru: "Задавайте Pset_DoorCommon.FireExit = true только дверям, которые по проекту действительно эвакуационные выходы, остальным — false."
+    kk: "Pset_DoorCommon.FireExit = true тек жоба бойынша шынымен эвакуациялық шығу болып табылатын есіктерге беріңіз, қалғандарына false."
+  accessible_flag:
+    en: "Set Pset_DoorCommon.HandicapAccessible to true on doors that serve an accessible route, and false on doors that do not. State what the design says, not what silences the check."
+    ru: "Задайте Pset_DoorCommon.HandicapAccessible = true дверям на доступном пути и false остальным. Указывайте то, что есть в проекте, а не то, что убирает замечание."
+    kk: "Қолжетімді жолдағы есіктерге Pset_DoorCommon.HandicapAccessible = true, қалғандарына false беріңіз. Ескертуді жою үшін емес, жобадағы шын жағдайды көрсетіңіз."
+  ramp_slope:
+    en: "The slope is read from a straight 3D Axis of the ramp first (rise over horizontal run); only without one from Pset_RampFlightCommon.Slope, which is a plane angle with units, not a percentage (angle = arctan(rise / run)). Fix the geometry or the angle to the limit in the finding."
+    ru: "Уклон берётся сначала по прямой оси 3D Axis пандуса (подъём на горизонтальное заложение), и только без неё — из Pset_RampFlightCommon.Slope: это плоский угол с единицами, а не проценты (угол = arctg(подъём / заложение)). Приведите геометрию или угол к пределу из замечания."
+    kk: "Еңіс алдымен пандустың түзу 3D Axis осінен алынады (көтерілу / көлденең ұзындық), ол болмаса ғана Pset_RampFlightCommon.Slope қолданылады: бұл пайыз емес, бірлігі бар жазық бұрыш (бұрыш = arctg(көтерілу / ұзындық)). Геометрияны не бұрышты ескертудегі шекке келтіріңіз."
+  ramp_width:
+    en: "Make the ramp flight clear width meet the limit in the finding and record it as Pset_RampFlightCommon.ClearWidth (or a ClearWidth quantity)."
+    ru: "Доведите ширину марша пандуса в свету до предела из замечания и запишите её в Pset_RampFlightCommon.ClearWidth (или количество ClearWidth)."
+    kk: "Пандус маршының таза енін ескертудегі шекке жеткізіп, Pset_RampFlightCommon.ClearWidth (не ClearWidth көлемі) ретінде жазыңыз."
+  units:
+    en: "Use standard metric project units (Revit: Manage > Project Units, menu path unverified; Archicad: project preferences, menu path unverified) and a current IFC exporter; unit names and conversion factors are written by the exporter."
+    ru: "Используйте стандартные метрические единицы проекта (Revit: Manage > Project Units, путь меню не проверен; Archicad: настройки проекта, путь меню не проверен) и актуальный IFC-экспортёр: имена единиц и коэффициенты пишет экспортёр."
+    kk: "Жобаның стандартты метрлік бірліктерін (Revit: Manage > Project Units, мәзір жолы тексерілмеген; Archicad: жоба баптаулары, мәзір жолы тексерілмеген) және IFC экспорттаушысының жаңа нұсқасын қолданыңыз: бірлік атаулары мен коэффициенттерін экспорттаушы жазады."
+  project_declaration:
+    en: "The IfcProject declares a type it may not: update the IFC exporter and remove add-ons or post-processing that attach other objects to the project."
+    ru: "IfcProject объявляет недопустимый тип: обновите IFC-экспортёр и уберите надстройки или постобработку, добавляющие к проекту другие объекты."
+    kk: "IfcProject рұқсат етілмеген типті жариялайды: IFC экспорттаушысын жаңартып, жобаға басқа нысандарды қосатын қосымшалар мен кейінгі өңдеуді алып тастаңыз."
+  guid_syntax:
+    en: "A GlobalId is not a valid IFC GUID (22 characters, first one 0-3): clear hand-typed or script-written IfcGUID values and let the exporter generate them."
+    ru: "GlobalId не является допустимым IFC GUID (22 символа, первый 0–3): очистите введённые вручную или скриптом значения IfcGUID, чтобы экспортёр создал их сам."
+    kk: "GlobalId жарамды IFC GUID емес (22 таңба, біріншісі 0–3): қолмен не скриптпен енгізілген IfcGUID мәндерін тазалап, экспорттаушы өзі жасасын."
+  one_project:
+    en: "The file must contain exactly one IfcProject: export a single project and do not concatenate IFC files with a merge tool."
+    ru: "В файле должен быть ровно один IfcProject: экспортируйте один проект и не склеивайте IFC-файлы сторонними инструментами."
+    kk: "Файлда дәл бір IfcProject болуы керек: бір жобаны экспорттаңыз және IFC файлдарын біріктіру құралымен қоспаңыз."
+  site_building:
+    en: "IFC2x3: export at most one IfcSite and at least one IfcBuilding, the building placed under the site (or the project if there is no site)."
+    ru: "IFC2x3: выгружайте не более одного IfcSite и хотя бы один IfcBuilding; здание — в составе участка (или проекта, если участка нет)."
+    kk: "IFC2x3: IfcSite біреуден артық емес, IfcBuilding кемінде біреу болсын; ғимарат учаскеге (учаске жоқ болса жобаға) тиесілі болсын."
+  spatial_breakdown:
+    en: "Nest the spatial elements in order (project, site, building, storey, space): the element in the finding is aggregated under a parent its class does not allow."
+    ru: "Соблюдайте вложенность (проект, участок, здание, этаж, помещение): элемент из замечания входит в недопустимого для его класса родителя."
+    kk: "Кеңістіктік элементтердің ретін сақтаңыз (жоба, учаске, ғимарат, қабат, бөлме): ескертудегі элемент класына рұқсат етілмеген аталыққа кірген."
+  assembly_parts:
+    en: "A part of an assembly must not be contained in a storey itself: keep the containment on the assembly only and remove it from the parts."
+    ru: "Часть сборки не должна сама входить в этаж: пространственную принадлежность оставьте только у сборки и уберите у частей."
+    kk: "Жиынның бөлігі қабатқа өзі кірмеуі керек: кеңістіктік тиесілікті тек жиында қалдырып, бөліктерден алып тастаңыз."
+  one_relationship:
+    en: "The element must hang in exactly one way: nested, part of an assembly, contained in a spatial element, adhered, or voiding. Keep the right relationship and remove the others (or add the missing one)."
+    ru: "Элемент должен быть привязан ровно одним способом: вложение (Nests), часть сборки, принадлежность пространству, приклеивание или проём. Оставьте верную связь и уберите остальные (или добавьте недостающую)."
+    kk: "Элемент дәл бір тәсілмен байлануы керек: кірістіру (Nests), жиын бөлігі, кеңістікке тиесілік, жапсыру не ойық. Дұрыс байланысты қалдырып, қалғанын алып тастаңыз (не жетіспейтінін қосыңыз)."
+  containment:
+    en: "Elements, grids and annotations are contained in a spatial element; assembly parts and other products are not. Correct the containment of the item in the finding."
+    ru: "Элементы, оси и аннотации входят в пространственный элемент; части сборок и прочие объекты — нет. Исправьте принадлежность объекта из замечания."
+    kk: "Элементтер, осьтер мен аннотациялар кеңістіктік элементке кіреді; жиын бөліктері мен басқа нысандар кірмейді. Ескертудегі нысанның тиесілігін түзетіңіз."
+  container_geometry:
+    en: "A storey, site or infrastructure facility should carry no geometry of its own: move that geometry to a separate element."
+    ru: "У этажа, участка или инфраструктурного объекта не должно быть собственной геометрии: перенесите её в отдельный элемент."
+    kk: "Қабаттың, учаскенің не инфрақұрылым нысанының өз геометриясы болмауы керек: оны бөлек элементке көшіріңіз."
+  view_4x3:
+    en: "Keep the declared IFC 4X3 view: remove or remap the entity named in the finding to one the view allows, or correct the exporter's view setting if the file was meant to use another IFC 4X3 view."
+    ru: "Сохраните заявленный вид IFC 4X3: уберите сущность из замечания или замените её на допустимую в этом виде; если файл должен быть в другом виде IFC 4X3, исправьте настройку экспортёра."
+    kk: "Мәлімделген IFC 4X3 көрінісін сақтаңыз: ескертудегі нысанды алып тастаңыз не осы көрініс рұқсат еткенге ауыстырыңыз; файл басқа IFC 4X3 көрінісінде болуы тиіс болса, экспорттаушы баптауын түзетіңіз."
+  contain_any:
+    en: "In a building, contain the element in a storey, directly or through its assembly. In an IFC 4.3 infrastructure model without storeys, contain it in an IfcFacility, facility part or other spatial element."
+    ru: "В здании элемент должен входить в этаж напрямую или через свою сборку. В инфраструктурной модели IFC 4.3 без этажей — в IfcFacility, его часть или другой пространственный элемент."
+    kk: "Ғимаратта элемент қабатқа тікелей не жиыны арқылы кіруі керек. Қабатсыз IFC 4.3 инфрақұрылым моделінде IfcFacility-ге, оның бөлігіне не басқа кеңістіктік элементке кіргізіңіз."
 
 rules:
   - match: GEO-001
@@ -248,9 +313,9 @@ rules:
     revit: [open_issue_revit, move_near]
     archicad: [open_issue_archicad, move_near]
   - match: SPA-001
-    summary: {en: "Element is not assigned to a storey", ru: "Элемент не привязан к этажу", kk: "Элемент қабатқа байланыстырылмаған"}
-    revit: [open_issue_revit, storey_revit]
-    archicad: [open_issue_archicad, storey_archicad]
+    summary: {en: "Element is not in the spatial structure", ru: "Элемент вне пространственной структуры", kk: "Элемент кеңістіктік құрылымнан тыс"}
+    revit: [open_issue_revit, contain_any, storey_revit]
+    archicad: [open_issue_archicad, contain_any, storey_archicad]
   - match: SPA-002
     summary: {en: "Storey names or elevations clash", ru: "Имена или отметки этажей совпадают", kk: "Қабат атаулары не белгілері сәйкес келеді"}
     revit: [levels_unique]
@@ -321,94 +386,134 @@ rules:
     summary: {en: "Related elements have different values", ru: "Значения связанных элементов расходятся", kk: "Байланысты элементтердің мәндері әртүрлі"}
     revit: [consistency, psets_revit]
     archicad: [consistency, psets_archicad]
-  - match: bSI-PSE*
+  - match: [bSI-PSE001, bSI-PSE002]
     summary: {en: "Property or property set breaks the standard", ru: "Свойство или набор свойств не по стандарту", kk: "Қасиет не қасиеттер жиыны стандартқа сай емес"}
     revit: [psets_standard, psets_revit]
     archicad: [psets_standard, psets_archicad]
-  - match: bSI-QTY*
+  - match: bSI-QTY001
     summary: {en: "Quantity set breaks the standard", ru: "Набор количеств не по стандарту", kk: "Көлемдер жиыны стандартқа сай емес"}
     revit: [psets_standard, quantities_revit]
     archicad: [psets_standard, quantities_archicad]
-  - match: bSI-SPS*
-    summary: {en: "Spatial structure is wrong", ru: "Нарушена пространственная структура", kk: "Кеңістіктік құрылым бұзылған"}
-    revit: [open_issue_revit, storey_revit, export_setup_revit]
-    archicad: [open_issue_archicad, storey_archicad, export_setup_archicad]
-  - match: bSI-GRF*
+  - match: bSI-SPS001
+    summary: {en: "Site and building structure", ru: "Структура участка и здания", kk: "Учаске мен ғимарат құрылымы"}
+    revit: [open_issue_revit, site_building, export_setup_revit]
+    archicad: [open_issue_archicad, site_building, export_setup_archicad]
+  - match: bSI-SPS002
+    summary: {en: "Spatial breakdown is wrong", ru: "Неверная пространственная декомпозиция", kk: "Кеңістіктік бөлініс қате"}
+    revit: [open_issue_revit, spatial_breakdown, export_setup_revit]
+    archicad: [open_issue_archicad, spatial_breakdown, export_setup_archicad]
+  - match: bSI-SPS003
+    summary: {en: "Assembly part is contained directly", ru: "Часть сборки входит в этаж напрямую", kk: "Жиын бөлігі қабатқа тікелей кірген"}
+    revit: [open_issue_revit, assembly_parts, export_setup_revit]
+    archicad: [open_issue_archicad, assembly_parts, export_setup_archicad]
+  - match: bSI-SPS005
+    summary: {en: "Element has conflicting relationships", ru: "У элемента конфликтующие связи", kk: "Элементтің байланыстары қайшы"}
+    revit: [open_issue_revit, one_relationship, export_setup_revit]
+    archicad: [open_issue_archicad, one_relationship, export_setup_archicad]
+  - match: bSI-SPS007
+    summary: {en: "Spatial containment is wrong", ru: "Неверная пространственная принадлежность", kk: "Кеңістіктік тиесілік қате"}
+    revit: [open_issue_revit, containment, export_setup_revit]
+    archicad: [open_issue_archicad, containment, export_setup_archicad]
+  - match: bSI-SPS008
+    summary: {en: "Spatial container has geometry", ru: "У пространственного элемента есть геометрия", kk: "Кеңістіктік элементте геометрия бар"}
+    revit: [open_issue_revit, container_geometry, export_setup_revit]
+    archicad: [open_issue_archicad, container_geometry, export_setup_archicad]
+  - match: [bSI-GRF001, bSI-GRF003, bSI-GRF004, bSI-GRF005, bSI-GRF006, bSI-GRF007, bSI-GRF008]
     summary: {en: "Georeferencing is inconsistent", ru: "Ошибка геопривязки", kk: "Геобайланыстыру қатесі"}
     revit: [georef]
     archicad: [georef]
-  - match: bSI-A[L]*
+  - match: [bSI-ALB002, bSI-ALB003, bSI-ALB004, bSI-ALB010, bSI-ALB012, bSI-ALB015, bSI-ALB021, bSI-ALB022, bSI-ALB023, bSI-ALB030, bSI-ALB031, bSI-ALB032, bSI-ALS004, bSI-ALS005, bSI-ALS006, bSI-ALS007, bSI-ALS008, bSI-ALS010, bSI-ALS011, bSI-ALS012, bSI-ALS015, bSI-ALS016, bSI-ALS017]
     summary: {en: "Alignment data is inconsistent", ru: "Ошибка данных трассы", kk: "Трасса деректерінің қатесі"}
     revit: [alignment]
     archicad: [alignment]
-  - match: bSI-LIP*
+  - match: bSI-LIP002
     summary: {en: "Linear placement is inconsistent", ru: "Ошибка линейного размещения", kk: "Сызықтық орналастыру қатесі"}
     revit: [alignment]
     archicad: [alignment]
-  - match: bSI-RFT*
+  - match: bSI-RFT000
     summary: {en: "Referents are inconsistent", ru: "Ошибка опорных пунктов трассы", kk: "Трасса тірек нүктелерінің қатесі"}
     revit: [alignment]
     archicad: [alignment]
-  - match: bSI-BLT*
+  - match: [bSI-BLT001, bSI-BLT002, bSI-BLT003]
     summary: {en: "Door, window or stair is built wrong", ru: "Неверно задана дверь, окно или лестница", kk: "Есік, терезе не баспалдақ қате берілген"}
     revit: [open_issue_revit, operation_type]
     archicad: [open_issue_archicad, operation_type]
-  - match: bSI-GRP*
+  - match: bSI-GRP001
     summary: {en: "Groups form a loop", ru: "Группы зациклены", kk: "Топтар тұйық циклге түскен"}
     revit: [groups]
     archicad: [groups]
-  - match: bSI-OJT*
+  - match: bSI-OJT001
     summary: {en: "Object predefined type is wrong", ru: "Неверный PredefinedType объекта", kk: "Нысанның PredefinedType мәні қате"}
     revit: [open_issue_revit, ifc_class]
     archicad: [open_issue_archicad, ifc_class]
-  - match: bSI-IFC*
+  - match: [bSI-IFC430, bSI-IFC431]
+    summary: {en: "Entity outside the IFC 4X3 view", ru: "Сущность вне вида IFC 4X3", kk: "IFC 4X3 көрінісінен тыс нысан"}
+    revit: [open_issue_revit, view_4x3]
+    archicad: [open_issue_archicad, view_4x3]
+  - match: [bSI-IFC101, bSI-IFC102, bSI-IFC106]
     summary: {en: "Schema version, entity or view is not allowed", ru: "Недопустимая версия, сущность или вид IFC", kk: "IFC нұсқасы, нысаны не көрінісі рұқсат етілмеген"}
     revit: [export_setup_revit]
     archicad: [export_setup_archicad]
-  - match: bSI-PJS*
-    summary: {en: "Project setup or units are wrong", ru: "Неверные настройки проекта или единицы", kk: "Жоба баптаулары не бірліктері қате"}
-    revit: [export_setup_revit, unique_guid]
-    archicad: [export_setup_archicad, unique_guid]
-  - match: bSI-OJP*
+  - match: bSI-PJS001
+    summary: {en: "Unit definitions are wrong", ru: "Неверно определены единицы", kk: "Бірліктер қате анықталған"}
+    revit: [units, export_setup_revit]
+    archicad: [units, export_setup_archicad]
+  - match: bSI-PJS002
+    summary: {en: "Project declares a wrong type", ru: "Проект объявляет недопустимый тип", kk: "Жоба рұқсат етілмеген типті жариялайды"}
+    revit: [project_declaration, export_setup_revit]
+    archicad: [project_declaration, export_setup_archicad]
+  - match: bSI-PJS003
+    summary: {en: "GlobalId format is invalid", ru: "Неверный формат GlobalId", kk: "GlobalId пішімі қате"}
+    revit: [guid_syntax, export_setup_revit]
+    archicad: [guid_syntax, export_setup_archicad]
+  - match: bSI-PJS101
+    summary: {en: "Not exactly one IfcProject", ru: "IfcProject не один", kk: "IfcProject біреу емес"}
+    revit: [one_project, export_setup_revit]
+    archicad: [one_project, export_setup_archicad]
+  - match: bSI-OJP001
     summary: {en: "Part is placed wrong relative to its assembly", ru: "Часть неверно размещена относительно сборки", kk: "Бөлік жиынға қатысты қате орналасқан"}
     revit: [open_issue_revit, remodel, export_setup_revit]
     archicad: [open_issue_archicad, remodel, export_setup_archicad]
-  - match: bSI-GEM*
+  - match: [bSI-GEM001, bSI-GEM002, bSI-GEM003, bSI-GEM004, bSI-GEM011, bSI-GEM051, bSI-GEM052, bSI-GEM111, bSI-GEM112, bSI-GEM113]
     summary: {en: "Geometry representation is invalid", ru: "Неверное геометрическое представление", kk: "Геометриялық кескін қате"}
     revit: [open_issue_revit, remodel, export_setup_revit]
     archicad: [open_issue_archicad, remodel, export_setup_archicad]
-  - match: bSI-BRP*
+  - match: [bSI-BRP002, bSI-BRP003]
     summary: {en: "Solid faces are broken", ru: "Грани тела повреждены", kk: "Дене қырлары бұзылған"}
     revit: [open_issue_revit, remodel]
     archicad: [open_issue_archicad, remodel]
-  - match: bSI-SWE*
+  - match: [bSI-SWE001, bSI-SWE002]
     summary: {en: "Profile is invalid", ru: "Неверный профиль", kk: "Профиль қате"}
     revit: [open_issue_revit, remodel]
     archicad: [open_issue_archicad, remodel]
-  - match: bSI-BBX*
+  - match: bSI-BBX001
     summary: {en: "Bounding box representation is wrong", ru: "Неверный габаритный контейнер", kk: "Габариттік контейнер қате"}
     revit: [export_setup_revit]
     archicad: [export_setup_archicad]
-  - match: bSI-TAS*
+  - match: bSI-TAS000
     summary: {en: "Tessellated geometry is invalid", ru: "Неверная тесселированная геометрия", kk: "Тесселяцияланған геометрия қате"}
     revit: [open_issue_revit, remodel]
     archicad: [open_issue_archicad, remodel]
-  - match: bSI-MPD*
+  - match: bSI-MPD001
     summary: {en: "Representation type and identifier do not match", ru: "Тип и идентификатор представления не согласованы", kk: "Кескін типі мен идентификаторы сәйкес емес"}
     revit: [export_setup_revit]
     archicad: [export_setup_archicad]
-  - match: KZ-MGN-00[23]
-    summary: {en: "Ramp slope or width for accessibility", ru: "Уклон или ширина пандуса для МГН", kk: "Пандустың еңісі не ені (ЖАТ)"}
-    revit: [open_issue_revit, ramp]
-    archicad: [open_issue_archicad, ramp]
+  - match: KZ-MGN-002
+    summary: {en: "Accessible ramp slope", ru: "Уклон пандуса для МГН", kk: "Қолжетімді пандустың еңісі"}
+    revit: [open_issue_revit, ramp_slope]
+    archicad: [open_issue_archicad, ramp_slope]
+  - match: KZ-MGN-003
+    summary: {en: "Accessible ramp width", ru: "Ширина пандуса для МГН", kk: "Қолжетімді пандустың ені"}
+    revit: [open_issue_revit, ramp_width]
+    archicad: [open_issue_archicad, ramp_width]
   - match: KZ-MGN-001
     summary: {en: "Accessible door clear width", ru: "Ширина доступной двери в свету", kk: "Қолжетімді есіктің таза ені"}
-    revit: [open_issue_revit, door_flags, door_width]
-    archicad: [open_issue_archicad, door_flags, door_width]
+    revit: [open_issue_revit, accessible_flag, door_width]
+    archicad: [open_issue_archicad, accessible_flag, door_width]
   - match: KZ-FIRE-00[127]
     summary: {en: "Evacuation exit size", ru: "Размер эвакуационного выхода", kk: "Эвакуациялық шығу өлшемі"}
-    revit: [open_issue_revit, door_flags, door_width]
-    archicad: [open_issue_archicad, door_flags, door_width]
+    revit: [open_issue_revit, fire_exit_flag, door_width]
+    archicad: [open_issue_archicad, fire_exit_flag, door_width]
   - match: KZ-FIRE-00[34568]
     summary: {en: "Evacuation stair dimensions", ru: "Размеры эвакуационной лестницы", kk: "Эвакуациялық баспалдақ өлшемдері"}
     revit: [open_issue_revit, stair]
@@ -417,7 +522,7 @@ rules:
     summary: {en: "Evacuation stair, landing or guard", ru: "Эвакуационная лестница, площадка или ограждение", kk: "Эвакуациялық баспалдақ, алаң не қоршау"}
     revit: [open_issue_revit, stair]
     archicad: [open_issue_archicad, stair]
-  - match: KZ-FIRE-0*
+  - match: [KZ-FIRE-009, KZ-FIRE-012, KZ-FIRE-013, KZ-FIRE-014, KZ-FIRE-015]
     summary: {en: "Evacuation rooms, corridors and exits", ru: "Эвакуация из помещений и коридоров", kk: "Бөлмелер мен дәліздерден эвакуация"}
     revit: [rooms, egress_space, space_boundaries_revit]
     archicad: [rooms, egress_space, space_boundaries_archicad]

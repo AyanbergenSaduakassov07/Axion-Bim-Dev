@@ -80,11 +80,11 @@ def test_unknown_rule_returns_none(rule_id: str) -> None:
 def test_properties_in_finding_text_become_steps(lang: str) -> None:
     text = "Axiom_KzNorm.PatientWard, Pset_DoorCommon.FireExit, Qto_SpaceBaseQuantities.NetFloorArea"
     plain = lookup("KZ-NORM-x", lang=lang)
-    full = lookup("KZ-NORM-x", lang=lang, prop=text, ifc_class="IfcDoor")
+    full = lookup("KZ-NORM-x", lang=lang, prop=text)
     for tool in TOOLS:
         steps = getattr(full, tool)
         assert len(steps) == len(getattr(plain, tool)) + 3
-        assert "Axiom_KzNorm.PatientWard" in steps[0] and "IfcDoor" in steps[0]
+        assert "Axiom_KzNorm.PatientWard" in steps[0] and "IfcDoor" not in steps[0]
 
 
 def test_unknown_language_falls_back_to_english() -> None:
@@ -104,3 +104,61 @@ def test_unknown_language_falls_back_to_english() -> None:
 )
 def test_fire_rules_route_to_the_right_family(number: int, step: str) -> None:
     assert _data()["steps"][step]["en"] in lookup(f"KZ-FIRE-{number:03d}").revit
+
+
+@pytest.mark.parametrize(
+    ("prop", "owner"),
+    [
+        ("Pset_SpaceOccupancyRequirements.OccupancyNumber", "IfcSpace"),
+        ("Pset_BuildingCommon.OccupancyType", "IfcBuilding"),
+        ("Axiom_KzNorm.BuildingUse", "IfcBuilding"),
+    ],
+)
+def test_property_step_names_the_class_the_engine_reads(prop: str, owner: str) -> None:
+    step = lookup("KZ-FIRE-007", prop=prop).revit[0]
+    assert owner in step and "IfcDoor" not in step
+
+
+def test_unknown_property_set_names_no_class() -> None:
+    assert "IfcDoor" not in lookup("MAT-001", prop="Pset_Unheard.Of").revit[0]
+
+
+@pytest.mark.parametrize(
+    "rule_id",
+    ["KZ-FIRE-000", "KZ-FIRE-017", "KZ-FIRE-099", "KZ-MGN-004", "bSI-PJS999", "bSI-SPS004", "bSI-GEM999"],
+)
+def test_unknown_id_in_known_family_returns_none(rule_id: str) -> None:
+    assert lookup(rule_id) is None
+
+
+def _revit(rule_id: str) -> str:
+    return " ".join(lookup(rule_id).revit)
+
+
+@pytest.mark.parametrize("rule_id", ["bSI-PJS001", "bSI-PJS002", "bSI-PJS003", "bSI-PJS101"])
+def test_project_rules_never_ask_to_recreate_elements(rule_id: str) -> None:
+    assert _data()["steps"]["unique_guid"]["en"] not in _revit(rule_id)
+
+
+def test_distinct_rules_get_distinct_fixes() -> None:
+    for family in (("PJS001", "PJS002", "PJS003", "PJS101"), ("SPS001", "SPS002", "SPS003", "SPS005",
+                                                              "SPS007", "SPS008")):  # fmt: skip
+        assert len({_revit(f"bSI-{n}") for n in family}) == len(family)
+    assert _revit("KZ-MGN-002") != _revit("KZ-MGN-003")
+
+
+def test_4x3_view_rules_keep_the_view() -> None:
+    for rule_id in ("bSI-IFC430", "bSI-IFC431"):
+        assert "Coordination View 2.0" not in _revit(rule_id) and "4X3" in _revit(rule_id)
+
+
+def test_door_flags_are_not_interchangeable() -> None:
+    assert "HandicapAccessible" not in _revit("KZ-FIRE-001")
+    assert "FireExit" not in _revit("KZ-MGN-001")
+
+
+def test_texts_match_engine_semantics() -> None:
+    assert "plane angle" in _revit("KZ-MGN-002") and "3D Axis" in _revit("KZ-MGN-002")
+    assert "IfcFacility" in _revit("SPA-001")
+    assert "Geographic Reference" in _revit("bSI-GRF001")
+    assert "comparison" in _revit("PROP-CONSISTENCY:pack:key")
