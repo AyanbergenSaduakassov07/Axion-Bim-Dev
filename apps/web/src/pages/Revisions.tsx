@@ -103,7 +103,7 @@ function Comparing({ base, head, seqs }: { base: number; head: number; seqs: [nu
   const found = comparisons.data?.filter((c) => c.base_revision_id === base && c.head_revision_id === head).at(-1);
   const { t } = useT();
   if (comparisons.isPending || headRev.isPending) return <Empty>{t("Loading comparison…")}</Empty>;
-  if (!found) return <RequestComparison base={base} head={head} seqs={seqs} />;
+  if (!found) return <RequestComparison key={`${base}:${head}`} base={base} head={head} seqs={seqs} />;
   return <ComparisonView c={found} head={headRev.data!} seqs={seqs} canWrite={canWrite} />;
 }
 

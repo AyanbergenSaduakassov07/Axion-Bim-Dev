@@ -261,13 +261,13 @@ function GroupRows({
     <div className="pb-1 pl-6">
       <Q q={q} rows={3} empty={() => rows.length === 0 && t("No findings match the filters.")}>
         {() => (
-          <div role="grid" aria-label={group.rule_id}>
+          <div role="table" aria-label={group.rule_id}>
           {rows.map((f) => (
             <div
               key={f.identity_key}
               role="row"
               tabIndex={0}
-              aria-selected={f.identity_key === selected}
+              aria-current={f.identity_key === selected}
               onClick={() => onSelect(f)}
               onKeyDown={onKey(f)}
               className={`flex min-h-10 cursor-pointer items-center border-t border-line/40 ${f.identity_key === selected ? "bg-raised outline outline-1 -outline-offset-1 outline-accent" : "hover:bg-raised"}`}
@@ -307,7 +307,7 @@ function GroupRows({
 
 function Cell({ w, title, children }: { w: string; title?: string; children: ReactNode }) {
   return (
-    <div role="gridcell" title={title} className={`${w} min-w-0 shrink-0 truncate px-2`}>
+    <div role="cell" title={title} className={`${w} min-w-0 shrink-0 truncate px-2`}>
       {children}
     </div>
   );

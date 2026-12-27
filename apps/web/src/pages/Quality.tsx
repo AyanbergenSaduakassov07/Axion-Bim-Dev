@@ -353,11 +353,11 @@ function IdsUsed({ projectId, revisionId, hash, packs }: { projectId: number | u
       </p>
       {lines.map((l) => <p key={l.id}>{t("Standards pack: {name}", { name: l.text })}</p>)}
       {lines.some((l) => l.outdated) && (
-        <p>
+        <div>
           <button className={btn} onClick={reaudit.start} disabled={reaudit.busy}>{reaudit.busy ? t("Re-auditing…") : t("Re-audit")}</button>
           <CancelJob job={reaudit.job} />
           {reaudit.error && <span role="alert" className="ml-2 text-sev-high">{reaudit.error}</span>}
-        </p>
+        </div>
       )}
     </div>
   );

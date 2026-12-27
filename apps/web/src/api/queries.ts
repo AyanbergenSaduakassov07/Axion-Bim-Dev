@@ -83,7 +83,7 @@ export const useFindingGroups = (auditId: number | null | undefined, query: Find
   });
 };
 
-const RUNNING = new Set(["queued", "running"]);
+export const RUNNING = new Set(["queued", "running"]);
 
 export const useJob = (jobId: number | undefined) =>
   useQuery({

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { postJson, type Job } from "../api/client";
+import { RUNNING } from "../api/queries";
 import { useT } from "../i18n";
 import { btn, ErrorState } from "../ui";
 
@@ -23,7 +24,7 @@ export function CancelJob({ job }: { job: Job | undefined }) {
           {t("Cancel job")}
         </button>
       )}
-      {cancel.isError && cancel.variables === job.id && <ErrorState error={cancel.error} />}
+      {RUNNING.has(job.status) && cancel.isError && cancel.variables === job.id && <ErrorState error={cancel.error} />}
       {job.status === "cancelled" && <p role="status">{t("The job was cancelled.")}</p>}
     </>
   );
