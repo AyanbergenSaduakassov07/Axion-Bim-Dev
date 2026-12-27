@@ -122,6 +122,9 @@ def _subprocess(payload: dict, settings: Settings) -> tuple[dict | None, str | N
             if proc.returncode == errno.ENOSPC:
                 raise OSError(errno.ENOSPC, "could not write validator result")
             if proc.returncode != 0:
+                source = Path(payload["path"])
+                if not source.is_file():
+                    return None, f"file not found: {source.name}"  # no machine path in the manifest
                 return None, "the processing worker crashed (the file may be malformed or too large)"
             return json.loads(result.read_text()), None
         except subprocess.TimeoutExpired:
