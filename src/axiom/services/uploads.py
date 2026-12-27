@@ -10,6 +10,8 @@ import threading
 import uuid
 import zipfile
 import zlib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
@@ -151,16 +153,26 @@ def reaudit(
     return jobs.enqueue(engine, "pipeline", payload, kinds=kinds, user_id=user_id, **caps)
 
 
-def store_ifc(engine: Engine, settings: Settings, project_id: int, src: BinaryIO, filename: str) -> str:
-    """Validate an IFC upload against the header and project quota, store it by hash. Returns the sha256."""
+@contextmanager
+def store_ifc(
+    engine: Engine, settings: Settings, project_id: int, src: BinaryIO, filename: str
+) -> Iterator[tuple[Connection, str]]:
+    """Publish the IFC only after the caller registers its job under the same writer lock."""
     tmp, sha = _prepare_ifc(src, filename, settings)
+    published = False
     try:
         with write_transaction(engine) as conn:
+            yield conn, sha
             _check_quota(conn, settings, project_id, tmp.stat().st_size)
-            _commit(tmp, settings.files_dir / f"{sha}.ifc")
+            dest = settings.files_dir / f"{sha}.ifc"
+            published = not dest.exists()
+            _commit(tmp, dest)
+    except BaseException:
+        if published:
+            discard_unused_blob(engine, settings, sha)
+        raise
     finally:
         tmp.unlink(missing_ok=True)
-    return sha
 
 
 def _prepare_ifc(src: BinaryIO, filename: str, settings: Settings) -> tuple[Path, str]:

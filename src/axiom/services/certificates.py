@@ -11,6 +11,7 @@ from axiom.repo import audits as audit_repo
 from axiom.repo import browse as repo
 from axiom.repo import certificates as cert_repo
 from axiom.repo import projects as project_repo
+from axiom.report.sources import norm_coverage
 from axiom.score.gate import VERDICTS
 from axiom.services import gate, provenance
 
@@ -57,6 +58,8 @@ def _payload(conn: Connection, audit, issued_by: str) -> dict:
     repro = summary["reproducibility"]
     return {
         **gate.for_audit(conn, audit),  # decision, reasons, policy
+        # advisory KZ norm failures never change the decision, so the certificate lists them
+        "coverage": norm_coverage(summary.get("counts") or {}, summary.get("rules") or []),
         "score": summary["mhi"]["score"],
         "project": repo.get_project(conn, model.project_id).name,
         "model": model.name,

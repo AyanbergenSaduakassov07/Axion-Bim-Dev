@@ -75,17 +75,12 @@ def test_timeout_and_missing_file_are_errors_not_passes(ifc_path, make, timeout,
     assert needle in (r.error or "")
 
 
-def test_inside_a_daemonic_job_worker_it_uses_a_bounded_subprocess(ifc_path, monkeypatch, tmp_path):
-    from types import SimpleNamespace  # noqa: PLC0415
-
-    monkeypatch.setattr(
-        "axiom.conformance.multiprocessing.current_process", lambda: SimpleNamespace(daemon=True)
-    )
+def test_the_validator_runs_in_a_bounded_subprocess(ifc_path, tmp_path):
     assert validate_file(ifc_path("clean"), timeout_s=TIMEOUT).status == "completed"
 
     r = validate_file(tmp_path / "missing.ifc", timeout_s=TIMEOUT)
     assert r.status == "error" and r.layers_checked == ()
-    assert "worker crashed" in r.error
+    assert r.error == "file not found: missing.ifc"
 
 
 def test_error_text_carries_no_machine_path_into_the_hashed_manifest(tmp_path):
