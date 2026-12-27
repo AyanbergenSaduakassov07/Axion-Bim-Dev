@@ -98,7 +98,8 @@ def _meta(f: ifcopenshell.file, path: Path, length_scale: float) -> RevisionMeta
 
 def has_length_unit(f: ifcopenshell.file) -> bool:
     """Without a declared length unit a millimetre file would silently read as metres."""
-    return bool(f.by_type("IfcProject")) and uu.get_project_unit(f, "LENGTHUNIT") is not None
+    unit = uu.get_project_unit(f, "LENGTHUNIT") if f.by_type("IfcProject") else None
+    return unit is not None and (unit.is_a("IfcSIUnit") or unit.is_a("IfcConversionBasedUnit"))
 
 
 def has_grid_axes(f: ifcopenshell.file) -> bool:

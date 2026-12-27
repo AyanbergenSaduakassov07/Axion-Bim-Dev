@@ -128,7 +128,9 @@ def for_audit(conn: Connection, audit, summary: dict | None = None) -> dict:
     findings = [(f.severity, f.status, f.identity_key) for f in stored]
     summary = summary or audit_repo.load_audit_summary(conn, audit.id)
     has_ids = audit.ids_hash is not None or bool(summary.get("reproducibility", {}).get("packs"))
-    ids_checked = has_ids and ids_evaluated(summary["counts"])
+    ids_checked = has_ids and ids_evaluated(
+        summary["counts"], summary.get("rules", ()), summary.get("ids_version_mismatch")
+    )
     mhi = summary["mhi"]
     result = decide(
         mhi["score"],

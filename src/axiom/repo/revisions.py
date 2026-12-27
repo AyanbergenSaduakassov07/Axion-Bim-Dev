@@ -168,11 +168,13 @@ def load_snapshot(conn: Connection, revision_id: int) -> Snapshot:
         select(elements).where(elements.c.revision_id == revision_id).order_by(elements.c.id)
     ).all()
     children = {t.name: _children(conn, t, elements.c.revision_id == revision_id) for t in CHILD_TABLES}
-    return Snapshot(
-        meta=RevisionMeta.model_validate(rev.metadata_json),
-        spatial=tuple(SpatialNode(**_fields(r, SpatialNode)) for r in spatial),
-        elements=tuple(_element(r, children) for r in el_rows),
-    )
+    meta = RevisionMeta.model_validate(rev.metadata_json)
+    nodes = tuple(SpatialNode(**_fields(r, SpatialNode)) for r in spatial)
+    loaded = tuple(_element(r, children) for r in el_rows)
+    if not meta.units.get("LENGTHUNIT"):  # older ingests stored raw file numbers as metres
+        nodes = tuple(n.model_copy(update={"elevation_m": None}) for n in nodes)
+        loaded = tuple(e.model_copy(update={"origin_m": None}) for e in loaded)
+    return Snapshot(meta=meta, spatial=nodes, elements=loaded)
 
 
 class AmbiguousGlobalId(LookupError):

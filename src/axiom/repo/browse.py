@@ -118,9 +118,19 @@ def elements_page(
     return total, conn.execute(q).all()
 
 
+def _metric(revision_id: int):
+    """True when the revision declares a length unit; without one, stored metres are not metres."""
+    unit = revisions.c.metadata_json[("units", "LENGTHUNIT")].as_string()
+    return select(unit).where(revisions.c.id == revision_id).scalar_subquery().is_not(None)
+
+
+def _elevation(revision_id: int):
+    return case((_metric(revision_id), spatial_nodes.c.elevation_m)).label("elevation_m")
+
+
 def spatial_tree(conn: Connection, revision_id: int) -> tuple[list[Row], list[Row]]:
     n = spatial_nodes.c
-    nodes = select(n.global_id, n.ifc_class, n.name, n.parent_global_id, n.elevation_m)
+    nodes = select(n.global_id, n.ifc_class, n.name, n.parent_global_id, _elevation(revision_id))
     e = elements.c
     els = select(e.global_id, e.step_id, e.ifc_class, e.name, e.container_global_id, e.has_geometry)
     return (
@@ -131,7 +141,9 @@ def spatial_tree(conn: Connection, revision_id: int) -> tuple[list[Row], list[Ro
 
 def storeys(conn: Connection, revision_id: int) -> list[Row]:
     n = spatial_nodes.c
-    q = select(n.name, n.elevation_m).where(n.revision_id == revision_id, n.ifc_class == "IfcBuildingStorey")
+    q = select(n.name, _elevation(revision_id)).where(
+        n.revision_id == revision_id, n.ifc_class == "IfcBuildingStorey"
+    )
     return conn.execute(q.order_by(n.id)).all()
 
 
@@ -214,12 +226,16 @@ def latest_comparison_for_audit(conn: Connection, audit_run_id: int) -> Row | No
 def element_locators(conn: Connection, revision_id: int) -> dict[int, tuple[tuple | None, str | None]]:
     """step_id -> (world placement origin in metres, authoring-tool id) for BCF viewpoints."""
     e = elements.c
+    metric = conn.execute(select(_metric(revision_id))).scalar_one()
     rows = conn.execute(
         select(e.step_id, e.origin_x, e.origin_y, e.origin_z, e.tag).where(
             e.revision_id == revision_id, or_(e.origin_x.is_not(None), e.tag.is_not(None))
         )
     )
     return {
-        r.step_id: ((r.origin_x, r.origin_y, r.origin_z) if r.origin_x is not None else None, r.tag)
+        r.step_id: (
+            (r.origin_x, r.origin_y, r.origin_z) if metric and r.origin_x is not None else None,
+            r.tag,
+        )
         for r in rows
     }
