@@ -15,7 +15,7 @@ from axiom.repo import audits, browse, issues
 from axiom.repo import clash as clash_repo
 from axiom.score.gate import OPEN_STATUSES, VERDICTS
 from axiom.services import gate
-from axiom.services.clash import issue_key
+from axiom.services.clash import DEFAULT_IGNORE_RULES, DEFAULT_TOLERANCE_M, issue_key
 
 LineKey = Literal["file", "itz", "documentation", "clashes"]
 LineStatus = Literal["ok", "issues", "not_checked"]
@@ -42,7 +42,7 @@ _CLAUSES = {
     "clashes": ["8.1(2)"],
 }
 _EVIDENCE = {
-    "file": "Evaluated {checked} IFC schema, georeferencing and bSI checks. {blocking} of {total} findings block delivery.",  # noqa: E501  (i18n key)
+    "file": "Evaluated {checked} IFC schema, GlobalId uniqueness and bSI checks. {blocking} of {total} findings block delivery.",  # noqa: E501  (i18n key)
     "itz": "Missing {missing_sections} of {required_sections} required sections. {untagged_models} untagged models. {ids_issues} IDS issues across {ids_checked} evaluated checks.",  # noqa: E501  (i18n key)
     "documentation": "Evaluated {passport_checked} passport and {tep_checked} ТЭП checks. {issues} findings. No stored schedule or delivery-plan result. Not compared with drawings.",  # noqa: E501  (i18n key)
     "clashes": "{open_hard} of {hard_total} hard clashes open. Run on {date}.",
@@ -154,8 +154,8 @@ def _file(conn: Connection, audit: Row, rev: Row, summary: dict) -> PreCheckLine
     counts = summary["counts"]
     schema = counts.get("IFC-SCHEMA", {})
     bsi = _tally(counts, _BSI)
-    georef = counts.get("GEO-002", {})
-    results = Counter(schema) + bsi + Counter(georef)
+    unique_ids = counts.get("GEO-002", {})
+    results = Counter(schema) + bsi + Counter(unique_ids)
     conformance = summary["conformance"]
     schema_completed = conformance is None or conformance["status"] == "completed"
     schema_check = "IFC schema validation" if not schema_completed or schema.get("error") else _SCHEMA
@@ -164,6 +164,7 @@ def _file(conn: Connection, audit: Row, rev: Row, summary: dict) -> PreCheckLine
         for check, complete in (
             (schema_check, _complete(schema) and schema_completed),
             ("bSI rules", _complete(bsi)),
+            ("GlobalId uniqueness", _complete(unique_ids)),
         )
         if not complete
     )
@@ -226,6 +227,30 @@ def _documentation(audit: Row, counts: RuleCounts) -> PreCheckLine:
     )
 
 
+def _filtered(run: Row) -> bool:
+    """True when the run could miss a hard clash that the default settings would report."""
+    return bool(
+        run.a_classes
+        or run.b_classes
+        or run.tolerance_m > DEFAULT_TOLERANCE_M
+        or any(rule not in DEFAULT_IGNORE_RULES for rule in run.ignore_rules)
+        or any(
+            pair["tolerance_m"] > DEFAULT_TOLERANCE_M or pair.get("insulation") is False
+            for pair in run.pair_settings or []
+        )
+    )
+
+
+def _all_partners_run(conn: Connection, run: Row, model_id: int, project_id: int) -> bool:
+    partners = {m for pair in run.model_pairs if model_id in pair for m in pair}
+    revisions = set(run.revision_ids)
+    return all(
+        row.model_id in partners and row.revision_id in revisions
+        for row in browse.latest_delivery_metadata(conn, project_id)
+        if row.model_id != model_id
+    )
+
+
 def _clashes(conn: Connection, rev: Row, project_id: int) -> PreCheckLine:
     run = next(
         (r for r in clash_repo.list_runs(conn, project_id) if r.mode == "hard" and rev.id in r.revision_ids),
@@ -243,7 +268,13 @@ def _clashes(conn: Connection, rev: Row, project_id: int) -> PreCheckLine:
         if issue.state in _CLOSED
     }
     open_hard = sum((row.model_id, issue_key(row.clash_key)) not in closed for row in rows)
-    complete = evaluated and not run.skipped_count and not run.reason
+    complete = (
+        evaluated
+        and not run.skipped_count
+        and not run.reason
+        and not _filtered(run)
+        and _all_partners_run(conn, run, rev.model_id, project_id)
+    )
     return _line(
         "clashes",
         _status(complete, open_hard),

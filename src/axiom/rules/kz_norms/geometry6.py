@@ -21,8 +21,10 @@ from .common import (
     PUBLIC_TYPES,
     UNMATCHED,
     Measurement,
+    declared_value,
     dimension,
     missing,
+    note_input,
     rule,
 )
 from .doors import FIRE_STANDARD
@@ -47,7 +49,10 @@ def _scoped(flag: str, check: Check, element: entity_instance) -> CheckResult:
 
 def _declared(element: entity_instance, key: str) -> Measurement:
     value = _measure(element, INPUTS, key, "LENGTHUNIT")
-    return value if value is not None and value >= 0 else None, f"{INPUTS}.{key}"
+    if value is None or value < 0:
+        return None, f"{INPUTS}.{key}"
+    note_input(key)
+    return value, f"{INPUTS}.{key}"
 
 
 _condition = condition
@@ -95,7 +100,7 @@ def _egress_landing(landing: entity_instance) -> CheckResult:
 
 
 def _child_guard(guard: entity_instance) -> CheckResult:
-    use = get_pset(guard, INPUTS, "ChildGuardCase")
+    use = declared_value(guard, "ChildGuardCase")
     height = _declared(guard, "GuardHeight")
     if use == "porch":
         count, source = declared_count(guard, "PorchStepCount")  # 0 is real: a porch without steps

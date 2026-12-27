@@ -27,6 +27,7 @@ documents:
     txt_line: 1172
     checkable: needs_input
     input: Maximum capacity schedule for classrooms, workshops, sports/assembly hall and lecture room on each floor
+    decidable_after: a maximum-occupancy schedule per floor and the escape-width method it feeds
   - id: СН РК 3.02-11-2011 5.3.4
     object_types: [school]
     section: ПБ
@@ -80,6 +81,7 @@ documents:
     ifc_mapping: IfcSystem/IfcDistributionSystem, IfcRelAssignsToGroup and related equipment; require declared system
       function
     threshold: Automatic detection and alarm as specified in the fire regulation
+    decidable_after: the referenced regulation and design documents, which the model does not carry
   - id: СН РК 3.02-11-2011 5.4.2.1
     object_types: [school]
     section: АР
@@ -89,6 +91,7 @@ documents:
     txt_line: 1227
     checkable: needs_input
     input: School type, educational organisation and room schedule
+    decidable_after: the functional-group and room schedule required for each school type
   - id: СН РК 3.02-11-2011 5.4.2.2
     object_types: [school]
     section: АР
@@ -102,6 +105,7 @@ documents:
     reason: Room groups and specialist classrooms depend on the school curriculum and room programme, which the model does not carry.
     ifc_mapping: Classify IfcSpace uses and assign learning and school-wide groups using IfcZone
     threshold: Both teaching and school-wide groups, plus specialised rooms for relevant high school subjects
+    decidable_after: the referenced regulation and design documents, which the model does not carry
   - id: СН РК 3.02-11-2011 5.4.2.3
     object_types: [school]
     section: АР
@@ -112,9 +116,11 @@ documents:
       часть ученических мест в общей вместимости школы согласно формам и методам организации учебно-воспитательного
       процесса.
     txt_line: 1235
-    checkable: needs_input
-    input: Teaching group count and educational organisation schedule
-    threshold: Regular classroom count equals group count; extra rooms permitted as stated
+    checkable: ifc_property
+    ifc_mapping: IfcBuilding Axiom_KzNorm.TeachingGroupCount, Axiom_KzNorm.MainClassroomCount
+    threshold: Main classrooms not fewer than teaching groups
+    implemented: KZ-NORM-3.02-11-2011-5.4.2.3
+    basis: declared
   - id: СН РК 3.02-11-2011 5.4.2.7
     object_types: [school]
     section: АР
@@ -139,6 +145,7 @@ documents:
     txt_line: 1254
     checkable: needs_input
     input: Sanitary and fire design requirements and school-site seismicity
+    decidable_after: the sanitary and fire rules that fix the storey count, and the site seismicity
   - id: СН РК 3.02-11-2011 5.4.3.5
     object_types: [school]
     section: АР
@@ -196,9 +203,11 @@ documents:
       5.4.3.15 Входы в санузлы не следует располагать напротив входа в учебные помещения или непосредственной близости
       от них.
     txt_line: 1312
-    checkable: ifc_geometry
-    ifc_mapping: IfcSpace with room-use classification; test adjacency and connectivity through boundaries and openings
-    threshold: No toilet entrances opposite or immediately near teaching rooms; source gives no distance
+    checkable: ifc_property
+    ifc_mapping: IfcDoor Axiom_KzNorm.ToiletEntrance, Axiom_KzNorm.OppositeOrNearTeachingRoomEntrance
+    threshold: No toilet entrance opposite or immediately near a teaching room entrance
+    implemented: KZ-NORM-3.02-11-2011-5.4.3.15
+    basis: declared
   - id: СН РК 3.02-11-2011 5.4.3.16
     object_types: [school]
     section: АР
@@ -207,9 +216,11 @@ documents:
       перегородками. Для лиц с особыми образовательными потребностями следует предусматривать отдельные туалеты соответствующие
       требованиям СП РК 3.06-101 (Изм.ред. – Приказ КДСиЖКХ от 05.03.2018 г. №45-НҚ).
     txt_line: 1314
-    checkable: ifc_geometry
-    ifc_mapping: IfcSanitaryTerminal WC and IfcSpace/IfcWall/IfcDoor stall geometry; classify accessible WC as stated
-    threshold: Enclosed pupil WC stalls; separate accessible toilets per СП РК 3.06-101
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.PupilToilet, Axiom_KzNorm.ToiletsInClosedCabins, Axiom_KzNorm.SeparateAccessibleToiletsProvided
+    threshold: Pupil toilets in closed cabins; separate accessible toilets
+    implemented: KZ-NORM-3.02-11-2011-5.4.3.16
+    basis: declared
   - id: СН РК 3.02-11-2011 5.4.5.1
     object_types: [school]
     section: ЭО
@@ -220,6 +231,7 @@ documents:
     checkable: needs_input
     input: IfcSpace, related IfcWindow and IfcSite; room use, daylight simulation, sky/site obstructions and applicable
       КЕО table
+    decidable_after: a daylight calculation per СН РК 2.04-01
   - id: СН РК 3.02-11-2011 5.6.3.5
     object_types: [school]
     section: ЭО
@@ -243,6 +255,7 @@ documents:
     txt_line: 1521
     checkable: needs_input
     input: Emergency lighting design and applicable fire-safety documents
+    decidable_after: the emergency-lighting requirements of the fire-safety documents
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СП РК 3.02-111-2012
@@ -292,6 +305,7 @@ documents:
     txt_line: 2513
     checkable: needs_input
     input: Site plan, building functions and applicable separations per СН РК 3.01-01 and referenced documents
+    decidable_after: the separation distances of СН РК 3.01-01
   - id: СН РК 3.02-13-2014 5.7.4
     object_types: [healthcare]
     section: АР
@@ -315,6 +329,7 @@ documents:
     reason: Curb ramps at pedestrian crossings are site and street elements outside the building model.
     ifc_mapping: IfcSite, terrain/topography and relevant site space boundaries; use surveyed/design-grade geometry
     threshold: Curb ramps within pedestrian zone and clear of carriageway
+    decidable_after: the referenced regulation and design documents, which the model does not carry
   - id: СН РК 3.02-13-2014 5.7.7
     object_types: [healthcare]
     section: АР
@@ -439,6 +454,7 @@ documents:
     checkable: needs_input
     input: Bed count or visits per shift, and entrance platform area
     threshold: 2 м² per bed or visit per shift
+    decidable_after: the full clause text (the quote is cut after «2 м2 на»)
   - id: СП РК 3.02-113-2014 4.3.1.25
     object_types: [healthcare]
     section: ГП
@@ -475,10 +491,11 @@ documents:
       равной высоте жилых помещений. Торговые залы аптек допускается размещать в двух уровнях. (Изм.ред. – Приказ
       КДСиЖКХ от 09.07.2021 г. №98-НҚ)
     txt_line: 13279
-    checkable: ifc_geometry
-    ifc_mapping: IfcBuildingStorey and finished level geometry; distinguish storey height from room headroom and apply
-      cited exceptions
-    threshold: Above-ground storey height ≤ 3,6 м subject to exceptions
+    checkable: ifc_property
+    ifc_mapping: IfcBuildingStorey Axiom_KzNorm.AboveGroundStorey, Axiom_KzNorm.StoreyHeight, Axiom_KzNorm.NonstandardEquipmentHeight
+    threshold: Above-ground storey height ≤ 3,6 м except 4.3.2.3 rooms
+    implemented: KZ-NORM-3.02-113-2014-4.3.2.2
+    basis: declared
   - id: СП РК 3.02-113-2014 4.3.2.3
     object_types: [healthcare]
     section: АР
@@ -489,6 +506,7 @@ documents:
     txt_line: 13286
     checkable: needs_input
     input: Nonstandard equipment dimensions and installation requirements
+    decidable_after: equipment dimensions and installation requirements from the design
   - id: СП РК 3.02-113-2014 4.3.2.5
     object_types: [healthcare]
     section: АР
@@ -740,6 +758,7 @@ documents:
     txt_line: 1122
     checkable: needs_input
     input: Apartment area per floor and applicable design criterion for stairwell count, including СП РК 3.02-101-2012
+    decidable_after: the stairwell-count criterion (no number in the clause)
   - id: СН РК 3.02-01-2023 5.2.14
     object_types: [residential]
     section: ПБ
@@ -1180,6 +1199,7 @@ documents:
     txt_line: 5873
     checkable: needs_input
     input: Quote is truncated after "6" (unit and the rest of the sentence missing); re-read the source text before taking a threshold
+    decidable_after: the full clause text (the quote is cut after «6»)
   - id: СП РК 3.02-101-2012 4.6.5
     object_types: [residential]
     section: АР
@@ -1301,6 +1321,8 @@ documents:
     - quote: >-
         расположенный над верхним этажом, не учитывается.
       txt_line: 7215
+    coverage: reference
+    reason: Defines how the storey count is taken; states no limit.
   - id: СП РК 3.02-101-2012 Прил. А А.6
     object_types: [residential]
     section: АР
@@ -1373,6 +1395,8 @@ documents:
       txt_line: 7248
     note: The source uses a legacy glyph for degrees. Confirm its overlapping mansard angle bands and the advisory
       wording before implementation.
+    coverage: reference
+    reason: Defines how the dwelling total area is summed; states no limit.
   - id: СП РК 3.02-101-2012 Прил. Б Таблица Б.1
     object_types: [residential]
     section: АР
@@ -1410,6 +1434,7 @@ documents:
         подразделений и быть расположенным в шахте с пределом огнестойкости не менее 2 ч.
       txt_line: 7313
     note: PDF p. 153 restores row order. Confirm the meaning of the capacity cell for the four-lift row with G-10.
+    decidable_after: a readable Table Б.1 (informational; the extracted rows are scrambled)
   - id: СП РК 3.02-101-2012 Прил. Б Таблица Б.1 прим. 3
     object_types: [residential]
     section: АР
@@ -1567,6 +1592,7 @@ documents:
     checkable: needs_input
     input: Occupancy and retail area, plus height baseline per residential standards
     threshold: ≤ 40 persons or retail ≤ 250 м² for the stated allowance
+    decidable_after: nothing to check unless the design relies on this relaxation of room height (no limit is stated)
   - id: СП РК 3.02-107-2014 4.1.9
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
@@ -1722,14 +1748,15 @@ documents:
       в них зрителей и посетителей, и в зданиях лечебных учреждений, ведущих в помещения, не предназначенные для пребывания
       или посещения больных;
     txt_line: 5449
-    checkable: needs_input
-    input: Maximum occupancy by storey, simultaneous room occupancy and stated building use; measure clear flight
-      and exit widths
-    threshold: ≥ exit width and generally ≥ 1,35 / 1,2 / 0,9 м by the source cases
     additional_quotes:
     - quote: >-
         - 0,9 м – во всех зданиях, ведущих в помещение с числом одновременно пребывающих в нем до 5 чел.
       txt_line: 5458
+    checkable: ifc_property
+    ifc_mapping: IfcStairFlight Axiom_KzNorm.ClearWidth, Axiom_KzNorm.MostPopulousStoreyExitWidth
+    threshold: Flight ≥ stair exit of the most populous storey; fail < 0,9 м; 0,9–1,35 м undecided; ≥ 1,35 м pass
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.18
+    basis: declared
   - id: СП РК 3.02-107-2014 4.2.2.19
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
@@ -1773,10 +1800,13 @@ documents:
       (двери) и степени огнестойкости зданий (кроме зданий кинотеатров, клубов, театров и спортивных сооружений):
       - I, I не более 165 чел.; - III, IV, IIIб не более 115 чел.; - V, IIIa, Iva не более 80 чел.
     txt_line: 5499
-    checkable: needs_input
-    input: Fire-resistance class and exit flow per door; verify printed repeated ‘I, I’ designation
-    threshold: 165 / 115 / 80 чел. per 1 м width by printed grouping
     note: Printed first class pair «I, I» is unresolved; see the gap record 4.2.2.28.
+    checkable: ifc_property
+    ifc_mapping: IfcDoor Axiom_KzNorm.CorridorToStairExit, Axiom_KzNorm.CinemaClubTheatreOrSportsBuilding, Axiom_KzNorm.EvacueeCount,
+      Axiom_KzNorm.FireResistanceDegree
+    threshold: 165 / 115 / 80 persons per 1 м of exit width by fire resistance degree
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.28
+    basis: declared
   - id: СП РК 3.02-107-2014 4.2.2.29
     implemented: KZ-NORM-3.02-107-2014-4.2.2.29
     basis: declared
@@ -1818,6 +1848,7 @@ documents:
         проходов, % площади зала: не менее 25 I, II III, IIIб, IV IIIa, IVa, V 50 35 25 65 45 - 80 - - менее 25 I,
         II III, IIIб, IV IIIa, IVa, V 25 15 10 30 20 - 35 - -
       txt_line: 5550
+    decidable_after: the values of Table 8 in the register quote
   - id: СП РК 3.02-107-2014 4.2.2.31
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: ПБ
@@ -1827,15 +1858,6 @@ documents:
       и обучения – от выхода из групповой ячейки до выхода наружу или на лестничную клетку должно быть не более указанного
       в Таблице 9. Вместимость помещений, выходящих в тупиковый коридор или холл, должна быть не более 80 чел.
     txt_line: 5517
-    checkable: needs_input
-    input: Fire resistance, corridor topology, route network and project flow density when required; reconcile table
-      9 group and column
-    threshold: >-
-      Table 9 limits in м in printed density-column order (up to 2, > 2 to 3, > 3 to 4, > 4 to 5, > 5 чел/м²).
-      Between stairs or outside exits, I–III 60/50/40/35/20, IIIб or IV 40/35/30/25/15,
-      and IIIa, IVa or V 30/25/20/15/10. For dead ends, respectively 30/25/20/15/10, 20/15/15/10/7,
-      and 15/10/10/5/5. Use the specified columns for schools (3), inpatient (5), preschool (6) and hotels (4).
-      Dead-end population ≤ 80 чел. subject to 4.2.2.32.
     additional_quotes:
     - quote: >-
         Приведенные в Таблице 9 расстояния следует принимать для зданий: - организаций дошкольного воспитания и обучения-
@@ -1854,6 +1876,11 @@ documents:
     - quote: >-
         * Отношение числа эвакуирующихся из помещений к площади пути эвакуации.
       txt_line: 5663
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.OpensToDeadEndCorridor, Axiom_KzNorm.OccupantCapacity; Table 9 distances are not read
+    threshold: Dead-end room capacity ≤ 80 persons
+    implemented: KZ-NORM-3.02-107-2014-4.2.2.31
+    basis: declared
   - id: СП РК 3.02-107-2014 4.2.2.32
     object_types: [school]
     section: ПБ
@@ -1941,9 +1968,11 @@ documents:
       Таблица 15 - Площадь актового зала в зданиях учебных заведений Учебные заведения Площадь зала, м2 , на 1 учащегося
       (студента) не менее Общеобразовательные учреждения 0,7 Интернатные организации 0,32
     txt_line: 6100
-    checkable: needs_input
-    input: School pupil count or boarding school enrolment and assembly hall floor area
-    threshold: ≥ 0,7 м² per pupil in general schools, ≥ 0,32 м² in boarding schools
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.AssemblyHall, Axiom_KzNorm.PupilCount, Axiom_KzNorm.BoardingSchool, floor area
+    threshold: ≥ 0,7 м² per pupil, boarding schools ≥ 0,32 м²
+    implemented: KZ-NORM-3.02-107-2014-table-15
+    basis: declared
   - id: СП РК 3.02-107-2014 4.3.2.16
     object_types: [school]
     section: АР
@@ -1959,6 +1988,7 @@ documents:
     input: School sports hall area per pupil and the official СП РК 3.02-111 criteria; also project brief for pool
       and arena
     note: School-specific numeric limit requires the unavailable source.
+    decidable_after: the СП РК 3.02-111 school criteria
   - id: СП РК 3.02-107-2014 4.3.2.17
     object_types: [healthcare]
     section: АР
@@ -1969,6 +1999,7 @@ documents:
     checkable: needs_input
     input: Beds per ward and Table 16 indicative area by clinical use
     note: Indicative public-building standard; reconcile with the healthcare-specific standard.
+    decidable_after: the values of Table 16 in the register quote
   - id: СП РК 3.02-107-2014 Прил. Б Б.1
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
@@ -2022,6 +2053,8 @@ documents:
         (за исключением встроенных шкафов инженерного назначения) включаются в расчетную площадь здания. Площадь пола,
         находящаяся в пределах дверного проема, в полезную и расчетную площадь не включается.
       txt_line: 7795
+    coverage: reference
+    reason: Defines calculated-area aggregation; states no limit.
   - id: СП РК 3.02-107-2014 Прил. Б Б.4
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
@@ -2034,6 +2067,8 @@ documents:
     ifc_mapping: Use IfcSpace type classification and floor-to-obstruction clearance to remove the listed areas from
       all three sums
     threshold: Listed attic/technical spaces with headroom < 1,8 м excluded
+    coverage: reference
+    reason: Lists areas excluded from the area sums; states no limit.
   - id: СП РК 3.02-107-2014 Прил. Б Б.5
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
@@ -2046,6 +2081,8 @@ documents:
     ifc_mapping: Measure finished-floor area between finished enclosing faces; clip mansard IfcSpace by underside
       of sloping ceiling
     threshold: Mansard area where clear height ≥ 1,6 м
+    coverage: reference
+    reason: Defines the room-area measurement method; states no limit.
   - id: СП РК 3.02-107-2014 Прил. Б Б.6
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
@@ -2094,6 +2131,8 @@ documents:
     ifc_mapping: Classify IfcBuildingStorey by part and compare plinth slab top against mean designed terrain; count
       listed technical and mansard levels and exclude top technical floor
     threshold: Plinth ceiling ≥ 2 м above mean design grade
+    coverage: reference
+    reason: Defines how the storey count is taken; states no limit.
   - id: СП РК 3.02-107-2014 Прил. Б Б.9
     object_types: [public, school, healthcare, preschool, administrative, multifunctional]
     section: АР
@@ -2161,6 +2200,7 @@ documents:
     txt_line: 1044
     checkable: needs_input
     input: Accessibility design and СН РК 3.06-01 requirements
+    decidable_after: the accessibility requirements of СН РК 3.06-01
   - id: СН РК 3.02-08-2013 5.1.6
     object_types: [administrative]
     section: АР
@@ -2246,6 +2286,7 @@ documents:
     txt_line: 2836
     checkable: needs_input
     input: Fire resistance, structural hazard, room geometry and tabulated route limits
+    decidable_after: the values of Table 3 in the register quote
   - id: СП РК 3.02-108-2013 4.4.1.2
     object_types: [administrative]
     section: АР
@@ -2320,6 +2361,7 @@ documents:
     reason: Fire-engine and rescue access from all sides depends on site roads and surroundings, which the building model does not carry.
     ifc_mapping: IfcSite drives, footpaths and building perimeter
     threshold: Clear service access on all sides
+    decidable_after: the referenced regulation and design documents, which the model does not carry
   - id: СН РК 3.02-09-2023 5.3.8
     object_types: [multifunctional]
     section: ПБ
@@ -2329,6 +2371,7 @@ documents:
     txt_line: 1119
     checkable: needs_input
     input: Fire-safety technical regulation and project evacuation calculations
+    decidable_after: evacuation calculations under the fire-safety technical regulation
   source_note: The official title page identifies 3.02-09-2023 (Астана 2024). The local 2019 filename points to this
     successor.
   edition_timing: includes_post_snapshot_changes
@@ -2382,6 +2425,7 @@ documents:
     txt_line: 2742
     checkable: needs_input
     input: Hall type/volume, fire resistance and СП РК 3.02-107 table 8
+    decidable_after: the values of Table 8 of СП РК 3.02-107
   - id: СП РК 3.02-109-2012 4.4.1.9
     object_types: [multifunctional]
     section: АР
@@ -2501,9 +2545,11 @@ documents:
       4.2.4 Размещение детских садов в жилой застройке принимается с радиусом (R) пешеходной доступности 500 м и в
       соответствии с СП РК 3.01-101.
     txt_line: 2757
-    checkable: needs_input
-    input: Residential area and pedestrian-network location for catchment measurement
-    threshold: 500 м pedestrian accessibility radius
+    checkable: ifc_property
+    ifc_mapping: IfcBuilding Axiom_KzNorm.InResidentialDevelopment, Axiom_KzNorm.PedestrianAccessRadius
+    threshold: Pedestrian access radius 500 м
+    implemented: KZ-NORM-3.02-110-2012-4.2.4
+    basis: declared
   - id: СП РК 3.02-110-2012 4.3.2
     object_types: [preschool]
     section: ПБ
@@ -2640,11 +2686,6 @@ documents:
       - для всех типов ОДВО площадью не менее 3,8 м2 ; г) спальня - для ОДВО общего типа - для дошкольных групп площадью
       не менее 50 м 2
     txt_line: 3193
-    checkable: needs_input
-    input: Enrolment by group and facility type, and IfcSpace schedule for cloakroom, playroom, pantry, bedroom and
-      toilet
-    threshold: Cloakroom 18 or 15 м²; playroom 50 м² or 2,5/2,0 м² per child; pantry 3,8 м²; bedroom 50 or 36 м² or
-      1,8/2,0 м² per child; toilet 16 м² or 0,8 м²/child with ≥ 12 м² as applicable
     additional_quotes:
     - quote: >-
         ; для ясельных групп площадью не менее 36 м2 ; для центров дошкольного воспитания - для ясельных групп из
@@ -2652,6 +2693,12 @@ documents:
         - не менее 16 м2 ; для центров дошкольного воспитания из расчета не менее 0,8 м2 на 1 ребенка, но общей площадью
         не менее 12 м2 .
       txt_line: 3210
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.GroupCellRoom, Axiom_KzNorm.PreschoolType, Axiom_KzNorm.ChildCount, Axiom_KzNorm.NurseryGroup,
+      Axiom_KzNorm.PreschoolAgeGroup, floor area
+    threshold: Quoted minimum areas of group-cell rooms
+    implemented: KZ-NORM-3.02-110-2012-4.4.2.6
+    basis: declared
   - id: СП РК 3.02-110-2012 4.4.2.8
     object_types: [preschool]
     section: АР
@@ -2804,6 +2851,8 @@ documents:
     ifc_mapping: IfcRoof, IfcSpace, IfcDoor and exterior IfcStair; trace a traversable connection from roof to classified
       type-3 stair
     threshold: Flat roof exit requires access to type 3 stair
+    coverage: reference
+    reason: Says which exit counts as an evacuation exit (roof access to a type 3 stair); states no requirement.
   - id: СН РК 2.02-01-2023 5.2.2
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2830,15 +2879,18 @@ documents:
     txt_line: 1552
     checkable: needs_input
     input: Maximum simultaneous occupancy by room/storey/building and exit capacity calculation
+    decidable_after: occupant numbers and an exit-capacity calculation
   - id: СН РК 2.02-01-2023 5.2.4
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
     quote: >-
       5.2.4 Эвакуационные выходы, в количестве два и более, необходимо располагать рассредоточено.
     txt_line: 1554
-    checkable: ifc_geometry
-    ifc_mapping: IfcSpace boundaries, IfcDoor/IfcOpeningElement and IfcStair; trace independent egress connections
-    threshold: Disperse ≥ 2 exits; clause gives no separation distance
+    checkable: ifc_property
+    ifc_mapping: IfcBuilding Axiom_KzNorm.HasTwoOrMoreEvacuationExits, Axiom_KzNorm.EvacuationExitsDispersed
+    threshold: Two or more evacuation exits are dispersed
+    implemented: KZ-NORM-2.02-01-2023-5.2.4
+    basis: declared
   - id: СН РК 2.02-01-2023 5.2.5
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2848,6 +2900,7 @@ documents:
     txt_line: 1556
     checkable: needs_input
     input: Stretcher size and swept transport envelope at openings and turns; project fire egress route
+    decidable_after: a stretcher size and turning envelope (the clause gives none)
   - id: СН РК 2.02-01-2023 5.2.6
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2904,6 +2957,7 @@ documents:
     txt_line: 1571
     checkable: needs_input
     input: Fire-safety design showing architectural, ergonomic, technical and organisational protection measures
+    decidable_after: the fire-safety design (no measurable limit in the clause)
   - id: СН РК 2.02-01-2023 5.3.2
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2914,6 +2968,7 @@ documents:
     txt_line: 1574
     checkable: needs_input
     input: Design fire scenario, egress analysis and model route designation
+    decidable_after: a design fire scenario and egress analysis
   - id: СН РК 2.02-01-2023 5.3.3
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2924,6 +2979,7 @@ documents:
     txt_line: 1578
     checkable: needs_input
     input: Occupant load, functional and structural fire hazard classifications, fire resistance and exit arrangement
+    decidable_after: occupant load and fire-hazard classification (no measurable limit in the clause)
   - id: СН РК 2.02-01-2023 5.3.4
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -2945,6 +3001,7 @@ documents:
     txt_line: 1584
     checkable: needs_input
     input: Emergency lighting design/calculation per СН РК 2.04-01
+    decidable_after: the escape-route lighting values of СН РК 2.04-01
   - id: СН РК 2.02-01-2023 5.3.6
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3004,6 +3061,7 @@ documents:
     ifc_mapping: IfcCovering/IfcMaterial with declared reaction-to-fire class; functional hazard classification on
       related IfcSpace and IfcBuilding
     threshold: Class appropriate to the room and building fire hazard
+    decidable_after: the material fire classes allowed for each functional hazard class
   - id: СН РК 2.02-01-2023 5.3.11
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3077,6 +3135,7 @@ documents:
     txt_line: 1618
     checkable: needs_input
     input: Fire separation design for stairs linking basement or plinth with first above-ground floor
+    decidable_after: a fire-spread assessment of the stair separation (no measurable limit)
   - id: СН РК 2.02-01-2023 5.3.17
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3177,6 +3236,7 @@ documents:
     txt_line: 1638
     checkable: needs_input
     input: Structural fixing details and design evidence for landing elements
+    decidable_after: structural fixing calculations for the landing elements
   - id: СН РК 2.02-01-2023 5.3.26
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3201,6 +3261,7 @@ documents:
     txt_line: 1644
     checkable: needs_input
     input: Smoke protection design for external air zone and architectural evidence
+    decidable_after: a smoke-protection assessment of the external air zone
   - id: СН РК 2.02-01-2023 5.3.28
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3405,6 +3466,7 @@ documents:
         не более 15 чел., кроме помещений категорий А и Б; - кладовые площадью не более 200 м2 без постоянных рабочих
         мест; - санитарные узлы; - выходы на площадки лестниц 3-го типа.
       txt_line: 1690
+    decidable_after: the list of exempt rooms (the quote is cut at «за исключением») and each door swing direction
   - id: СН РК 2.02-01-2023 5.3.45
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ПБ
@@ -3617,6 +3679,7 @@ documents:
     - quote: >-
         пожарного прибора управления установки системы пожаротушения и/или системы дымоудаления.
       txt_line: 7712
+    decidable_after: the full clause text (the quote is cut off) and detector system data
   edition_timing: includes_post_snapshot_changes
   gaps:
   - clause: Предисловие и 4.2
@@ -3674,6 +3737,7 @@ documents:
     ifc_mapping: IfcSpace boundaries and IfcDoor/IfcOpeningElement geometry; measure clear passage at the required
       opening angle
     threshold: Accessible entrance door ≥ 0,9 м; sports case based on wheelchair envelope
+    implemented_by: KZ-MGN-001
   - id: СП РК 3.06-101-2012 4.3.2.5
     implemented: KZ-NORM-3.06-101-2012-4.3.2.5
     basis: derived
@@ -3699,6 +3763,7 @@ documents:
     ifc_mapping: IfcSpace boundaries and IfcDoor/IfcOpeningElement geometry; measure clear passage at the required
       opening angle
     threshold: Interior door ≥ 0,9 м
+    implemented_by: KZ-MGN-001
   - id: СП РК 3.06-101-2012 4.3.2.22
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
@@ -3708,6 +3773,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcRampFlight and IfcSlab LANDING geometry; measure clear width, rise and horizontal run
     threshold: Clear ramp width ≥ 1,2 м
+    implemented_by: KZ-MGN-003
   - id: СП РК 3.06-101-2012 4.3.2.23
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
@@ -3791,6 +3857,7 @@ documents:
     ifc_mapping: IfcRampFlight and IfcSlab LANDING geometry; measure clear width, rise and horizontal run
     threshold: Slope ≤ 5% (1:20); constrained exception ≤ 8% (1:12) at rise ≤ 0,8 м
     note: The text prints both 8% and 1:12. Use specialist agreement on rounding.
+    implemented_by: KZ-MGN-002
   - id: СП РК 3.06-101-2012 4.3.2.31
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
@@ -3897,9 +3964,11 @@ documents:
       дверного проема не менее 0,9 м. В остальных случаях размер дверного проема устанавливается в задании на проектирование
       по действующим нормативным документам.
     txt_line: 3417
-    checkable: ifc_geometry
-    ifc_mapping: IfcTransportElement ELEVATOR and IfcDoor geometry; identify serviced storeys and modelled cabin clearances
-    threshold: New public/industrial construction recommendation ≥ 0,9 м opening; other cases per design brief
+    checkable: ifc_property
+    ifc_mapping: IfcTransportElement ELEVATOR Axiom_KzNorm.NewConstruction, Axiom_KzNorm.LiftDoorOpeningWidth
+    threshold: Recommended lift door opening ≥ 0,9 м (warning only)
+    implemented: KZ-NORM-3.06-101-2012-4.3.4.2
+    basis: declared
   - id: СП РК 3.06-101-2012 4.3.4.3
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
@@ -3935,6 +4004,7 @@ documents:
     checkable: ifc_geometry
     ifc_mapping: IfcSpace geometry and Qto_SpaceBaseQuantities.NetFloorArea; verify the finished floor contour
     threshold: Recommended ≥ 12 м² increase for separate vestibule entrance and lift
+    decidable_after: the apartment area before adaptation (the clause recommends an increase)
   - id: СП РК 3.06-101-2012 4.3.5.7
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
@@ -3981,10 +4051,11 @@ documents:
     quote: >-
       5.2.1 Помещения с постоянным пребыванием людей должны иметь, как правило, естественное освещение.
     txt_line: 1347
-    checkable: ifc_geometry
-    ifc_mapping: IfcSpace floor contour and adjacent IfcWindow/IfcOpeningElement geometry; classify light openings
-      and verify their effective area
-    threshold: Daylight generally present in continuously occupied rooms, subject to 5.2.2
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.PermanentOccupancy, Axiom_KzNorm.HasNaturalLight
+    threshold: Natural light as a rule (warning only)
+    implemented: KZ-NORM-2.04-01-2011-5.2.1
+    basis: declared
   - id: СН РК 2.04-01-2011 5.2.4
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ЭО
@@ -3996,6 +4067,7 @@ documents:
     input: IfcSpace, related IfcWindow and IfcSite; room use, daylight simulation, sky/site obstructions and applicable
       КЕО table
     threshold: Bilateral case evaluated at room centre on the working plane
+    decidable_after: a daylight-factor (КЕО) calculation and its normative table
   - id: СН РК 2.04-01-2011 5.2.5
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ЭО
@@ -4029,6 +4101,7 @@ documents:
     - quote: >-
         помещения и плоскости пола на расстоянии 1 м от стены, наиболее удаленной от световых проемов;
       txt_line: 1383
+    decidable_after: a daylight-factor (КЕО) calculation and its normative table
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СП РК 2.04-104-2012
@@ -4051,9 +4124,11 @@ documents:
       рабочей поверхности для любых источников света, кроме оговоренных случаев. Минимальная освещенность рабочих
       мест не должна быть меньше нормируемой более, чем на 10 %.
     txt_line: 7053
-    checkable: needs_input
-    input: Lighting calculation, room use, workplane and applicable normative illuminance
-    threshold: Workplace minimum no more than 10% below normative
+    checkable: ifc_property
+    ifc_mapping: IfcSpace Axiom_KzNorm.HasWorkplaces, Axiom_KzNorm.MinWorkplaceIlluminanceLux, Axiom_KzNorm.NormativeIlluminanceLux
+    threshold: Minimum workplace illuminance ≥ 90 % of the normative value
+    implemented: KZ-NORM-2.04-104-2012-4.1.2
+    basis: declared
   - id: СП РК 2.04-104-2012 4.1.6
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ЭО
@@ -4074,6 +4149,7 @@ documents:
         документами. г) максимальное время использования естественного света. (Изм.ред. – Приказ КДСиЖКХ от 08.10.2024
         г. №129-НҚ).
       txt_line: 7076
+    decidable_after: the values of Table 2 and Annex И
   - id: СП РК 2.04-104-2012 4.1.7
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ЭО
@@ -4083,6 +4159,7 @@ documents:
     txt_line: 7080
     checkable: needs_input
     input: Use-dependent maintenance factor from Table 3 and luminaire/design data
+    decidable_after: the maintenance factors of Table 3 and a lighting calculation
   gaps:
   - clause: Таблица 2, Прил. И
     status: insufficient_data
@@ -4121,6 +4198,7 @@ documents:
         выполнены при одновременном выполнении требований а), б) и в). В зданиях производственного назначения необходимо
         выполнены требования показателей а) и в).
       txt_line: 1440
+    decidable_after: a thermal-performance calculation with climate inputs
   edition_timing: as_printed
   coverage: clause_register
 - designation: СП РК 2.04-107-2022
@@ -4151,6 +4229,7 @@ documents:
         стен и условий эксплуатации. Ограждающие конструкции, контактирующие с грунтом, следует предохранять от грунтовой
         влаги путем устройства гидроизоляции.
       txt_line: 7729
+    decidable_after: layer conductivity and vapour resistance with a marked warm side
   - id: СП РК 2.04-107-2022 6.1.1
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
@@ -4174,6 +4253,7 @@ documents:
         конструкций, mр=0,80 для остальных ограждающих конструкций. Повышение значений коэффициента mрдля конкретного
         региона должно быть обосновано экономическим расчетом.
       txt_line: 8037
+    decidable_after: the values of Table 4 of СН РК 2.04-07 and the building region
   - id: СП РК 2.04-107-2022 6.1.2
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
@@ -4183,6 +4263,7 @@ documents:
     checkable: needs_input
     input: Indoor design temperature, local heating season mean temperature and duration
     threshold: °C·сут/год formula per 6.1.2
+    decidable_after: indoor and heating-season temperatures and duration (a formula, no limit)
   gaps:
   - clause: 6.1.1, формула (6.1); СН РК 2.04-07-2022 таблица 4
     status: insufficient_data
@@ -4216,6 +4297,7 @@ documents:
     txt_line: 2621
     checkable: needs_input
     input: Project site and nearest tabulated climate station where the construction location is absent; Tables 3.1–3.14
+    decidable_after: the construction site and its climate station (a data source, no limit)
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СН РК 3.02-37-2013
@@ -4275,6 +4357,7 @@ documents:
     txt_line: 1401
     checkable: needs_input
     input: Drainage calculation and applicable СН РК 2.04.33 rainfall inputs
+    decidable_after: a roof-drainage calculation per СН РК 2.04.33
   edition_timing: as_printed
   coverage: clause_register
 - designation: СП РК 3.02-137-2013
@@ -4354,9 +4437,11 @@ documents:
       с температурой воздуха выше 2 С. При прокладке трубопроводов в помещениях с температурой воздуха ниже 2 С,
       необходимо предусматривать мероприятия по предохранению трубопроводов от замерзания.
     txt_line: 4419
-    checkable: needs_input
-    input: Room minimum design temperature and pipe freeze protection design
-    threshold: Cold water routing > 2 °C or specified freeze protection when < 2 °C
+    checkable: ifc_property
+    ifc_mapping: IfcPipeSegment Axiom_KzNorm.YearRoundColdWater, Axiom_KzNorm.RoomAirTemperatureC, Axiom_KzNorm.FreezeProtection
+    threshold: Room above 2 °C or freeze protection
+    implemented: KZ-NORM-4.01-101-2012-4.1.8
+    basis: declared
   edition_timing: includes_post_snapshot_changes
   coverage: clause_register
 - designation: СП РК 4.02-101-2012
@@ -4397,9 +4482,12 @@ documents:
       допускается также пересечение воздуховодов этими коммуникациями. В шахтах с воздуховодами систем вентиляции
       не допускается прокладывать трубопроводы бытовой и производственной канализации.
     txt_line: 8370
-    checkable: needs_input
-    input: Coordinated duct/pipe/cable geometry and system functions; verify distance wording with specialist
-    threshold: The source prints «не менее 100 мм» in the exclusion wording; no numeric check until clarified
+    checkable: ifc_property
+    ifc_mapping: IfcPipeSegment/IfcCableSegment Axiom_KzNorm.GasCombustibleSewageOrCableRun, Axiom_KzNorm.RunsInsideOrCrossesDuct;
+      100 мм part not read
+    threshold: No gas, combustible, cable or sewage run inside or across a duct
+    implemented: KZ-NORM-4.02-101-2012-7.10.16
+    basis: declared
   - id: СП РК 4.02-101-2012 7.10.17
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: ОВ
@@ -4472,6 +4560,7 @@ documents:
     txt_line: 3100
     checkable: needs_input
     input: Owner information requirements (EIR/ИТЗ) and project stage; see the existing KZ pack
+    decidable_after: the customer information requirements (EIR / ИТЗ), checked as IDS
   - id: СП РК 1.02-114-2018 7.12
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР
@@ -4484,6 +4573,7 @@ documents:
     reason: Concerns the authoring software's IFC export capability and the edition of СТ РК ISO 16739, which is not a property of the model.
     ifc_mapping: IFC FILE_SCHEMA and authoring tool export capability evidence
     threshold: СТ РК ISO 16739 exchange schema; software capability needs project evidence
+    decidable_after: the referenced regulation and design documents, which the model does not carry
   coverage: bim_reference
   edition_timing: as_printed
 - designation: СП РК 1.02-115-2018
@@ -4522,6 +4612,7 @@ documents:
     txt_line: 2167
     checkable: needs_input
     input: Project design brief and agreed model geometry/attributes; see existing 1.02-117 coverage
+    decidable_after: the design brief that lists the required content
   - id: СП РК 1.02-117-2018 8.2
     object_types: [school, healthcare, residential, public, preschool, administrative, multifunctional]
     section: АР

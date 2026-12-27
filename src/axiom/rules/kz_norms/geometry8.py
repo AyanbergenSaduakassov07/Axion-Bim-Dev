@@ -7,7 +7,6 @@ from functools import cache, partial
 
 import ifcopenshell
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_pset
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
@@ -29,6 +28,7 @@ from .common import (
     PUBLIC_TYPES,
     UNMATCHED,
     NormRule,
+    declared_value,
     dimension,
     missing,
     rule,
@@ -108,7 +108,7 @@ def _stairwell_opening(element: entity_instance) -> CheckResult:
 
 
 def _through_passage(space: entity_instance) -> CheckResult:
-    case = get_pset(space, INPUTS, "ThroughPassageCase")
+    case = declared_value(space, "ThroughPassageCase")
     if case == "vehicle":
         return checks(
             _minimum("ThroughClearWidth", 3.5, space),
@@ -129,7 +129,7 @@ def _smoke_free_door_axes(space: entity_instance) -> CheckResult:
 
 
 def _entrance_surface(space: entity_instance) -> CheckResult:
-    case = get_pset(space, INPUTS, "AccessibleEntranceSurface")
+    case = declared_value(space, "AccessibleEntranceSurface")
     if case not in ("ramped_landing", "entrance_landing", "vestibule"):
         return NOT_APPLICABLE if case == "other" else UNMATCHED
     slope = dimension(declared_number(space, "EntranceCrossfallPercent"), "%", minimum=1, maximum=2)

@@ -1,3 +1,4 @@
+import { CancelJob } from "./CancelJob";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
@@ -184,7 +185,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
       };
     start.mutate(body, { onSuccess });
   };
-  const busy = start.isPending || (jobId != null && job?.status !== "error");
+  const busy = start.isPending || (jobId != null && job?.status !== "error" && job?.status !== "cancelled");
   const pct = job?.status === "running" ? Math.round(job.progress * 100) : 0; // G-32: per model pair
   const checkingLabel = pct > 0 ? t("Checking clashes… {n}%", { n: pct }) : t("Checking clashes…");
   const noPairs = mode === "zones" ? !zoneRun
@@ -322,6 +323,7 @@ export function ClashPanel({ projectId, canWrite }: { projectId: number; canWrit
           </>
         )}
         {start.isError && <ErrorState error={start.error} />}
+        <CancelJob job={job} />
         {job?.status === "error" && (
           <>
             <p className="text-sev-critical">{job.error_message ?? t("The clash check failed.")}</p>

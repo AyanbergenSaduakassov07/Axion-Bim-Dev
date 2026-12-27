@@ -229,12 +229,12 @@ def test_csv_neutralises_formula_injection():
     assert [r["message"] for r in rows] == [
         "'=1+1",
         "'+1",
-        "-1",
+        "'-1",
         "'@SUM(A1)",
         "'\tx",
         "'\rx",
         "plain",
-    ]  # -1 is a number
+    ]  # message is text, not a numeric field
 
 
 def test_xlsx_has_localized_status_labels_and_column_widths(rev2_audit):

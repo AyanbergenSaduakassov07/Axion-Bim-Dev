@@ -9,6 +9,7 @@ from collections.abc import Iterable, Iterator
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
+from axiom.csv_safe import csv_safe
 from axiom.quantities.aggregate import QuantityDelta, QuantityRow
 
 COLUMNS = (
@@ -64,10 +65,7 @@ def to_csv(rows: Iterable[QuantityRow], deltas: Iterable[QuantityDelta]) -> str:
     w = csv.DictWriter(out, fieldnames=COLUMNS, lineterminator="\n")
     w.writeheader()
     for row in _export_rows(rows, deltas):
-        group = str(row["group"])
-        if group.lstrip().startswith(("=", "+", "-", "@", "＝", "＋", "－", "＠")):
-            group = f"'{group}"
-        w.writerow({**row, "group": group})
+        w.writerow({name: csv_safe(value) for name, value in row.items()})
     return BOM + out.getvalue()
 
 

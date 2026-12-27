@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_pset
 
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, _greater
 
-from .common import UNMATCHED, dimension, floor_area, missing, room_height, rule
+from .common import UNMATCHED, declared_value, dimension, floor_area, missing, room_height, rule
 from .measure import (
     INPUTS,
     checks,
@@ -123,7 +122,7 @@ def _lobby(space: entity_instance) -> CheckResult:
 
 
 def _housing_class(space: entity_instance) -> str | None:
-    value = get_pset(space, INPUTS, "HousingClass")
+    value = declared_value(space, "HousingClass")
     return value if value in ("I", "II", "III", "IV", "small") else None
 
 

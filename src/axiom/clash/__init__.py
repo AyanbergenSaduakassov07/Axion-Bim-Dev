@@ -88,7 +88,7 @@ def _meshes(model: ifcopenshell.file, on_skip: OnSkip | None = None) -> Iterator
 
 
 def _body_representations(
-    model: ifcopenshell.file,
+    model: ifcopenshell.file, on_skip: OnSkip | None = None
 ) -> Iterator[tuple[ifcopenshell.entity_instance, ifcopenshell.entity_instance]]:
     for element in model.by_type("IfcElement"):
         if element.is_a("IfcOpeningElement"):
@@ -104,6 +104,9 @@ def _body_representations(
         )
         if body is not None:
             yield element, body
+        # Assemblies carry their geometry on the parts; a virtual element has none to clash.
+        elif on_skip is not None and not element.IsDecomposedBy and not element.is_a("IfcVirtualElement"):
+            on_skip(element, "no Body representation")
 
 
 def _iterated_bodies(
@@ -136,7 +139,7 @@ def _iterated_bodies(
 
 
 def _tessellate(model: ifcopenshell.file, on_skip: OnSkip | None) -> Iterator[Mesh]:
-    bodies = {element.id(): (element, body) for element, body in _body_representations(model)}
+    bodies = {element.id(): (element, body) for element, body in _body_representations(model, on_skip)}
     if not bodies:
         return
     shapes = _iterated_bodies(model, bodies)

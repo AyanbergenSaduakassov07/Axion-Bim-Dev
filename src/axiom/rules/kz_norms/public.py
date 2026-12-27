@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_pset
 
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE
@@ -13,6 +12,7 @@ from .common import (
     PUBLIC_STANDARD,
     PUBLIC_TYPES,
     UNMATCHED,
+    declared_value,
     dimension,
     labels,
     matches,
@@ -57,7 +57,7 @@ def _height(room: entity_instance) -> CheckResult:
         limit = tall
     elif matches(use, BATH):
         # the limit is the capacity of the whole bath complex, which one room's occupancy cannot tell
-        capacity = get_pset(room, INPUTS, "BathComplexCapacity")
+        capacity = declared_value(room, "BathComplexCapacity")
         if not isinstance(capacity, int | float) or isinstance(capacity, bool):
             return missing("occupancy:unknown", f"{INPUTS}.BathComplexCapacity (мест в банном комплексе)")
         limit = small_bath if capacity < under_capacity else tall

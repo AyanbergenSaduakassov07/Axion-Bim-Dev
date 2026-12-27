@@ -10,7 +10,8 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, CurrentUser, require
-from axiom.api.routes import Accepted, Db
+from axiom.api.route_dependencies import Db
+from axiom.api.schemas import Accepted
 from axiom.report.analysis import to_html
 from axiom.services import analysis
 

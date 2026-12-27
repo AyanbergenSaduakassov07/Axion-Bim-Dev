@@ -9,13 +9,12 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_pset
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
 
-from .common import PUBLIC_TYPES, NormRule, rule, undecided
+from .common import PUBLIC_TYPES, NormRule, declared_value, note_input, rule, undecided
 from .geometry10 import _read_number
 from .measure import INPUTS
 from .properties import _missing_properties
@@ -43,8 +42,10 @@ def _read(element: entity_instance, keys: tuple[str, ...], *, flags: bool) -> li
         pairs = [_read_number(element, key) for key in keys]
         if absent := [source for value, source in pairs if value is None]:
             raise _Undeclared(absent)
+        for key in keys:
+            note_input(key)
         return [value for value, _ in pairs]
-    values = [get_pset(element, INPUTS, key) for key in keys]
+    values = [declared_value(element, key) for key in keys]
     if absent := [
         f"{INPUTS}.{key}" for key, value in zip(keys, values, strict=True) if type(value) is not bool
     ]:

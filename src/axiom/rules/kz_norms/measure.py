@@ -9,7 +9,7 @@ from ifcopenshell.util.element import get_pset
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
-from axiom.rules.kz_fire.common import PASS
+from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS
 from axiom.rules.kz_mgn import _width
 
 from .common import (
@@ -103,12 +103,24 @@ def condition(element: entity_instance, key: str, expected: bool = True) -> Chec
     )
 
 
+_WORST_FIRST = (
+    CheckStatus.FAIL,
+    CheckStatus.ERROR,
+    CheckStatus.INSUFFICIENT_DATA,
+    CheckStatus.NOT_EVALUATED,
+    CheckStatus.WARNING,
+)
+
+
 def checks(*results: CheckResult) -> CheckResult:
-    for status in (CheckStatus.FAIL, CheckStatus.INSUFFICIENT_DATA):
+    """The worst result; PASS only when something passed and nothing is worse."""
+    for status in _WORST_FIRST:
         for result in results:
             if result.status == status:
                 return result
-    return PASS
+    if any(result.status == CheckStatus.PASS for result in results):
+        return PASS
+    return NOT_APPLICABLE  # nothing applied, so nothing passed
 
 
 def measurement_missing(measurement: Measurement) -> CheckResult:

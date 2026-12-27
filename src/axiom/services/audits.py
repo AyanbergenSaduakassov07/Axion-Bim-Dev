@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from base64 import b64encode
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from sqlalchemy import Engine
 from axiom import __version__
 from axiom.audit_evidence import build_manifest, runtime_identity
 from axiom.extract import file_sha256
-from axiom.findings import Finding
+from axiom.findings import Finding, identity_key
 from axiom.ids import ids_version_mismatch, run_ids
 from axiom.passport import read_passport
 from axiom.quantities import run_qto_002
@@ -76,6 +76,7 @@ def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
     scoring_config: ScoringConfig | None = None,
     geometry: bool = False,
     packs: list[Pack] | None = None,
+    delivery_stage: gate.DeliveryStage | None = None,
 ) -> AuditResult:
     """Built-in rules and IFC schema validation, plus IDS checks when `ids_path` is given and QTO-002
     when `geometry` is set. Schema, IDS and QTO-002 read the IFC in `files_dir`; without it the schema
@@ -86,9 +87,11 @@ def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
     with engine.connect() as conn:
         model_id = repo.model_id_for_revision(conn, revision_id)
         building_use = projects_repo.building_use_for_revision(conn, revision_id)
+        revision = browse_repo.get_revision(conn, revision_id)
+    stage = revision.stage if delivery_stage is None else gate.stored_stage(delivery_stage)
     out, ids_hash = _with_ids(run_rules(snap, model_id), snap.meta.file_sha256, model_id, ids_path, files_dir)
     ifc = files_dir / f"{snap.meta.file_sha256}.ifc" if files_dir else None
-    packs = (packs_for_revision(engine, revision_id) if packs is None else packs) if ifc else []
+    packs = (packs_for_revision(engine, revision_id, stage) if packs is None else packs) if ifc else []
     consistency = run_property_consistency_packs(packs, ifc, model_id) if ifc else []
     for pack_out in run_packs(packs, ifc, model_id) if packs else []:
         out = _merge(out, pack_out)
@@ -96,7 +99,6 @@ def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
     status_out = None
     with engine.connect() as conn:
         naming_out = run_naming(packs, projects_repo.model_name(conn, model_id), model_id)
-        revision = browse_repo.get_revision(conn, revision_id)
         if naming_out and revision:
             status_out = run_status(packs, revision.suitability, revision.revision_code, model_id)
     out = _merge(out, naming_out) if naming_out else out
@@ -120,7 +122,7 @@ def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
         out = _merge(out, run_norms(ifc, model_id, building_use=building_use))
         out = _merge(out, run_reference(model_id))
         out = _merge(out, run_needs_input(model_id))
-        if revision and revision.stage == "working":
+        if stage == "working":
             out = _merge(out, run_lod_stage(ifc, model_id))
     if files_dir and ifc and ifc.exists():  # G-33: these checks are outside scoring
         out = _merge(out, run_openings(ifc, model_id))
@@ -131,7 +133,7 @@ def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
     out, model_review = _with_model_review(out, ifc, model_id, building_use)
     cfg = scoring_config or load_config()
     with engine.connect() as conn:
-        policy, waived = gate.finding_policy(conn, revision)
+        policy, waived = gate.finding_policy(conn, revision, stage)
     mhi = compute_mhi(
         scored.counts,
         gate.delivery_findings(out.findings),
@@ -140,7 +142,7 @@ def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
         class_scoped_rules(scored.rules),
         rule_kinds={m.id: m.source.kind for m in out.rules},
         rule_obligations={m.id: m.source.obligation for m in scored.rules if m.source.obligation},
-        stage=revision.stage,
+        stage=stage,
         policy=policy,
         waived=waived,
     )
@@ -179,6 +181,8 @@ def run_audit(  # noqa: PLR0915 - keep the audit pipeline order visible
         "scoring_config_json": cfg.model_dump(),
     }
     with engine.begin() as conn:
+        if delivery_stage is not None:
+            projects_repo.set_revision_stage(conn, revision_id, stage)
         run = repo.insert_audit_run(conn, revision_id, row, out.findings)
     log.info("audit %s: %d findings on revision %s", run.id, len(out.findings), revision_id)
     return AuditResult(run.id, revision_id, out.findings, out.counts, repro, mhi, completeness)
@@ -226,11 +230,41 @@ def _with_ids(
 
 def _merge(rules: AuditOutput, checks: AuditOutput) -> AuditOutput:
     """IDS results join rule results; ruleset_version keeps identifying the built-in rules only."""
+    checks = _renamed_duplicates(checks, set(rules.counts))
     return AuditOutput(
         rules.findings + checks.findings,
         {**rules.counts, **checks.counts},
         rules.ruleset_version,
         rules.rules + checks.rules,
+    )
+
+
+def _renamed_duplicates(checks: AuditOutput, taken: set[str]) -> AuditOutput:
+    """A later IDS spec reusing an identifier (customer file, then a pack) gets `#2`, never replaces it."""
+    names: dict[str, str] = {}
+    used = taken | set(checks.counts)
+    for rule_id in checks.counts:
+        if rule_id in taken:
+            n = 2
+            while f"{rule_id}#{n}" in used:
+                n += 1
+            names[rule_id] = f"{rule_id}#{n}"
+            used.add(names[rule_id])
+    if not names:
+        return checks
+
+    def rename(f: Finding) -> Finding:
+        if (new := names.get(f.rule_id)) is None:
+            return f
+        # derived from the old key, so still stable across revisions of one model
+        key = identity_key(0, new, f.global_id, f.identity_key)
+        return f.model_copy(update={"rule_id": new, "identity_key": key})
+
+    return AuditOutput(
+        tuple(map(rename, checks.findings)),
+        {names.get(rule_id, rule_id): c for rule_id, c in checks.counts.items()},
+        checks.ruleset_version,
+        tuple(replace(m, id=names.get(m.id, m.id)) for m in checks.rules),
     )
 
 

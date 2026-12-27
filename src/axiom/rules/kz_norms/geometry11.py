@@ -9,7 +9,7 @@ from functools import partial
 
 import ifcopenshell
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_container, get_predefined_type, get_pset
+from ifcopenshell.util.element import get_container, get_predefined_type
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
@@ -23,6 +23,7 @@ from .common import (
     PUBLIC_TYPES,
     Measurement,
     NormRule,
+    declared_value,
     dimension,
     missing,
     rule,
@@ -54,7 +55,7 @@ MIN_DEPTH = {"general": None, "specialist": 5, "delivery": 4.5, "anaesthesia": 3
 
 
 def _minimum_depth(space: entity_instance, depth: Measurement) -> CheckResult:
-    kind = get_pset(space, INPUTS, "RoomDepthClass")
+    kind = declared_value(space, "RoomDepthClass")
     if kind not in MIN_DEPTH:
         return missing("property:unknown", f"{INPUTS}.RoomDepthClass ({' | '.join(MIN_DEPTH)})")
     return PASS if MIN_DEPTH[kind] is None else dimension(depth, "м", minimum=MIN_DEPTH[kind])
@@ -115,7 +116,7 @@ def _build_l1_groups(
     groups: dict[tuple[entity_instance, str | None], list[entity_instance]] = {}
     for other in model.by_type("IfcWindow"):
         if declared_bool(other, "StairL1Window") and (storey := _storey_of(other)) is not None:
-            groups.setdefault((storey, get_pset(other, INPUTS, "StairwellTag") or None), []).append(other)
+            groups.setdefault((storey, declared_value(other, "StairwellTag") or None), []).append(other)
     return groups
 
 
@@ -141,7 +142,7 @@ def audit_run() -> Iterator[None]:
 def _l1_window(window: entity_instance) -> CheckResult:
     """The 1,2 м² is per stairwell: windows add up only when they carry the same StairwellTag on a storey."""
     storey = _storey_of(window)
-    tag = get_pset(window, INPUTS, "StairwellTag") or None
+    tag = declared_value(window, "StairwellTag") or None
     # windows of an unknown storey are never combined: the same tag may belong to different floors
     others = (
         [] if storey is None else [o for o in _l1_groups(window.file).get((storey, tag), ()) if o != window]
@@ -192,7 +193,7 @@ def _area_reduction(space: entity_instance) -> CheckResult:
 def _disabled_room(space: entity_instance) -> CheckResult:
     width = declared_length(space, "RoomWidth")
     depth = declared_length(space, "RoomDepth")
-    group = get_pset(space, INPUTS, "MobilityGroup")
+    group = declared_value(space, "MobilityGroup", tuple(MOBILITY_WIDTH))
     summer = declared_bool(space, "HasSummerRoom")
     if width[0] is None:
         return measurement_missing(width)

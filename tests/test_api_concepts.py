@@ -33,13 +33,18 @@ def _create(c: TestClient, project_id: int, brief: dict = BRIEF):
     return c.post(f"{V1}/projects/{project_id}/concept-models", json=brief)
 
 
+def _finished_job(client: TestClient, job_id: int) -> dict:
+    job = _wait(client, job_id)
+    assert job["status"] == "done", job
+    return job
+
+
 def test_concept_model_runs_the_pipeline_and_is_labelled(client: TestClient) -> None:
     pid = _project(client)
     r = _create(client, pid)
     assert r.status_code == 202, r.text
     out = r.json()
-    job = _wait(client, out["job_id"])
-    assert job["status"] == "done", job
+    job = _finished_job(client, out["job_id"])
 
     model = client.get(f"{V1}/models/{out['model_id']}").json()
     assert model["concept"] is True and model["name"] == "Pavilion"
@@ -75,7 +80,7 @@ def test_concept_model_runs_the_pipeline_and_is_labelled(client: TestClient) -> 
 
 def test_name_conflicts_are_409(client: TestClient) -> None:
     pid = _project(client)
-    _wait(client, _create(client, pid).json()["job_id"])
+    _finished_job(client, _create(client, pid).json()["job_id"])
     changed = _create(client, pid, {**BRIEF, "length_m": 9})
     assert changed.status_code == 409 and changed.json()["error"]["code"] == "concept_conflict"
     client.post(f"{V1}/projects/{pid}/models", json={"name": "Uploaded"})
@@ -108,7 +113,7 @@ def test_unknown_project_is_404(client: TestClient) -> None:
 
 
 def test_concept_model_is_never_certified(client: TestClient) -> None:
-    job = _wait(client, _create(client, _project(client)).json()["job_id"])
+    job = _finished_job(client, _create(client, _project(client)).json()["job_id"])
     audit_id = job["result"]["audit_run_id"]
     assert client.get(f"{V1}/audits/{audit_id}").status_code == 200  # findings stay visible
     html = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "html"}).text
@@ -129,7 +134,7 @@ def test_concept_model_is_never_certified(client: TestClient) -> None:
 
 def test_property_edit_and_undo_keep_ids_and_label(client: TestClient) -> None:
     out = _create(client, _project(client)).json()
-    rev = _wait(client, out["job_id"])["result"]["revision_id"]
+    rev = _finished_job(client, out["job_id"])["result"]["revision_id"]
     items = client.get(f"{V1}/revisions/{rev}/elements", params={"search": "Wall S"}).json()["items"]
     wall = next(e for e in items if e["name"] == "Wall S")
     operation = {
@@ -189,7 +194,7 @@ def test_rejected_intake_leaves_nothing_behind(client: TestClient, monkeypatch) 
     monkeypatch.setattr(uploads, "_check_quota", real)
     retried = _create(client, pid)
     assert retried.status_code == 202, retried.text  # the name was not left reserved
-    assert _wait(client, retried.json()["job_id"])["status"] == "done"
+    _finished_job(client, retried.json()["job_id"])
 
 
 def test_concurrent_identical_brief_replays_instead_of_500(client: TestClient, monkeypatch) -> None:
@@ -210,13 +215,13 @@ def test_concurrent_identical_brief_replays_instead_of_500(client: TestClient, m
 
 def test_generated_file_uploaded_elsewhere_stays_concept(client: TestClient) -> None:
     pid = _project(client)
-    rev = _wait(client, _create(client, pid).json()["job_id"])["result"]["revision_id"]
+    rev = _finished_job(client, _create(client, pid).json()["job_id"])["result"]["revision_id"]
     data = client.get(f"{V1}/revisions/{rev}/file").content
     plain = client.post(f"{V1}/projects/{pid}/models", json={"name": "Uploaded"}).json()
     up = client.post(
         f"{V1}/models/{plain['id']}/revisions", files={"file": ("copy.ifc", data)}, data={"stage": "unknown"}
     )
-    audit_id = _wait(client, up.json()["job_id"])["result"]["audit_run_id"]
+    audit_id = _finished_job(client, up.json()["job_id"])["result"]["audit_run_id"]
     report = client.post(f"{V1}/audits/{audit_id}/reports", params={"format": "json"}).json()
     assert report["audit"]["concept"] is True
     r = client.post(f"{V1}/audits/{audit_id}/certificates", json={"issued_by": "Reviewer"})

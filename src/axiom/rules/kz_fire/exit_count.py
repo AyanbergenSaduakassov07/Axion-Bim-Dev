@@ -13,8 +13,10 @@ from axiom.rules.engine import CheckResult
 from axiom.rules.kz_mgn import DOOR_PSET
 
 from .common import (
+    FUNCTIONAL_CLASS_PROPERTY,
     NOT_APPLICABLE,
     PASS,
+    SPACE_OCCUPANCY_PSET,
     STANDARD,
     _BuildingFireData,
     _containing_building,
@@ -31,12 +33,13 @@ def _has_fire_exit_data(model: ifcopenshell.file) -> bool:
 
 def _exit_count_threshold(
     space: entity_instance, read_buildings: Callable[[], _BuildingFireData]
-) -> tuple[int, str]:
+) -> tuple[int, str, int]:
+    """Applicable limit, its case, and the lowest limit the missing data still allows."""
     building = _containing_building(space)
     classes = read_buildings().get(building, ((), 0))[0] if building is not None else ()
     if "Ф1.1" in classes:
-        return 10, "Ф1.1 rooms"
-
+        return 10, "Ф1.1 rooms", 10
+    lowest = 50 if classes else 10
     seen = {space}
     parent = get_parent(space)
     while parent is not None and parent not in seen:
@@ -47,14 +50,20 @@ def _exit_count_threshold(
             )
             elevation = _scaled(parent.Elevation, unit, "LENGTHUNIT")
             if elevation is not None and elevation < 0:
-                return 15, "Basement and plinth storey rooms"
+                return 15, "Basement and plinth storey rooms", min(lowest, 15)
+            if elevation is not None:
+                return 50, "Rooms", lowest
             break
         seen.add(parent)
         parent = get_parent(parent)
-    return 50, "Rooms"
+    return 50, "Rooms", min(lowest, 15)
 
 
-def _exit_count(
+def _missing_exit_data(key: str, needed: str, message: str) -> CheckResult:
+    return _result(CheckStatus.INSUFFICIENT_DATA, "5.2.4", key, needed, message, missing_inputs=(needed,))
+
+
+def _exit_count(  # noqa: PLR0911 - one return per missing input
     space: entity_instance,
     *,
     read_buildings: Callable[[], _BuildingFireData],
@@ -62,12 +71,31 @@ def _exit_count(
 ) -> CheckResult:
     occupancy = _space_occupancies({space}).get(space)
     if occupancy is None:
-        return NOT_APPLICABLE
+        return _missing_exit_data(
+            "exit:occupancy_unknown",
+            f"{SPACE_OCCUPANCY_PSET}.OccupancyNumber",
+            "Record the number of occupants of the space.",
+        )
 
     # shortcut: Skip Ф5 cases until hazard categories, shift occupancies and areas are available.
-    threshold, case = _exit_count_threshold(space, read_buildings)
-    if occupancy <= threshold:
+    threshold, case, lowest = _exit_count_threshold(space, read_buildings)
+    if occupancy <= lowest:
         return NOT_APPLICABLE
+    if occupancy <= threshold:
+        return _missing_exit_data(
+            "exit:class_unknown",
+            f"{FUNCTIONAL_CLASS_PROPERTY}, IfcBuildingStorey.Elevation",
+            "Record the functional fire class of the building and the storey elevation.",
+        )
+    if not any(
+        (door := boundary.RelatedBuildingElement) is not None and door.is_a("IfcDoor")
+        for boundary in space.BoundedBy
+    ):
+        return _missing_exit_data(
+            "exit:boundaries_unknown",
+            "IfcRelSpaceBoundary to the room's doors",
+            "Export space boundaries so the room's doors can be found.",
+        )
 
     exit_doors = {
         door

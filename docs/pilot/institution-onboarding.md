@@ -61,7 +61,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api a
 
 ## Kazakhstan norm checks and known limits
 
-The current register contains **41 norm documents**, and Axiom implements **206 of 246 checkable clauses**: 19 derived from the model and 187 confirmed by a project flag the user declares in `Axiom_KzNorm`. It runs advisory IFC-based checks, including selected accessibility and fire provisions where the model supplies the necessary evidence. A check can return pass, fail, not applicable or insufficient data. Coverage depends on the clause, building use and model data. Use the clause reference and finding evidence when reviewing an item. [README coverage and status](../../README.md), [Russian pilot scope](scope.ru.md).
+The current register contains **41 norm documents**, and Axiom implements **222 of 256 checkable clauses**: 19 derived from the model and 203 confirmed by a project flag the user declares in `Axiom_KzNorm`. It runs advisory IFC-based checks, including selected accessibility and fire provisions where the model supplies the necessary evidence. A check can return pass, fail, not applicable or insufficient data. Coverage depends on the clause, building use and model data. Use the clause reference and finding evidence when reviewing an item. [README coverage and status](../../README.md), [Russian pilot scope](scope.ru.md).
 
 The register is draft and awaits verification by a Kazakhstan specialist. The checks cover only implemented clauses and their modeled inputs. Structural design and safety, legal compliance, official Госэкспертиза conclusions, and review of DWG drawings or scanned PDFs remain outside this workflow. Manifest and acceptance-certificate SHA-256 digests verify integrity. The pilot has no electronic digital signature (ЭЦП). Machine-drafted Russian and Kazakh translations await native review. Cross-check wording against the source clause before citing it. [Russian pilot scope](scope.ru.md), [Kazakh pilot scope](scope.kk.md), [rollout status](../../README.md).
 
@@ -72,6 +72,29 @@ Models exported before these inputs existed return `insufficient_data` for the c
 - `FireCompartmentCount` (whole number, on `IfcBuilding`): clause 4.3.26 counts fire lifts per fire compartment; a value other than 1 stays `insufficient_data`.
 - `UndergroundStoreyCount` (whole number, on `IfcBuilding`): clause 4.3.26 needs it to tell whether an underground space has several storeys; 2 or more stays `insufficient_data`.
 - `LiftUse` (`passenger`, `freight` or `fire`, on `IfcTransportElement`): clause 4.4.3.3 (speed of passenger lifts in high-rise buildings, 1,6 to 7,0 м/с) applies to passenger lifts only; a lift without it stays `insufficient_data`.
+
+### `Axiom_KzNorm` inputs added in W69
+
+A check runs only when its first (scope) input is set; without it the element stays not evaluated. Lengths are lengths in model units.
+
+| Clause | Element | Inputs |
+| --- | --- | --- |
+| СН РК 3.02-11 5.4.3.15 | `IfcDoor` | `ToiletEntrance`, `OppositeOrNearTeachingRoomEntrance` |
+| СН РК 3.02-11 5.4.3.16 | `IfcSpace` | `PupilToilet`, `ToiletsInClosedCabins`, `SeparateAccessibleToiletsProvided` |
+| СН РК 3.02-11 5.4.2.3 | `IfcBuilding` | `TeachingGroupCount`, `MainClassroomCount` |
+| СН РК 2.02-01 5.2.4 | `IfcBuilding` | `HasTwoOrMoreEvacuationExits`, `EvacuationExitsDispersed` |
+| СП РК 3.02-113 4.3.2.2 | `IfcBuildingStorey` | `AboveGroundStorey`, `StoreyHeight`, `NonstandardEquipmentHeight` |
+| СП РК 3.02-107 4.2.2.18 | `IfcStairFlight` | `ClearWidth`, `WidestStoreyExitWidth` |
+| СП РК 3.02-107 4.2.2.28 | `IfcDoor` | `CorridorToStairExit`, `CinemaClubTheatreOrSportsBuilding`, `EvacueeCount`, `FireResistanceDegree` (`I`, `III`, `IV`, `IIIb`, `V`, `IIIa`, `IVa`) |
+| СП РК 3.02-107 4.2.2.31 | `IfcSpace` | `OpensToDeadEndCorridor`, `OccupantCapacity` |
+| СП РК 3.02-107 Таблица 15 | `IfcSpace` | `AssemblyHall`, `PupilCount`, `BoardingSchool` |
+| СП РК 3.02-110 4.2.4 | `IfcBuilding` | `InResidentialDevelopment`, `PedestrianAccessRadius` |
+| СП РК 3.02-110 4.4.2.6 | `IfcSpace` | `GroupCellRoom` (`cloakroom`, `playroom`, `pantry`, `bedroom`, `toilet`, `other`), `PreschoolType` (`general`, `small`, `development_centre`), `ChildCount`, `NurseryGroup`, `PreschoolAgeGroup` |
+| СП РК 3.06-101 4.3.4.2 | `IfcTransportElement` | `NewConstruction`, `LiftDoorOpeningWidth` |
+| СН РК 2.04-01 5.2.1 | `IfcSpace` | `PermanentOccupancy`, `HasNaturalLight` |
+| СП РК 2.04-104 4.1.2 | `IfcSpace` | `HasWorkplaces`, `MinWorkplaceIlluminanceLux`, `NormativeIlluminanceLux` |
+| СП РК 4.01-101 4.1.8 | `IfcPipeSegment` | `YearRoundColdWater`, `RoomAirTemperatureC`, `FreezeProtection` |
+| СП РК 4.02-101 7.10.16 | `IfcPipeSegment`, `IfcCableSegment` | `GasCombustibleSewageOrCableRun`, `RunsInsideOrCrossesDuct` |
 
 ## Data handling and recovery
 

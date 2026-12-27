@@ -103,7 +103,8 @@ def _served_occupancy(corridor: entity_instance) -> int | float | None:
     }
     rooms = {space for door in doors for space in _served_spaces(door) if not _is_corridor(space)}
     counts = _space_occupancies(rooms)
-    return sum(counts.values()) if len(counts) == len(rooms) else None
+    # no served room found (no door boundaries) is missing data, not an empty corridor
+    return sum(counts.values()) if rooms and len(counts) == len(rooms) else None
 
 
 def _dimension_failure(width: float, height: float | None, width_min: float) -> CheckResult | None:
@@ -150,7 +151,9 @@ def _corridor_size(space: entity_instance, *, read_buildings: Callable[[], _Buil
         "served_occupancy": occupancy,
         "occupancy_threshold": threshold,
     }
-    result = _size_result(width, height, width_min, occupancy is not None)
+    # at 1.2 m the corridor clears both minimums, so occupancy no longer matters
+    wide = width is not None and not _greater(OCCUPIED_WIDTH_MIN_M, width)
+    result = _size_result(width, height, width_min, occupancy is not None or wide)
     return replace(result, evidence=result.evidence | evidence)
 
 

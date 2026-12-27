@@ -106,8 +106,8 @@ def test_csv_keeps_machine_header_and_reads_cleanly_in_every_language():
 
 def test_csv_negative_numbers_stay_numbers_formulas_stay_neutralised():
     msgs = ("-1", "-1.5", "-1,5", "-1+2", "=1+1", "+1", "@x")
-    body = render(_report([_finding(message=m) for m in msgs]), "csv")
-    got = [r["message"] for r in csv.DictReader(io.StringIO(body.lstrip("﻿"))) if r["rule_id"] == "R"]
+    body = render(_report([_finding(actual=m) for m in msgs]), "csv")
+    got = [r["actual"] for r in csv.DictReader(io.StringIO(body.lstrip("﻿"))) if r["rule_id"] == "R"]
     assert got == ["-1", "-1.5", "-1,5", "'-1+2", "'=1+1", "'+1", "'@x"]
 
 

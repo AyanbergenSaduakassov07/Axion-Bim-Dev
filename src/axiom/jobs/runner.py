@@ -1,4 +1,4 @@
-"""One background thread; each job runs in a spawned child with memory + wall-clock limits (D-06, D-18).
+"""One background thread; each job runs in a child process with memory + wall-clock limits (D-06, D-18).
 
 A child crash (segfault in native IFC code), timeout or exception ends the job in `error` with a
 user-safe message; the API process is never affected.
@@ -9,14 +9,16 @@ from __future__ import annotations
 import errno
 import importlib
 import logging
-import multiprocessing as mp
 import os
+import pickle  # noqa: S403 - only between this process and its own job child
 import resource
 import signal
+import subprocess  # noqa: S404
+import sys
+import tempfile
 import threading
 from functools import partial
-from multiprocessing.connection import Connection
-from multiprocessing.process import BaseProcess
+from pathlib import Path
 
 from sqlalchemy import Engine
 
@@ -106,32 +108,48 @@ def _execute(
 def _run(
     target: str, payload: dict, settings: Settings, job_id: int | None = None
 ) -> tuple[dict | None, str | None, str | None]:
-    ctx = mp.get_context("spawn")  # fork is unsafe with threads and native libraries
-    recv, send = ctx.Pipe(duplex=False)
-    proc = ctx.Process(target=_child, args=(target, payload, settings, send, job_id), daemon=True)
-    proc.start()
-    send.close()
+    """(result, error, code) of one job run in `python -m axiom.jobs.child`.
+
+    Never fork here: libraries loaded in this process (PROJ) run fork handlers that segfault the child
+    on macOS. subprocess uses posix_spawn, which runs none, only while close_fds is False.
+    """
     try:
-        # poll() also returns on EOF, so a crashed child is noticed at once, not at the timeout
-        if not recv.poll(settings.job_timeout_s):
-            _kill_group(proc)
-            return None, f"exceeded the time limit of {settings.job_timeout_s:g} s", "timeout"
-        try:
-            status, value, evidence, code = recv.recv()
-        except EOFError:
-            proc.join(5)
-            log.error("job child exited with code %s", proc.exitcode)
+        return _run_child(target, payload, settings, job_id)
+    except OSError as exc:
+        log.exception("job child I/O failed")
+        message, _, code = _unknown_failure(exc)
+        return None, message, code
+
+
+def _run_child(
+    target: str, payload: dict, settings: Settings, job_id: int | None
+) -> tuple[dict | None, str | None, str | None]:
+    with tempfile.TemporaryDirectory(prefix="axiom-job-") as scratch:
+        out = Path(scratch) / "result.pickle"  # a file: native prints cannot corrupt it
+        with subprocess.Popen(  # noqa: S603
+            [sys.executable, "-X", "faulthandler", "-m", "axiom.jobs.child", str(out)],
+            stdin=subprocess.PIPE,
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+            close_fds=False,
+        ) as proc:
+            try:
+                proc.communicate(
+                    pickle.dumps((target, payload, settings, job_id)), timeout=settings.job_timeout_s
+                )
+            except subprocess.TimeoutExpired:
+                return None, f"exceeded the time limit of {settings.job_timeout_s:g} s", "timeout"
+            finally:
+                if proc.poll() is None:
+                    _kill_group(proc)
+        if proc.returncode != 0 or not out.is_file():
+            log.error("job child exited with code %s", proc.returncode)
             crashed = "the processing worker crashed (the file may be malformed or too large)"
             return None, crashed, "worker_crashed"
-        return (value, None, None) if status == "ok" else (evidence, value, code)
-    finally:
-        proc.join(5)
-        if proc.is_alive():
-            _kill_group(proc)
-        recv.close()
+        status, value, evidence, code = pickle.loads(out.read_bytes())  # noqa: S301
+    return (value, None, None) if status == "ok" else (evidence, value, code)
 
 
-def _kill_group(proc: BaseProcess) -> None:
+def _kill_group(proc: subprocess.Popen) -> None:
     """Kill the job child and the workers it started (isolated clash pairs share its process group)."""
     try:
         os.killpg(proc.pid, signal.SIGKILL)
@@ -140,8 +158,9 @@ def _kill_group(proc: BaseProcess) -> None:
 
 
 def _child(
-    target: str, payload: dict, settings: Settings, conn: Connection, job_id: int | None = None
-) -> None:
+    target: str, payload: dict, settings: Settings, job_id: int | None = None
+) -> tuple[str, object, dict | None, str | None]:
+    """Runs in the job child: (status, result or message, evidence, code)."""
     logging.basicConfig(level=logging.INFO)
     if hasattr(os, "setpgrp"):
         os.setpgrp()  # lead a process group so a timeout also kills the clash workers
@@ -151,19 +170,17 @@ def _child(
     try:
         module, func = target.split(":")
         result = getattr(importlib.import_module(module), func)(payload, settings)
-        conn.send(("ok", result, None, None))
+        return "ok", result, None, None
     except JobFailed as e:
-        conn.send(("error", str(e), e.evidence, e.code))
+        return "error", str(e), e.evidence, e.code
     except ValueError as e:  # our services raise ValueError with user-facing messages
         log.warning("job rejected: %s", e)
-        conn.send(("error", str(e), None, "invalid_input"))
+        return "error", str(e), None, "invalid_input"
     except MemoryError:
-        conn.send(("error", "exceeded the memory limit", None, "out_of_memory"))
+        return "error", "exceeded the memory limit", None, "out_of_memory"
     except Exception as e:
         log.exception("job failed")
-        conn.send(("error", *_unknown_failure(e)))
-    finally:
-        conn.close()
+        return "error", *_unknown_failure(e)
 
 
 def _unknown_failure(e: Exception) -> tuple[str, None, str]:

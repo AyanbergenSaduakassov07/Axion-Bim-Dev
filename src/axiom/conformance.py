@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import errno
 import json
-import multiprocessing
 import re
 import resource
 import subprocess
@@ -25,7 +24,7 @@ from ifcopenshell import ifcopenshell_wrapper as wrapper
 
 from axiom.config import Settings
 from axiom.extract import file_sha256
-from axiom.jobs.runner import _execute, _limit_memory
+from axiom.jobs.runner import _limit_memory
 from axiom.rules.anchor import object_owners
 
 ADAPTER = "ifcopenshell.validate"
@@ -71,16 +70,13 @@ class ConformanceResult:
 def validate_file(
     path: Path, *, timeout_s: float, express_rules: bool = True, mem_mb: int = 8192
 ) -> ConformanceResult:
-    """Validate one IFC in a spawned worker. Timeout, crash or exception -> status error."""
+    """Validate one IFC in a child process. Timeout, crash or exception -> status error."""
     layers = (SCHEMA_LAYER, EXPRESS_LAYER) if express_rules else (SCHEMA_LAYER,)
     skipped = NOT_CHECKED if express_rules else (EXPRESS_LAYER, *NOT_CHECKED)
     sha = file_sha256(path) if path.is_file() else None
     settings = Settings(data_dir=path.parent, db_url="", job_timeout_s=timeout_s, job_mem_mb=mem_mb)
     payload = {"path": str(path), "express_rules": express_rules}
-    if multiprocessing.current_process().daemon:  # multiprocessing forbids nested daemon children
-        value, err = _subprocess(payload, settings)
-    else:
-        value, err = _execute("axiom.conformance:_worker", payload, settings)
+    value, err = _subprocess(payload, settings)
     if err is not None or value is None:
         return _failed(sha, None, "error", err or "no result", (*layers, *skipped))
     if value["unsupported"]:
@@ -106,6 +102,8 @@ def _subprocess(payload: dict, settings: Settings) -> tuple[dict | None, str | N
         result = Path(scratch) / "result.json"
         command = [
             sys.executable,
+            "-X",
+            "faulthandler",
             "-m",
             "axiom.conformance",
             payload["path"],
@@ -119,11 +117,14 @@ def _subprocess(payload: dict, settings: Settings) -> tuple[dict | None, str | N
                 timeout=settings.job_timeout_s,
                 check=False,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                close_fds=False,  # posix_spawn, not fork: see jobs.runner._run
             )
             if proc.returncode == errno.ENOSPC:
                 raise OSError(errno.ENOSPC, "could not write validator result")
             if proc.returncode != 0:
+                source = Path(payload["path"])
+                if not source.is_file():
+                    return None, f"file not found: {source.name}"  # no machine path in the manifest
                 return None, "the processing worker crashed (the file may be malformed or too large)"
             return json.loads(result.read_text()), None
         except subprocess.TimeoutExpired:
@@ -143,7 +144,7 @@ def _failed(
 
 
 def _worker(payload: dict, _settings: Settings) -> dict:
-    """Runs in the spawned child. Returns only picklable plain data."""
+    """Runs in the child process. Returns only JSON-serialisable plain data."""
     import ifcopenshell.validate  # noqa: PLC0415
 
     path = payload["path"]

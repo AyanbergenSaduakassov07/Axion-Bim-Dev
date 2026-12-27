@@ -98,7 +98,7 @@ export const btn =
   "inline-flex h-[28px] items-center gap-1.5 rounded-md px-2.5 text-[13px] transition-colors hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer";
 export const btnPrimary =
   "inline-flex h-[28px] items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-accent-fg underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer";
-export const input = "h-8 rounded border border-line bg-bg px-2 text-sm placeholder:text-muted";
+export const input = "h-8 rounded border border-muted/70 bg-bg px-2 text-sm placeholder:text-muted";
 
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   const { t } = useT();
@@ -217,9 +217,11 @@ export function Shell() {
         </div>
         {lang === "kk" && <span className="max-w-xs text-[11px] leading-tight text-ink-muted" data-testid="kk-draft-notice">{t("Kazakh text is machine-drafted and awaits review by a native speaker.")}</span>}
       </header>
-      <p role="note" data-testid="result-banner" className="border-b border-line bg-raised px-4 py-1.5 text-xs text-muted">
+      <aside>
+        <p role="note" data-testid="result-banner" className="border-b border-line bg-raised px-4 py-1.5 text-xs text-muted">
         {t("Result of an automated check of the information in the model. It is not an expert conclusion, an acceptance decision or confirmation of building safety. KZ norm clauses are a draft not verified by a KZ specialist; some results rest on data declared by the designer.")}
       </p>
+      </aside>
       <main id="main" className="flex-1 p-4">
         {gated && <SignIn />}
         {/* An expired session keeps the page mounted (hidden), so unsent form input survives the re-sign-in. */}

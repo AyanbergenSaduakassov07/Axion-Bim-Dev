@@ -7,6 +7,7 @@ import { postForm, type IdsEntry, type Model } from "../api/client";
 import { addIds, useGate, useIdsLibrary, useJob, useRevisions } from "../api/queries";
 import { useT, type T } from "../i18n";
 import { btn, btnPrimary, bytes, ErrorState, input, Panel } from "../ui";
+import { CancelJob } from "./CancelJob";
 import { disciplineMismatch } from "./discipline";
 import { decisionLabel, stageLabel, STAGES, TONE } from "./Gate";
 
@@ -192,7 +193,7 @@ function IdsPicker({ model, library, choice, file, onChoose, onPick }: IdsPicker
         </p>
       )}
       {choice === NEW && (
-        <label className={`${btn} max-w-full`}>
+        <label className={`${btn} max-w-full focus-within:outline-2 focus-within:outline-accent`}>
           <span className="truncate">{file ? file.name : t("Choose .ids file")}</span>
           <input type="file" accept=".ids,.xml" aria-label={t("IDS file")} className="sr-only" onChange={(e) => onPick(e.target.files?.[0] ?? null)} />
         </label>
@@ -237,6 +238,8 @@ export function JobStatus({ jobId, modelId, showAudit = false, onRetry }: JobSta
             {showAudit && <progress aria-label={t("Audit progress")} max={1} value={job?.progress || undefined} />}
           </div>
         )}
+        <CancelJob job={job} />
+        {job?.status === "cancelled" && onRetry && <button type="button" className={btn} onClick={onRetry}>{t("Retry")}</button>}
         {job?.status === "error" && (
           <>
             <ErrorState error={Object.assign(new Error(job.error_message ?? t("Processing failed.")), { code: job.error_code ?? "" })} retry={onRetry} />
