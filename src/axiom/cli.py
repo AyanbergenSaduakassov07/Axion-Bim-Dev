@@ -742,10 +742,13 @@ def _ingest_and_audit(
     files_dir = load_settings().files_dir
     try:
         ingested = revisions.ingest(engine, model_id, path, files_dir=files_dir)
-        if stage is not None:
-            gate_service.set_delivery_stage(engine, ingested.revision_id, stage)
         return ingested, audits.run_audit(
-            engine, ingested.revision_id, ids_path=ids, files_dir=files_dir, geometry=geometry
+            engine,
+            ingested.revision_id,
+            ids_path=ids,
+            files_dir=files_dir,
+            geometry=geometry,
+            delivery_stage=stage,
         )
     except ValueError as e:
         typer.echo(f"error: {e}", err=True)

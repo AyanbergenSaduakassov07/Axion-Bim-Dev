@@ -102,10 +102,10 @@ def building_use_for_revision(engine: Engine, revision_id: int) -> str | None:
         return repo.building_use_for_revision(conn, revision_id)
 
 
-def packs_for_revision(engine: Engine, revision_id: int) -> list[Pack]:
-    """Packs the revision's project selected, filtered by the revision's own stage."""
+def packs_for_revision(engine: Engine, revision_id: int, stage: str | None) -> list[Pack]:
+    """Packs the revision's project selected, filtered by the audit stage."""
     with engine.connect() as conn:
-        project_id, stage = repo.project_and_stage_for_revision(conn, revision_id)
+        project_id, _ = repo.project_and_stage_for_revision(conn, revision_id)
         jurisdiction, object_type = repo.standards_selection(conn, project_id)
     return resolve(jurisdiction, object_type, stage)
 

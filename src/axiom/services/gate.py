@@ -56,9 +56,9 @@ def _effective(conn: Connection, project, stage: str | None) -> GatePolicy:
     return _policy((stage and project_repo.stage_policy(conn, project.id, stage)) or project)
 
 
-def finding_policy(conn: Connection, revision: Row) -> tuple[GatePolicy, set[str]]:
+def finding_policy(conn: Connection, revision: Row, stage: str | None) -> tuple[GatePolicy, set[str]]:
     model = repo.get_model(conn, revision.model_id)
-    policy = _effective(conn, repo.get_project(conn, model.project_id), revision.stage)
+    policy = _effective(conn, repo.get_project(conn, model.project_id), stage)
     waived = {i.identity_key for i in issue_repo.list_issues(conn, model.id) if i.state == WAIVED_STATE}
     return policy, waived
 
@@ -114,7 +114,7 @@ def blocking_finding_keys(
     conn: Connection, rev: Row, stored: tuple[Finding, ...], summary: dict
 ) -> tuple[str, ...]:
     """Gate blocking predicate for a subset of delivery findings."""
-    policy, waived = finding_policy(conn, rev)
+    policy, waived = finding_policy(conn, rev, rev.stage)
     advisory = advisory_keys(stored, _rule_kinds(summary))
     excluded = waived | schema_report_only_keys(stored, rev.stage) | advisory
     triples = ((f.severity, f.status, f.identity_key) for f in stored)
@@ -123,7 +123,7 @@ def blocking_finding_keys(
 
 def for_audit(conn: Connection, audit, summary: dict | None = None) -> dict:
     rev = repo.get_revision(conn, audit.revision_id)
-    policy, waived = finding_policy(conn, rev)
+    policy, waived = finding_policy(conn, rev, rev.stage)
     stored = delivery_findings(audit_repo.load_findings(conn, audit.id))
     findings = [(f.severity, f.status, f.identity_key) for f in stored]
     summary = summary or audit_repo.load_audit_summary(conn, audit.id)
@@ -187,6 +187,10 @@ def set_policy(engine: Engine, project_id: int, policy: GatePolicy, stage: str |
     return asdict(policy)
 
 
+def stored_stage(stage: DeliveryStage) -> str | None:
+    return _STORED_STAGES.get(stage, stage)
+
+
 def set_delivery_stage(
     engine: Engine,
     revision_id: int,
@@ -196,7 +200,7 @@ def set_delivery_stage(
     revision_code: str | None = None,
 ) -> None:
     set_stage(
-        engine, revision_id, _STORED_STAGES.get(stage, stage),
+        engine, revision_id, stored_stage(stage),
         suitability=suitability, revision_code=revision_code,
     )  # fmt: skip
 
