@@ -120,7 +120,6 @@ export const ru: Record<string, string> = {
   Projects: "Проекты",
   "Page not found.": "Страница не найдена.",
   Quality: "Качество",
-  "3D model": "3D-модель",
   Revisions: "Ревизии",
   Quantities: "Объёмы",
 
@@ -192,7 +191,6 @@ export const ru: Record<string, string> = {
   Pass: "Выполнено",
   Fail: "Не выполнено",
   Warn: "Предупр.",
-  Error: "Ошибка",
   Contribution: "Вклад",
   "{n} of 100": "{n} из 100",
   "Finding detail": "Подробности замечания",
@@ -213,7 +211,6 @@ export const ru: Record<string, string> = {
   Class: "Класс",
   Element: "Элемент",
   GlobalId: "GlobalId",
-  Message: "Сообщение",
   All: "Все",
   "{n} of {total} findings": "замечаний: {n} из {total}",
   "No open issues: nothing failed, warned or errored in this audit.":
@@ -244,7 +241,6 @@ export const ru: Record<string, string> = {
   Group: "Группа",
   Quantity: "Величина",
   Method: "Метод",
-  Total: "Итого",
   Unit: "Ед.",
   Missing: "Нет данных",
   "Δ vs r{n}": "Δ к r{n}",
@@ -318,8 +314,6 @@ export const ru: Record<string, string> = {
   "Ask about this project": "Вопрос по проекту",
   "Ask about revisions, findings, health index or quantities": "Спросите о ревизиях, замечаниях, индексе качества или объёмах",
   Ask: "Спросить",
-  "Answers come only from Axiom's stored results, cited by element or finding. Sent to {model}.":
-    "Ответы строятся только на сохранённых результатах Axiom со ссылками на элементы и замечания. Модель: {model}.",
   "Citations removed because tool results did not confirm them: {n}": "Удалено неподтверждённых ссылок: {n}",
   "Tool calls: {n}": "Вызовов инструментов: {n}",
   "What changed between the last two revisions?": "Что изменилось между двумя последними ревизиями?",
@@ -421,7 +415,6 @@ export const ru: Record<string, string> = {
   // project dashboard
   "Project dashboard": "Сводка по проекту",
   "Active issues": "Активные замечания",
-  "Score withheld": "Оценка не выставлена",
   "{a} in progress · {b} disputed": "в работе: {a} · оспорено: {b}",
   "past due date, not closed": "срок прошёл, не закрыто",
   Unassigned: "Без ответственного",
@@ -614,7 +607,6 @@ export const ru: Record<string, string> = {
   "Tolerance {mm} mm": "Допуск {mm} мм",
   "Your role in this project does not allow this.": "Ваша роль в этом проекте не позволяет это сделать.",
   "Sign in": "Войти",
-  "This server requires an access token. Ask the project owner to run `axiom user token NAME` for you.": "Этот сервер требует токен доступа. Попросите владельца проекта выполнить для вас `axiom user token NAME`.",
   "Access token": "Токен доступа",
   "The token was not accepted. Check it and try again.": "Токен не принят. Проверьте его и попробуйте снова.",
   "Sign out": "Выйти",
@@ -1249,4 +1241,7 @@ export const ru: Record<string, string> = {
   "2. Open it and add a model (a file in IFC format).": "2. Откройте его и добавьте модель (файл в формате IFC).",
   "3. Upload the file and open the result: the findings and what was not checked.": "3. Загрузите файл и откройте результат: замечания и то, что не проверено.",
   "Checks marked Axiom_KzNorm rest on flags set by the model author.": "Проверки с пометкой Axiom_KzNorm опираются на флаги, выставленные автором модели.",
+  "Cancel job": "Отменить задачу",
+  "The job was cancelled.": "Задача отменена.",
+  "Processing has already started, so this job can no longer be cancelled.": "Обработка уже началась, отменить эту задачу нельзя.",
 };

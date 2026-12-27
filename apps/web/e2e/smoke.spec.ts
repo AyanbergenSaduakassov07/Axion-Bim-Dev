@@ -58,7 +58,7 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   // groups load their rows on expand; the search is an exact GlobalId filter on the server (P23 T27)
   // open one group only: the table caps open groups (MAX_OPEN_RULES), so expanding all of them never terminates
   await list.getByRole("button", { name: /^MAT-001/ }).click();
-  const c3 = (await list.getByRole("row").filter({ hasText: "C3" }).first().getByRole("gridcell").nth(2).textContent())!.trim();
+  const c3 = (await list.getByRole("row").filter({ hasText: "C3" }).first().getByRole("cell").nth(2).textContent())!.trim();
   await page.getByLabel("GlobalId", { exact: true }).fill(c3);
   await expect(page.getByTestId("finding-count")).toHaveText("2 of 2 findings");
 
@@ -66,7 +66,7 @@ test("upload rev1, wait for the job, Quality Center shows the golden findings", 
   await page.waitForFunction(() => (window as any).__axiomViewer, null, { timeout: 60_000 });
   const row = list.getByRole("row").first();
   await row.click();
-  const gid = (await row.getByRole("gridcell").nth(2).textContent())!.trim();
+  const gid = (await row.getByRole("cell").nth(2).textContent())!.trim();
   await expect.poll(() => page.evaluate(() => (window as any).__axiomViewer.lastFocused())).toBe(gid);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/quality-3d.png`, fullPage: true });
 

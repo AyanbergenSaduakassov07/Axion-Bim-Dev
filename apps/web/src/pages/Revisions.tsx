@@ -1,3 +1,4 @@
+import { CancelJob } from "./CancelJob";
 import { useQueries } from "@tanstack/react-query";
 import { GitCompareArrows, LoaderCircle } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
@@ -102,12 +103,12 @@ function Comparing({ base, head, seqs }: { base: number; head: number; seqs: [nu
   const found = comparisons.data?.filter((c) => c.base_revision_id === base && c.head_revision_id === head).at(-1);
   const { t } = useT();
   if (comparisons.isPending || headRev.isPending) return <Empty>{t("Loading comparison…")}</Empty>;
-  if (!found) return <RequestComparison base={base} head={head} seqs={seqs} />;
+  if (!found) return <RequestComparison key={`${base}:${head}`} base={base} head={head} seqs={seqs} />;
   return <ComparisonView c={found} head={headRev.data!} seqs={seqs} canWrite={canWrite} />;
 }
 
 function RequestComparison({ base, head, seqs }: { base: number; head: number; seqs: [number, number] }) {
-  const { start, busy, error } = useRequestComparison(base, head);
+  const { start, busy, error, job } = useRequestComparison(base, head);
   const { t } = useT();
   return (
     <Panel>
@@ -117,6 +118,7 @@ function RequestComparison({ base, head, seqs }: { base: number; head: number; s
           {busy ? <LoaderCircle size={14} className="animate-spin" aria-hidden /> : <GitCompareArrows size={14} aria-hidden />}
           {t("Compare")} r{seqs[0]} → r{seqs[1]}
         </button>
+        <CancelJob job={job} />
         {error != null && (
           <span role="alert" className="text-sev-critical">
             {t("Comparison failed: {msg}", { msg: error || t("unknown error") })}

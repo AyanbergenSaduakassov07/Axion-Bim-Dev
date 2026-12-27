@@ -1,3 +1,4 @@
+import { CancelJob } from "./CancelJob";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -158,7 +159,7 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
     };
     start.mutate(body, { onSuccess: (r) => setJobId(r.job_id) });
   };
-  const busy = start.isPending || (jobId != null && job?.status !== "error");
+  const busy = start.isPending || (jobId != null && job?.status !== "error" && job?.status !== "cancelled");
 
   return (
     <Panel>
@@ -222,6 +223,7 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
           </button>
         </form>
         {start.isError && <ErrorState error={start.error} />}
+        <CancelJob job={job} />
         {job?.status === "error" && (
           <>
             <p className="text-sev-critical">{job.error_message ?? t("The beam check failed.")}</p>

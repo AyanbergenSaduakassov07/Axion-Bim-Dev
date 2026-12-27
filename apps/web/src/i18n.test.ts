@@ -19,7 +19,7 @@ const INDIRECT = [
   ...["class", "storey", "material", "classification", "property", "qto", "geometry"],
   ...["metadata", "identity", "spatial", "quantity"],
   ...["open", "in progress", "disputed", "accepted", "closed", "overdue", "Issue"],
-  ...["Severity", "Status", "Category", "Rule", "Class", "Element", "GlobalId", "Message"],
+  ...["Severity", "Status", "Category", "Rule", "Class", "Element", "GlobalId"],
   ...["Change", "Path", "Old", "New"],
   ...["Removed", "Added", "Confidence", "Why", "Decision"],
   ...["proposed", "approved", "applied", "rejected", "stale", "failed"],

@@ -13,7 +13,8 @@ export function SignIn() {
   const [useToken, setUseToken] = useState(() => auth.token() != null && !auth.expired());
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [tokenValue, setTokenValue] = useState("");
+  // A rejected token unmounts this form while it is tried, so restore it from auth (masked input).
+  const [tokenValue, setTokenValue] = useState(() => (auth.expired() ? "" : (auth.token() ?? "")));
   const token = useSyncExternalStore(auth.subscribe, auth.token);
   const rejected = token != null && !expired; // a token is set but the server answered 401 before accepting it
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function SignIn() {
             <span>{t("Access token")}</span>
             <input className={`${input} w-full`} type="password" autoComplete="off" value={tokenValue} onChange={(e) => setTokenValue(e.target.value)} placeholder="axm_…" required />
           </label>
-          {rejected && <p className="text-sev-high">{t("The token was not accepted. Check it and try again.")}</p>}
+          {rejected && <p role="alert" className="text-sev-high">{t("The token was not accepted. Check it and try again.")}</p>}
           <div className="flex gap-2">
             <button className={btnPrimary} type="submit">
               {t("Sign in")}
