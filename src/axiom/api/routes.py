@@ -6,9 +6,10 @@ from datetime import UTC, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from axiom import concept_intake
+from axiom.api import auth as api_auth
 from axiom.api.auth import (
     AUTH_RESPONSES,
     BearerRoute,
@@ -50,8 +51,10 @@ from axiom.api.schemas import (
     Stage,
     StageIn,
 )
+from axiom.auth import allows
 from axiom.concept import ConceptBriefV1
 from axiom.score.gate import GatePolicy
+from axiom.services import auth as accounts
 from axiom.services import (
     browse,
     certificates,
@@ -64,6 +67,15 @@ from axiom.services import (
 )
 
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
+
+
+def may_approve(request: Request) -> bool:
+    """Whether the caller of a `write` route also holds `approve` on the project it resolved to."""
+    user_id = api_auth.requester_id(request)
+    if user_id is None:
+        return True  # sign-in is off
+    role = accounts.role_in(request.app.state.engine, user_id, request.state.project_id)
+    return allows(role, "approve")
 
 
 @router.get("/projects", response_model=list[ProjectRoleOut], dependencies=[require("authenticated")])
@@ -156,10 +168,17 @@ def create_concept_model(request: Request, project_id: int, body: ConceptBriefIn
     },
     dependencies=[require("write", ("project", "project_id"))],
 )
-def draft_concept_brief(request: Request, db: Db, project_id: int, body: ConceptBriefDraftIn) -> dict:
+def draft_concept_brief(
+    request: Request, db: Db, project_id: int, body: ConceptBriefDraftIn, user: CurrentUser
+) -> dict:
     """Extract a concept brief draft from user-provided text."""
     return concept_intake.draft(
-        db, project_id, body.prompt, egress=request.app.state.settings.copilot_egress, consent=body.consent
+        db,
+        project_id,
+        body.prompt,
+        egress=request.app.state.settings.copilot_egress,
+        consent=body.consent,
+        user_id=user.id if user else None,
     )
 
 
@@ -272,8 +291,15 @@ def list_issues(db: Db, model_id: int, limit: PageLimit = None, offset: PageOffs
     response_model=IssuesUpdated,
     dependencies=[require("write", ("model", "model_id"))],
 )
-def update_issues(db: Db, model_id: int, body: IssueUpdate) -> dict:
-    return {"updated": issues.update(db, model_id, body.identity_keys, body.changes(), author=body.author)}
+def update_issues(request: Request, db: Db, model_id: int, body: IssueUpdate, user: CurrentUser) -> dict:
+    author = user.name if user else body.author
+    try:
+        updated = issues.update(
+            db, model_id, body.identity_keys, body.changes(), author=author, may_waive=may_approve(request)
+        )
+    except issues.WaiverForbidden as e:
+        raise HTTPException(403, str(e)) from e
+    return {"updated": updated}
 
 
 @router.get(

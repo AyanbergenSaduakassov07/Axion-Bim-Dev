@@ -11,6 +11,8 @@ from axiom.auth import SESSION_LIFETIME, SESSION_WINDOW, Role, TokenKind, User
 from axiom.repo.audit_chain import entry_digest
 from axiom.repo.tables import api_tokens, audit_log, invites, project_members, projects, users
 
+_CHAIN_LOCK = 0x61786D6C6F67  # advisory lock key of the audit hash chain ("axmlog")
+
 
 def create_user(conn: Connection, name: str, password_hash: str | None = None) -> int | None:
     stmt = upsert(users).values(name=name, password_hash=password_hash)
@@ -286,6 +288,13 @@ def delete_invite(conn: Connection, project_id: int, invite_id: int, now: dateti
     conn.execute(invites.delete().where(i.project_id == project_id, i.id == invite_id, *_open_invite(now)))
 
 
+def delete_invites_by(conn: Connection, project_id: int, user_id: int, now: datetime) -> None:
+    i = invites.c
+    conn.execute(
+        invites.delete().where(i.project_id == project_id, i.created_by == user_id, *_open_invite(now))
+    )
+
+
 def get_invite(conn: Connection, code_sha256: str, now: datetime) -> Row | None:
     i = invites.c
     stmt = (
@@ -320,7 +329,9 @@ def record(
     action: str | None = None,
     detail: str | None = None,
 ) -> None:
-    # Start with a write so SQLite serializes concurrent chain appends.
+    # One appender at a time, or two entries chain to the same predecessor. SQLite: the first write locks.
+    if conn.dialect.name == "postgresql":
+        conn.execute(select(func.pg_advisory_xact_lock(_CHAIN_LOCK)))
     entry = (
         conn.execute(
             audit_log.insert()
@@ -338,7 +349,6 @@ def record(
         .mappings()
         .one()
     )
-    # shortcut: id<mine is the predecessor only with one SQLite writer, use a lock on Postgres.
     previous = conn.scalar(
         select(audit_log.c.entry_hash)
         .where(audit_log.c.id < entry["id"])

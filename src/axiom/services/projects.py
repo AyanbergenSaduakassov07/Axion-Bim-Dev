@@ -8,6 +8,7 @@ from sqlalchemy import Engine
 from axiom.repo import browse as browse_repo
 from axiom.repo import jobs as jobs_repo
 from axiom.repo import projects as repo
+from axiom.repo.db import write_transaction
 from axiom.services.browse import model_out
 
 log = logging.getLogger(__name__)
@@ -83,14 +84,16 @@ def delete_project(engine: Engine, files_dir: Path, project_id: int) -> None:
         if not repo.delete_project(conn, project_id):
             raise LookupError(f"project {project_id} not found")
         jobs_repo.delete_where(conn, stale_jobs)
+    # A new upload may claim a blob at any time: recheck and unlink under the lock uploads publish under.
+    with write_transaction(engine) as conn:
         waiting = jobs_repo.active_pipeline_payloads(
             conn
         )  # other projects' queued uploads still need their files
         orphans = shas - repo.shas_in_use(conn, shas) - {p.get("file_sha256") for p in waiting}
         orphans |= ids - repo.ids_hashes_in_use(conn, ids) - {p.get("ids_hash") for p in waiting}
-    for sha in orphans:
-        for path in files_dir.glob(f"{sha}.*"):
-            try:
-                path.unlink()
-            except OSError as e:  # the rows are gone; a leftover file only costs disk
-                log.warning("could not remove %s: %s", path, e)
+        for sha in orphans:
+            for path in files_dir.glob(f"{sha}.*"):
+                try:
+                    path.unlink()
+                except OSError as e:  # the rows are gone; a leftover file only costs disk
+                    log.warning("could not remove %s: %s", path, e)

@@ -14,6 +14,17 @@ EDITABLE = ("state", "assignee", "due_date", "note")
 BATCH = 500  # rows per INSERT, under SQLite's bound-parameter limit
 
 
+class WaiverForbidden(PermissionError):
+    """Moving an issue into or out of `accepted` waives the gate, so it needs the approve action."""
+
+    def __init__(self) -> None:
+        super().__init__("changing the accepted state requires the approve action")
+
+
+def is_waiver_change(old: str | None, new: str | None) -> bool:
+    return old != new and "accepted" in (old, new)
+
+
 def _model(conn, model_id: int) -> None:
     if browse_repo.get_model(conn, model_id) is None:
         raise LookupError(f"model {model_id} not found")
@@ -58,7 +69,15 @@ def history(engine: Engine, model_id: int, identity_key: str) -> list[dict]:
         return [r._asdict() for r in repo.history(conn, model_id, identity_key)]
 
 
-def update(engine: Engine, model_id: int, keys: list[str], fields: dict, author: str | None = None) -> int:
+def update(
+    engine: Engine,
+    model_id: int,
+    keys: list[str],
+    fields: dict,
+    author: str | None = None,
+    *,
+    may_waive: bool = True,
+) -> int:
     unknown = set(fields) - set(EDITABLE)
     if unknown:
         raise ValueError(f"not editable: {sorted(unknown)}")
@@ -68,6 +87,10 @@ def update(engine: Engine, model_id: int, keys: list[str], fields: dict, author:
         for i in range(0, len(keys), BATCH):
             batch = keys[i : i + BATCH]
             events = _events(model_id, repo.current(conn, model_id, batch), batch, fields, author)
+            if not may_waive and any(
+                e["field"] == "state" and is_waiver_change(e["old"], e["new"]) for e in events
+            ):
+                raise WaiverForbidden  # rolls back the whole request
             repo.upsert(conn, model_id, batch, fields)
             repo.insert_events(conn, events)
     return len(keys)

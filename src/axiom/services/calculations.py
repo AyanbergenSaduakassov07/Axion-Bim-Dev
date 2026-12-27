@@ -21,6 +21,16 @@ class ReviewConflict(ValueError):
     pass
 
 
+class ReviewForbidden(PermissionError):
+    pass
+
+
+def _require_approve(row: Row, may_approve: bool) -> None:
+    # Editing resets an approval, so editors may not edit either: they would then delete the draft.
+    if row.status == "approved" and not may_approve:
+        raise ReviewForbidden("changing an approved calculation requires the approve action")
+
+
 def _not_found() -> LookupError:
     return LookupError("calculation not found")
 
@@ -89,6 +99,8 @@ def _review(row: Row, status: str, actor: int | None, now: datetime) -> dict:
             raise ReviewConflict("the author cannot check their own calculation")
         return {"status": status, "checked_by": actor, "checked_at": now}
     if row.status == "checked" and status == "approved":
+        if actor in (row.created_by, row.checked_by):
+            raise ReviewConflict("the approver must be neither the author nor the checker")
         return {"status": status, "approved_by": actor, "approved_at": now}
     raise ReviewConflict("calculations must move from draft to checked to approved")
 
@@ -116,11 +128,22 @@ def _reset_review(conn: Connection, row: Row, actor: int | None, *, attachment: 
     }
 
 
-def update(engine: Engine, project_id: int, calculation_id: int, actor: int | None, values: dict) -> dict:
+def update(
+    engine: Engine,
+    project_id: int,
+    calculation_id: int,
+    actor: int | None,
+    values: dict,
+    *,
+    may_approve: bool = True,
+) -> dict:
     if not values:
         return get(engine, project_id, calculation_id)
     with engine.begin() as conn:
         row = _found(repo.lock(conn, project_id, calculation_id))
+        _require_approve(row, may_approve)
+        if values.get("status") == "approved" and not may_approve:
+            raise ReviewForbidden("approving a calculation requires the approve action")
         now = datetime.now(UTC)
         if "status" in values:
             changes = _review(row, values["status"], actor, now)
@@ -129,8 +152,9 @@ def update(engine: Engine, project_id: int, calculation_id: int, actor: int | No
         return _detail(conn, repo.save(conn, row, {**changes, "updated_at": now}))
 
 
-def remove(engine: Engine, project_id: int, calculation_id: int) -> None:
+def remove(engine: Engine, project_id: int, calculation_id: int, *, may_approve: bool = True) -> None:
     with engine.begin() as conn:
+        _require_approve(_found(repo.lock(conn, project_id, calculation_id)), may_approve)
         if not repo.remove(conn, project_id, calculation_id):
             raise _not_found()
 
@@ -144,6 +168,7 @@ def attach(
     *,
     src: BinaryIO,
     filename: str,
+    may_approve: bool = True,
 ) -> dict:
     with engine.connect() as conn:
         _found(repo.get(conn, project_id, calculation_id))
@@ -158,6 +183,7 @@ def attach(
         directory.mkdir(parents=True, exist_ok=True)
         with engine.begin() as conn:
             row = _found(repo.lock(conn, project_id, calculation_id))
+            _require_approve(row, may_approve)
             uploads._commit(tmp, directory / sha)
             changes = _reset_review(conn, row, actor, attachment=True)
             repo.save(conn, row, {**changes, "updated_at": datetime.now(UTC)})

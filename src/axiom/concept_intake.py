@@ -58,7 +58,9 @@ _MODEL_FAILED = "the model service failed; try again later"
 PARSER = "local parser"
 
 
-def draft(engine: Engine, project_id: int, prompt: str, *, egress: bool, consent: bool) -> dict:
+def draft(
+    engine: Engine, project_id: int, prompt: str, *, egress: bool, consent: bool, user_id: int | None = None
+) -> dict:
     browse.list_models(engine, project_id)  # Check existence in local mode too.
     parsed = concept_parse.parse(prompt)
     if parsed.complete:  # fully understood locally: nothing leaves the server, no tokens spent
@@ -70,7 +72,7 @@ def draft(engine: Engine, project_id: int, prompt: str, *, egress: bool, consent
     if not copilot.available():
         raise copilot.CopilotUnavailableError("copilot is disabled: ANTHROPIC_API_KEY is not set")
     try:
-        with copilot.LIMIT.slot():
+        with copilot.LIMIT.slot(user_id):
             client = agent.client_from_env().with_options(max_retries=0, open_telemetry=False)
             return propose(client, prompt, model=agent.model_name())
     except anthropic.AnthropicError:

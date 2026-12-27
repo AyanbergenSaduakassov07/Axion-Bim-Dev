@@ -386,6 +386,7 @@ def test_member_role_change_removal_and_last_owner(
         assert response.json()["error"]["code"] == "last_owner"
     colleague, colleague_headers = _account(client, "colleague")
     target = f"{url}/members/{colleague}"
+    accounts.set_member(client.app.state.engine, int(url.rsplit("/", 1)[-1]), colleague, "viewer")
     assert client.put(target, headers=headers, json={"role": "owner"}).status_code == 200
     assert client.put(own, headers=colleague_headers, json={"role": "editor"}).status_code == 200
     assert client.delete(own, headers=colleague_headers).status_code == 204

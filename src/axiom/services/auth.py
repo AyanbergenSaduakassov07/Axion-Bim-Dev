@@ -230,6 +230,8 @@ def set_member(engine: Engine, project_id: int, user_id: int, role: Role) -> dic
             raise LookupError("User not found")
         if not repo.set_member(conn, project_id, user_id, role):
             raise _last_owner()
+        if role != "owner":
+            repo.delete_invites_by(conn, project_id, user_id, datetime.now(UTC))
         (member,) = repo.list_members(conn, project_id, user_id)
         return member
 
@@ -238,6 +240,7 @@ def remove_member(engine: Engine, project_id: int, user_id: int) -> None:
     with engine.begin() as conn:
         if not repo.remove_member(conn, project_id, user_id):
             raise _last_owner()
+        repo.delete_invites_by(conn, project_id, user_id, datetime.now(UTC))
 
 
 def role_in(engine: Engine, user_id: int, project_id: int) -> Role | None:

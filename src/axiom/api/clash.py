@@ -323,10 +323,11 @@ class ClashIssuesOut(BaseModel):
     response_model=ClashIssuesOut,
     dependencies=[require("write", ("clash_run", "run_id"))],
 )
-def clash_to_issues(db: Db, run_id: int, body: ClashIssuesIn) -> dict:
+def clash_to_issues(db: Db, run_id: int, body: ClashIssuesIn, user: CurrentUser) -> dict:
     """Track clashes in the issues workflow; each issue sits on the A model of its clash."""
+    fields = body.model_dump() | ({"author": user.name} if user else {})
     try:
-        return {"issues": clash.to_issues(db, run_id, **body.model_dump())}
+        return {"issues": clash.to_issues(db, run_id, **fields)}
     except LookupError as e:
         raise HTTPException(404, str(e)) from e
     except ValueError as e:

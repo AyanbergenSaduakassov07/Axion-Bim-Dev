@@ -500,3 +500,9 @@ Decision: a rule source may state its obligation (`RuleSource.obligation`), whic
 Reason: credibility plan §2.2, k_r is derived from the source text and not chosen by Axiom. The KZ Annex Е → IFC mapping has not yet been reviewed by a KZ specialist (G-10), so it does not get normative weight.
 Cost: none today, because every pack is draft and scores do not change. Promoting a pack changes its sources.yaml hash, and with it the requirement-set id (G-06), so scores from before and after promotion are never subtracted.
 Revisit when: S1 verifies the KZ packs, or an ИТЗ pack marks requirements "рекомендуется" (→ 1).
+
+## D-62 · Waiving and approving need the approve action (2026-12-27)
+Decision: moving an issue into or out of `accepted` (the gate waiver), approving a calculation, and editing, attaching to or deleting an approved calculation need `approve` (owner), on the API and BCF import. The approver is neither the author nor the checker. A BCF file with one forbidden waiver is refused whole.
+Reason: an editor could pass the owner-only gate by accepting its findings, or edit an approval away and delete the record.
+Cost: a project needs three people for an approved calculation; editors cannot import a BCF that changes a waiver.
+Revisit when: waivers get their own record with reason and expiry.
