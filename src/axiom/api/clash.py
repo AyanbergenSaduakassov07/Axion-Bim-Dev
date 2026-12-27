@@ -18,8 +18,8 @@ from pydantic import (
 )
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, CurrentUser, requester_id, require
-from axiom.api.routes import MAX_PAGE, Accepted, Db
-from axiom.api.schemas import IssueState
+from axiom.api.route_dependencies import MAX_PAGE, Db
+from axiom.api.schemas import Accepted, IssueState
 from axiom.clash import MAX_CLEARANCE_M, check_clearance
 from axiom.repo.scope import project_of
 from axiom.services import clash

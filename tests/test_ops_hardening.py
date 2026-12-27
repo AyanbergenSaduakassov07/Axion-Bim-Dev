@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
+from unittest.mock import MagicMock, call
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,7 +25,7 @@ from axiom.jobs import Runner
 from axiom.preflight import check_bind
 from axiom.repo import jobs as job_repo
 from axiom.repo.auth import export_audit_log
-from axiom.repo.db import get_engine, migrate
+from axiom.repo.db import get_engine, migrate, write_transaction
 from axiom.repo.tables import api_tokens, jobs, revisions
 from axiom.services import auth as accounts
 from axiom.services import uploads
@@ -167,7 +168,9 @@ def test_upload_rate_cap(tmp_path):
         mid = _model(c, h)
         codes = [_up(c, mid, _blob(i), headers=h) for i in range(3)]
         assert [r.status_code for r in codes] == [202, 202, 429]
-        assert codes[2].json()["error"]["code"] == "upload_rate_limited"
+        error = codes[2].json()["error"]
+        assert error["code"] == "upload_rate_limited"
+        assert all(text in error["message"] for text in ("2 per hour", "2 в час", "Сағатына 2"))
 
 
 # M1
@@ -604,3 +607,32 @@ def test_token_max_days_is_required(tmp_path):
         accounts.issue_token(engine, uid)  # type: ignore[call-arg]
     with pytest.raises(TypeError):
         accounts.user_for_token(engine, "x")  # type: ignore[call-arg]
+
+
+def test_concurrent_uploads_reserve_quota_or_roll_back(idle):
+    c, settings = idle
+    model = _model(c)
+    start = threading.Barrier(2)
+
+    def upload(tag):
+        data = _blob(tag, 600_000)
+        start.wait(timeout=5)
+        return _up(c, model, data)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(upload, [1, 2]))
+    assert sorted(r.status_code for r in responses) == [202, 413]
+    accepted = next(r.json()["job_id"] for r in responses if r.status_code == 202)
+    with c.app.state.engine.connect() as conn:
+        assert list(conn.scalars(select(jobs.c.id))) == [accepted]
+    assert len(_blobs(settings)) == 1
+
+
+def test_postgres_admission_locks_before_taking_quota_snapshot():
+    engine = MagicMock()
+    engine.dialect.name = "postgresql"
+    with write_transaction(engine) as conn:
+        assert conn.exec_driver_sql.call_args_list == [
+            call("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"),
+            call("LOCK TABLE jobs IN SHARE ROW EXCLUSIVE MODE"),
+        ]
