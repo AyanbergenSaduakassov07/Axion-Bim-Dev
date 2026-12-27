@@ -289,3 +289,47 @@ def test_calculation_contributors_backfill_the_author(tmp_path: Path) -> None:
                 command.upgrade(config, revision)
                 rows = conn.exec_driver_sql("SELECT contributor_ids FROM calculations ORDER BY id")
                 assert [r[0] for r in rows] == ["[7]", "[]"]
+
+
+def test_gate_default_migration_moves_only_provably_untouched_projects(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'gate.db'}")
+    config = alembic_config(engine)
+
+    def step(revision: str, direction=command.upgrade) -> None:
+        with engine.begin() as conn:
+            config.attributes["connection"] = conn
+            direction(config, revision)
+
+    def severities() -> dict[int, str]:
+        with engine.connect() as conn:
+            assert conn.execute(select(models.c.id)).scalars().all() == [1]  # no cascade from the column swap
+            return dict(conn.execute(select(projects.c.id, projects.c.gate_block_severity)).all())
+
+    step("0040")
+    with engine.begin() as conn:
+        for pid, day, score in ((1, "01", 80), (2, "03", 80), (3, "03", 80), (4, "03", 70)):
+            conn.execute(
+                text(
+                    "INSERT INTO projects (id, name, created_at, gate_min_score) "
+                    "VALUES (:id, :name, :at, :score)"
+                ),
+                {"id": pid, "name": f"p{pid}", "at": f"2026-12-{day} 00:00:00", "score": score},
+            )
+        conn.execute(models.insert().values(id=1, project_id=2, name="Model"))
+        conn.execute(
+            text(
+                "INSERT INTO audit_log (at, method, path, status) VALUES "
+                "('2026-12-02 00:00:00', 'PUT', '/api/v1/projects/3/gate-policy', 200)"
+            )
+        )
+
+    step("head")
+    # 1 predates the log, 3 was set by someone, 4 has a custom floor
+    assert severities() == {1: "critical", 2: "high", 3: "critical", 4: "critical"}
+    with engine.begin() as conn:
+        conn.execute(projects.insert().values(id=5, name="new"))
+    assert severities()[5] == "high"
+
+    step("0040", command.downgrade)
+    assert severities()[5] == "high"
+    step("head")

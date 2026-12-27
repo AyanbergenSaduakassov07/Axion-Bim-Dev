@@ -506,3 +506,9 @@ Decision: moving an issue into or out of `accepted` (the gate waiver), approving
 Reason: an editor could pass the owner-only gate by accepting its findings, or edit an approval away and delete the record.
 Cost: a project needs three people for an approved calculation; editors cannot import a BCF that changes a waiver.
 Revisit when: waivers get their own record with reason and expiry.
+
+## D-63 · The gate blocks on `high` and above by default (2026-12-27)
+Decision (owner): `GatePolicy.block_severity` defaults to `high`, not `critical`, including the server default of `projects.gate_block_severity` (migration 0041). Supersedes the `critical` default in D-36. Advisory (`project_rule`, `heuristic`) and report-only findings still never block.
+Existing data: stage rows in `gate_policies` are explicit choices and are not rewritten. A `projects` row moves to `high` only when it is provably untouched: all three fields at the old defaults, created while `audit_log` was already recording, and no successful `PUT .../projects/{id}/gate-policy` in it (the log has no query string, so a stage PUT also counts). Every other project keeps its stored value; the owner changes it in the gate policy panel.
+Reason: a `high` fail, including every IDS requirement fail, was only a comment under the default.
+Cost: more deliveries are rejected, and the blockers recorded in new audits (`mhi.blocking`) include `high` failures. Older projects without proof stay on `critical`. Issued certificates are unchanged.

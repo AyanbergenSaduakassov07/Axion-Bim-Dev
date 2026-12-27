@@ -813,7 +813,7 @@ def _fmt(v: float | None, spec: str = ">7.1f") -> str:
 
 
 def _print_mhi(mhi: MhiResult) -> None:
-    gate = f"BLOCKED by {len(mhi.blocking)} critical finding(s)" if mhi.blocked else "not blocked"
+    gate = f"BLOCKED by {len(mhi.blocking)} blocking finding(s)" if mhi.blocked else "not blocked"
     reach = "" if mhi.entity_coverage is None else f"  elements reached {mhi.entity_coverage:.0f}%"
     label = f"  [{mhi.label}]" if mhi.label else ""
     score = _fmt(mhi.score, ".1f").strip()

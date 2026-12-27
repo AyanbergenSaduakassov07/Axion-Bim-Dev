@@ -171,7 +171,7 @@ export const kk: Record<string, string> = {
   "config {v}": "конфигурация {v}",
   "requirement set {id}": "талаптар жиыны {id}",
   "not comparable: scored against different requirement sets": "салыстыруға келмейді: әртүрлі талаптар жиынымен бағаланған",
-  "Critical findings: {n}": "Сыни ескертпелер: {n}",
+  "Blocking findings: {n}": "Бұғаттайтын ескертпелер: {n}",
   Dimensions: "Өлшемдер",
   Dimension: "Өлшем",
   Weight: "Салмақ",

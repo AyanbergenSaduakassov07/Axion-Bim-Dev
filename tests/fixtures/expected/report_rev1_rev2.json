@@ -1407,7 +1407,7 @@
   "gate": {
     "decision": "accepted",
     "policy": {
-      "block_severity": "critical",
+      "block_severity": "high",
       "min_score": 80.0,
       "require_ids": true
     },

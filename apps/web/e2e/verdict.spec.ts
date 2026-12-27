@@ -65,8 +65,8 @@ async function expectOneVerdict(page: Page, request: APIRequestContext, ids: { p
   await expect(page.getByTestId("mhi-score")).toHaveText(score == null ? "—" : score.toFixed(1));
   // gate (API)
   expect((await json<{ decision: Decision }>(request.get(`${API}/audits/${auditId}/gate`))).decision).toBe(expected);
-  // MHI card must never imply an acceptance the gate withholds: "Critical findings" only when it is not accepted
-  if (expected === "accepted") await expect(page.getByText(/Critical findings:/)).toHaveCount(0);
+  // MHI card must never imply an acceptance the gate withholds: "Blocking findings" only when it is not accepted
+  if (expected === "accepted") await expect(page.getByText(/Blocking findings:/)).toHaveCount(0);
   // HTML report
   const html = await (await request.post(`${API}/audits/${auditId}/reports?format=html`)).text();
   const banner = /<h2>Automated information check result[^<]*<\/h2>\s*<div class="banner"><b>([^<]*)<\/b>/.exec(html)?.[1];
