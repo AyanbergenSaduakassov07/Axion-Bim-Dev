@@ -22,7 +22,8 @@ from axiom.inspect import (
     _value,
     inspect_element,
 )
-from axiom.services.inspect import _revision_ifc
+from axiom.jobs import isolated
+from axiom.services import browse
 
 Coordinates = list[float]
 Units = dict[str, str | None]
@@ -479,21 +480,25 @@ def _member_results(model: Model, member_ids: set[int], physical: EntityRef) -> 
 
 
 def read_revision(engine: Engine, files_dir: Path, revision_id: int) -> Analysis:
-    with _revision_ifc(engine, files_dir, revision_id) as ifc:
-        return read_analysis(ifc)
+    path = browse.revision_file(engine, files_dir, revision_id)
+    return isolated.call("axiom.jobs.tasks:structural_analysis", path)
 
 
 def inspect_revision_element(
     engine: Engine, files_dir: Path, revision_id: int, global_id: str
 ) -> StructuralInspection:
-    with _revision_ifc(engine, files_dir, revision_id) as ifc:
-        element = inspect_element(ifc, global_id)
-        physical = ifc.by_id(element["step_id"])
-        member_ids = {member.id() for member in _product_assignments(physical, "IfcStructuralMember")}
-        models = read_analysis(ifc)["models"] if member_ids else []
-        return {
-            **element,
-            "structural": [
-                member for model in models for member in _member_results(model, member_ids, _ref(physical))
-            ],
-        }
+    path = browse.revision_file(engine, files_dir, revision_id)
+    return isolated.call("axiom.jobs.tasks:structural_element", path, global_id)
+
+
+def inspect_ifc_element(ifc: ifcopenshell.file, global_id: str) -> StructuralInspection:
+    element = inspect_element(ifc, global_id)
+    physical = ifc.by_id(element["step_id"])
+    member_ids = {member.id() for member in _product_assignments(physical, "IfcStructuralMember")}
+    models = read_analysis(ifc)["models"] if member_ids else []
+    return {
+        **element,
+        "structural": [
+            member for model in models for member in _member_results(model, member_ids, _ref(physical))
+        ],
+    }

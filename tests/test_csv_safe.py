@@ -84,5 +84,5 @@ def test_cobie_escapes_in_csv_only_and_keeps_numbers() -> None:
     row = [_cell(v) for v in ("＝1+1", "  @x", "-001", -2.0, "abc;=1+2;end")]
     _write_csv(output, {"Type": [row]}, {})
     with ZipFile(output) as archive:
-        got = next(csv.reader(io.StringIO(archive.read("Type.csv").decode())))
+        got = next(csv.reader(io.StringIO(archive.read("Type.csv").decode("utf-8-sig"))))
         assert got == ["'＝1+1", "'@x", "'-001", "-2.0", "abc;'=1+2;end"]

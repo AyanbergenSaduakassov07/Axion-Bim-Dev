@@ -10,6 +10,7 @@ from sqlalchemy import Engine
 from axiom.api import create_app
 from axiom.config import Settings
 from axiom.inspect import inspect_element, list_geotechnics, list_systems
+from axiom.jobs import runner
 from axiom.services import auth, projects, revisions
 from tests.fixtures.domains import borehole, duct_system
 from tests.fixtures.factory import stable_guid
@@ -108,7 +109,7 @@ def _ingest(ifc: ifcopenshell.file, path: Path, settings: Settings, model_id: in
     return revisions.ingest(engine, model_id, path, files_dir=settings.files_dir).revision_id
 
 
-def test_revision_routes_scope_access_and_cache_only_the_last_file(
+def test_revision_routes_scope_access_and_cache_results_per_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = Settings(tmp_path, f"sqlite:///{tmp_path / 'test.db'}", auth=True)
@@ -127,14 +128,18 @@ def test_revision_routes_scope_access_and_cache_only_the_last_file(
             for model, filename in [(duct_system(), "duct.ifc"), (borehole(), "borehole.ifc")]
         ]
 
-        opened = []
-        real_open = ifcopenshell.open
+        opened = []  # child runs; the API process itself must never open the upload
+        real_run = runner._run
 
-        def track_open(path: Path) -> ifcopenshell.file:
-            opened.append(path)
-            return real_open(path)
+        def track_run(target: str, payload: dict, *args: object) -> tuple:
+            opened.append(payload["args"][0])
+            return real_run(target, payload, *args)
 
-        monkeypatch.setattr(ifcopenshell, "open", track_open)
+        def refuse(*_: object) -> None:
+            raise AssertionError("IFC parsed in the API process")
+
+        monkeypatch.setattr(runner, "_run", track_run)
+        monkeypatch.setattr(ifcopenshell, "open", refuse)
         duct = f"/api/v1/revisions/{duct_id}"
         geo = f"/api/v1/revisions/{borehole_id}"
         inspect_path = f"{duct}/elements/{stable_guid('Duct 1')}/inspect"
@@ -146,10 +151,10 @@ def test_revision_routes_scope_access_and_cache_only_the_last_file(
         assert client.get(inspect_path, headers=viewer_headers).json()["class"] == "IfcDuctSegment"
         assert client.get(f"{duct}/systems", headers=viewer_headers).json()[0]["name"] == "Supply air"
         assert client.get(f"{duct}/geotechnics", headers=viewer_headers).json() == []
-        assert len(opened) == 1
+        assert len(opened) == 3  # one child per distinct read
         assert client.get(f"{geo}/geotechnics", headers=viewer_headers).json()[0]["name"] == "BH-01"
         assert client.get(f"{duct}/systems", headers=viewer_headers).status_code == 200
-        assert len(opened) == 3 and opened[0] == opened[2] != opened[1]
+        assert len(opened) == 4 and opened[3] != opened[0]  # the repeat was cached
 
         unknown = f"{duct}/elements/{stable_guid('Missing')}/inspect"
         assert client.get(unknown, headers=viewer_headers).status_code == 404

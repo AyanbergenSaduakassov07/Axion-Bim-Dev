@@ -11,6 +11,7 @@ import importlib
 import logging
 import os
 import pickle  # noqa: S403 - only between this process and its own job child
+import re
 import resource
 import signal
 import subprocess  # noqa: S404
@@ -27,11 +28,18 @@ from axiom.jobs import progress
 from axiom.jobs.contracts import ERROR_CODES
 from axiom.repo import jobs as job_repo
 from axiom.repo.db import get_engine
-from axiom.services import jobs, uploads
+from axiom.services import jobs
 
 log = logging.getLogger(__name__)
 GENERIC_ERROR = "processing failed; see the server log for details"
 DISK_ERROR = "there is not enough disk space to process this file"
+# parsers of untrusted files get no credentials: only these variables reach the child, minus any secrets
+CHILD_NAME = re.compile(
+    r"(AXIOM_|LC_|PROJ_|PYTHON|OMP_)\w*|PATH|HOME|USER|LANG|LANGUAGE|TZ|TMPDIR|TEMP|TMP|SYSTEMROOT"
+    r"|(LD|DYLD)_LIBRARY_PATH|SSL_CERT_(FILE|DIR)|VIRTUAL_ENV",
+    re.IGNORECASE,
+)
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSW|CREDENTIAL|WEBHOOK|AXIOM_DB_URL", re.IGNORECASE)
 
 
 class JobFailed(Exception):
@@ -51,6 +59,9 @@ class Runner:
 
     def recover(self) -> int:
         """Jobs left `running` by a dead process can never finish: mark them failed."""
+        # imported here: uploads pulls in the rule packs (1 s+), which the job child must not pay for
+        from axiom.services import uploads  # noqa: PLC0415
+
         n = jobs.fail_orphans(self.engine)
         if n:
             log.warning("marked %d orphaned running job(s) as error", n)
@@ -70,6 +81,8 @@ class Runner:
         jobs.finish(self.engine, job.id, result=result, error=error, error_code=code)
         sha = job.payload_json.get("file_sha256") if isinstance(job.payload_json, dict) else None
         if error and job.kind == "pipeline" and sha:  # a failed upload keeps no orphan blob
+            from axiom.services import uploads  # noqa: PLC0415
+
             uploads.discard_unused_blob(self.engine, self.settings, sha)
         return True
 
@@ -129,7 +142,7 @@ def _run_child(
         with subprocess.Popen(  # noqa: S603
             [sys.executable, "-X", "faulthandler", "-m", "axiom.jobs.child", str(out)],
             stdin=subprocess.PIPE,
-            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+            env=_child_env(settings.db_url),
             close_fds=False,
         ) as proc:
             try:
@@ -147,6 +160,17 @@ def _run_child(
             return None, crashed, "worker_crashed"
         status, value, evidence, code = pickle.loads(out.read_bytes())  # noqa: S301
     return (value, None, None) if status == "ok" else (evidence, value, code)
+
+
+def _child_env(db_url: str) -> dict[str, str]:
+    """The allowed variables of this environment. The database URL travels inside the pickled settings."""
+    libpq = db_url.startswith("postgres")  # libpq reads PG*, including PGPASSWORD and PGSSLKEY
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if (libpq and k.startswith("PG")) or (CHILD_NAME.fullmatch(k) and not SECRET_NAME.search(k))
+    }
+    return {**env, "PYTHONPATH": os.pathsep.join(sys.path)}
 
 
 def _kill_group(proc: subprocess.Popen) -> None:

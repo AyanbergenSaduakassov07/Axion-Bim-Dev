@@ -6,8 +6,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, require
+from axiom.jobs import isolated
 from axiom.report import XLSX_MEDIA_TYPE
-from axiom.report.cobie import export_cobie as build_export
 from axiom.services import browse
 
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
@@ -34,7 +34,7 @@ def export_cobie(request: Request, revision_id: int, format: Literal["csv", "xls
     if browse.revision_summary(state.engine, revision_id)["latest_audit_id"] is None:
         raise LookupError(f"revision {revision_id} has no audit")
     path = browse.revision_file(state.engine, state.settings.files_dir, revision_id)
-    body, _ = build_export(path, format=format)
+    body, _ = isolated.call("axiom.report.cobie:export_cobie", path, format)
     media_type, extension = (XLSX_MEDIA_TYPE, "xlsx") if format == "xlsx" else (CSV_MEDIA_TYPE, "zip")
     return Response(
         body,

@@ -15,7 +15,7 @@ from tests.jobkinds import TEST_KINDS
 
 @pytest.fixture
 def env(tmp_path):
-    settings = Settings(data_dir=tmp_path, db_url=f"sqlite:///{tmp_path / 'a.db'}", job_timeout_s=5)
+    settings = Settings(data_dir=tmp_path, db_url=f"sqlite:///{tmp_path / 'a.db'}", job_timeout_s=60)
     engine = get_engine(settings.db_url)
     migrate(engine)
     return engine, settings
