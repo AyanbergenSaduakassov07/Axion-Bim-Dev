@@ -20,6 +20,17 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
+    healthcheck:
+      # The Host header must be an allowed host, or the API answers 400.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,urllib.request as u; h=(os.environ.get('AXIOM_ALLOWED_HOSTS') or 'localhost').split(',')[0].strip(); u.urlopen(u.Request('http://127.0.0.1:8000/api/v1/livez', headers={'Host': h}), timeout=4)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   web:
     build:
@@ -33,7 +44,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

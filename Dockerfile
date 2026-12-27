@@ -14,6 +14,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src/ ./src/
 COPY standards/ ./standards/
 RUN uv sync --frozen --no-dev
+# Fail the build, not the container start, when a runtime dependency is missing.
+RUN /app/.venv/bin/python -c "import axiom.api"
 
 ENV PATH="/app/.venv/bin:$PATH"
 ENV AXIOM_DATA_DIR="/data" \
