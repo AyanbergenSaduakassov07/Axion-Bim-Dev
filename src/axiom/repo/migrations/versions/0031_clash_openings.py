@@ -15,13 +15,18 @@ _MODE_CONSTRAINT = "ck_clash_runs_mode"
 
 def _rebuild_runs(*, openings: bool) -> None:
     connection = op.get_bind()
+    modes = "'hard', 'clearance', 'zones', 'openings'" if openings else "'hard', 'clearance', 'zones'"
+    if connection.dialect.name != "sqlite":
+        op.drop_constraint(op.f(_MODE_CONSTRAINT), "clash_runs", type_="check")
+        op.create_check_constraint(op.f(_MODE_CONSTRAINT), "clash_runs", f"mode IN ({modes})")
+        return
+
     sqlite = connection.connection.driver_connection
     if not sqlite.in_transaction:
         connection.exec_driver_sql("BEGIN")
 
     runs = sa.Table("clash_runs", sa.MetaData(), autoload_with=connection)
     runs.constraints.remove(next(c for c in runs.constraints if c.name == _MODE_CONSTRAINT))
-    modes = "'hard', 'clearance', 'zones', 'openings'" if openings else "'hard', 'clearance', 'zones'"
     # Keep this inline for 0019's mode column downgrade.
     runs.append_column(
         sa.Column(
@@ -34,7 +39,6 @@ def _rebuild_runs(*, openings: bool) -> None:
         replace_existing=True,
     )
 
-    # shortcut: SQLite-only foreign-key toggle; add a dialect branch when PostgreSQL lands (S5).
     foreign_keys = sqlite.getconfig(SQLITE_DBCONFIG_ENABLE_FKEY)
     sqlite.setconfig(SQLITE_DBCONFIG_ENABLE_FKEY, False)
     try:

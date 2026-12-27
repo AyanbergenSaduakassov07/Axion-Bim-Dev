@@ -18,7 +18,8 @@ def downgrade() -> None:
     concepts = (
         op.get_bind()
         .exec_driver_sql(
-            "SELECT count(*) FROM models WHERE coalesce(concept_manifest_json, 'null') != 'null'"
+            "SELECT count(*) FROM models"
+            " WHERE coalesce(CAST(concept_manifest_json AS TEXT), 'null') != 'null'"
         )
         .scalar_one()
     )

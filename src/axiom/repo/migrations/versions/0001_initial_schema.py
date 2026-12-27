@@ -51,6 +51,10 @@ def upgrade() -> None:
     with op.batch_alter_table("models", schema=None) as batch_op:
         batch_op.create_index(batch_op.f("ix_models_project_id"), ["project_id"], unique=False)
 
+    # SQLite keeps the historical duplicate name until 0016; PostgreSQL rejects it, so it starts distinct.
+    sqlite = op.get_bind().dialect.name == "sqlite"
+    hash_name = "uq_revisions_model_id" if sqlite else "uq_revisions_model_id_file_sha256"
+    seq_name = "uq_revisions_model_id" if sqlite else "uq_revisions_model_id_seq"
     op.create_table(
         "revisions",
         sa.Column("id", sa.Integer(), nullable=False),
@@ -72,8 +76,8 @@ def upgrade() -> None:
             ["model_id"], ["models.id"], name=op.f("fk_revisions_model_id_models"), ondelete="CASCADE"
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_revisions")),
-        sa.UniqueConstraint("model_id", "file_sha256", name=op.f("uq_revisions_model_id")),
-        sa.UniqueConstraint("model_id", "seq", name=op.f("uq_revisions_model_id")),
+        sa.UniqueConstraint("model_id", "file_sha256", name=op.f(hash_name)),
+        sa.UniqueConstraint("model_id", "seq", name=op.f(seq_name)),
     )
     with op.batch_alter_table("revisions", schema=None) as batch_op:
         batch_op.create_index(batch_op.f("ix_revisions_model_id"), ["model_id"], unique=False)

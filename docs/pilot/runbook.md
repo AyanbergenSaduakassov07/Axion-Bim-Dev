@@ -77,4 +77,15 @@ Failed or refused uploads leave no blob on disk, and queued uploads count toward
 - Kazakhstan norm checks (`standards/kz/norm-register.yaml`) are **draft, not verified by a KZ specialist**, and run in advisory mode only.
 - See [scope.ru.md](scope.ru.md) (Russian) and [scope.kk.md](scope.kk.md) (Kazakh, machine-drafted, pending native review) for the scope and non-goals page.
 
-Audit-chain append is only serialized on SQLite; PostgreSQL needs explicit serialization before use.
+### PostgreSQL (schema only, not a supported runtime yet)
+
+SQLite is the supported database. The migration chain runs on a fresh PostgreSQL 16 database, up and down:
+
+```bash
+uv sync --extra postgres
+AXIOM_TEST_PG_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/postgres uv run --extra postgres pytest tests/test_migrations_postgres.py
+```
+
+The test creates its own `axiom_test_*` databases and leaves them, so use a throwaway server.
+
+Do not run a pilot on PostgreSQL yet: `repo/auth.py`, `repo/projects.py`, `repo/issues.py` and `repo/clash.py` use the SQLite-only upsert, and audit-chain append is only serialized on SQLite. There is no SQLite-to-PostgreSQL data move.
