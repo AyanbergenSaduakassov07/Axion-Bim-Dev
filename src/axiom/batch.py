@@ -14,8 +14,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from axiom.config import load_settings
+from axiom.csv_safe import csv_safe
 from axiom.jobs.runner import _kill_group, _limit_memory
-from axiom.report import _csv_safe
 from axiom.score.gate import DECISIONS
 
 Worker = Callable[[Path, Path], str]
@@ -121,7 +121,7 @@ def run_batch(folder: Path, out: Path, worker: Worker) -> int:
             writer = csv.DictWriter(stream, fieldnames=["file", "decision", "report"])
             writer.writeheader()
             for row in rows:
-                writer.writerow({**row, "file": _csv_safe(row["file"])})
+                writer.writerow({**row, "file": csv_safe(row["file"])})
         table.replace(out / table.name)
         summary.replace(out / summary.name)
     decisions = {row["decision"] for row in rows}
