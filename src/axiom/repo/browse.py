@@ -61,7 +61,14 @@ def latest_delivery_metadata(conn: Connection, project_id: int) -> list[Row]:
         .scalar_subquery()
     )
     q = (
-        select(models.c.name, revisions.c.suitability, revisions.c.revision_code, revisions.c.stage)
+        select(
+            models.c.name,
+            revisions.c.suitability,
+            revisions.c.revision_code,
+            revisions.c.stage,
+            revisions.c.model_id,
+            revisions.c.id.label("revision_id"),
+        )
         .join(revisions, revisions.c.id == latest)  # a model with no upload is not delivered
         .where(models.c.project_id == project_id)
         .order_by(models.c.id)

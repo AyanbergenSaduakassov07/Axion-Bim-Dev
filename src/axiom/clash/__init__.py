@@ -105,12 +105,7 @@ def _body_representations(
         if body is not None:
             yield element, body
         # Assemblies carry their geometry on the parts; a virtual element has none to clash.
-        elif (
-            on_skip is not None
-            and element.Representation is not None
-            and not element.IsDecomposedBy
-            and not element.is_a("IfcVirtualElement")
-        ):
+        elif on_skip is not None and not element.IsDecomposedBy and not element.is_a("IfcVirtualElement"):
             on_skip(element, "no Body representation")
 
 

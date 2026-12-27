@@ -164,6 +164,7 @@ def _file(conn: Connection, audit: Row, rev: Row, summary: dict) -> PreCheckLine
         for check, complete in (
             (schema_check, _complete(schema) and schema_completed),
             ("bSI rules", _complete(bsi)),
+            ("GlobalId uniqueness", _complete(unique_ids)),
         )
         if not complete
     )
@@ -241,8 +242,13 @@ def _filtered(run: Row) -> bool:
 
 
 def _all_partners_run(conn: Connection, run: Row, model_id: int, project_id: int) -> bool:
-    others = set(clash_repo.model_ids_with_revisions(conn, project_id)) - {model_id}
-    return others <= {m for pair in run.model_pairs if model_id in pair for m in pair}
+    partners = {m for pair in run.model_pairs if model_id in pair for m in pair}
+    revisions = set(run.revision_ids)
+    return all(
+        row.model_id in partners and row.revision_id in revisions
+        for row in browse.latest_delivery_metadata(conn, project_id)
+        if row.model_id != model_id
+    )
 
 
 def _clashes(conn: Connection, rev: Row, project_id: int) -> PreCheckLine:

@@ -151,7 +151,7 @@ def test_certificate_carries_the_open_kz_norm_failures(api_client, ifc_path):  #
     assert sum(row["failed"] for row in coverage) == 2
 
 
-def test_concept_models_respect_the_per_user_job_cap(tmp_path):
+def test_concept_models_respect_the_per_user_job_cap(tmp_path, monkeypatch):
     settings = Settings(data_dir=tmp_path, db_url=f"sqlite:///{tmp_path / 'c.db'}", max_user_jobs=1)
     engine = get_engine(settings.db_url)
     migrate(engine)
@@ -164,9 +164,53 @@ def test_concept_models_respect_the_per_user_job_cap(tmp_path):
         )
 
     first = concepts.create(engine, settings, project, brief("a"), 7)
+    monkeypatch.setattr(concepts.uploads, "_commit", lambda *_: pytest.fail("published a rejected IFC"))
     with pytest.raises(jobs.JobLimitError):
         concepts.create(engine, settings, project, brief("b"), 7)
     assert concepts.create(engine, settings, project, brief("a"), 7) == first  # a replay is free
     with engine.connect() as conn:
         assert conn.execute(select(job_rows.c.user_id)).scalars().all() == [7]
     assert len(list(settings.files_dir.glob("*.ifc"))) == 1  # the rejected file is not kept
+
+
+def test_missing_geometry_counts_only_physical_leaves():
+    structure, mep, _ = build_corpus()
+    wall = mep.create_entity("IfcWall", stable_guid("empty"))
+    assembly = mep.create_entity("IfcElementAssembly", stable_guid("parent"))
+    mep.create_entity(
+        "IfcRelAggregates", stable_guid("parts"), RelatingObject=assembly, RelatedObjects=[wall]
+    )
+    mep.create_entity("IfcVirtualElement", stable_guid("virtual"))
+    skipped = []
+    clash_tree(structure, mep, 0.01, on_skip_b=lambda element, reason: skipped.append(element))
+    assert skipped == [wall]
+
+
+def test_partner_revision_must_be_current(client, delivery):  # noqa: F811
+    project, model, revision = delivery
+    other = client.post(f"{V1}/projects/{project}/models", json={"name": "Structure"}).json()["id"]
+    with client.app.state.engine.begin() as conn:
+        audit = _audit(conn, revision, model, {})
+        _clash(
+            conn,
+            project,
+            model,
+            revision,
+            revision_ids=[revision, _revision(conn, other)],
+            model_pairs=[[model, other]],
+        )
+    url = f"{V1}/audits/{audit}/precheck"
+    assert client.get(url).json()["lines"][3]["status"] == "issues"
+    with client.app.state.engine.begin() as conn:
+        _revision(conn, other, seq=2)
+    assert client.get(url).json()["lines"][3]["status"] == "not_checked"
+
+
+@pytest.mark.parametrize("unique", [{}, {"GEO-002": {"not_evaluated": 1}}])
+def test_file_requires_unique_ids_check(client, delivery, unique):  # noqa: F811
+    _, model, revision = delivery
+    with client.app.state.engine.begin() as conn:
+        audit = _audit(conn, revision, model, {"IFC-SCHEMA": {"pass": 1}, "bSI-IFC001": {"pass": 1}} | unique)
+    line = client.get(f"{V1}/audits/{audit}/precheck").json()["lines"][0]
+    assert line["status"] == "not_checked"
+    assert line["evidence"].endswith("Checks did not complete for GlobalId uniqueness.")

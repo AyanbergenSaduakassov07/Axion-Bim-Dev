@@ -20,7 +20,7 @@ from axiom.services.clash import issue_key
 
 V1 = "/api/v1"
 KEYS = ["file", "itz", "documentation", "clashes"]
-RULES = ["IFC-SCHEMA", "bSI-IFC001", "IDS:ITZ-01", "AX-PASS-001", "AX-TEP-001"]
+RULES = ["GEO-002", "IFC-SCHEMA", "bSI-IFC001", "IDS:ITZ-01", "AX-PASS-001", "AX-TEP-001"]
 
 
 @pytest.fixture
@@ -167,11 +167,13 @@ def test_all_statuses_and_gate_independence(
     assert [line["key"] for line in lines] == KEYS
     assert [line["status"] for line in lines] == [status] * 4
     assert all(line["clauses"] and line["evidence"] and line["href"].startswith("/") for line in lines)
-    assert lines[0]["counts"]["blocking"] == (2 if status == "issues" else 0)
+    assert lines[0]["counts"]["blocking"] == (3 if status == "issues" else 0)
     assert "Not compared with drawings" in lines[2]["evidence"]
     assert lines[3]["counts"]["open_hard"] == (1 if status == "issues" else 0)
     if status == "not_checked":
-        assert lines[0]["evidence"].endswith("Checks did not complete for the IFC schema, bSI rules.")
+        assert lines[0]["evidence"].endswith(
+            "Checks did not complete for the IFC schema, bSI rules, GlobalId uniqueness."
+        )
         assert lines[1]["evidence"].endswith(
             "Checks did not complete for required section coverage, IDS conformance."
         )
@@ -183,7 +185,12 @@ def test_all_statuses_and_gate_independence(
 def test_file_evidence_names_unevaluated_schema(client: TestClient, delivery: tuple[int, int, int]) -> None:
     _, model, revision = delivery
     with client.app.state.engine.begin() as conn:
-        audit = _audit(conn, revision, model, {"IFC-SCHEMA": {"not_evaluated": 1}, "bSI-IFC001": {"pass": 1}})
+        audit = _audit(
+            conn,
+            revision,
+            model,
+            {"IFC-SCHEMA": {"not_evaluated": 1}, "bSI-IFC001": {"pass": 1}, "GEO-002": {"pass": 1}},
+        )
     line = client.get(f"{V1}/audits/{audit}/precheck").json()["lines"][0]
     assert line["status"] == "not_checked"
     assert "IFC schema check did not run." in line["evidence"]
@@ -201,7 +208,7 @@ def test_file_evidence_names_incomplete_ifc_validation(
             conn,
             revision,
             model,
-            {"IFC-SCHEMA": {"error": 1}, "bSI-IFC001": {"pass": 1}},
+            {"IFC-SCHEMA": {"error": 1}, "bSI-IFC001": {"pass": 1}, "GEO-002": {"pass": 1}},
             conformance={"status": "error"},
         )
     line = client.get(f"{V1}/audits/{audit}/precheck").json()["lines"][0]
@@ -256,7 +263,7 @@ def test_report_and_api_localize_the_precheck(client: TestClient, delivery: tupl
     assert report.text.index("Предварительная проверка для Госэкспертизы") < report.text.index(
         "Полнота проверки"
     )
-    assert "Не завершены проверки (схема IFC, правила bSI)." in report.text
+    assert "Не завершены проверки (схема IFC, правила bSI, уникальность GlobalId)." in report.text
     assert all(f'id="precheck-line-{key}"' in report.text for key in KEYS)
     assert client.get(f"{V1}/audits/999/precheck").status_code == 404
 

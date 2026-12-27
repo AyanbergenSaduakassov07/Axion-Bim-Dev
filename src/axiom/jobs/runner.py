@@ -113,6 +113,17 @@ def _run(
     Never fork here: libraries loaded in this process (PROJ) run fork handlers that segfault the child
     on macOS. subprocess uses posix_spawn, which runs none, only while close_fds is False.
     """
+    try:
+        return _run_child(target, payload, settings, job_id)
+    except OSError as exc:
+        log.exception("job child I/O failed")
+        message, _, code = _unknown_failure(exc)
+        return None, message, code
+
+
+def _run_child(
+    target: str, payload: dict, settings: Settings, job_id: int | None
+) -> tuple[dict | None, str | None, str | None]:
     with tempfile.TemporaryDirectory(prefix="axiom-job-") as scratch:
         out = Path(scratch) / "result.pickle"  # a file: native prints cannot corrupt it
         with subprocess.Popen(  # noqa: S603
@@ -130,7 +141,7 @@ def _run(
             finally:
                 if proc.poll() is None:
                     _kill_group(proc)
-        if not out.is_file():
+        if proc.returncode != 0 or not out.is_file():
             log.error("job child exited with code %s", proc.returncode)
             crashed = "the processing worker crashed (the file may be malformed or too large)"
             return None, crashed, "worker_crashed"

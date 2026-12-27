@@ -1,5 +1,6 @@
 import errno
 from dataclasses import replace
+from subprocess import Popen
 
 import pytest
 
@@ -177,3 +178,28 @@ def test_claims_rotate_between_users(env):
     second = jobs.enqueue(engine, "pipeline", {"n": 2}, user_id=10)
     third = jobs.enqueue(engine, "pipeline", {"n": 3}, user_id=20)
     assert [jobs.claim_next(engine).id for _ in range(3)] == [first, third, second]
+
+
+def test_result_is_discarded_if_child_crashes_on_exit(env, monkeypatch):
+    communicate = Popen.communicate
+
+    def crash_after_result(proc, *args, **kwargs):
+        output = communicate(proc, *args, **kwargs)
+        assert proc.returncode == 0
+        proc.returncode = -11
+        return output
+
+    monkeypatch.setattr(Popen, "communicate", crash_after_result)
+    job = _run(*env, "echo", {"x": 7})
+    assert job["status"] == "error" and job["error_code"] == "worker_crashed"
+    assert job["result"] is None
+
+
+@pytest.mark.parametrize("operation", ["tempfile.TemporaryDirectory", "Path.read_bytes"])
+def test_runner_disk_full_finishes_claimed_job(env, monkeypatch, operation):
+    def full(*args, **kwargs):
+        raise OSError(errno.ENOSPC, "disk full")
+
+    monkeypatch.setattr(f"axiom.jobs.runner.{operation}", full)
+    job = _run(*env, "echo", {"x": 7})
+    assert job["status"] == "error" and job["error_code"] == "insufficient_disk_space"
