@@ -262,3 +262,30 @@ def test_migration_chains_historical_entries_and_detects_edits(tmp_path):
     assert audit_chain.verify_chain(rows)
     assert not audit_chain.verify_chain([{**rows[0], "status": 404}, rows[1]])
     assert not audit_chain.verify_chain(rows[1:])
+
+
+def test_calculation_contributors_backfill_the_author(tmp_path: Path) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'contributors.db'}")
+    config = alembic_config(engine)
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0039")
+        conn.exec_driver_sql("INSERT INTO users (id, name) VALUES (7, 'u')")
+        conn.exec_driver_sql("INSERT INTO projects (id, name, required_sections) VALUES (1, 'p', '[]')")
+        for calc_id, author in ((1, 7), (2, None)):
+            conn.exec_driver_sql(
+                "INSERT INTO calculations (id, project_id, title, discipline, method, clause, clause_source,"
+                " status, element_global_ids, results_json, created_by)"
+                " VALUES (?, 1, 't', 'other', 'm', '', 'pending_source', 'draft', '[]', '[]', ?)",
+                (calc_id, author),
+            )
+
+    for revision in ("0040", "0039", "0040"):
+        with engine.begin() as conn:
+            config.attributes["connection"] = conn
+            if revision == "0039":
+                command.downgrade(config, revision)
+            else:
+                command.upgrade(config, revision)
+                rows = conn.exec_driver_sql("SELECT contributor_ids FROM calculations ORDER BY id")
+                assert [r[0] for r in rows] == ["[7]", "[]"]

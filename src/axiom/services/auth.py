@@ -22,6 +22,7 @@ from axiom.auth import (
     verify_password,
 )
 from axiom.repo import auth as repo
+from axiom.repo.db import write_transaction
 from axiom.repo.projects import find_project
 
 _DUMMY_HASH = "scrypt$32768$8$1$" + b64encode(bytes(16)).decode() + "$" + b64encode(bytes(64)).decode()
@@ -225,7 +226,7 @@ def list_members(engine: Engine, project_id: int) -> list[dict]:
 
 
 def set_member(engine: Engine, project_id: int, user_id: int, role: Role) -> dict:
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:
         if not repo.user_exists(conn, user_id):
             raise LookupError("User not found")
         if not repo.set_member(conn, project_id, user_id, role):
@@ -237,7 +238,7 @@ def set_member(engine: Engine, project_id: int, user_id: int, role: Role) -> dic
 
 
 def remove_member(engine: Engine, project_id: int, user_id: int) -> None:
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:
         if not repo.remove_member(conn, project_id, user_id):
             raise _last_owner()
         repo.delete_invites_by(conn, project_id, user_id, datetime.now(UTC))
@@ -256,7 +257,10 @@ def member_project_ids(engine: Engine, user_id: int) -> list[int]:
 def create_invite(engine: Engine, project_id: int, role: Role, created_by: int | None) -> dict:
     code, now = new_invite_code(), datetime.now(UTC)
     expires_at = now + timedelta(days=7)
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:
+        # The route's admin check ran before this transaction; a demotion may have happened since.
+        if created_by is not None and repo.role_in(conn, created_by, project_id) != "owner":
+            raise TeamError(403, "forbidden", "Only a project owner can create invites")
         invite_id = repo.create_invite(
             conn, project_id, role, hash_token(code), created_by=created_by, now=now, expires_at=expires_at
         )

@@ -36,6 +36,7 @@ calculations = Table(
     Column("created_by", Integer, ForeignKey("users.id"), index=True),
     Column("checked_by", Integer, ForeignKey("users.id"), index=True),
     Column("approved_by", Integer, ForeignKey("users.id"), index=True),
+    Column("contributor_ids", JSON, nullable=False, server_default="[]"),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
     Column("updated_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
     Column("checked_at", DateTime(timezone=True)),

@@ -11,7 +11,8 @@ from axiom.ids import load_ids
 from axiom.ids.diff import diff_ids
 from axiom.repo import browse as browse_repo
 from axiom.repo import ids_library as repo
-from axiom.services.uploads import accept_ids
+from axiom.repo.db import write_transaction
+from axiom.services.uploads import publish_ids, receive_ids
 
 
 def _project(conn, project_id: int) -> None:
@@ -31,12 +32,15 @@ def add(
     """Validates and stores the file; the same file again returns the existing entry. First is default."""
     with engine.connect() as conn:
         _project(conn, project_id)
-    ids_hash = accept_ids(settings, src, filename)  # raises ValueError on an invalid IDS
-    with engine.begin() as conn:
+    # receive_ids raises ValueError on an invalid IDS. Row and file appear under one lock,
+    # so delete_project cannot unlink the file in between.
+    with receive_ids(settings, src, filename) as (tmp, ids_hash), write_transaction(engine) as conn:
+        _project(conn, project_id)
         if (row := repo.find(conn, project_id, ids_hash=ids_hash)) is None:
             first = not repo.list_entries(conn, project_id)
             repo.insert_entry(conn, project_id, name.strip() or filename or ids_hash[:12], ids_hash, first)
             row = repo.find(conn, project_id, ids_hash=ids_hash)
+        publish_ids(settings, tmp, ids_hash)
         return row._asdict()
 
 

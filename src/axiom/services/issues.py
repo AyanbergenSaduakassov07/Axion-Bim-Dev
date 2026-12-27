@@ -8,6 +8,7 @@ from sqlalchemy import Engine
 
 from axiom.repo import browse as browse_repo
 from axiom.repo import issues as repo
+from axiom.repo.db import write_transaction
 
 STATES = ("open", "in_progress", "disputed", "accepted", "closed")  # distinct from finding status/event words
 EDITABLE = ("state", "assignee", "due_date", "note")
@@ -82,7 +83,7 @@ def update(
     if unknown:
         raise ValueError(f"not editable: {sorted(unknown)}")
     keys = list(dict.fromkeys(keys))
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:  # the waiver check and the write see one state
         _model(conn, model_id)
         for i in range(0, len(keys), BATCH):
             batch = keys[i : i + BATCH]

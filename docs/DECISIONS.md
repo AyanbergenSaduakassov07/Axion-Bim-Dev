@@ -502,7 +502,7 @@ Cost: none today, because every pack is draft and scores do not change. Promotin
 Revisit when: S1 verifies the KZ packs, or an ИТЗ pack marks requirements "рекомендуется" (→ 1).
 
 ## D-62 · Waiving and approving need the approve action (2026-12-27)
-Decision: moving an issue into or out of `accepted` (the gate waiver), approving a calculation, and editing, attaching to or deleting an approved calculation need `approve` (owner), on the API and BCF import. The approver is neither the author nor the checker. A BCF file with one forbidden waiver is refused whole.
+Decision: moving an issue into or out of `accepted` (the gate waiver), approving a calculation, and editing, attaching to or deleting an approved calculation need `approve` (owner), on the API and BCF import. Anyone who ever created, edited or attached to a calculation (`contributor_ids`, migration 0040, kept through resets) can neither check nor approve it, and the approver is not the checker. Rows older than 0040 record only their author. A BCF file with one forbidden waiver is refused whole.
 Reason: an editor could pass the owner-only gate by accepting its findings, or edit an approval away and delete the record.
 Cost: a project needs three people for an approved calculation; editors cannot import a BCF that changes a waiver.
 Revisit when: waivers get their own record with reason and expiry.

@@ -12,13 +12,15 @@ import pytest
 from sqlalchemy import select
 
 from axiom.api import clash as clash_api
+from axiom.config import Settings
 from axiom.repo import audit_chain
 from axiom.repo.db import get_engine, migrate, write_transaction
 from axiom.repo.tables import audit_log, jobs, metadata, users
-from axiom.services import auth, copilot, projects
+from axiom.services import auth, copilot, ids_library, issues, projects, uploads
 from tests.test_calculations import API, Register, register  # noqa: F401 - fixture
 
 KEY = "a" * 40
+IDS = Path(__file__).parents[1] / "examples" / "ids" / "structural-basic.ids"
 
 
 def _bcf(status: str, comment_author: str = "bob") -> bytes:
@@ -102,8 +104,10 @@ def test_approval_needs_a_third_person_with_approve(register: Register) -> None:
     assert register.patch(cid, "owner", status="approved").status_code == 409  # author
     assert register.patch(cid, "boss", status="approved").status_code == 409  # checker
     assert register.patch(cid, "editor", title="x").status_code == 200
-    assert register.patch(cid, "editor", status="checked").status_code == 200
-    assert register.patch(cid, "boss", status="approved").status_code == 200
+    assert register.patch(cid, "editor", status="checked").status_code == 409  # edited the draft
+    assert register.patch(cid, "boss", status="checked").status_code == 200
+    register.add_owner("lead")
+    assert register.patch(cid, "lead", status="approved").status_code == 200
     item = f"{register.path}/{cid}"
     editor = register.headers["editor"]
     assert register.client.delete(item, headers=editor).status_code == 403
@@ -111,6 +115,104 @@ def test_approval_needs_a_third_person_with_approve(register: Register) -> None:
     files = {"file": ("a.txt", b"x")}
     assert register.client.post(f"{item}/files", files=files, headers=editor).status_code == 403
     assert register.client.delete(item, headers=register.headers["owner"]).status_code == 204
+
+
+def test_contributors_cannot_review_even_after_reset(register: Register) -> None:  # noqa: F811
+    register.add_owner("boss")
+    register.add_owner("lead")
+    cid = register.create()["id"]
+    files = {"file": ("a.txt", b"x")}
+    url = f"{register.path}/{cid}/files"
+    assert register.client.post(url, files=files, headers=register.headers["boss"]).status_code == 201
+    assert register.patch(cid, "boss", status="checked").status_code == 409  # attached
+    assert register.patch(cid, "editor", title="x").status_code == 200
+    assert register.patch(cid, "lead", status="checked").status_code == 200
+    assert register.patch(cid, "boss", status="approved").status_code == 409
+    assert register.patch(cid, "lead", title="y").status_code == 200  # reset; now lead contributed too
+    assert register.patch(cid, "lead", status="checked").status_code == 409
+    assert register.patch(cid, "editor", status="checked").status_code == 409  # survives the reset
+
+
+@pytest.mark.parametrize("first", ["owner", "editor"])
+def test_waiver_check_and_write_are_atomic(register: Register, first: str, monkeypatch) -> None:  # noqa: F811
+    engine = register.client.app.state.engine
+    calls = {
+        "owner": lambda: issues.update(engine, register.model_id, [KEY], {"state": "accepted"}),
+        "editor": lambda: issues.update(
+            engine, register.model_id, [KEY], {"state": "in_progress"}, may_waive=False
+        ),
+    }
+    second = "editor" if first == "owner" else "owner"
+    refused = []
+
+    def run_second() -> None:
+        try:
+            calls[second]()
+        except issues.WaiverForbidden:
+            refused.append(second)
+
+    thread = threading.Thread(target=run_second)
+    current = issues.repo.current
+
+    def racing_current(*args):
+        rows = current(*args)
+        if not thread.ident:
+            thread.start()
+            thread.join(0.5)
+        return rows
+
+    monkeypatch.setattr(issues.repo, "current", racing_current)
+    calls[first]()
+    thread.join()
+    (row,) = issues.list_issues(engine, register.model_id)
+    assert row["state"] == "accepted"
+    assert refused == (["editor"] if first == "owner" else [])
+
+
+def test_ids_add_survives_a_concurrent_project_delete(tmp_path: Path, monkeypatch) -> None:
+    engine = get_engine(f"sqlite:///{tmp_path / 'i.db'}")
+    migrate(engine)
+    settings = Settings(tmp_path, f"sqlite:///{tmp_path / 'i.db'}")
+    old, new = projects.create_project(engine, "old"), projects.create_project(engine, "new")
+    ids_library.add(engine, settings, old, io.BytesIO(IDS.read_bytes()), filename="a.ids", name="a")
+    thread = threading.Thread(target=projects.delete_project, args=(engine, settings.files_dir, old))
+    insert_entry = ids_library.repo.insert_entry
+
+    def racing_insert(*args) -> None:
+        thread.start()
+        thread.join(0.5)
+        insert_entry(*args)
+
+    monkeypatch.setattr(ids_library.repo, "insert_entry", racing_insert)
+    entry = ids_library.add(engine, settings, new, io.BytesIO(IDS.read_bytes()), filename="a.ids", name="a")
+    thread.join()
+    assert (settings.files_dir / f"{entry['ids_hash']}.ids").exists()
+
+
+def test_upload_rechecks_the_ids_file_under_the_lock(register: Register, monkeypatch) -> None:  # noqa: F811
+    state = register.client.app.state
+    ids_hash = uploads.accept_ids(state.settings, io.BytesIO(IDS.read_bytes()), "a.ids")
+    prepare = uploads._prepare_ifc
+
+    def deleted_meanwhile(*args):
+        (state.settings.files_dir / f"{ids_hash}.ids").unlink()
+        return prepare(*args)
+
+    monkeypatch.setattr(uploads, "_prepare_ifc", deleted_meanwhile)
+    ifc = io.BytesIO(b"ISO-10303-21;\nHEADER;\nENDSEC;\n")
+    with pytest.raises(uploads.InvalidUpload, match="ids_hash"):
+        uploads.accept_revision(
+            state.engine, state.settings, register.model_id, ifc, "m.ifc",
+            stage="design", ids_hash=ids_hash,
+        )  # fmt: skip
+
+
+def test_demoted_owner_cannot_mint_an_invite(register: Register) -> None:  # noqa: F811
+    with pytest.raises(auth.TeamError) as refused:  # the role changed after the route's admin check
+        auth.create_invite(
+            register.client.app.state.engine, register.project_id, "owner", register.users["editor"]
+        )
+    assert refused.value.status == 403
 
 
 @pytest.mark.parametrize("how", ["demote", "remove"])
