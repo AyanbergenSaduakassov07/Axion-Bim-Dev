@@ -98,6 +98,8 @@ def accept_revision(
         with write_transaction(engine) as conn:
             if browse_repo.get_model(conn, model_id) is None:
                 raise UploadRevisionNotFound(f"model {model_id} not found")
+            if ids_hash is not None and not (settings.files_dir / f"{ids_hash}.ids").exists():
+                raise InvalidUpload("unknown ids_hash; upload the IDS file first")  # deleted meanwhile
             job_id = jobs.enqueue_in_transaction(
                 conn,
                 "pipeline",
@@ -200,16 +202,27 @@ def pipeline_payload(model_id: int, sha: str, ids_hash: str | None = None, geome
 
 def accept_ids(settings: Settings, src: BinaryIO, filename: str) -> str:
     """Validate an IDS file against the IDS 1.0 XSD and store it. Returns its sha256 (the ids_hash)."""
+    with receive_ids(settings, src, filename) as (tmp, sha):
+        publish_ids(settings, tmp, sha)
+    return sha
+
+
+@contextmanager
+def receive_ids(settings: Settings, src: BinaryIO, filename: str) -> Iterator[tuple[Path, str]]:
+    """A validated temp file and its sha256; publish it under the lock that records the reference."""
     tmp, sha = _receive(src, filename, ".ids", settings)
     try:
         try:
             load_ids(tmp)
         except (ValueError, SyntaxError) as e:  # SyntaxError covers xml ParseError
             raise InvalidUpload(f"invalid IDS file {filename}: does not match the IDS 1.0 XSD") from e
-        _commit(tmp, settings.files_dir / f"{sha}.ids")
+        yield tmp, sha
     finally:
         tmp.unlink(missing_ok=True)
-    return sha
+
+
+def publish_ids(settings: Settings, tmp: Path, sha: str) -> None:
+    _commit(tmp, settings.files_dir / f"{sha}.ids")
 
 
 def _receive(src: BinaryIO, filename: str, suffix: str, settings: Settings) -> tuple[Path, str]:

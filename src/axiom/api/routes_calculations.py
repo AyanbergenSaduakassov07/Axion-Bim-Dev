@@ -7,7 +7,7 @@ from fastapi import APIRouter, File, HTTPException, Path, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, CurrentUser, require
-from axiom.api.routes import Db
+from axiom.api.routes import Db, may_approve
 from axiom.services import calculations
 
 router = APIRouter(route_class=BearerRoute, responses=AUTH_RESPONSES)
@@ -109,19 +109,37 @@ def get_calculation(db: Db, project_id: ProjectId, calculation_id: CalculationId
     responses={409: {"description": "The requested review transition is not allowed."}},
 )
 def update_calculation(
-    db: Db, project_id: ProjectId, calculation_id: CalculationId, body: CalculationPatch, user: CurrentUser
+    request: Request,
+    db: Db,
+    project_id: ProjectId,
+    calculation_id: CalculationId,
+    *,
+    body: CalculationPatch,
+    user: CurrentUser,
 ) -> dict:
     try:
         return calculations.update(
-            db, project_id, calculation_id, user.id if user else None, body.model_dump(exclude_unset=True)
+            db,
+            project_id,
+            calculation_id,
+            user.id if user else None,
+            body.model_dump(exclude_unset=True),
+            may_approve=may_approve(request),
         )
+    except calculations.ReviewForbidden as exc:
+        raise HTTPException(403, str(exc)) from exc
     except calculations.ReviewConflict as exc:
         raise HTTPException(409, str(exc)) from exc
 
 
 @router.delete(ITEM, status_code=204, dependencies=[require("write", PROJECT)])
-def delete_calculation(db: Db, project_id: ProjectId, calculation_id: CalculationId) -> None:
-    calculations.remove(db, project_id, calculation_id)
+def delete_calculation(
+    request: Request, db: Db, project_id: ProjectId, calculation_id: CalculationId
+) -> None:
+    try:
+        calculations.remove(db, project_id, calculation_id, may_approve=may_approve(request))
+    except calculations.ReviewForbidden as exc:
+        raise HTTPException(403, str(exc)) from exc
 
 
 @router.post(
@@ -140,15 +158,19 @@ def upload_calculation_file(
     file: Annotated[UploadFile, File()],
     user: CurrentUser,
 ) -> dict:
-    return calculations.attach(
-        db,
-        request.app.state.settings,
-        project_id,
-        calculation_id,
-        user.id if user else None,
-        src=file.file,
-        filename=file.filename or "",
-    )
+    try:
+        return calculations.attach(
+            db,
+            request.app.state.settings,
+            project_id,
+            calculation_id,
+            user.id if user else None,
+            src=file.file,
+            filename=file.filename or "",
+            may_approve=may_approve(request),
+        )
+    except calculations.ReviewForbidden as exc:
+        raise HTTPException(403, str(exc)) from exc
 
 
 @router.get(

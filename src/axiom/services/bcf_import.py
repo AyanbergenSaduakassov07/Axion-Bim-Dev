@@ -29,6 +29,7 @@ STATUS_TO_STATE = {
     "closed": "closed",
 }
 NOTE_MAX = 2000
+IMPORTED = " (imported)"
 FIELD_COMMENT, FIELD_ELEMENT = "comment", "element"
 
 
@@ -38,6 +39,8 @@ class _Ctx:
     known: set[str]
     author: str | None
     report: dict
+    may_waive: bool
+    mark_imported: bool
 
 
 def _foreign_key(guid: str) -> str:
@@ -54,7 +57,15 @@ def _axiom_topics(conn: Connection, model_id: int) -> dict[str, str]:
     return out
 
 
-def import_bcf(engine: Engine, model_id: int, data: bytes, author: str | None = None) -> dict:
+def import_bcf(
+    engine: Engine,
+    model_id: int,
+    data: bytes,
+    author: str | None = None,
+    *,
+    may_waive: bool = True,
+    mark_imported: bool = False,
+) -> dict:
     version, topics = parse_bcf(data)  # before any DB work: a bad file changes nothing
     report = {
         "version": version, "topics": len(topics), "created": 0, "updated": 0, "comments_added": 0,
@@ -64,14 +75,34 @@ def import_bcf(engine: Engine, model_id: int, data: bytes, author: str | None = 
         issues._model(conn, model_id)
         axiom = _axiom_topics(conn, model_id)
         known = repo.known_global_ids(conn, model_id, sorted({g for t in topics for g in t.ifc_guids}))
+    if not may_waive:
+        _refuse_waivers(engine, model_id, topics, axiom)  # before the first write
+    ctx = _Ctx(axiom, known, author, report, may_waive, mark_imported)
     for t in topics:
-        _apply(engine, model_id, t, _Ctx(axiom, known, author, report))
+        _apply(engine, model_id, t, ctx)
     return report
+
+
+def _key(t: BcfTopic, axiom: dict[str, str]) -> str:
+    return axiom.get(t.guid) or _foreign_key(t.guid)
+
+
+def _state(t: BcfTopic) -> str | None:
+    return STATUS_TO_STATE.get(" ".join((t.status or "").lower().split()))
+
+
+def _refuse_waivers(engine: Engine, model_id: int, topics: list[BcfTopic], axiom: dict[str, str]) -> None:
+    with engine.connect() as conn:
+        current = repo.current(conn, model_id, [_key(t, axiom) for t in topics])
+    for t in topics:
+        row, state = current.get(_key(t, axiom)), _state(t)
+        if state and issues.is_waiver_change(row.state if row else "open", state):
+            raise issues.WaiverForbidden
 
 
 def _fields(t: BcfTopic, existing: bool, report: dict) -> dict:
     fields: dict = {}
-    state = STATUS_TO_STATE.get(" ".join((t.status or "").lower().split()))
+    state = _state(t)
     if state:
         fields["state"] = state
     elif t.status:
@@ -89,21 +120,23 @@ def _fields(t: BcfTopic, existing: bool, report: dict) -> dict:
 def _apply(engine: Engine, model_id: int, t: BcfTopic, ctx: _Ctx) -> None:
     axiom, known, author, report = ctx.axiom, ctx.known, ctx.author, ctx.report
     matched = t.guid in axiom  # an Axiom-exported topic counts as updated even before it had an issue row
-    key = axiom.get(t.guid) or _foreign_key(t.guid)
+    key = _key(t, axiom)
     with engine.connect() as conn:
         existing = key in repo.current(conn, model_id, [key])
     fields = _fields(t, existing, report)
     if fields:
-        issues.update(engine, model_id, [key], fields, author=author)
+        issues.update(engine, model_id, [key], fields, author=author, may_waive=ctx.may_waive)
     report["updated" if matched or existing else "created"] += 1
     with engine.begin() as conn:
-        rows = _comment_rows(conn, model_id, key, t) + _element_rows(conn, model_id, key, t)
+        rows = _comment_rows(conn, model_id, key, t, ctx.mark_imported) + _element_rows(
+            conn, model_id, key, t
+        )
         repo.insert_events(conn, rows)
     report["comments_added"] += sum(r["field"] == FIELD_COMMENT for r in rows)
     report["unmatched_elements"] += [{"topic": t.guid, "ifc_guid": g} for g in t.ifc_guids if g not in known]
 
 
-def _comment_rows(conn: Connection, model_id: int, key: str, t: BcfTopic) -> list[dict]:
+def _comment_rows(conn: Connection, model_id: int, key: str, t: BcfTopic, mark: bool) -> list[dict]:
     """Comments not seen before. Axiom's own exported comments (stable GUIDs) and repeats are skipped."""
     n = repo.event_count(conn, model_id, key)
     own = {str(uuid.uuid5(NAMESPACE, f"{t.guid}:event:{i}")) for i in range(n + 1)}
@@ -111,10 +144,13 @@ def _comment_rows(conn: Connection, model_id: int, key: str, t: BcfTopic) -> lis
     seen = {(e.author, e.new) for e in repo.events_of(conn, model_id, key, (FIELD_COMMENT,))}
     rows = []
     for c in t.comments:
-        if not c.text or c.guid in own or (c.author, c.text) in seen or c.author == AUTHOR:
+        author = c.author
+        if mark and author and not author.endswith(IMPORTED):  # a file cannot speak as a signed-in user
+            author += IMPORTED
+        if not c.text or c.guid in own or c.author == AUTHOR or {(c.author, c.text), (author, c.text)} & seen:
             continue
-        seen.add((c.author, c.text))
-        rows.append(_event(model_id, key, FIELD_COMMENT, c.text, author=c.author, at=c.at))
+        seen.add((author, c.text))
+        rows.append(_event(model_id, key, FIELD_COMMENT, c.text, author=author, at=c.at))
     return rows
 
 

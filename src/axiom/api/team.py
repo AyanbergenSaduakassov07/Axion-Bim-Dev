@@ -233,7 +233,12 @@ def list_members(
     dependencies=[_project_admin],
     responses=_last_owner,
 )
-def put_member(engine: Db, project_id: TeamProject, user_id: _id, body: MemberRoleIn) -> dict:
+def put_member(
+    engine: Db, project_id: TeamProject, user_id: _id, body: MemberRoleIn, user: CurrentUser
+) -> dict:
+    # Signed in, this only changes a member's role; strangers join by invite, so ids reveal no names.
+    if user is not None and auth.role_in(engine, user_id, project_id) is None:
+        raise LookupError("User not found")
     return auth.set_member(engine, project_id, user_id, body.role)
 
 

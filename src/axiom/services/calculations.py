@@ -21,6 +21,16 @@ class ReviewConflict(ValueError):
     pass
 
 
+class ReviewForbidden(PermissionError):
+    pass
+
+
+def _require_approve(row: Row, may_approve: bool) -> None:
+    # Editing resets an approval, so editors may not edit either: they would then delete the draft.
+    if row.status == "approved" and not may_approve:
+        raise ReviewForbidden("changing an approved calculation requires the approve action")
+
+
 def _not_found() -> LookupError:
     return LookupError("calculation not found")
 
@@ -36,9 +46,14 @@ def _require_project(conn: Connection, project_id: int) -> None:
         raise LookupError("project not found")
 
 
+def _public(row: Row) -> dict:
+    """The record as the API serves it: `contributor_ids` only drives the review rules."""
+    return {k: v for k, v in row._asdict().items() if k != "contributor_ids"}
+
+
 def _detail(conn: Connection, row: Row) -> dict:
     files = repo.list_files(conn, row.project_id, row.id)
-    return {**row._asdict(), "files": [f._asdict() for f in files]}
+    return {**_public(row), "files": [f._asdict() for f in files]}
 
 
 def list_calculations(engine: Engine, project_id: int, *, global_id: str | None = None) -> list[dict]:
@@ -49,7 +64,7 @@ def list_calculations(engine: Engine, project_id: int, *, global_id: str | None 
         for f in repo.list_files(conn, project_id):
             files[f.calculation_id].append(f._asdict())
         return [
-            {**row._asdict(), "files": files[row.id]}
+            {**_public(row), "files": files[row.id]}
             for row in rows
             if global_id is None or global_id in row.element_global_ids
         ]
@@ -72,23 +87,32 @@ def _clause_source(values: dict) -> dict:
     return {**values, "clause_source": "engineer_entered" if values["clause"] else "pending_source"}
 
 
+def _contributors(row: Row, actor: int | None) -> list[int]:
+    """Everyone who wrote to the record. Never shrinks, not even when the review is reset."""
+    return sorted({*row.contributor_ids, *([] if actor is None else [actor])})
+
+
 def create(engine: Engine, project_id: int, actor: int | None, values: dict) -> dict:
     with engine.begin() as conn:
         _require_project(conn, project_id)
         row = repo.create(
-            conn, {**_clause_source(values), "project_id": project_id, "created_by": actor, "status": "draft"}
+            conn,
+            {**_clause_source(values), "project_id": project_id, "created_by": actor, "status": "draft"}
+            | {"contributor_ids": [] if actor is None else [actor]},
         )
-        return {**row._asdict(), "files": []}
+        return {**_public(row), "files": []}
 
 
 def _review(row: Row, status: str, actor: int | None, now: datetime) -> dict:
     if actor is None:
         raise ReviewConflict("review requires an authenticated user")
     if row.status == "draft" and status == "checked":
-        if actor == row.created_by:
-            raise ReviewConflict("the author cannot check their own calculation")
+        if actor in (row.created_by, *row.contributor_ids):
+            raise ReviewConflict("an author or contributor cannot check their own calculation")
         return {"status": status, "checked_by": actor, "checked_at": now}
     if row.status == "checked" and status == "approved":
+        if actor in (row.created_by, row.checked_by, *row.contributor_ids):
+            raise ReviewConflict("the approver must be neither an author, a contributor nor the checker")
         return {"status": status, "approved_by": actor, "approved_at": now}
     raise ReviewConflict("calculations must move from draft to checked to approved")
 
@@ -116,21 +140,34 @@ def _reset_review(conn: Connection, row: Row, actor: int | None, *, attachment: 
     }
 
 
-def update(engine: Engine, project_id: int, calculation_id: int, actor: int | None, values: dict) -> dict:
+def update(
+    engine: Engine,
+    project_id: int,
+    calculation_id: int,
+    actor: int | None,
+    values: dict,
+    *,
+    may_approve: bool = True,
+) -> dict:
     if not values:
         return get(engine, project_id, calculation_id)
     with engine.begin() as conn:
         row = _found(repo.lock(conn, project_id, calculation_id))
+        _require_approve(row, may_approve)
+        if values.get("status") == "approved" and not may_approve:
+            raise ReviewForbidden("approving a calculation requires the approve action")
         now = datetime.now(UTC)
         if "status" in values:
             changes = _review(row, values["status"], actor, now)
         else:
             changes = _clause_source(values) | _reset_review(conn, row, actor)
+            changes["contributor_ids"] = _contributors(row, actor)
         return _detail(conn, repo.save(conn, row, {**changes, "updated_at": now}))
 
 
-def remove(engine: Engine, project_id: int, calculation_id: int) -> None:
+def remove(engine: Engine, project_id: int, calculation_id: int, *, may_approve: bool = True) -> None:
     with engine.begin() as conn:
+        _require_approve(_found(repo.lock(conn, project_id, calculation_id)), may_approve)
         if not repo.remove(conn, project_id, calculation_id):
             raise _not_found()
 
@@ -144,6 +181,7 @@ def attach(
     *,
     src: BinaryIO,
     filename: str,
+    may_approve: bool = True,
 ) -> dict:
     with engine.connect() as conn:
         _found(repo.get(conn, project_id, calculation_id))
@@ -158,9 +196,11 @@ def attach(
         directory.mkdir(parents=True, exist_ok=True)
         with engine.begin() as conn:
             row = _found(repo.lock(conn, project_id, calculation_id))
+            _require_approve(row, may_approve)
             uploads._commit(tmp, directory / sha)
             changes = _reset_review(conn, row, actor, attachment=True)
-            repo.save(conn, row, {**changes, "updated_at": datetime.now(UTC)})
+            changes |= {"contributor_ids": _contributors(row, actor), "updated_at": datetime.now(UTC)}
+            repo.save(conn, row, changes)
             return repo.add_file(
                 conn, {"calculation_id": calculation_id, "filename": name, "sha256": sha, "size_bytes": size}
             )._asdict()

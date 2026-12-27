@@ -40,34 +40,49 @@ class CopilotForbiddenError(RuntimeError):
 
 
 class Limiter:
-    """One query in flight and at most `per_window` started per `window_s` (each query is a multi-call
-    tool loop, so this caps model spend and a runaway client). Process-local: one API worker (D-26)."""
+    """Per user (None: sign-in off): one query in flight and at most `per_window` started per `window_s`;
+    all users together stay under the `total_*` ceilings. Each query is a multi-call tool loop, so this
+    caps model spend and a runaway client. Process-local: one API worker (D-26)."""
 
-    def __init__(self, per_window: int, window_s: float, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        per_window: int,
+        window_s: float,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        total_running: int = 4,
+        total_per_window: int | None = None,
+    ):
         self._per_window, self._window_s, self._clock = per_window, window_s, clock
-        self._started: deque[float] = deque()
+        self._total_running = total_running
+        self._total_per_window = total_per_window or 3 * per_window
+        self._started: deque[tuple[float, int | None]] = deque()
         self._lock = threading.Lock()
-        self._running = False
+        self._running: set[int | None] = set()
 
     @contextmanager
-    def slot(self) -> Iterator[None]:
+    def slot(self, user_id: int | None = None) -> Iterator[None]:
         with self._lock:
             now = self._clock()
-            while self._started and now - self._started[0] >= self._window_s:
+            while self._started and now - self._started[0][0] >= self._window_s:
                 self._started.popleft()
-            if self._running:
+            if user_id in self._running:
                 raise CopilotBusyError("another copilot question is still being answered")
-            if len(self._started) >= self._per_window:
+            if len(self._running) >= self._total_running:
+                raise CopilotBusyError("the copilot is busy with other questions; wait a moment")
+            if sum(u == user_id for _, u in self._started) >= self._per_window:
                 raise CopilotBusyError(
                     f"copilot limit is {self._per_window} questions per minute; wait a moment"
                 )
-            self._started.append(now)
-            self._running = True
+            if len(self._started) >= self._total_per_window:
+                raise CopilotBusyError("the server's copilot limit is reached; wait a moment")
+            self._started.append((now, user_id))
+            self._running.add(user_id)
         try:
             yield
         finally:
             with self._lock:
-                self._running = False
+                self._running.discard(user_id)
 
 
 LIMIT = Limiter(per_window=10, window_s=60.0)
@@ -152,7 +167,7 @@ def query(
         raise CopilotUnavailableError("copilot is disabled: ANTHROPIC_API_KEY is not set")
     browse.list_models(engine, project_id)  # LookupError -> 404 for an unknown project
     try:
-        with LIMIT.slot():
+        with LIMIT.slot(user.id if user else None):
             scope = Scope(
                 engine,
                 project_id,

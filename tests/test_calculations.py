@@ -41,6 +41,13 @@ class Register:
         assert response.status_code == 201, response.text
         return response.json()
 
+    def add_owner(self, name: str) -> None:
+        engine = self.client.app.state.engine
+        self.users[name] = auth.create_user(engine, name)
+        token = auth.issue_token(engine, self.users[name], max_days=90)
+        self.headers[name] = {"Authorization": f"Bearer {token}"}
+        auth.set_member(engine, self.project_id, self.users[name], "owner")
+
     def patch(self, calc_id: int, actor: str, **fields: object):
         return self.client.patch(f"{self.path}/{calc_id}", json=fields, headers=self.headers[actor])
 
@@ -99,16 +106,14 @@ def test_review_transitions_require_distinct_checker_and_reset_on_edit(register:
     edited = register.patch(cid, "owner", method="Updated frame model")
     assert edited.json()["status"] == "draft"
     assert (edited.json()["checked_by"], edited.json()["checked_at"]) == (None, None)
-    assert register.patch(cid, "editor", status="approved").status_code == 409
+    assert register.patch(cid, "owner", status="approved").status_code == 409
     assert register.patch(cid, "editor", status="checked").status_code == 200
-    approved = register.patch(cid, "editor", status="approved")
+    register.add_owner("boss")  # neither author nor checker
+    approved = register.patch(cid, "boss", status="approved")
     assert approved.status_code == 200, approved.text
-    assert (approved.json()["status"], approved.json()["approved_by"]) == (
-        "approved",
-        register.users["editor"],
-    )
+    assert (approved.json()["status"], approved.json()["approved_by"]) == ("approved", register.users["boss"])
     assert approved.json()["approved_at"] is not None
-    assert register.patch(cid, "editor", status="draft").status_code == 409
+    assert register.patch(cid, "owner", status="draft").status_code == 409
     edited = register.patch(cid, "owner", title="Revised B1")
     assert edited.json()["status"] == "draft"
     assert (edited.json()["approved_by"], edited.json()["approved_at"]) == (None, None)
@@ -243,7 +248,8 @@ def test_gate_score_and_findings_are_identical_with_calculation(
     assert summary.status_code == 200, summary.text
     cid = register.create(clause="Engineer reference")["id"]
     assert register.patch(cid, "editor", status="checked").status_code == 200
-    assert register.patch(cid, "owner", status="approved").status_code == 200
+    register.add_owner("boss")
+    assert register.patch(cid, "boss", status="approved").status_code == 200
     assert register.client.get(path + "/gate", headers=reader).json() == before.json()
     assert register.client.get(path + "/findings", headers=reader).json() == findings.json()
     assert register.client.get(path, headers=reader).json()["mhi"] == summary.json()["mhi"]
