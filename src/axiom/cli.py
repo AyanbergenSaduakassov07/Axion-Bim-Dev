@@ -384,11 +384,7 @@ def _batch_file(
     geometry: bool,
 ) -> str:
     engine, model_id = _open(project, path.stem)
-    try:
-        ingested, result = _ingest_and_audit(engine, model_id, path, ids, geometry)
-    except typer.Exit as exc:
-        raise SystemExit(exc.exit_code) from exc
-    gate_service.set_delivery_stage(engine, ingested.revision_id, stage)
+    _, result = _ingest_and_audit(engine, model_id, path, ids, geometry, stage=stage)
     gate = gate_service.audit_gate(engine, result.audit_run_id)
     report.write_text(json.dumps({**_audit_report(result), "gate": gate}, indent=2), encoding="utf-8")
     return gate["decision"]
@@ -430,8 +426,7 @@ def audit(
 ) -> None:
     """Ingest (if new) and audit an IFC file with the built-in rules (and an IDS file, if given)."""
     engine, model_id = _open(project, model or path.stem)
-    ingested, result = _ingest_and_audit(engine, model_id, path, ids, geometry)
-    gate_service.set_delivery_stage(engine, ingested.revision_id, stage)
+    ingested, result = _ingest_and_audit(engine, model_id, path, ids, geometry, stage=stage)
     typer.echo(
         f"revision {ingested.seq} ({'new' if ingested.created else 'already ingested'})  "
         f"audit #{result.audit_run_id}  ruleset {result.reproducibility['ruleset_version']}"
@@ -735,10 +730,20 @@ def _open(project: str, model: str):
     return engine, projects.ensure_model(engine, project, model)
 
 
-def _ingest_and_audit(engine, model_id: int, path: Path, ids: Path | None, geometry: bool = False):
+def _ingest_and_audit(
+    engine,
+    model_id: int,
+    path: Path,
+    ids: Path | None,
+    geometry: bool = False,
+    *,
+    stage: gate_service.DeliveryStage | None = None,
+):
     files_dir = load_settings().files_dir
     try:
         ingested = revisions.ingest(engine, model_id, path, files_dir=files_dir)
+        if stage is not None:
+            gate_service.set_delivery_stage(engine, ingested.revision_id, stage)
         return ingested, audits.run_audit(
             engine, ingested.revision_id, ids_path=ids, files_dir=files_dir, geometry=geometry
         )

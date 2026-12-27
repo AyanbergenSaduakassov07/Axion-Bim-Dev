@@ -4,23 +4,28 @@
 axiom batch ./incoming --stage design --out ./results --project delivery
 ```
 
-The command visits regular files directly in the folder in filename order, matching
-`.ifc` case-insensitively. Use the same required `--stage` as `axiom audit`.
+The command visits direct entries in filename order, matching extensions without
+regard to case. It audits regular `.ifc` files. Broken IFC links, directories named
+like IFC files and unsupported `.ifczip` entries each produce an error row.
+Both `batch` and `audit` apply the required `--stage` before running rules,
+even when reusing a revision.
 Use `unknown` for strict validation. Optional `--ids FILE` and `--geometry` apply
 to every model. Each audit uses the configured Axiom database and file store,
 the selected project (default `local`) and the filename stem as the model name.
 Use a separate project to keep batch revisions apart from other audits.
 
-Each file runs in its own process. A successful audit writes the standard audit
-JSON plus the delivery gate, including its reasons. A processing failure writes
-an error record with the worker exit code and the next file still runs. A rejected or undecided audit
-retains its full report.
+Each worker has a time limit of `AXIOM_JOB_TIMEOUT_S` seconds (default 900).
+On timeout the command kills the worker process group and continues. Every report
+includes the input filename in `file`. Completed audits retain the full audit JSON
+and delivery gate, including rejected and undecided results. Error reports include
+`reason` and `worker_exit` (null when no worker ran).
 
 Read `summary.json` (an array) or `summary.csv` for the current run. Each row has
-`file`, `decision` and `report` (relative to the output folder). Matching output
-files are replaced. Report numbers follow the sorted input order. CSV prefixes
-formula-like filenames with an apostrophe for spreadsheet safety. JSON preserves
-the original filenames. Use a fresh folder to avoid keeping reports from earlier runs.
+`file`, `decision` and `report` (relative to the output folder). Before processing,
+the command deletes both summaries and numbered reports such as `report-0001.json`
+in the output folder. Use a dedicated folder. Report numbers follow sorted input
+order. CSV prefixes formula-like filenames with an apostrophe and escapes characters
+that UTF-8 cannot encode. JSON preserves the original filenames.
 
 | Exit | Condition, in precedence order |
 | --- | --- |
