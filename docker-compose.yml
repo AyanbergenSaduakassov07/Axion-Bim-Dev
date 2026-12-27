@@ -9,8 +9,14 @@ services:
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - AXIOM_COPILOT_MODEL=${AXIOM_COPILOT_MODEL:-}
       - AXIOM_ALLOWED_HOSTS=${AXIOM_ALLOWED_HOSTS:-}
+      - AXIOM_PROJECT_QUOTA_MB=${AXIOM_PROJECT_QUOTA_MB:-0}
+      - AXIOM_MAX_UPLOAD_MB=${AXIOM_MAX_UPLOAD_MB:-500}
     volumes:
       - axiom-data:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Above AXIOM_JOB_MEM_MB (8192), so a job hits its own limit before the whole API is killed.
+    mem_limit: ${AXIOM_API_MEM_LIMIT:-10g}
     ports:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
@@ -21,6 +27,11 @@ services:
       dockerfile: Dockerfile
     ports:
       - "127.0.0.1:3000:80"
+    cap_drop: [ALL]
+    # The nginx master starts as root and drops its workers to the nginx user.
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
     depends_on:
       - api
     restart: unless-stopped

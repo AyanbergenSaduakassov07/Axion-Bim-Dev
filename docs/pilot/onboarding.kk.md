@@ -45,8 +45,8 @@
 Командалар репозиторийдің түбірінен орындалады. TLS бойынша толық: [deploy-tls.md](deploy-tls.md) (ағылшынша).
 
 1. Сервер атауын Caddy конфигурациясында және `.env` ішінде көрсетіңіз: `AXIOM_ALLOWED_HOSTS=<схемасыз және портсыз атау>`.
-2. `deploy/docker-compose.tls.yml` ішінде `api.environment` тізіміне `AXIOM_PROJECT_QUOTA_MB=2048` және
-   `AXIOM_COPILOT_EGRESS=off` қосыңыз, ал `api.volumes` тізіміне `/backups` ретінде тіркелген көшірме каталогын қосыңыз.
+2. `.env` ішінде `AXIOM_PROJECT_QUOTA_MB=2048` көрсетіңіз. `deploy/docker-compose.tls.yml` ішінде `api.environment`
+   тізіміне `AXIOM_COPILOT_EGRESS=off` қосыңыз, ал `api.volumes` тізіміне `/backups` ретінде тіркелген көшірме каталогын қосыңыз.
 3. Бейнені құрастырып, дайындықты тексеріңіз:
 
 ```bash

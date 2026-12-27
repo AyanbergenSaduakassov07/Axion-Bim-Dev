@@ -12,14 +12,13 @@ Use this guide to run a self-hosted pilot and review an IFC delivery independent
 
 Run from the repository root. Follow the [TLS deployment guide](deploy-tls.md) to set the hostname in the Caddy configuration and choose a certificate. Set `AXIOM_ALLOWED_HOSTS` in the Compose `.env` to that same hostname, without a scheme or port. The supplied TLS override sets `AXIOM_AUTH=on` and passes the allowlist to the API.
 
-In your local [TLS Compose configuration](../../deploy/docker-compose.tls.yml), add the following entries to the existing `api.environment` list and add an `api.volumes` entry mounting your approved host backup directory at `/backups`. The quota and egress settings must reach the container's environment.
+In your local [TLS Compose configuration](../../deploy/docker-compose.tls.yml), add `AXIOM_COPILOT_EGRESS=off` to the existing `api.environment` list and add an `api.volumes` entry mounting your approved host backup directory at `/backups`. Set the quota in the Compose `.env`; base Compose passes it and `AXIOM_MAX_UPLOAD_MB` to the API.
 
-```yaml
-- AXIOM_PROJECT_QUOTA_MB=2048
-- AXIOM_COPILOT_EGRESS=off
+```bash
+AXIOM_PROJECT_QUOTA_MB=2048
 ```
 
-The 2048 MB quota is the example from the [operator runbook](runbook.md). Set a positive value that fits your storage budget. The default `AXIOM_MAX_UPLOAD_MB` is 500. If you change it, configure the API and align the upload limits in both the TLS proxy and the bundled web nginx. Base Compose sets `AXIOM_DATA_DIR=/data` on the persistent `axiom-data` volume. By default, `AXIOM_DB_URL` resolves to the SQLite database at `/data/axiom.db`.
+The 2048 MB quota is the example from the [operator runbook](runbook.md). Set a positive value that fits your storage budget. The default `AXIOM_MAX_UPLOAD_MB` is 500. If you change it, set it in `.env` and align the upload limits in both the TLS proxy and the bundled web nginx. Base Compose sets `AXIOM_DATA_DIR=/data` on the persistent `axiom-data` volume. By default, `AXIOM_DB_URL` resolves to the SQLite database at `/data/axiom.db`.
 
 ```bash
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml build

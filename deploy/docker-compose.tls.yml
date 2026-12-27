@@ -6,8 +6,8 @@ services:
     environment:
       - AXIOM_AUTH=on
       - AXIOM_ALLOWED_HOSTS=${AXIOM_ALLOWED_HOSTS:?set AXIOM_ALLOWED_HOSTS to the public hostname}
-      # Compose network CIDR of the proxy chain (see docs/pilot/deploy-tls.md); empty = all users share one sign-in budget.
-      - AXIOM_TRUSTED_PROXIES=${AXIOM_TRUSTED_PROXIES:-}
+      # Trusts the network pinned below, so sign-in throttling sees each client's address, not the proxy's.
+      - AXIOM_TRUSTED_PROXIES=${AXIOM_COMPOSE_SUBNET:-172.30.250.0/24},${AXIOM_TRUSTED_PROXIES:-}
 
   proxy:
     image: caddy:2
@@ -17,9 +17,19 @@ services:
     volumes:
       - ./deploy/Caddyfile.example:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
     depends_on:
       - web
     restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${AXIOM_COMPOSE_SUBNET:-172.30.250.0/24}
 
 volumes:
   caddy-data:

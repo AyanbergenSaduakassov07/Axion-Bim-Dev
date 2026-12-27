@@ -1,6 +1,7 @@
 """Static checks on the pilot TLS deploy pack (deploy/*.example, docker-compose.tls.yml)."""
 
 import re
+from ipaddress import ip_network
 from pathlib import Path
 
 import yaml
@@ -54,3 +55,31 @@ def test_compose_override_references_existing_services():
     assert "AXIOM_AUTH=on" in override["api"]["environment"]
     assert re.search(r"reverse_proxy\s+web:80", _text("Caddyfile.example"))
     assert re.search(r"proxy_pass\s+http://web:80", _text("nginx-tls.conf.example"))
+
+
+def _service_env(services: dict, name: str) -> dict[str, str]:
+    return dict(entry.split("=", 1) for entry in services[name]["environment"])
+
+
+def test_tls_override_trusts_the_network_it_pins():
+    override = yaml.safe_load((DEPLOY / "docker-compose.tls.yml").read_text())
+    subnet = override["networks"]["default"]["ipam"]["config"][0]["subnet"]
+    default = re.fullmatch(r"\$\{AXIOM_COMPOSE_SUBNET:-(.+)\}", subnet)
+    assert default and ip_network(default[1]).is_private
+    trusted = _service_env(override["services"], "api")["AXIOM_TRUSTED_PROXIES"]
+    assert trusted.split(",")[0] == subnet
+
+
+def test_compose_passes_upload_limits():
+    env = _service_env(yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"], "api")
+    assert env["AXIOM_PROJECT_QUOTA_MB"] == "${AXIOM_PROJECT_QUOTA_MB:-0}"
+    assert env["AXIOM_MAX_UPLOAD_MB"] == f"${{AXIOM_MAX_UPLOAD_MB:-{MIN_BODY_MB}}}"
+
+
+def test_containers_are_hardened():
+    base = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
+    override = yaml.safe_load((DEPLOY / "docker-compose.tls.yml").read_text())["services"]
+    for name, svc in {**base, "proxy": override["proxy"]}.items():
+        assert svc["cap_drop"] == ["ALL"], name
+        assert "no-new-privileges:true" in svc["security_opt"], name
+        assert svc["mem_limit"], name
