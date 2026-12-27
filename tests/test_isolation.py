@@ -224,3 +224,10 @@ def test_cobie_csv_has_a_utf8_bom(ifc_path) -> None:
     with ZipFile(io.BytesIO(body)) as archive:
         sheets = [n for n in archive.namelist() if n.endswith(".csv")]
         assert all(archive.read(n).startswith(b"\xef\xbb\xbf") for n in sheets)
+
+
+def test_interactive_reads_never_wait_the_background_job_timeout(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(isolated, "_SETTINGS", isolated._SETTINGS)
+    for configured, expected in ((900.0, 120.0), (0.5, 0.5)):
+        isolated.configure(Settings(tmp_path, "sqlite://", job_timeout_s=configured))
+        assert isolated._SETTINGS.job_timeout_s == expected

@@ -26,6 +26,7 @@ RETRY_AFTER_S = 5
 FAILURE_TTL_S = 30.0
 CACHED_FAILURES = frozenset({"timeout", "worker_crashed", "out_of_memory"})
 CACHE_BYTES = 64 * 1024 * 1024
+INTERACTIVE_TIMEOUT_S = 120.0  # a user is waiting and holds one of the few slots
 _SETTINGS = Settings(Path("."), "sqlite://")  # the tasks read no database
 _slots = BoundedSemaphore(MAX_CHILDREN)
 _callers = BoundedSemaphore(MAX_CALLERS)
@@ -46,7 +47,9 @@ class IsolatedError(Exception):
 def configure(settings: Settings) -> None:
     """Take the app's job limits; the child still gets no database URL."""
     global _SETTINGS  # noqa: PLW0603 - process-wide, set once by create_app
-    _SETTINGS = replace(settings, db_url="sqlite://")
+    _SETTINGS = replace(
+        settings, db_url="sqlite://", job_timeout_s=min(settings.job_timeout_s, INTERACTIVE_TIMEOUT_S)
+    )
 
 
 def call(target: str, *args: object) -> Any:  # noqa: ANN401

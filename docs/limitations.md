@@ -91,7 +91,7 @@ This document records the intentional design boundaries, known trade-offs, and o
   question at a time and 10 per minute.
 - **Reading Uploaded Files In A Child Process:**
   Parsing an uploaded file runs in a child process with the job time and memory limits (`AXIOM_JOB_TIMEOUT_S`,
-  `AXIOM_JOB_MEM_MB`; macOS does not enforce the memory limit). This isolates crashes and hangs. It is **not a
+  capped at 120 s for interactive reads; `AXIOM_JOB_MEM_MB`; macOS does not enforce the memory limit). This isolates crashes and hangs. It is **not a
   security sandbox**: the child runs as the same OS user with the same file system and network access, and only its
   environment is reduced. At most two interactive reads run at once; further requests get 503 with `Retry-After`.
 - **SQLite Single-Writer Concurrency:**
