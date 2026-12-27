@@ -23,6 +23,7 @@ from axiom.backup import backup, restore, rotate_backups
 from axiom.batch import run_batch
 from axiom.bsdd import cache_filename, fetch_dictionary
 from axiom.config import load_settings
+from axiom.csv_safe import csv_safe
 from axiom.digest import to_markdown
 from axiom.extract import extract, profile
 from axiom.findings import CheckStatus
@@ -168,7 +169,7 @@ def user_export_log(
         if fmt is _LogFormat.CSV:
             writer = csv.DictWriter(handle, fieldnames=list(audit_log.c.keys()))
             writer.writeheader()
-            writer.writerows(rows)
+            writer.writerows({k: csv_safe(v) for k, v in row.items()} for row in rows)
         else:
             handle.writelines(json.dumps(row, default=str) + "\n" for row in rows)
     typer.echo(f"{len(rows)} entries written to {out}")
