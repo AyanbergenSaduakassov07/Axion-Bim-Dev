@@ -191,7 +191,11 @@ def load_element(conn: Connection, revision_id: int, global_id: str) -> Element 
             f"GlobalId {global_id} is used by more than one element in revision {revision_id}"
         )
     r = rows[0]
-    return _element(r, {t.name: _children(conn, t, elements.c.id == r.id) for t in CHILD_TABLES})
+    element = _element(r, {t.name: _children(conn, t, elements.c.id == r.id) for t in CHILD_TABLES})
+    meta = conn.execute(select(revisions.c.metadata_json).where(revisions.c.id == revision_id)).scalar_one()
+    if not meta.get("units", {}).get("LENGTHUNIT"):  # same rule as load_snapshot
+        element = element.model_copy(update={"origin_m": None})
+    return element
 
 
 def _children(conn: Connection, table, where) -> dict[int, list[Row]]:
