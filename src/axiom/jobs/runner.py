@@ -11,6 +11,7 @@ import importlib
 import logging
 import os
 import pickle  # noqa: S403 - only between this process and its own job child
+import re
 import resource
 import signal
 import subprocess  # noqa: S404
@@ -32,6 +33,8 @@ from axiom.services import jobs, uploads
 log = logging.getLogger(__name__)
 GENERIC_ERROR = "processing failed; see the server log for details"
 DISK_ERROR = "there is not enough disk space to process this file"
+# parsers of untrusted files get no credentials
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSW|CREDENTIAL|WEBHOOK|AXIOM_DB_URL", re.IGNORECASE)
 
 
 class JobFailed(Exception):
@@ -129,7 +132,7 @@ def _run_child(
         with subprocess.Popen(  # noqa: S603
             [sys.executable, "-X", "faulthandler", "-m", "axiom.jobs.child", str(out)],
             stdin=subprocess.PIPE,
-            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+            env=_child_env(settings.db_url),
             close_fds=False,
         ) as proc:
             try:
@@ -147,6 +150,13 @@ def _run_child(
             return None, crashed, "worker_crashed"
         status, value, evidence, code = pickle.loads(out.read_bytes())  # noqa: S301
     return (value, None, None) if status == "ok" else (evidence, value, code)
+
+
+def _child_env(db_url: str) -> dict[str, str]:
+    """This environment without secrets. The database URL travels inside the pickled settings."""
+    keep = {"PGPASSWORD", "PGPASSFILE"} if db_url.startswith("postgres") else set()  # libpq reads these
+    env = {k: v for k, v in os.environ.items() if k in keep or not SECRET_NAME.search(k)}
+    return {**env, "PYTHONPATH": os.pathsep.join(sys.path)}
 
 
 def _kill_group(proc: subprocess.Popen) -> None:

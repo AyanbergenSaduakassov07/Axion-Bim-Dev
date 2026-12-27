@@ -2,19 +2,17 @@
 
 from typing import Annotated
 
-import ifcopenshell
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 from axiom.api.auth import AUTH_RESPONSES, BearerRoute, require
-from axiom.rooms import RoomResult, check_programme, parse_programme
+from axiom.jobs import isolated
+from axiom.rooms import RoomResult, parse_programme
 from axiom.schedules import (
     InvalidSchedulePDF,
     InvalidScheduleWorkbook,
     ScheduleKind,
     ScheduleResult,
-    check_schedule,
-    parse_pdf_schedule,
     parse_schedule,
     parse_xlsx_schedule,
 )
@@ -49,7 +47,7 @@ def check_rooms(request: Request, revision_id: int, body: RoomsIn) -> list[RoomR
         raise HTTPException(422, str(exc)) from exc
     state = request.app.state
     path = browse.revision_file(state.engine, state.settings.files_dir, revision_id)
-    return check_programme(ifcopenshell.open(path), rows)
+    return isolated.call("axiom.jobs.tasks:rooms", path, rows)
 
 
 class ScheduleIn(BaseModel):
@@ -120,9 +118,10 @@ def check_schedule_pdf(
     data = file.file.read(MAX_SCHEDULE_PDF_BYTES + 1)
     if len(data) > MAX_SCHEDULE_PDF_BYTES:
         raise TooLargeError("PDF schedule exceeds 5 MiB")
+    state = request.app.state
+    path = browse.revision_file(state.engine, state.settings.files_dir, revision_id)
     try:
-        rows = parse_pdf_schedule(kind, data)
-        return _check_revision_schedule(request, revision_id, kind, rows)
+        return isolated.call("axiom.jobs.tasks:pdf_schedule", path, kind, data)
     except InvalidSchedulePDF as exc:
         raise HTTPException(400, str(exc)) from exc
     except ValueError as exc:
@@ -134,4 +133,4 @@ def _check_revision_schedule(
 ) -> list[ScheduleResult]:
     state = request.app.state
     path = browse.revision_file(state.engine, state.settings.files_dir, revision_id)
-    return check_schedule(ifcopenshell.open(path), kind, rows)
+    return isolated.call("axiom.jobs.tasks:schedule", path, kind, rows)

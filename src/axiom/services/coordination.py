@@ -5,11 +5,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-import ifcopenshell
 from sqlalchemy import Connection, Engine, Row
 
 from axiom.coordination import ModelFacts, check, model_sections, worst_decision
-from axiom.extract.extractor import has_grid_axes
+from axiom.jobs import isolated
 from axiom.repo import browse as repo
 from axiom.repo import comparisons as cmp_repo
 from axiom.services import gate
@@ -18,9 +17,13 @@ log = logging.getLogger(__name__)
 
 
 def _legacy_grid_axes(files_dir: Path, sha: str) -> bool | None:
+    path = files_dir / f"{sha}.ifc"
+    if not path.is_file():  # a cached answer must not outlive the stored file
+        log.warning("Stored IFC %s is missing; grid axes unknown", sha)
+        return None
     try:
-        return has_grid_axes(ifcopenshell.open(str(files_dir / f"{sha}.ifc")))
-    except (OSError, ifcopenshell.Error) as exc:
+        return isolated.call("axiom.jobs.tasks:grid_axes", path)
+    except (OSError, isolated.IsolatedError) as exc:
         log.warning("Unable to read grid axes from stored IFC %s: %s", sha, exc)
         return None
 

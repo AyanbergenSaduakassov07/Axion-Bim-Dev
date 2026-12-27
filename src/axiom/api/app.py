@@ -6,6 +6,7 @@ import logging
 import shutil
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from time import monotonic
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, Request
@@ -38,6 +39,7 @@ from axiom.edit.writer import PreconditionError, UnsupportedEdit
 from axiom.jobs import Runner
 from axiom.jobs.cancellation import JobAlreadyStarted, JobNotFound, cancel
 from axiom.jobs.contracts import JobOut
+from axiom.jobs.isolated import IsolatedError
 from axiom.jobs.messages import LIMIT_MESSAGES
 from axiom.query import QueryError, QueryRefused
 from axiom.repo.auth import backfill_token_expiry
@@ -61,6 +63,28 @@ from axiom.services.uploads import (
 )
 
 log = logging.getLogger(__name__)
+ANONYMOUS_AUDIT_LIMIT = 20  # audit rows for unauthenticated 401s per window
+ANONYMOUS_AUDIT_WINDOW_S = 60.0
+
+
+class AnonymousAuditThrottle:
+    """Caps the audit rows anyone can create without a token; the next row says how many were dropped."""
+
+    def __init__(self, clock: Callable[[], float] = monotonic) -> None:
+        self.clock, self.start, self.count, self.dropped = clock, clock(), 0, 0
+
+    def admit(self) -> tuple[bool, str | None]:
+        """(write a row, its detail). Called from the event loop only, so it needs no lock."""
+        now = self.clock()
+        if now - self.start >= ANONYMOUS_AUDIT_WINDOW_S:
+            self.start, self.count = now, 0
+        if self.count >= ANONYMOUS_AUDIT_LIMIT:
+            self.dropped += 1
+            return False, None
+        self.count += 1
+        detail = f"{self.dropped} anonymous 401 responses not logged" if self.dropped else None
+        self.dropped = 0
+        return True, detail
 
 
 def create_app(
@@ -181,6 +205,8 @@ def _install_origin_guard(app: FastAPI, hosts: frozenset[str]) -> None:
 
 
 def _install_audit_log(app: FastAPI) -> None:
+    anonymous = AnonymousAuditThrottle()
+
     @app.middleware("http")
     async def audit(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         status = 500
@@ -194,21 +220,27 @@ def _install_audit_log(app: FastAPI) -> None:
         finally:
             if download or request.method != "GET" or status in {401, 403}:
                 user = getattr(request.state, "user", None)
+                write, detail = True, None
+                # sign-in failures stay: SignInThrottle already bounds them
+                if status == 401 and user is None and request.url.path != "/api/v1/auth/login":
+                    write, detail = anonymous.admit()
                 project_id = (
                     await run_in_threadpool(download_project_id, request)
                     if download
                     else getattr(request.state, "project_id", None)
                 )
-                await run_in_threadpool(
-                    auth.record,
-                    app.state.engine,
-                    user_id=user.id if user else None,
-                    method=request.method,
-                    path=request.url.path,
-                    project_id=project_id,
-                    status=status,
-                    action="download" if download else getattr(request.state, "action", None),
-                )
+                if write:
+                    await run_in_threadpool(
+                        auth.record,
+                        app.state.engine,
+                        user_id=user.id if user else None,
+                        method=request.method,
+                        path=request.url.path,
+                        project_id=project_id,
+                        status=status,
+                        action="download" if download else getattr(request.state, "action", None),
+                        detail=detail,
+                    )
 
 
 def _error(status: int, code: str, message: str, **details: object) -> JSONResponse:
@@ -217,6 +249,10 @@ def _error(status: int, code: str, message: str, **details: object) -> JSONRespo
 
 def _install_error_handlers(app: FastAPI) -> None:
     """Every error is {error: {code, message}}; messages never carry paths or tracebacks."""
+
+    @app.exception_handler(IsolatedError)
+    async def isolated_failed(_: Request, e: IsolatedError) -> JSONResponse:
+        return _error(500 if e.code == "internal_error" else 422, e.code, str(e))
 
     @app.exception_handler(NotABeam)
     async def not_a_beam(_: Request, e: NotABeam) -> JSONResponse:

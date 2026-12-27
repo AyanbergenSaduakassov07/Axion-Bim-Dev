@@ -9,6 +9,7 @@ from ifcopenshell.api import group, structural
 
 from axiom.api import create_app
 from axiom.config import Settings
+from axiom.jobs import runner
 from axiom.services import auth, projects, revisions
 from axiom.structural import read_analysis
 from tests.fixtures.domains import structural_portal
@@ -192,14 +193,18 @@ def test_structural_route_and_inspector_share_revision_auth_and_cache(
         inspect_paths = [
             f"{prefix}/elements/{stable_guid(name)}/inspect" for name in ("Physical beam", "Second beam")
         ]
-        opened = []
-        real_open = ifcopenshell.open
+        opened = []  # child runs; the API process itself must never open the upload
+        real_run = runner._run
 
-        def track_open(path: Path) -> ifcopenshell.file:
-            opened.append(path)
-            return real_open(path)
+        def track_run(target: str, payload: dict, *args: object) -> tuple:
+            opened.append(payload["args"][0])
+            return real_run(target, payload, *args)
 
-        monkeypatch.setattr(ifcopenshell, "open", track_open)
+        def refuse(*_: object) -> None:
+            raise AssertionError("IFC parsed in the API process")
+
+        monkeypatch.setattr(runner, "_run", track_run)
+        monkeypatch.setattr(ifcopenshell, "open", refuse)
         for route in (structural_path, *inspect_paths):
             assert client.get(route).status_code == 401
             assert client.get(route, headers=outsider_headers).status_code == 404
@@ -219,5 +224,5 @@ def test_structural_route_and_inspector_share_revision_auth_and_cache(
             assert reaction["result_group"]["name"] == "LC1 results"
             assert reaction["load_group"]["global_id"] == stable_guid("LC1 Dead")
             assert reaction["applied_load"]["components"]["ForceZ"]["value"] == 6.25
-        assert len(opened) == 1
+        assert len(opened) == 3  # one child per distinct read
         assert client.get("/api/v1/revisions/987654/structural", headers=viewer_headers).status_code == 404

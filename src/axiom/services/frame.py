@@ -30,8 +30,9 @@ from axiom.frame_analysis import (
     Vector,
     solve_frame,
 )
+from axiom.jobs import isolated
 from axiom.repo.scope import project_of
-from axiom.services.inspect import _revision_ifc
+from axiom.services import browse
 
 DIRECTION_TOL = 1e-8
 PLANAR_TOL_M = 1e-7
@@ -73,8 +74,8 @@ def analyze(engine: Engine, files_dir: Path, project_id: int, body: FrameFormIn 
         return solve_frame(body.nodes, body.members, body.supports, body.loads)
     if project_of(engine, "revision", body.revision_id) != project_id:
         raise LookupError("resource not found")
-    with _revision_ifc(engine, files_dir, body.revision_id) as ifc:
-        form, plane, global_ids = _ifc_input(ifc, body)
+    path = browse.revision_file(engine, files_dir, body.revision_id)
+    form, plane, global_ids = isolated.call("axiom.jobs.tasks:frame_input", path, body)
     return _solve_import(form, plane, global_ids)
 
 

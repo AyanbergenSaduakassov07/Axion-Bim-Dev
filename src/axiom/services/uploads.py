@@ -12,6 +12,7 @@ import zipfile
 import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import BinaryIO
 
@@ -22,6 +23,7 @@ from axiom.config import Settings
 from axiom.ids import load_ids
 from axiom.preflight import _free_upload_bytes
 from axiom.repo import browse as browse_repo
+from axiom.repo import calculations as calculations_repo
 from axiom.repo import comparisons as audit_repo
 from axiom.repo import jobs as jobs_repo
 from axiom.repo import projects as projects_repo
@@ -33,6 +35,7 @@ IFC_MAGIC = b"ISO-10303-21;"
 FILE_SCHEMA = re.compile(rb"FILE_SCHEMA\s*\(\s*\(\s*'([A-Za-z0-9_]+)'")
 HEADER_BYTES = 64 * 1024
 CHUNK = 1024 * 1024
+MAX_IDS_MB = 10
 IFCZIP_MAX_ENTRIES = 16
 IFCZIP_MAX_RATIO = 100  # STEP text compresses ~10-30x; far beyond that is a bomb
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -200,7 +203,8 @@ def pipeline_payload(model_id: int, sha: str, ids_hash: str | None = None, geome
 
 def accept_ids(settings: Settings, src: BinaryIO, filename: str) -> str:
     """Validate an IDS file against the IDS 1.0 XSD and store it. Returns its sha256 (the ids_hash)."""
-    tmp, sha = _receive(src, filename, ".ids", settings)
+    limits = replace(settings, max_upload_mb=min(settings.max_upload_mb, MAX_IDS_MB))
+    tmp, sha = _receive(src, filename, ".ids", limits)
     try:
         try:
             load_ids(tmp)
@@ -307,8 +311,16 @@ def _check_quota(conn: Connection, settings: Settings, project_id: int, size: in
         for (model_id, sha), count in pending.items()
         if revisions.find_by_hash(conn, model_id, sha) is None
     )
+    stored += _extra_bytes(conn, settings, project_id)
     if stored + size > settings.project_quota_mb * 1024 * 1024:
         raise QuotaExceededError(f"upload would exceed the project's {settings.project_quota_mb} MB quota")
+
+
+def _extra_bytes(conn: Connection, settings: Settings, project_id: int) -> int:
+    """The project's other stored blobs: calculation attachments and IDS files, each counted once."""
+    attached = {f.sha256: f.size_bytes for f in calculations_repo.list_files(conn, project_id)}
+    ids_files = (settings.files_dir / f"{h}.ids" for h in projects_repo.ids_hashes(conn, project_id))
+    return sum(attached.values()) + sum(p.stat().st_size for p in ids_files if p.is_file())
 
 
 def _has_step_header(path: Path) -> bool:

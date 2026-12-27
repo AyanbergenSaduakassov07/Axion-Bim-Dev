@@ -507,7 +507,7 @@ def _write_csv(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summar
         for sheet, rows in sheets.items():
             buffer = io.StringIO(newline="")
             csv.writer(buffer).writerows([csv_safe(v) for v in row] for row in rows)
-            archive.writestr(f"{sheet}.csv", buffer.getvalue())
+            archive.writestr(f"{sheet}.csv", buffer.getvalue().encode("utf-8-sig"))  # Excel needs the BOM
         archive.writestr("summary.json", json.dumps(summary, indent=2) + "\n")
 
 
@@ -533,7 +533,7 @@ def _write_xlsx(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summa
     workbook.save(output)
 
 
-def export_cobie(path: Path, *, format: Literal["csv", "xlsx"] = "csv") -> tuple[bytes, Summary]:
+def export_cobie(path: Path, format: Literal["csv", "xlsx"] = "csv") -> tuple[bytes, Summary]:
     """Return the COBie file and its per-sheet quality check counts."""
     try:
         model = ifcopenshell.open(path, format=".ifc")

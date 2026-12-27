@@ -21,7 +21,7 @@ from reportlab.platypus import Table
 
 from axiom.api import create_app
 from axiom.config import Settings
-from axiom.schedules import ScheduleResult, check_schedule, parse_schedule
+from axiom.schedules import ScheduleResult, check_schedule, parse_pdf_schedule, parse_schedule
 from axiom.services import projects, revisions
 from tests.test_rooms import _model
 
@@ -519,12 +519,8 @@ def test_rooms_schedule_pdf_caps_page_count(schedule_client: tuple[TestClient, s
     assert "50 pages" in result.json()["error"]["message"]
 
 
-def test_rooms_schedule_pdf_caps_extracted_text(
-    schedule_client: tuple[TestClient, str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("axiom.schedules._MAX_PDF_TEXT", 30)
-    result = _post_pdf(
-        schedule_client, _pdf_tables([("number", "name", "area_m2"), ("102", "Office West", "29.5")])
-    )
-    assert result.status_code == 422, result.text
-    assert "exceeds 8 MiB of extracted text" in result.json()["error"]["message"]
+def test_rooms_schedule_pdf_caps_extracted_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("axiom.schedules._MAX_PDF_TEXT", 30)  # parsed here: the route runs it in a child
+    data = _pdf_tables([("number", "name", "area_m2"), ("102", "Office West", "29.5")])
+    with pytest.raises(ValueError, match="exceeds 8 MiB of extracted text"):
+        parse_pdf_schedule("rooms", data)

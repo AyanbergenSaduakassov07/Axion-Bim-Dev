@@ -118,7 +118,7 @@ def _known_model() -> ifcopenshell.file:
 
 
 def _read(archive: ZipFile, sheet: str) -> list[dict[str, str]]:
-    return list(csv.DictReader(io.StringIO(archive.read(f"{sheet}.csv").decode("utf-8"))))
+    return list(csv.DictReader(io.StringIO(archive.read(f"{sheet}.csv").decode("utf-8-sig"))))
 
 
 def test_known_answer_cobie(tmp_path: Path) -> None:
@@ -142,7 +142,11 @@ def test_known_answer_cobie(tmp_path: Path) -> None:
         assert qc_failures(summary) == 48
         assert set(archive.namelist()) == {"summary.json", *(f"{sheet}.csv" for sheet in EXPECTED)}
         assert all(len(_read(archive, sheet)) == rows for sheet, (rows, _) in EXPECTED.items())
-        assert archive.read("Assembly.csv").splitlines()[0].startswith(b"Name,CreatedBy,CreatedOn,SheetName,")
+        assert (
+            archive.read("Assembly.csv")
+            .splitlines()[0]
+            .startswith(b"\xef\xbb\xbfName,CreatedBy,CreatedOn,SheetName,")
+        )
         components = _read(archive, "Component")
         assert [(row["Name"], row["TypeName"], row["Space"]) for row in components] == [
             ("W1", "Wall A", "A"),
@@ -179,7 +183,7 @@ def test_cobie_xlsx_matches_csv_and_stores_ifc_text_as_values(tmp_path: Path) ->
         sheets = [name.removesuffix(".csv") for name in archive.namelist() if name.endswith(".csv")]
         assert workbook.sheetnames == [*sheets, "Summary"]
         for sheet in sheets:
-            csv_rows = list(csv.reader(io.StringIO(archive.read(f"{sheet}.csv").decode("utf-8"))))
+            csv_rows = list(csv.reader(io.StringIO(archive.read(f"{sheet}.csv").decode("utf-8-sig"))))
             xlsx_rows = list(workbook[sheet].values)
             assert len(xlsx_rows) == len(csv_rows) == EXPECTED[sheet][0] + 1
             for csv_row, xlsx_row in zip(csv_rows, xlsx_rows, strict=True):

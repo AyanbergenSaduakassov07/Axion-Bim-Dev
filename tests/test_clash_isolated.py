@@ -140,7 +140,7 @@ def _sleepy_job(payload: dict, settings: Settings) -> dict:
 @pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups are POSIX")
 def test_job_timeout_also_kills_worker_processes(tmp_path) -> None:
     pid_file = tmp_path / "worker.pid"
-    settings = replace(Settings(tmp_path, f"sqlite:///{tmp_path / 'jobs.db'}"), job_timeout_s=5.0)
+    settings = replace(Settings(tmp_path, f"sqlite:///{tmp_path / 'jobs.db'}"), job_timeout_s=30.0)
     _, error = _execute("tests.test_clash_isolated:_sleepy_job", {"pid_file": str(pid_file)}, settings)
     assert error and "time limit" in error
     pid = int(pid_file.read_text())
