@@ -41,11 +41,14 @@ def _sqlite_pragmas(dbapi_conn, _record) -> None:
 
 @contextmanager
 def write_transaction(engine: Engine) -> Iterator[Connection]:
-    """Reserve the SQLite writer before reading rows used to decide a write."""
+    """Serialize job admission before reading capacity and quota."""
     with engine.begin() as conn:
-        # shortcut: plain transaction elsewhere, Postgres needs row/advisory locks before leaving SQLite.
         if engine.dialect.name == "sqlite":
             conn.exec_driver_sql("BEGIN IMMEDIATE")
+        elif engine.dialect.name == "postgresql":
+            # Lock before the first SELECT so stored bytes and pending jobs share one snapshot.
+            conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            conn.exec_driver_sql("LOCK TABLE jobs IN SHARE ROW EXCLUSIVE MODE")
         yield conn
 
 
