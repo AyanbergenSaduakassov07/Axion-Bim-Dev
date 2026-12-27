@@ -25,6 +25,7 @@ const CODES: Record<string, (t: T) => string> = {
   invalid_input: (t) => t("The upload data is invalid."),
   queue_full: (t) => t("You already have too many uploads queued or running. Wait for one to finish."),
   upload_rate_limited: (t) => t("The hourly upload limit is reached. Try again later."),
+  job_already_started: (t) => t("Processing has already started, so this job can no longer be cancelled."),
   gate_undecided: (t) => t("The delivery gate is undecided, so there is nothing to certify yet."),
   concept_not_certifiable: (t) => t("Concept-stage models do not receive a delivery certificate."),
 };

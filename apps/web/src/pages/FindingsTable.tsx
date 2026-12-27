@@ -260,8 +260,9 @@ function GroupRows({
   return (
     <div className="pb-1 pl-6">
       <Q q={q} rows={3} empty={() => rows.length === 0 && t("No findings match the filters.")}>
-        {() =>
-          rows.map((f) => (
+        {() => (
+          <div role="grid" aria-label={group.rule_id}>
+          {rows.map((f) => (
             <div
               key={f.identity_key}
               role="row"
@@ -289,8 +290,9 @@ function GroupRows({
                 {f.message}
               </Cell>
             </div>
-          ))
-        }
+          ))}
+          </div>
+        )}
       </Q>
       {last > 0 && (
         <div className="flex items-center gap-2 px-2 pt-1 text-xs text-muted">

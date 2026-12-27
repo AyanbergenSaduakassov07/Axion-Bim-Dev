@@ -1,3 +1,4 @@
+import { CancelJob } from "./CancelJob";
 import { useQueries } from "@tanstack/react-query";
 import { GitCompareArrows, LoaderCircle } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
@@ -107,7 +108,7 @@ function Comparing({ base, head, seqs }: { base: number; head: number; seqs: [nu
 }
 
 function RequestComparison({ base, head, seqs }: { base: number; head: number; seqs: [number, number] }) {
-  const { start, busy, error } = useRequestComparison(base, head);
+  const { start, busy, error, job } = useRequestComparison(base, head);
   const { t } = useT();
   return (
     <Panel>
@@ -117,6 +118,7 @@ function RequestComparison({ base, head, seqs }: { base: number; head: number; s
           {busy ? <LoaderCircle size={14} className="animate-spin" aria-hidden /> : <GitCompareArrows size={14} aria-hidden />}
           {t("Compare")} r{seqs[0]} → r{seqs[1]}
         </button>
+        <CancelJob job={job} />
         {error != null && (
           <span role="alert" className="text-sev-critical">
             {t("Comparison failed: {msg}", { msg: error || t("unknown error") })}

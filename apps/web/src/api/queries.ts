@@ -142,9 +142,9 @@ export function useRequestComparison(base: number, head: number) {
   useEffect(() => {
     if (job?.status === "done") qc.invalidateQueries({ queryKey: ["comparisons", head] });
   }, [job?.status, head, qc]);
-  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "error");
+  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "error" && job?.status !== "cancelled");
   const error = m.error?.message ?? (job?.status === "error" ? job.error_message ?? "" : null);
-  return { start: () => m.mutate(), busy, error };
+  return { start: () => m.mutate(), busy, error, job };
 }
 
 /** Queue a fresh audit of this revision; when the job finishes the revision points at the new audit. */
@@ -158,9 +158,9 @@ export function useReaudit(revisionId: number) {
       qc.invalidateQueries({ queryKey: ["audits", revisionId] });
     }
   }, [job?.status, revisionId, qc]);
-  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "error");
+  const busy = m.isPending || (m.isSuccess && job?.status !== "done" && job?.status !== "error" && job?.status !== "cancelled");
   const error = m.error?.message ?? (job?.status === "error" ? job.error_message ?? "" : null);
-  return { start: () => m.mutate(), busy, error };
+  return { start: () => m.mutate(), busy, error, job };
 }
 
 export const useQuantities = (revisionId: number, query: string, enabled: boolean) =>
@@ -207,7 +207,7 @@ export function useAuthorName(): string {
   return useSyncExternalStore((onChange) => {
     window.addEventListener(AUTHOR_EVENT, onChange);
     return () => window.removeEventListener(AUTHOR_EVENT, onChange);
-  }, authorName);
+  }, authorName, authorName);
 }
 
 export function useUpdateIssues(modelId: number) {
