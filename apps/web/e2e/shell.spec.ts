@@ -100,14 +100,14 @@ test("the ribbon reaches every page", async ({ page }) => {
 test("browser tabs persist and closing the selected tab opens its neighbour", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("axiom.lang", "en"));
   await page.goto("/");
-  const tabs = page.getByRole("tablist", { name: "Open pages" });
-  const projects = tabs.getByRole("tab", { name: "Projects", exact: true });
-  const account = tabs.getByRole("tab", { name: "Account", exact: true });
-  await expect(projects).toHaveAttribute("aria-selected", "true");
+  const tabs = page.getByRole("navigation", { name: "Open pages" });
+  const projects = tabs.getByRole("button", { name: "Projects", exact: true });
+  const account = tabs.getByRole("button", { name: "Account", exact: true });
+  await expect(projects).toHaveAttribute("aria-current", "page");
   await page.getByRole("tabpanel", { name: "Home" }).getByRole("link", { name: "Account" }).click();
-  await expect(account).toHaveAttribute("aria-selected", "true");
+  await expect(account).toHaveAttribute("aria-current", "page");
   await page.reload();
-  await expect(tabs.getByRole("tab")).toHaveCount(2);
+  await expect(tabs.getByRole("button")).toHaveCount(4); // two pages, each with its close button
   await account.press("ArrowLeft");
   await expect(projects).toBeFocused();
   await projects.press("Enter");

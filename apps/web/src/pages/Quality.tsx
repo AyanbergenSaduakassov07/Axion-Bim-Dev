@@ -46,8 +46,10 @@ export function Quality() {
   }, [hash, key, summary.data]);
 
   if (historical && archived.isError) return <ErrorState error={archived.error} retry={() => archived.refetch()} />;
-  if (historical && archived.data && auditId == null) return <Empty>{t("Audit unavailable for this revision.")}</Empty>;
-  if (rev.data && latestAudit == null && !historical) return <Empty>{t("This revision has not been audited yet.")}</Empty>;
+  const missing = historical && archived.data && auditId == null
+    ? t("Audit unavailable for this revision.")
+    : rev.data && latestAudit == null && !historical ? t("This revision has not been audited yet.") : null;
+  if (missing) return <div className="space-y-3"><RevisionNav revisionId={revisionId} title={t("Quality Center")} /><Empty>{missing}</Empty></div>;
   return (
     <div className="flex h-[var(--page-h,calc(100dvh-4.5rem))] flex-col gap-3 overflow-y-auto">
       <RevisionNav revisionId={revisionId} title={t("Quality Center")} actions={auditId != null && <ReportExport auditId={auditId} />} />
@@ -83,7 +85,7 @@ export function Quality() {
             />
           )}
         </section>
-        <aside className="flex min-h-0 flex-col gap-3">
+        <div className="flex min-h-0 flex-col gap-3">
           {rev.data && (
             <Viewport
               className="h-64 shrink-0"
@@ -98,7 +100,7 @@ export function Quality() {
               {modelId != null && <IssueEditor key={finding.identity_key} modelId={modelId} identityKey={finding.identity_key} issue={issues.get(finding.identity_key)} />}
             </FindingDetail>
           )}
-        </aside>
+        </div>
       </div>
     </div>
   );

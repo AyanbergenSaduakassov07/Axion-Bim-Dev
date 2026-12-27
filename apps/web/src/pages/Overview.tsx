@@ -68,7 +68,7 @@ export function Overview() {
           )}
         </Q>
       </Panel>
-      {canWrite && model && <UploadCard key={model.id} model={model} firstRevisionOnly />}
+      {canWrite && model && <UploadCard key={`upload-${model.id}`} model={model} firstRevisionOnly />}
       {canWrite && model && sections.data && (
         <Panel title={t("Model settings")}>
           <div className="px-3 py-2">
@@ -81,7 +81,7 @@ export function Overview() {
         {(settings) => <RequiredSectionsPanel key={projectId} projectId={projectId} settings={settings} canWrite={canWrite} />}
       </Q>
       <CoordinationPanel projectId={projectId} />
-      <DeliveryPlanCheck key={projectId} projectId={projectId} />
+      <DeliveryPlanCheck key={`plan-${projectId}`} projectId={projectId} />
       <ClashPanel projectId={projectId} canWrite={project?.role !== "viewer"} />
       <IdsLibrary projectId={projectId} canWrite={canWrite} />
       <GatePolicyPanel projectId={projectId} />

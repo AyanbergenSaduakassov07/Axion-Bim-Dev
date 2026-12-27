@@ -4,8 +4,10 @@
 
 | Role | GitHub repository | Visibility | Local checkout |
 |---|---|---|---|
-| Development source | AyanbergenSaduakassov07/Axion-Bim-Dev | Private | /Users/ayanbergen/Desktop/Projects/axiom-bim-dev |
+| Development source | AyanbergenSaduakassov07/Axion-Bim-Dev | Public (since 2026-12-15) | /Users/ayanbergen/Desktop/Projects/axiom-bim-dev |
 | Portfolio | AyanbergenSaduakassov07/Axion-Bim | Public | /Users/ayanbergen/Desktop/Projects/axiom-bim |
+
+This repository was private until 2026-12-15 and is public now: anything pushed to it is published, so the checks under "Public release" apply to every push. The rest of this document calls it "private" by its old role.
 
 The private repository was created from Axiom commit 4742bb0 on 2026-11-16. It preserves the available history and includes the new roadmap and P14–P19 prompts. GitHub visibility was verified for both repositories. The existing public repository was not changed. The private checkout's `origin` points to the private repository; its `public` remote fetches the portfolio and has push URL `no_push` to prevent an accidental release.
 
