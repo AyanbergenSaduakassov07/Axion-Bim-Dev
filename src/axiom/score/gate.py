@@ -8,8 +8,9 @@ too few checks reached a verdict to support one.
 Owner decision 2026-11-30: a fail from a `project_rule` or `heuristic` rule is Axiom guidance, not a
 standard. It stays visible and counts as a comment (`accepted_with_comments`), never `rejected`. Only the
 other sources (ISO 16739 schema, `ifc_spec` rules, IDS) can reject, and only for an open `fail` at
-`GatePolicy.block_severity` or above. The default is `critical`, so under the default policy a `high` or
-lower fail, which includes every IDS requirement fail, is a comment. Owner decision 2026-12-05 (D-60): the
+`GatePolicy.block_severity` or above. The default is `high` (owner decision 2026-12-27, D-63), so under the
+default policy a `critical` or `high` fail, which includes every IDS requirement fail, rejects, and a
+`medium` or lower fail is a comment. Owner decision 2026-12-05 (D-60): the
 MHI is advisory, so a score under the floor is a comment, never a rejection.
 """
 
@@ -42,7 +43,7 @@ _LEGACY_EMPTY_AGGREGATE = re.compile(
 @dataclass(frozen=True)
 class GatePolicy:
     min_score: float = 80.0
-    block_severity: str = "critical"  # an open `fail` at this severity or above rejects the delivery
+    block_severity: str = "high"  # an open `fail` at this severity or above rejects the delivery
     require_ids: bool = True
 
 

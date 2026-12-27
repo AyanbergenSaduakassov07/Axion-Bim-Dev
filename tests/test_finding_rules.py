@@ -57,7 +57,7 @@ def test_rule_summaries_prioritize_current_delivery_blocks(client, ifc_path):
     def blocking() -> set[str]:
         return {row["rule_id"] for row in client.get(url).json() if row["blocking"]}
 
-    assert blocking() == {"IFC-SCHEMA"}
+    assert blocking() == {"IFC-SCHEMA", "IDS:TEST"}  # default policy blocks `high` (D-63)
     assert (
         client.put(
             f"{V1}/projects/{project}/gate-policy",

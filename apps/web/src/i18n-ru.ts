@@ -183,7 +183,7 @@ export const ru: Record<string, string> = {
   "config {v}": "конфигурация {v}",
   "requirement set {id}": "набор требований {id}",
   "not comparable: scored against different requirement sets": "не сравнимо: оценено по разным наборам требований",
-  "Critical findings: {n}": "Критичные замечания: {n}",
+  "Blocking findings: {n}": "Блокирующие замечания: {n}",
   Dimensions: "Критерии",
   Dimension: "Критерий",
   Weight: "Вес",

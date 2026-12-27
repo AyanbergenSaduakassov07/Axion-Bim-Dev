@@ -60,7 +60,8 @@ def test_audit_unknown_stage_clears_design_and_reports_strict_gate(
 ) -> None:
     model = ifcopenshell.open(str(ifc_path("clean")))
     wall = model.by_type("IfcWall")[0]
-    quantities = ifcopenshell.api.run("pset.add_qto", model, product=wall, name="Qto_Test")
+    quantities = ifcopenshell.api.run("pset.add_qto", model, product=wall, name="Qto_WallBaseQuantities")
+    quantities.MethodOfMeasurement = "BaseQuantities"
     quantities.Quantities = [
         model.createIfcQuantityLength("Length", None, None, 1.0),
         model.createIfcQuantityLength("Length", None, None, 2.0),

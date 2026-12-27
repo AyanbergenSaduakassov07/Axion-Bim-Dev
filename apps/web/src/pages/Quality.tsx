@@ -208,7 +208,7 @@ function HealthHeader({ mhi, auditId }: { mhi: Mhi; auditId: number }) {
           <div className={`mt-2 inline-flex items-start gap-1 rounded border px-2 py-0.5 text-xs ${badgeTone}`}>
             {hasCriticalFindings && <TriangleAlert size={12} className="mt-0.5 shrink-0" aria-hidden />}
             <span>
-              {hasCriticalFindings && t("Critical findings: {n}", { n: criticalCount })}
+              {hasCriticalFindings && t("Blocking findings: {n}", { n: criticalCount })}
               {reportOnlyNote && <span className="block">{reportOnlyNote}</span>}
             </span>
           </div>

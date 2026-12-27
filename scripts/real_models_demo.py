@@ -297,7 +297,7 @@ def _configure(title: str, pid: int, std: dict | None, models: dict) -> None:
             lambda pid=pid: call(
                 "PUT",
                 f"/projects/{pid}/gate-policy",
-                {"min_score": 80, "block_severity": "critical", "require_ids": False},
+                {"min_score": 80, "block_severity": "high", "require_ids": False},
             ),
         )
     if std:

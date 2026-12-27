@@ -69,7 +69,7 @@ def test_gate_endpoint_follows_policy_and_waivers(client, ifc_path):  # noqa: F8
     pid = c.get(f"{V1}/models/{mid}").json()["project_id"]
     assert c.get(f"{V1}/projects/{pid}/gate-policy").json() == {
         "min_score": 80.0,
-        "block_severity": "critical",
+        "block_severity": "high",
         "require_ids": True,
     }
     aid = _upload(c, mid, ifc_path("rev1"))["result"]["audit_run_id"]  # no IDS: 2 x MAT-001 (high), MHI > 80

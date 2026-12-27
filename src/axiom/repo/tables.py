@@ -52,7 +52,7 @@ projects = Table(
     Column("name", String, nullable=False, unique=True),
     # acceptance gate policy (D-36)
     Column("gate_min_score", Float, nullable=False, server_default="80"),
-    Column("gate_block_severity", String, nullable=False, server_default="critical"),
+    Column("gate_block_severity", String, nullable=False, server_default="high"),
     Column("gate_require_ids", Boolean, nullable=False, server_default=true()),
     # standards pack selection (P23/T6); stage comes from the revision, so it is not stored here
     Column("jurisdiction", String, nullable=True),

@@ -83,10 +83,11 @@ def _blocking(g):
                                                 (None, False)])  # fmt: skip
 def test_where_rule_violation_blocks_by_stage_end_to_end(tmp_path, ifc_path, stage, relaxed):
     f = ifcopenshell.open(str(ifc_path("clean")))
-    q = ifcopenshell.api.run("pset.add_qto", f, product=f.by_type("IfcWall")[0], name="Qto_Test")
+    q = ifcopenshell.api.run("pset.add_qto", f, product=f.by_type("IfcWall")[0], name="Qto_WallBaseQuantities")
+    q.MethodOfMeasurement = "BaseQuantities"
     q.Quantities = [
-        f.createIfcQuantityLength("L", None, None, 1.0),
-        f.createIfcQuantityLength("L", None, None, 2.0),
+        f.createIfcQuantityLength("Length", None, None, 1.0),
+        f.createIfcQuantityLength("Length", None, None, 2.0),
     ]
     run, g = _audit(tmp_path, f, stage)
     assert g["schema_blocks"] is not relaxed
@@ -100,7 +101,8 @@ def test_where_rule_violation_blocks_by_stage_end_to_end(tmp_path, ifc_path, sta
 @pytest.mark.parametrize("stage", [None, "concept", "design", "working", "as_built"])
 def test_empty_quantity_set_is_report_only_at_every_stage(tmp_path, ifc_path, stage):
     f = ifcopenshell.open(str(ifc_path("clean")))
-    q = ifcopenshell.api.run("pset.add_qto", f, product=f.by_type("IfcWall")[0], name="Qto_Test")
+    q = ifcopenshell.api.run("pset.add_qto", f, product=f.by_type("IfcWall")[0], name="Qto_WallBaseQuantities")
+    q.MethodOfMeasurement = "BaseQuantities"
     q.Quantities = ()
 
     run, g = _audit(tmp_path, f, stage)
