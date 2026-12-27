@@ -599,10 +599,11 @@ def _run_worker(request: WorkerRequest, *, pair_finished: Callable[[], None]) ->
     with (
         TemporaryFile() as stderr,
         subprocess.Popen(
-            [sys.executable, "-m", "axiom.services.clash_worker"],
+            [sys.executable, "-X", "faulthandler", "-m", "axiom.services.clash_worker"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=stderr,
+            close_fds=False,  # posix_spawn, not fork: see jobs.runner._run
         ) as proc,
     ):
         assert proc.stdin is not None and proc.stdout is not None

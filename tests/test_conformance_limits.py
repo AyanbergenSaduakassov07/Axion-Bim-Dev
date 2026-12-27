@@ -1,7 +1,6 @@
 """Review regressions: bounded validators and incomplete evidence cannot imply resolution."""
 
 import time
-from types import SimpleNamespace
 
 from axiom.conformance import Assertion, ConformanceResult, validate_file
 from axiom.extract import extract
@@ -14,10 +13,7 @@ from axiom.score.completeness import rule_completeness
 from axiom.services.comparisons import _evaluated
 
 
-def test_daemonic_validator_honors_its_own_timeout(ifc_path, monkeypatch):
-    monkeypatch.setattr(
-        "axiom.conformance.multiprocessing.current_process", lambda: SimpleNamespace(daemon=True)
-    )
+def test_validator_honors_its_own_timeout(ifc_path):
     started = time.perf_counter()
     result = validate_file(ifc_path("clean"), timeout_s=0.001)
     assert result.status == "error"
