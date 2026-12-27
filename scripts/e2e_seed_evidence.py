@@ -26,7 +26,7 @@ def seed(root: Path) -> None:
     migrate(engine)
     files = root / "data" / "files"
     project = projects.create_project(engine, "P15 engineering evidence cases")
-    gate.set_policy(engine, project, GatePolicy(min_score=0, require_ids=False))
+    gate.set_policy(engine, project, GatePolicy(min_score=0, require_ids=False, block_severity="critical"))
     model = projects.create_model(engine, project, "Missing computational prerequisites")
     source = build_fixture("clean", models)
     f = ifcopenshell.open(source)
