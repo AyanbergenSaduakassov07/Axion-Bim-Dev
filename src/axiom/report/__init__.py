@@ -41,10 +41,11 @@ CSV_FIELDS = (
     "state", "assignee", "due_date", "note", "concept", "basis", "disclaimer",
 )  # fmt: skip
 
-# Pre-check wording only; kk falls back to ru until a reviewed kk string exists.
+# Pre-check wording only.
 DISCLAIMERS = {
     "en": "Pre-check only; not a Gosexpertiza conclusion or legal approval",
     "ru": "Предварительная проверка, не заключение Госэкспертизы и не юридическое одобрение",
+    "kk": "Алдын ала тексеру, Мемсараптаманың қорытындысы да, заңды мақұлдау да емес",
 }
 COMMA_LANGS = ("ru", "kk")
 

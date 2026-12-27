@@ -98,7 +98,7 @@
     <thead><tr><th>{{ _("Dimension") }}</th><th class="num">{{ _("Score") }}</th><th class="num">{{ _("Weight") }}</th><th class="num">{{ _("Passed") }}</th><th class="num">{{ _("Failed") }}</th><th class="num">{{ _("Not checked") }}</th><th class="num">{{ _("Unavailable input") }}</th><th class="num">{{ _("Execution error") }}</th></tr></thead>
     <tbody>
     {% for name, d in mhi.dimensions.items() %}
-      <tr><td>{{ tok(name) }}</td><td class="num">{{ "—" if d.score is none else "%.1f" | nf(d.score) }}</td><td class="num">{{ d.effective_weight }}</td><td class="num">{{ d.passed }}</td><td class="num">{{ d.failed }}</td><td class="num">{{ d.not_evaluated }}</td><td class="num">{{ d.insufficient_data | default("—") }}</td><td class="num">{{ d.errors }}</td></tr>
+      <tr><td>{{ tok(name) }}</td><td class="num">{{ "—" if d.score is none else "%.1f" | nf(d.score) }}</td><td class="num">{{ "%.2f" | nf(d.effective_weight) }}</td><td class="num">{{ d.passed }}</td><td class="num">{{ d.failed }}</td><td class="num">{{ d.not_evaluated }}</td><td class="num">{{ d.insufficient_data | default("—") }}</td><td class="num">{{ d.errors }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

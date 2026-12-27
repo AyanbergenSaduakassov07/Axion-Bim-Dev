@@ -196,6 +196,7 @@ def test_html_coverage_table_shows_implemented_and_not_catalogued(rev2_audit, mo
 DISCLAIMERS = {
     "en": "Pre-check only; not a Gosexpertiza conclusion or legal approval",
     "ru": "Предварительная проверка, не заключение Госэкспертизы и не юридическое одобрение",
+    "kk": "Алдын ала тексеру, Мемсараптаманың қорытындысы да, заңды мақұлдау да емес",
 }
 
 
@@ -207,7 +208,7 @@ def test_every_export_carries_the_disclaimer(rev2_audit, lang):
 
     engine, audit_id = rev2_audit
     report = reports.build(engine, audit_id - 1)
-    text = DISCLAIMERS.get(lang, DISCLAIMERS["ru"])  # kk falls back to ru
+    text = DISCLAIMERS[lang]
     html = reports.render(report, "html", lang)
     assert text in html
     assert html.index(text) < html.index("<h2>")  # first visible banner, before any section
@@ -215,6 +216,15 @@ def test_every_export_carries_the_disclaimer(rev2_audit, lang):
     assert {r["disclaimer"] for r in csv.DictReader(io.StringIO(csv_body.lstrip("\ufeff")))} == {text}
     wb = load_workbook(BytesIO(reports.render(report, "xlsx", lang)))
     assert wb.sheetnames[0] == "Disclaimer" and wb["Disclaimer"]["A1"].value == text
+
+
+@pytest.mark.parametrize(("lang", "shown"), [("en", "0.19"), ("kk", "0,19")])
+def test_html_formats_the_mhi_weight(rev2_audit, lang, shown):
+    engine, audit_id = rev2_audit
+    report = reports.build(engine, audit_id)
+    next(iter(report["mhi"]["dimensions"].values()))["effective_weight"] = 0.18749999999999997
+    html = reports.render(report, "html", lang)
+    assert "0.1874999" not in html and f'<td class="num">{shown}</td>' in html
 
 
 def test_csv_neutralises_formula_injection():
