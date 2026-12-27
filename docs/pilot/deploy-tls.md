@@ -8,9 +8,9 @@
 2. Set the env for the `api` service. The override sets `AXIOM_AUTH=on` and takes the host from `.env`:
    - `AXIOM_AUTH=on`. The API refuses to start with a non-loopback `AXIOM_ALLOWED_HOSTS` and auth off.
    - `AXIOM_ALLOWED_HOSTS=axiom.example.kz`. This is the only allowlist and it checks both Host and Origin, so it must equal the public hostname exactly.
-3. Copy the example config you want, set the hostname, and start:
+3. Use Docker Compose 2.24.4 or newer for `!reset`. Set the hostname in the mounted config and start:
    `docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml up -d`
-   `docker-compose.yml` is not modified. The `web` and `api` ports stay bound to 127.0.0.1, so only the proxy is public (80/443).
+   `docker-compose.yml` is not modified. The override removes the host port bindings for `web` and `api`. Only the proxy publishes ports (80/443).
 4. Check: `curl -I https://axiom.example.kz/` returns `Strict-Transport-Security`, and `http://` redirects to `https://`.
 
 ## Settings the proxy must carry
@@ -24,11 +24,20 @@
 
 ## Sign-in throttling behind the proxy
 
-The API throttles sign-ins per client IP. Behind this proxy chain (Caddy, then the `web` nginx) the direct peer is the `web` container, so all users share one budget. The TLS override therefore pins the Compose network to `172.30.250.0/24` and trusts that range. If it collides with a network on your host, set `AXIOM_COMPOSE_SUBNET` in `.env`; both the network and the trusted range follow it. Put any further proxy in front of Caddy in `AXIOM_TRUSTED_PROXIES` (comma-separated IPs or CIDRs), which is added to the pinned range. A stack started before the range was pinned needs one `docker compose ... down` (without `-v`) before `up -d`, so the network is recreated. The API then reads the client address from `X-Forwarded-For`, but only when the direct peer is in that list, so a client cannot spoof it. Never trust a public range. Without the TLS override the list is empty and the direct peer address is used. `axiom doctor` rejects entries that are not an IP or CIDR. Attempts are counted per name plus IP (5), per name (50) and per IP (20), with names normalised (NFKC, trimmed, case-folded), so one address cannot lock a named account out for everyone else.
+The API reads `X-Forwarded-For` from right to left. The TLS override trusts only the web nginx (`AXIOM_WEB_IP=172.30.250.10`) and TLS proxy (`AXIOM_PROXY_IP=172.30.250.11`) by default. If `AXIOM_COMPOSE_SUBNET=172.30.250.0/24` conflicts with another network, change all three values together in `.env`. Choose two unused addresses inside the new subnet. Never trust the gateway or the entire subnet. Recreate an existing network with the same Compose files using `down` without `-v`, then `up -d`.
 
-Note: the pinned range also contains the Docker gateway (`.1`). A local host user connecting to `127.0.0.1:8000` through docker-proxy arrives from that gateway address, so they can spoof `X-Forwarded-For` and get a fresh sign-in throttle budget per spoofed address. The range is still needed for host-nginx setups; the risk is limited to local host users.
+If another proxy sits in front of Caddy, configure it to overwrite the client's forwarded header with the observed client IP. Set `AXIOM_TRUSTED_PROXIES=192.0.2.8` in `.env` and put this global block before the site in the mounted Caddyfile. Replace the example address in both places with the upstream peer address Caddy sees.
 
-The inner `web` nginx has the default 60 s `proxy_read_timeout` for `/api/`. Jobs are polled, but if a slow endpoint returns 504, raise it in `apps/web/nginx.conf`.
+```caddyfile
+{
+    servers {
+        trusted_proxies static 192.0.2.8
+        trusted_proxies_strict
+    }
+}
+```
+
+Without an upstream proxy, omit the block and leave `AXIOM_TRUSTED_PROXIES` unset. Base Compose uses the direct peer. `axiom doctor` rejects invalid IPs and CIDRs. Attempts are counted per name plus IP (5), per name (50) and per IP (20), with names normalised (NFKC, trimmed, case-folded), so one address cannot lock a named account out for everyone else.
 
 ## Certificates
 
@@ -44,7 +53,7 @@ The `proxy` service drops all capabilities except `NET_BIND_SERVICE`. nginx also
 
 ## Memory limits
 
-The `api` container is limited to 10 GB, above the 8192 MB default of `AXIOM_JOB_MEM_MB`. Set `AXIOM_API_MEM_LIMIT` in `.env` (for example `6g`) on a smaller host. `web` is limited to 256 MB and `proxy` to 512 MB.
+The defaults are `AXIOM_API_MEM_LIMIT=10g` and `AXIOM_JOB_MEM_MB=8192`. On a smaller host set both in `.env`, for example `AXIOM_API_MEM_LIMIT=6g` and `AXIOM_JOB_MEM_MB=4096`. This leaves 2 GiB for the API and overhead with one worker at its limit. Allow more for concurrent workers. `web` is limited to 256 MB and `proxy` to 512 MB.
 
 ## Not covered
 

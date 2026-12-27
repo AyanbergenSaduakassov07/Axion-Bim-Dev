@@ -65,7 +65,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api a
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api axiom user passwd <аты>
 ```
 
-6. Мекенжайдың HTTPS арқылы ашылатынын тексеріңіз. Веб және API порттарын тек loopback-та ұстаңыз.
+6. Мекенжайдың HTTPS арқылы ашылатынын тексеріңіз. Веб және API порттарын хостта жарияламаңыз.
 
 ### Резервтік көшірмелер және деректер
 

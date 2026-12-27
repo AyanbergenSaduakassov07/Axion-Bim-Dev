@@ -3,14 +3,23 @@
 # Caddy by default; for nginx see docs/pilot/deploy-tls.md.
 services:
   api:
+    ports: !reset []
     environment:
       - AXIOM_AUTH=on
       - AXIOM_PROJECT_QUOTA_MB=${AXIOM_PROJECT_QUOTA_MB:-2048}
       - AXIOM_ALLOWED_HOSTS=${AXIOM_ALLOWED_HOSTS:?set AXIOM_ALLOWED_HOSTS to the public hostname}
-      # Trusts the network pinned below, so sign-in throttling sees each client's address, not the proxy's.
-      - AXIOM_TRUSTED_PROXIES=${AXIOM_COMPOSE_SUBNET:-172.30.250.0/24},${AXIOM_TRUSTED_PROXIES:-}
+      - AXIOM_TRUSTED_PROXIES=${AXIOM_WEB_IP:-172.30.250.10},${AXIOM_PROXY_IP:-172.30.250.11}${AXIOM_TRUSTED_PROXIES:+,}${AXIOM_TRUSTED_PROXIES:-}
+
+  web:
+    ports: !reset []
+    networks:
+      default:
+        ipv4_address: ${AXIOM_WEB_IP:-172.30.250.10}
 
   proxy:
+    networks:
+      default:
+        ipv4_address: ${AXIOM_PROXY_IP:-172.30.250.11}
     image: caddy:2
     ports:
       - "80:80"

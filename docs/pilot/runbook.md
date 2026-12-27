@@ -36,7 +36,7 @@ Put a reverse proxy (nginx / Caddy / Traefik) in front for HTTPS and HSTS.
 
 ### Docker with TLS
 
-See [deploy-tls.md](deploy-tls.md) for the hostname and certificates. Then:
+See [deploy-tls.md](deploy-tls.md) for the hostname and certificates. In the TLS override, add `- /var/backups/axiom:/backups` under `services.api.volumes`. Provision that host directory outside the checkout on separate storage, writable by UID 10001 and readable only by authorized operators.
 
 ```bash
 export AXIOM_ALLOWED_HOSTS=axiom.example.kz   # or put it in .env
@@ -48,12 +48,14 @@ $DC exec api axiom user passwd admin
 
 The override sets `AXIOM_PROJECT_QUOTA_MB` to 2048 unless the environment says otherwise.
 
-Back up inside the container, then copy the archive off the data volume:
+Compose waits for both HTTP liveness and `axiom store-check` before starting web. Missing revision files fail readiness even when the API responds.
+
+Run the backup and drill on the host with `uv` installed. Use the same host directory as the mount above.
 
 ```bash
-$DC exec api sh -c 'mkdir -p /data/backups && axiom backup /data/backups/axiom-$(date +%F).tar.gz --keep 14'
-mkdir -p axiom-backups && $DC cp api:/data/backups/. axiom-backups
-scripts/restore_drill.sh axiom-backups/axiom-$(date +%F).tar.gz   # on a host with uv
+archive="axiom-$(date -u +%Y%m%dT%H%M%SZ).tar.gz" &&
+  $DC exec -T api axiom backup "/backups/$archive" --keep 14 &&
+  scripts/restore_drill.sh "/var/backups/axiom/$archive"
 ```
 
 ## 3. Monitoring
@@ -70,7 +72,7 @@ Run daily (cron / systemd timer) to keep the latest 14 archives:
 uv run axiom backup /var/backups/axiom/axiom-$(date +%F).tar.gz --keep 14
 ```
 
-Verify recoverability weekly with the scripted restore drill (restores into a temporary directory, runs `PRAGMA integrity_check`, and cleans up):
+Verify recoverability weekly with the scripted restore drill (restores into a temporary directory, runs `axiom store-check --full` against the restored database and IFC directory, checks SQLite with `PRAGMA integrity_check`, and cleans up):
 
 ```bash
 scripts/restore_drill.sh /var/backups/axiom/axiom-$(date +%F).tar.gz

@@ -61,7 +61,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api a
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec api axiom user passwd <имя>
 ```
 
-6. Проверьте, что адрес открывается по HTTPS. Порты веб-части и API держите только на loopback.
+6. Проверьте, что адрес открывается по HTTPS. Не публикуйте порты веб-части и API на хосте.
 
 ### Резервные копии и данные
 

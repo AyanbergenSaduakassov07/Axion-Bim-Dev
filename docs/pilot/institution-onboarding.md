@@ -12,7 +12,7 @@ Use this guide to run a self-hosted pilot and review an IFC delivery independent
 
 Run from the repository root. Follow the [TLS deployment guide](deploy-tls.md) to set the hostname in the Caddy configuration and choose a certificate. Set `AXIOM_ALLOWED_HOSTS` in the Compose `.env` to that same hostname, without a scheme or port. The supplied TLS override sets `AXIOM_AUTH=on` and passes the allowlist to the API.
 
-In your local [TLS Compose configuration](../../deploy/docker-compose.tls.yml), add `AXIOM_COPILOT_EGRESS=off` to the existing `api.environment` list and add an `api.volumes` entry mounting your approved host backup directory at `/backups`. Set the quota in the Compose `.env`; base Compose passes it and `AXIOM_MAX_UPLOAD_MB` to the API.
+In your local [TLS Compose configuration](../../deploy/docker-compose.tls.yml), add `AXIOM_COPILOT_EGRESS=off` to the existing `api.environment` list and add an `api.volumes` entry mounting your approved host backup directory outside the checkout at `/backups`. Set the quota in the Compose `.env`; base Compose passes it and `AXIOM_MAX_UPLOAD_MB` to the API.
 
 ```bash
 AXIOM_PROJECT_QUOTA_MB=2048
@@ -31,7 +31,7 @@ Preflight prints `Pilot preflight passed.` and exits 0, or lists each problem an
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml up -d
 ```
 
-Check the HTTPS redirect and HSTS as described in the [TLS deployment guide](deploy-tls.md). Keep the web and API ports bound to loopback and use the HTTPS proxy as the browser entry point. The unauthenticated liveness endpoint is `GET /api/v1/livez`.
+Check the HTTPS redirect and HSTS as described in the [TLS deployment guide](deploy-tls.md). Leave the web and API ports unpublished and use the HTTPS proxy as the browser entry point. The unauthenticated liveness endpoint is `GET /api/v1/livez`.
 
 Create the first reviewer account, replacing `pilot-reviewer` with the chosen username. `user add` prints the new user ID. The password command prompts interactively. Passwords must be 12 to 128 characters and differ from the user name; the CLI and the API both enforce this. `user add` on an existing name reports `user <name> already exists`, and `user passwd` on an unknown name reports `no such user`.
 
@@ -82,12 +82,14 @@ Use the dedicated backup mount so archives survive loss of the application data 
 docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml exec -T api axiom backup "/backups/axiom-$(date +%F).tar.gz" --keep 14
 ```
 
-To restore without a host `uv`, restore into an empty directory inside a one-off container (`--no-deps`, so the service stack is untouched), then run the same SQLite integrity check that `scripts/restore_drill.sh` runs. Replace the archive name with a real file under `/backups`:
+To restore without a host `uv`, restore into an empty directory inside a one-off container (`--no-deps`, so the service stack is untouched), then run the same IFC and SQLite checks that `scripts/restore_drill.sh` runs. Replace the archive name with a real file under `/backups`:
 
 ```bash
-docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml run --rm --no-deps api sh -c '
-  d=$(mktemp -d) && axiom restore /backups/axiom-2026-12-22.tar.gz --data-dir "$d" &&
-  python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print(c.execute(\"PRAGMA integrity_check\").fetchone(), c.execute(\"SELECT COUNT(*) FROM projects\").fetchone())" "$d/axiom.db"; rm -rf "$d"'
+docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml run --rm --no-deps api sh -ec '
+  d=$(mktemp -d)
+  axiom restore /backups/axiom-2026-12-22.tar.gz --data-dir "$d"
+  AXIOM_DATA_DIR="$d" AXIOM_DB_URL="sqlite:///$d/axiom.db" axiom store-check --full
+  python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); result=c.execute(\"PRAGMA integrity_check\").fetchone(); print(result, c.execute(\"SELECT COUNT(*) FROM projects\").fetchone()); sys.exit(result != (\"ok\",))" "$d/axiom.db"'
 ```
 
 Expect `('ok',) (N,)`. Restoring over the live `/data` volume needs the stack stopped and an empty target; follow the [operator runbook](runbook.md).

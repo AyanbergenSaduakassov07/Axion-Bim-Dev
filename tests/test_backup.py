@@ -214,3 +214,29 @@ def test_backup_names_missing_output_directory(source: Settings, tmp_path: Path)
     )
     assert result.exit_code == 2
     assert "directory does not exist" in result.output.replace("\n", " ").replace("│", "")
+
+
+@pytest.mark.parametrize("damage", ["missing", "corrupt"])
+def test_drill_rejects_damaged_ifc(source: Settings, tmp_path: Path, ifc_path, damage: str) -> None:
+    engine = get_engine(source.db_url)
+    migrate(engine)
+    _seed(engine, source, ifc_path("clean"))
+    engine.dispose()
+    blob = next(source.files_dir.glob("*.ifc"))
+    if damage == "missing":
+        blob.unlink()
+    else:
+        blob.write_bytes(b"changed")
+    archive = tmp_path / "bad.tar.gz"
+    backup(source, archive)
+    script = Path(__file__).resolve().parents[1] / "scripts" / "restore_drill.sh"
+    drill = subprocess.run(
+        ["bash", str(script), str(archive)],
+        check=False,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "AXIOM_DB_URL": source.db_url, "AXIOM_DATA_DIR": str(source.data_dir)},
+    )
+    assert drill.returncode != 0
+    assert f"{damage}: {blob.name}" in drill.stdout
+    assert "restore drill ok:" not in drill.stdout

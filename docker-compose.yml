@@ -10,6 +10,7 @@ services:
       - AXIOM_COPILOT_MODEL=${AXIOM_COPILOT_MODEL:-}
       - AXIOM_ALLOWED_HOSTS=${AXIOM_ALLOWED_HOSTS:-}
       - AXIOM_PROJECT_QUOTA_MB=${AXIOM_PROJECT_QUOTA_MB:-0}
+      - AXIOM_JOB_MEM_MB=${AXIOM_JOB_MEM_MB:-8192}
       - AXIOM_MAX_UPLOAD_MB=${AXIOM_MAX_UPLOAD_MB:-500}
     volumes:
       - axiom-data:/data
@@ -23,12 +24,14 @@ services:
     healthcheck:
       # The Host header must be an allowed host, or the API answers 400.
       test:
-        - CMD
-        - python
-        - -c
-        - "import os,urllib.request as u; h=(os.environ.get('AXIOM_ALLOWED_HOSTS') or 'localhost').split(',')[0].strip(); u.urlopen(u.Request('http://127.0.0.1:8000/api/v1/livez', headers={'Host': h}), timeout=4)"
+        - CMD-SHELL
+        - >-
+          python -c 'import os,urllib.request as u;
+          h=(os.environ.get("AXIOM_ALLOWED_HOSTS") or "localhost").split(",")[0].strip();
+          u.urlopen(u.Request("http://127.0.0.1:8000/api/v1/livez", headers={"Host": h}), timeout=4)'
+          && axiom store-check
       interval: 10s
-      timeout: 5s
+      timeout: 15s
       retries: 3
       start_period: 30s
 
