@@ -27,6 +27,8 @@ from ifcopenshell.util.unit import get_full_unit_name
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
+from axiom.csv_safe import csv_safe
+
 MISSING = "n/a"
 BASE = "Name CreatedBy CreatedOn"
 CATEGORY = f"{BASE} Category"
@@ -504,7 +506,7 @@ def _write_csv(output: io.BytesIO, sheets: dict[str, SheetRows], summary: Summar
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
         for sheet, rows in sheets.items():
             buffer = io.StringIO(newline="")
-            csv.writer(buffer).writerows(rows)
+            csv.writer(buffer).writerows([csv_safe(v) for v in row] for row in rows)
             archive.writestr(f"{sheet}.csv", buffer.getvalue())
         archive.writestr("summary.json", json.dumps(summary, indent=2) + "\n")
 
