@@ -85,7 +85,7 @@ def test_every_kz_rule_source_is_in_the_register() -> None:
     ("persons", "degree", "status"),
     [
         (150, "III", CheckStatus.FAIL),
-        (100, "III", CheckStatus.PASS),
+        (100, "III", CheckStatus.INSUFFICIENT_DATA),  # flight widths are not checked
         (100, "II", CheckStatus.INSUFFICIENT_DATA),
     ],
 )

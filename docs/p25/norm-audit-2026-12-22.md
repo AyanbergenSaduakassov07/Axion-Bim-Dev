@@ -26,8 +26,8 @@ cannot decide returns `insufficient_data` with a "Decidable after" note, never a
 Coverage after this round (as recorded then): 206 of 246 checkable clauses (19 derived, 187 declared).
 
 Coverage after W69: 222 of 256 checkable clauses (19 derived, 203 declared). Four more (3.06-101 4.3.2.4, 4.3.2.14,
-4.3.2.22, 4.3.2.30) are run by `KZ-MGN-*` and marked `implemented_by`. The checkable total grew because 16 former
-`needs_input` rows became declared checks and 7 definition rows became `reference`. Every other clause carries
+4.3.2.22, 4.3.2.30) are run by `KZ-MGN-*` and marked `implemented_by`. The checkable total grew by 10 because 10
+former `needs_input` rows became declared checks. Every other clause carries
 `decidable_after` in the register and is reported as `insufficient_data`.
 `docs/p25/w66-skipped.md` corrected: multifunctional use is supported when `"multifunctional"` is in `object_types`.
 

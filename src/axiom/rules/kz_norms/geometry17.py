@@ -8,10 +8,11 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ifcopenshell import entity_instance
+from ifcopenshell.util.element import get_predefined_type
 
 from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
-from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS, _containing_building, _greater
+from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS, _greater
 
 from .common import (
     ACCESS_STANDARD,
@@ -25,7 +26,6 @@ from .common import (
     dimension,
     floor_area,
     missing,
-    resolve_building_use,
     rule,
     undecided,
 )
@@ -57,8 +57,11 @@ HALL_AREA_PER_PUPIL = (0.7, 0.32)
 # СП РК 3.02-110 4.4.2.6: minimum m² per group-cell room (general type, small type)
 CLOAKROOM_AREA = (18, 15)
 PANTRY_AREA = 3.8
-ROOM_50 = 50
-PER_CHILD = (2.5, 2.0)  # development centre playroom: nursery group, preschool group
+PLAYROOM_AREA = 50
+BEDROOM_AREA = (50, 36)  # general type: preschool group, nursery group
+PER_CHILD = {"playroom": (2.5, 2.0), "bedroom": (1.8, 2.0)}  # development centre: nursery, preschool
+TOILET_AREA = 16
+CENTRE_TOILET = (0.8, 12)  # development centre: m² per child, and never less than in total
 
 
 def _scoped(
@@ -95,7 +98,11 @@ def _toilet_cabins(space: entity_instance) -> CheckResult:
     cabins = condition(space, "ToiletsInClosedCabins")
     if cabins.status != CheckStatus.PASS:
         return cabins
-    return condition(space, "SeparateAccessibleToiletsProvided")
+    return _partial(
+        condition(space, "SeparateAccessibleToiletsProvided"),
+        "перегородки кабин и соответствие отдельных туалетов СП РК 3.06-101",
+        "cabin partition data and the СП РК 3.06-101 conformity of the separate toilets",
+    )
 
 
 def _classroom_count(building: entity_instance) -> CheckResult:
@@ -120,18 +127,19 @@ def _storey_height(storey: entity_instance) -> CheckResult:
 
 def _flight_width(flight: entity_instance) -> CheckResult:
     width = declared_length(flight, "ClearWidth")
-    exit_width = declared_length(flight, "WidestStoreyExitWidth")
-    if width[0] is None:
-        return dimension(width, "м", minimum=1.35)
-    if exit_width[0] is not None and _greater(exit_width[0], width[0]):
+    exit_width = declared_length(flight, "MostPopulousStoreyExitWidth")
+    if width[0] is not None and exit_width[0] is not None and _greater(exit_width[0], width[0]):
         return dimension(width, "м", minimum=exit_width[0])
+    floor = dimension(width, "м", minimum=0.9)  # the lowest of the quoted minima (up to 5 persons)
+    if floor.status != CheckStatus.PASS or width[0] is None:
+        return floor
     if exit_width[0] is None:
         return _unknown(exit_width[1])
     if not _greater(1.35, width[0]):
         return PASS
     return undecided(
-        "минимальные значения 1,35 / 1,2 м по числу людей и назначению марша",
-        "the rest of the 4.2.2.18 quote and the occupancy of the most populous floor",
+        "минимум 0,9 / 1,2 / 1,35 м по числу людей и назначению марша",
+        "the occupancy of the most populous storey and the flight purpose",
     )
 
 
@@ -142,15 +150,18 @@ def _exit_flow(door: entity_instance) -> CheckResult:
     degree = declared_value(door, "FireResistanceDegree", tuple(PERSONS_PER_METRE))
     persons, source = declared_count(door, "EvacueeCount")
     width = declared_length(door, "ClearWidth", "Pset_DoorCommon", "Qto_DoorBaseQuantities")
-    if exempt is None or degree not in PERSONS_PER_METRE:
+    if exempt is None or not isinstance(degree, str) or degree not in PERSONS_PER_METRE:
         return _unknown(
             f"{INPUTS}.CinemaClubTheatreOrSportsBuilding и FireResistanceDegree "
             f"({' | '.join(PERSONS_PER_METRE)}; степень II в тексте пункта не читается)"
         )
     if persons is None or width[0] is None or width[0] <= 0:
         return _unknown(source if persons is None else width[1])
-    return dimension(
-        (persons / width[0], f"{source} / {width[1]}"), "чел/м", maximum=PERSONS_PER_METRE[degree]
+    flow = (persons / width[0], f"{source} / {width[1]}")
+    return _partial(
+        dimension(flow, "чел/м", maximum=PERSONS_PER_METRE[degree]),
+        "ширина маршей лестниц по числу эвакуирующихся",
+        "the flight widths and the number of persons evacuating through them",
     )
 
 
@@ -158,15 +169,13 @@ def _dead_end_capacity(space: entity_instance) -> CheckResult:
     persons, source = declared_count(space, "OccupantCapacity")
     if persons is None:
         return _unknown(source)
-    result = dimension((persons, source), "чел", maximum=80)
-    if result.status == CheckStatus.FAIL:
-        building = _containing_building(space)
-        if building is not None and resolve_building_use(building)["building_use"] == "school":
-            return undecided(
-                "вместимость свыше 80 чел. в общеобразовательном учреждении",
-                "the 4.2.2.32 conditions (up to 125 persons), judged by KZ-NORM-3.02-107-2014-4.2.2.32",
-            )
-        return result
+    if persons > 125:  # noqa: PLR2004 - above both 80 and the 125 of 4.2.2.32
+        return dimension((persons, source), "чел", maximum=125)
+    if persons > 80:  # noqa: PLR2004
+        return undecided(
+            "вместимость свыше 80 чел. (до 125 чел. допускается пунктом 4.2.2.32)",
+            "the 4.2.2.32 conditions, judged by KZ-NORM-3.02-107-2014-4.2.2.32",
+        )
     return undecided("расстояния по таблице 9", "the Table 9 values in the register clause quote")
 
 
@@ -187,6 +196,20 @@ def _catchment(building: entity_instance) -> CheckResult:
     )
 
 
+def _centre_area(space: entity_instance, room: str) -> CheckResult:
+    """Development-centre rooms sized per child."""
+    children, source = declared_count(space, "ChildCount", minimum=1)
+    if children is None:
+        return _unknown(source)
+    if room == "toilet":
+        per_child, total = CENTRE_TOILET
+        return dimension(floor_area(space), "м²", minimum=max(per_child * children, total))
+    nursery = declared_bool(space, "NurseryGroup")
+    if nursery is None:
+        return _unknown(f"{INPUTS}.NurseryGroup")
+    return dimension(floor_area(space), "м²", minimum=PER_CHILD[room][not nursery] * children)
+
+
 def _group_cell_area(space: entity_instance) -> CheckResult:  # noqa: PLR0911 - one return per quoted case
     rooms = ("cloakroom", "playroom", "pantry", "bedroom", "toilet", "other")
     room = declared_value(space, "GroupCellRoom", rooms)
@@ -199,25 +222,29 @@ def _group_cell_area(space: entity_instance) -> CheckResult:  # noqa: PLR0911 - 
         return dimension(floor_area(space), "м²", minimum=PANTRY_AREA)
     if kind not in ("general", "small", "development_centre"):
         return _unknown(f"{INPUTS}.PreschoolType (general | small | development_centre)")
+    if kind == "development_centre" and room in ("playroom", "bedroom", "toilet"):
+        return _centre_area(space, room)
+    if room == "toilet":
+        return dimension(floor_area(space), "м²", minimum=TOILET_AREA)
     if room == "cloakroom" and kind != "development_centre":
         return dimension(floor_area(space), "м²", minimum=CLOAKROOM_AREA[kind == "small"])
     if room == "playroom" and kind == "general":
-        return dimension(floor_area(space), "м²", minimum=ROOM_50)
-    if room == "playroom" and kind == "development_centre":
-        children, source = declared_count(space, "ChildCount", minimum=1)
-        nursery = declared_bool(space, "NurseryGroup")
-        if children is None or nursery is None:
-            return _unknown(source if children is None else f"{INPUTS}.NurseryGroup")
-        return dimension(floor_area(space), "м²", minimum=PER_CHILD[not nursery] * children)
-    if room == "bedroom" and kind == "general" and declared_bool(space, "PreschoolAgeGroup"):
-        return dimension(floor_area(space), "м²", minimum=ROOM_50)
+        return dimension(floor_area(space), "м²", minimum=PLAYROOM_AREA)
+    if room == "bedroom" and kind == "general":
+        preschool = declared_bool(space, "PreschoolAgeGroup")
+        if preschool is None:
+            return _unknown(f"{INPUTS}.PreschoolAgeGroup")
+        return dimension(floor_area(space), "м²", minimum=BEDROOM_AREA[not preschool])
     return undecided(
-        f"площадь помещения {room} для типа {kind}", "the rest of the 4.4.2.6 text (quote cut off)"
+        f"площадь помещения {room} для типа {kind}", "a 4.4.2.6 value for this room and preschool type"
     )
 
 
 def _lift_door(lift: entity_instance) -> CheckResult:
-    if getattr(lift, "PredefinedType", None) != "ELEVATOR":
+    kind = get_predefined_type(lift)
+    if kind in (None, "NOTDEFINED", "USERDEFINED"):
+        return _unknown("IfcTransportElement.PredefinedType")
+    if kind != "ELEVATOR":
         return NOT_APPLICABLE
     new = declared_bool(lift, "NewConstruction")
     if new is None:
@@ -328,7 +355,7 @@ RULES: tuple[NormRule, ...] = (
         "Ширина лестничного марша не менее ширины выхода",
         PUBLIC_AND_MIXED,
         "IfcStairFlight",
-        (f"{INPUTS}.ClearWidth", f"{INPUTS}.WidestStoreyExitWidth"),
+        (f"{INPUTS}.ClearWidth", f"{INPUTS}.MostPopulousStoreyExitWidth"),
         _flight_width,
     ),
     rule(
@@ -376,7 +403,13 @@ RULES: tuple[NormRule, ...] = (
         "Площади помещений групповой ячейки",
         ("preschool",),
         "IfcSpace",
-        (f"{INPUTS}.GroupCellRoom", f"{INPUTS}.PreschoolType"),
+        (
+            f"{INPUTS}.GroupCellRoom",
+            f"{INPUTS}.PreschoolType",
+            f"{INPUTS}.ChildCount",
+            f"{INPUTS}.NurseryGroup",
+            f"{INPUTS}.PreschoolAgeGroup",
+        ),
         _group_cell_area,
     ),
     rule(

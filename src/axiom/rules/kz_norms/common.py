@@ -144,7 +144,7 @@ def declared_value(element: entity_instance, key: str, allowed: tuple[str, ...] 
 def label_declared(
     check: Callable[[entity_instance], CheckResult], basis: str | None, inputs: tuple[str, ...] = ()
 ) -> Callable[[entity_instance], CheckResult]:
-    """A PASS or FAIL cites only the Axiom_KzNorm inputs the check read (`note_input`)."""
+    """A PASS, FAIL or WARNING cites only the Axiom_KzNorm inputs the check read (`note_input`)."""
     if basis != "declared":
         return check
 
@@ -157,7 +157,7 @@ def label_declared(
         finally:
             _USED_INPUTS.reset(token)
         if (
-            result.status not in (CheckStatus.PASS, CheckStatus.FAIL)
+            result.status not in (CheckStatus.PASS, CheckStatus.FAIL, CheckStatus.WARNING)
             or "basis" in result.evidence
             or not used
         ):

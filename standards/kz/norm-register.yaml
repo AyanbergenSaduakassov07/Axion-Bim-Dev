@@ -1753,8 +1753,8 @@ documents:
         - 0,9 м – во всех зданиях, ведущих в помещение с числом одновременно пребывающих в нем до 5 чел.
       txt_line: 5458
     checkable: ifc_property
-    ifc_mapping: IfcStairFlight Axiom_KzNorm.ClearWidth, Axiom_KzNorm.WidestStoreyExitWidth
-    threshold: Flight ≥ widest stair exit; ≥ 1,35 м decides the quoted minima, narrower stays undecided
+    ifc_mapping: IfcStairFlight Axiom_KzNorm.ClearWidth, Axiom_KzNorm.MostPopulousStoreyExitWidth
+    threshold: Flight ≥ stair exit of the most populous storey; fail < 0,9 м; 0,9–1,35 м undecided; ≥ 1,35 м pass
     implemented: KZ-NORM-3.02-107-2014-4.2.2.18
     basis: declared
   - id: СП РК 3.02-107-2014 4.2.2.19
