@@ -306,7 +306,7 @@ def test_door_swing_undeclared_direction_needs_input_unless_exempt() -> None:
     ("values", "status"),
     [
         ({"BuildingHeight": 27.9}, "insufficient_data"),
-        ({"BuildingHeight": 27.9, "SmokeFree": False}, "pass"),
+        ({"BuildingHeight": 27.9, "SmokeFree": False}, "not_applicable"),
         ({"BuildingHeight": 28.0}, "insufficient_data"),
         ({"BuildingHeight": 28.0, "SmokeFree": True, "EntranceViaLiftHall": False}, "insufficient_data"),
         (

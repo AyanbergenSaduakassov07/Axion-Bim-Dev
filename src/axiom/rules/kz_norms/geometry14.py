@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 from ifcopenshell import entity_instance
-from ifcopenshell.util.element import get_pset
 
 from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import NOT_APPLICABLE, PASS, _greater
 
-from .common import HEALTHCARE_STANDARD, PUBLIC_STANDARD, NormRule, dimension, missing, rule
+from .common import HEALTHCARE_STANDARD, PUBLIC_STANDARD, NormRule, declared_value, dimension, missing, rule
 from .geometry6 import _condition
 from .geometry10 import HVAC_STANDARD, _count, _flagged, _len, _number
 from .geometry11 import ADMIN_STANDARD, EVAC_STANDARD, EVAC_TYPES, PUBLIC_AND_MULTI
@@ -70,7 +69,7 @@ def _sloped_room(room: entity_instance) -> CheckResult:
 
 def _staff_room_height(room: entity_instance) -> CheckResult:
     """Minimum depends on room kind, subregion IVA and mobile building; an open flag may leave a range."""
-    kind = get_pset(room, INPUTS, "RoomHeightKind")
+    kind = declared_value(room, "RoomHeightKind")
     if kind not in ("amenity", "assembly"):
         return missing("property:unknown", f"{INPUTS}.RoomHeightKind")
     height = declared_length(room, "ClearHeight")

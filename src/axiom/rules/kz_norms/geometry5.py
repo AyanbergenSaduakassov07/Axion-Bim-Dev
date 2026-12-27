@@ -17,6 +17,7 @@ from .common import (
     dimension,
     floor_area,
     missing,
+    note_input,
     room_height,
     rule,
     space_width,
@@ -43,6 +44,8 @@ def _door_threshold(door: entity_instance) -> CheckResult:
     for set_name in (DOOR_PSET, DOOR_QTO, INPUTS):
         height = _measure(door, set_name, "ThresholdHeight", "LENGTHUNIT")
         if height is not None and height >= 0:
+            if set_name == INPUTS:
+                note_input("ThresholdHeight")
             return dimension((height, f"{set_name}.ThresholdHeight"), "м", maximum=0.014)
     return missing("measurement:unknown", f"{DOOR_PSET}.ThresholdHeight")
 

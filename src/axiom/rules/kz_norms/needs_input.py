@@ -1,7 +1,7 @@
-"""Register clauses marked `checkable: needs_input` without an implemented rule.
+"""Register clauses that state a requirement and have no implemented rule.
 
-Never evaluated, never a pass. Surfaces the exact missing input from the register so
-reviewers see what the model did not carry rather than silent omission.
+Never evaluated, never a pass: each is one insufficient_data finding with the register's
+`decidable_after` reason, so reviewers see what is left rather than a silent omission.
 """
 
 from __future__ import annotations
@@ -28,7 +28,8 @@ def _rows() -> tuple[tuple[RuleMeta, dict], ...]:
     rows = []
     for doc in data["documents"]:
         for row in doc["clauses"]:
-            if row.get("checkable") != "needs_input" or row.get("implemented"):
+            done = row.get("implemented") or row.get("implemented_by")
+            if done or row.get("coverage") == "reference" or row.get("checkable") == "not_model":
                 continue
             clause = row["id"].removeprefix(doc["designation"] + " ")
             slug = re.sub(r"\s+", "-", f"{doc['designation'].split(maxsplit=2)[-1]} {clause}")
@@ -50,7 +51,7 @@ def _rows() -> tuple[tuple[RuleMeta, dict], ...]:
                 (),
                 f"{source.reference}, {clause}. Требуются исходные данные ({DRAFT}).",
                 source,
-                (row["input"],),
+                (row.get("input") or row["decidable_after"],),
             )
             rows.append((meta, row))
     return tuple(rows)
@@ -60,20 +61,21 @@ NEEDS_INPUT_IDS = frozenset(meta.id for meta, _ in _rows())
 
 
 def needs_input_findings(model_id: int) -> tuple[Finding, ...]:
-    """One not_evaluated finding per unimplemented needs_input clause."""
+    """One insufficient_data finding per unimplemented clause."""
     findings = []
     for meta, row in _rows():
         result = CheckResult(
-            CheckStatus.NOT_EVALUATED,
+            CheckStatus.INSUFFICIENT_DATA,
             "register:needs_input",
-            expected=row["input"],
+            expected=meta.required_inputs[0],
             message=(
                 f"{meta.source.reference}, {meta.source.clause}. "
-                f"Не проверено, требуются данные: {row['input']}"
+                f"Не проверено. Decidable after: {row['decidable_after']}."
             ),
             evidence={
                 "register_row_id": row["id"],
-                "missing_inputs": [row["input"]],
+                "missing_inputs": list(meta.required_inputs),
+                "decidable_after": row["decidable_after"],
                 "quote": row["quote"].strip(),
                 "review": "draft",
             },
@@ -83,8 +85,8 @@ def needs_input_findings(model_id: int) -> tuple[Finding, ...]:
 
 
 def run_needs_input(model_id: int) -> AuditOutput:
-    """Advisory AuditOutput listing unimplemented needs_input register clauses."""
+    """Advisory AuditOutput listing unimplemented register clauses."""
     rows = _rows()
     findings = needs_input_findings(model_id)
-    counts = {meta.id: {CheckStatus.NOT_EVALUATED.value: 1} for meta, _ in rows}
+    counts = {meta.id: {CheckStatus.INSUFFICIENT_DATA.value: 1} for meta, _ in rows}
     return AuditOutput(findings, counts, ruleset_version(()), tuple(meta for meta, _ in rows))

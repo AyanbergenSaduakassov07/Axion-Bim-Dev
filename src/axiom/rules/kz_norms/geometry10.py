@@ -20,6 +20,7 @@ from .common import (
     PUBLIC_STANDARD,
     PUBLIC_TYPES,
     NormRule,
+    declared_value,
     dimension,
     floor_area,
     missing,
@@ -75,7 +76,7 @@ def _in_domain(key: str, value: float) -> bool:
 
 
 def _read_number(element: entity_instance, key: str) -> Number:
-    value = get_pset(element, INPUTS, key)
+    value = get_pset(element, INPUTS, key)  # noted by _number/_count/_nums after validation
     source = f"{INPUTS}.{key}"
     if type(value) not in (int, float) or not math.isfinite(value):
         return None, source
@@ -290,7 +291,7 @@ def _alarm_unit_height(unit: entity_instance) -> CheckResult:
 
 
 def _alarm_unit_spacing(unit: entity_instance) -> CheckResult:
-    arrangement = get_pset(unit, INPUTS, "AdjacentArrangement")
+    arrangement = declared_value(unit, "AdjacentArrangement", ("vertical", "horizontal"))
     spacing = declared_length(unit, "AdjacentUnitSpacing")
     hard = None if arrangement not in ("vertical", "horizontal") else arrangement == "horizontal"
     return _tiered(spacing, 0.05, 0.2, hard, "AdjacentArrangement")

@@ -138,6 +138,9 @@ def _door_exit_role(door: entity_instance) -> str:
 def _peak_occupancy(spaces: set[entity_instance]) -> tuple[int | float | None, list[str]]:
     occupancies = _space_occupancies(spaces)
     occupancy = max(occupancies.values(), default=None)
+    # an unknown space may be the busy one; a known count over the general limit already decides
+    if len(occupancies) < len(spaces) and (occupancy or 0) <= GENERAL_OCCUPANCY_LIMIT:
+        occupancy = None
     return occupancy, sorted(space.GlobalId for space in spaces if occupancies.get(space) == occupancy)
 
 
