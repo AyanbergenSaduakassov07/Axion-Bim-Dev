@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pyproj
 
+from axiom.batch import run_batch
+from tests.test_batch import _worker
 from axiom.config import Settings
 from axiom.conformance import validate_file
 from axiom.jobs.runner import _run
@@ -29,6 +31,8 @@ def spawn_all():  # the job runner and the clash pool both start children from a
     print("job", _run("tests.jobkinds:echo", {"x": 1}, settings))
     print("clash", clash._run_worker(((), [], {}, {}), pair_finished=lambda: None))
     print("validator", validate_file(ifc, timeout_s=60).status)
+    (tmp / "accepted.ifc").touch()
+    print("batch", run_batch(tmp, tmp / "out", _worker))
 
 thread = threading.Thread(target=spawn_all)
 thread.start()
@@ -50,4 +54,5 @@ def test_children_start_after_proj_was_used(tmp_path, ifc_path):
         "job ({'echo': 1}, None, None)",
         "clash []",
         "validator completed",
+        "batch 0",
     ], run.stderr

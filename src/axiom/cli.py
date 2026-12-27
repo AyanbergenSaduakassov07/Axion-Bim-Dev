@@ -8,6 +8,7 @@ from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 
 import ifcopenshell
@@ -19,6 +20,7 @@ from sqlalchemy import Engine
 from axiom import __version__
 from axiom.auth import Role
 from axiom.backup import backup, restore, rotate_backups
+from axiom.batch import run_batch
 from axiom.bsdd import cache_filename, fetch_dictionary
 from axiom.config import load_settings
 from axiom.digest import to_markdown
@@ -363,6 +365,50 @@ def inspect(path: Path = ExistingFile, as_json: bool = typer.Option(False, "--js
         typer.echo(f"{cls:<28}{c['count']:>6}  {cells}")
 
 
+def _audit_report(result) -> dict:
+    return {
+        "mhi": asdict(result.mhi),
+        "reproducibility": result.reproducibility,
+        "counts": result.counts,
+        "findings": [f.model_dump(mode="json") for f in result.findings],
+    }
+
+
+def _batch_file(
+    path: Path,
+    report: Path,
+    *,
+    stage: gate_service.DeliveryStage,
+    project: str,
+    ids: Path | None,
+    geometry: bool,
+) -> str:
+    engine, model_id = _open(project, path.stem)
+    _, result = _ingest_and_audit(engine, model_id, path, ids, geometry, stage=stage)
+    gate = gate_service.audit_gate(engine, result.audit_run_id)
+    report.write_text(json.dumps({**_audit_report(result), "gate": gate}, indent=2), encoding="utf-8")
+    return gate["decision"]
+
+
+@app.command()
+def batch(
+    folder: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    *,
+    stage: gate_service.DeliveryStage = typer.Option(...),
+    out: Path = typer.Option(..., "--out", "-o", file_okay=False),
+    project: str = typer.Option("local"),
+    ids: Path | None = IdsOption,
+    geometry: bool = GeometryOption,
+) -> None:
+    """Audit each IFC in a folder and write JSON reports and JSON/CSV summaries."""
+    worker = partial(_batch_file, stage=stage, project=project, ids=ids, geometry=geometry)
+    try:
+        raise typer.Exit(run_batch(folder, out, worker))
+    except OSError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(3) from exc
+
+
 @app.command()
 def audit(
     path: Path = ExistingFile,
@@ -380,8 +426,7 @@ def audit(
 ) -> None:
     """Ingest (if new) and audit an IFC file with the built-in rules (and an IDS file, if given)."""
     engine, model_id = _open(project, model or path.stem)
-    ingested, result = _ingest_and_audit(engine, model_id, path, ids, geometry)
-    gate_service.set_delivery_stage(engine, ingested.revision_id, stage)
+    ingested, result = _ingest_and_audit(engine, model_id, path, ids, geometry, stage=stage)
     typer.echo(
         f"revision {ingested.seq} ({'new' if ingested.created else 'already ingested'})  "
         f"audit #{result.audit_run_id}  ruleset {result.reproducibility['ruleset_version']}"
@@ -396,12 +441,7 @@ def audit(
     if (cmp := comparisons.compare_with_previous(engine, ingested.revision_id)) is not None:
         _print_comparison(engine, cmp, events=False)
     if json_out:
-        report = {
-            "mhi": asdict(result.mhi),
-            "reproducibility": result.reproducibility,
-            "counts": result.counts,
-            "findings": [f.model_dump(mode="json") for f in result.findings],
-        }
+        report = _audit_report(result)
         json_out.write_text(json.dumps(report, indent=2))
         typer.echo(f"report written to {json_out}")
     decision = gate_service.audit_gate(engine, result.audit_run_id)
@@ -690,12 +730,25 @@ def _open(project: str, model: str):
     return engine, projects.ensure_model(engine, project, model)
 
 
-def _ingest_and_audit(engine, model_id: int, path: Path, ids: Path | None, geometry: bool = False):
+def _ingest_and_audit(
+    engine,
+    model_id: int,
+    path: Path,
+    ids: Path | None,
+    geometry: bool = False,
+    *,
+    stage: gate_service.DeliveryStage | None = None,
+):
     files_dir = load_settings().files_dir
     try:
         ingested = revisions.ingest(engine, model_id, path, files_dir=files_dir)
         return ingested, audits.run_audit(
-            engine, ingested.revision_id, ids_path=ids, files_dir=files_dir, geometry=geometry
+            engine,
+            ingested.revision_id,
+            ids_path=ids,
+            files_dir=files_dir,
+            geometry=geometry,
+            delivery_stage=stage,
         )
     except ValueError as e:
         typer.echo(f"error: {e}", err=True)
