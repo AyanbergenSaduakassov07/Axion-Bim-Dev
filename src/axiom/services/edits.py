@@ -18,11 +18,14 @@ from pydantic import TypeAdapter
 from sqlalchemy import Engine, Row
 from sqlalchemy.exc import IntegrityError
 
+from axiom.config import Settings
 from axiom.edit import writer
 from axiom.edit.operations import Operation
 from axiom.extract import file_sha256
+from axiom.jobs import isolated
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import edits as repo
+from axiom.repo.db import get_engine
 from axiom.repo.revisions import HeadMoved
 from axiom.services import audits, comparisons, revisions
 
@@ -93,8 +96,40 @@ def propose(engine: Engine, files_dir: Path, model_id: int, op: Operation, *, pr
     if head is None:
         raise repo.UnknownEdit(model_id)
     op_json = op.model_dump(mode="json")
-    preview = asdict(writer.preview(_read(files_dir, head.file_sha256), op))
+    preview = isolated.call("axiom.services.edits:_preview_task", files_dir, head.file_sha256, op_json)
     return _insert(engine, model_id, head, op_json, preview, proposed_by=proposed_by, undo_of=None)
+
+
+def _preview_task(files_dir: Path, sha: str, op_json: dict) -> dict:
+    op = _OP.validate_python(op_json)
+    return asdict(writer.preview(_read(files_dir, sha), op))
+
+
+def _apply_task(payload: dict, settings: Settings) -> dict:
+    engine = get_engine(settings.db_url)
+    try:
+        try:
+            return {"status": "ok", "action": apply(engine, settings.files_dir, payload["action_id"])}
+        except EditConflict as exc:
+            return {"status": "conflict", "code": exc.code, "detail": exc.detail}
+    finally:
+        engine.dispose()
+
+
+def apply_isolated(engine: Engine, settings: Settings, action_id: int) -> Action:
+    """Apply in a child process so IFC parsing, writing and auditing never run in the API process."""
+    action = _load(engine, action_id)
+    _require_state(action, APPROVED)
+    _require_fresh(engine, action)
+    result, error, code = isolated.run(f"{__name__}:_apply_task", {"action_id": action_id}, settings)
+    if error is not None:
+        log.error("edit %s failed in child [%s]: %s", action_id, code, error)
+        return _set(
+            engine, action_id, (APPROVED,), state=FAILED, error_code="apply_failed", error_detail=error
+        )
+    if result["status"] == "conflict":
+        raise EditConflict(result["code"], result["detail"])
+    return result["action"]
 
 
 def undo(engine: Engine, action_id: int, *, proposed_by: str) -> Action:

@@ -11,7 +11,9 @@ from axiom.ids import load_ids
 from axiom.ids.diff import diff_ids
 from axiom.repo import browse as browse_repo
 from axiom.repo import ids_library as repo
+from axiom.repo import projects as projects_repo
 from axiom.repo.db import write_transaction
+from axiom.services import uploads
 from axiom.services.uploads import publish_ids, receive_ids
 
 
@@ -37,6 +39,8 @@ def add(
     with receive_ids(settings, src, filename) as (tmp, ids_hash), write_transaction(engine) as conn:
         _project(conn, project_id)
         if (row := repo.find(conn, project_id, ids_hash=ids_hash)) is None:
+            added = 0 if ids_hash in projects_repo.ids_hashes(conn, project_id) else tmp.stat().st_size
+            uploads._check_quota(conn, settings, project_id, added)
             first = not repo.list_entries(conn, project_id)
             repo.insert_entry(conn, project_id, name.strip() or filename or ids_hash[:12], ids_hash, first)
             row = repo.find(conn, project_id, ids_hash=ids_hash)

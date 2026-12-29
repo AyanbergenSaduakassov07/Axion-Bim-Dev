@@ -61,6 +61,7 @@ class PreCheckLine(BaseModel):
     sections_href: str | None = None
     run_date: date | None = None
     _incomplete: tuple[str, ...] = PrivateAttr(default=())
+    _reasons: tuple[str, ...] = PrivateAttr(default=())
 
 
 class PreCheck(BaseModel):
@@ -82,6 +83,7 @@ def _line(
     sections_href: str | None = None,
     run_date: date | None = None,
     incomplete: tuple[str, ...] = (),
+    reasons: tuple[str, ...] = (),
 ) -> PreCheckLine:
     line = PreCheckLine(
         key=key,
@@ -89,17 +91,24 @@ def _line(
         status=status,
         counts=counts,
         clauses=_CLAUSES[key],
-        evidence=_evidence(key, counts, run_date, "en", incomplete),
+        evidence=_evidence(key, counts, run_date, "en", incomplete, reasons=reasons),
         href=href,
         sections_href=sections_href,
         run_date=run_date,
     )
     line._incomplete = incomplete
+    line._reasons = reasons
     return line
 
 
 def _evidence(
-    key: LineKey, counts: dict[str, int], run_date: date | None, lang: Lang, incomplete: tuple[str, ...]
+    key: LineKey,
+    counts: dict[str, int],
+    run_date: date | None,
+    lang: Lang,
+    incomplete: tuple[str, ...],
+    *,
+    reasons: tuple[str, ...] = (),
 ) -> str:
     if key == "clashes" and run_date is None:
         evidence = tr(lang, "No hard-clash run for this revision.")
@@ -109,6 +118,8 @@ def _evidence(
         return evidence
     if incomplete == (_SCHEMA,):
         return f"{evidence} {tr(lang, 'IFC schema check did not run.')}"
+    if reasons:
+        evidence = f"{evidence} {' '.join(tr(lang, r) for r in reasons)}"
     checks = ", ".join(tr(lang, check) for check in incomplete)
     return f"{evidence} {tr(lang, 'Checks did not complete for {checks}.', checks=checks)}"
 
@@ -121,7 +132,9 @@ def localized(result: PreCheck, lang: Lang) -> PreCheck:
             line.model_copy(
                 update={
                     "label": tr(lang, line.label),
-                    "evidence": _evidence(line.key, line.counts, line.run_date, lang, line._incomplete),
+                    "evidence": _evidence(
+                        line.key, line.counts, line.run_date, lang, line._incomplete, reasons=line._reasons
+                    ),
                 }
             )
             for line in result.lines
@@ -256,6 +269,21 @@ def _all_partners_run(conn: Connection, run: Row, model_id: int, project_id: int
     )
 
 
+def _clash_reasons(conn: Connection, run: Row, rev: Row, project_id: int, evaluated: bool) -> tuple[str, ...]:
+    if not evaluated:
+        return ()
+    reasons = []
+    if run.skipped_count:
+        reasons.append("Some elements were skipped by the run.")
+    if run.reason:
+        reasons.append("The run stopped before checking every element.")
+    if _filtered(run):
+        reasons.append("The run used filters or a looser tolerance than the default.")
+    if not _all_partners_run(conn, run, rev.model_id, project_id):
+        reasons.append("Not all partner models in this project were included in the run.")
+    return tuple(reasons)
+
+
 def _clashes(conn: Connection, rev: Row, project_id: int) -> PreCheckLine:
     run = next(
         (r for r in clash_repo.list_runs(conn, project_id) if r.mode == "hard" and rev.id in r.revision_ids),
@@ -273,13 +301,8 @@ def _clashes(conn: Connection, rev: Row, project_id: int) -> PreCheckLine:
         if issue.state in _CLOSED
     }
     open_hard = sum((row.model_id, issue_key(row.clash_key)) not in closed for row in rows)
-    complete = (
-        evaluated
-        and not run.skipped_count
-        and not run.reason
-        and not _filtered(run)
-        and _all_partners_run(conn, run, rev.model_id, project_id)
-    )
+    reasons = _clash_reasons(conn, run, rev, project_id, evaluated)
+    complete = evaluated and not reasons
     return _line(
         "clashes",
         _status(complete, open_hard),
@@ -287,6 +310,7 @@ def _clashes(conn: Connection, rev: Row, project_id: int) -> PreCheckLine:
         f"{href}?clashRun={run.id}#clashes",
         run_date=run.created_at.date(),
         incomplete=() if complete else ("hard clashes",),
+        reasons=() if complete else reasons,
     )
 
 
