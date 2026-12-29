@@ -7,8 +7,12 @@ import type { EditAction, SetPropertyOp } from "../edits/editModel";
 import type { RequiredSections } from "./client";
 import type { components } from "./schema";
 import { AUTHOR_EVENT, authorName } from "./author";
+import { canDo } from "../access";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/projects") });
+
+/** What the signed-in user may do in a project; nothing until the role is known. */
+export const useCan = (projectId: number | undefined) => canDo(useProjects().data?.find((p) => p.id === projectId)?.role);
 
 export const useModels = (projectId: number, enabled = true) =>
   useQuery({ queryKey: ["models", projectId], queryFn: () => api<Model[]>(`/projects/${projectId}/models`), enabled });
@@ -229,6 +233,8 @@ export const dashboardQuery = (projectId: number) => ({
 export const useDashboard = (projectId: number) => useQuery(dashboardQuery(projectId));
 
 export const useModel = (modelId: number, enabled = true) => useQuery({ queryKey: ["model", modelId], queryFn: () => api<Model>(`/models/${modelId}`), enabled });
+
+export const useCanModel = (modelId: number | undefined) => useCan(useModel(modelId ?? 0, modelId != null).data?.project_id);
 
 export const useIdsLibrary = (projectId: number | undefined) =>
   useQuery({ queryKey: ["ids", projectId], queryFn: () => api<IdsEntry[]>(`/projects/${projectId}/ids`), enabled: projectId != null });

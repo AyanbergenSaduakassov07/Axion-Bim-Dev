@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import type { Element, Revision } from "../api/client";
-import { useEditMutations, useEdits, useRevisions } from "../api/queries";
+import { useCanModel, useEditMutations, useEdits, useRevisions } from "../api/queries";
 import { useT } from "../i18n";
-import { btn, btnPrimary, ErrorState, input, Panel } from "../ui";
+import { btn, btnPrimary, ErrorState, input, Panel, RoleNote } from "../ui";
 import {
   canApply, canApprove, canReject, canUndo, editable, type EditAction, fieldLabel, formatValue, isStaleFor, propertyOp,
   shortDigest,
@@ -15,6 +15,7 @@ export function EditPanel({ el, revisionId, modelId }: { el: Element; revisionId
   const edits = useEdits(modelId);
   const m = useEditMutations(modelId);
   const { t } = useT();
+  const can = useCanModel(modelId);
   const head = headOf(revisions.data ?? []);
   if (!head) return null;
   const mine = (edits.data ?? []).filter((a) => a.preview.global_id === el.global_id);
@@ -22,7 +23,7 @@ export function EditPanel({ el, revisionId, modelId }: { el: Element; revisionId
 
   return (
     <Panel title={t("Edit history")}>
-      {revisionId === head.id ? (
+      {!can.write ? <RoleNote /> : revisionId === head.id ? (
         <ProposeForm el={el} pending={m.propose.isPending} onPropose={(op) => m.propose.mutate(op)} />
       ) : (
         <p className="mb-2 text-xs text-muted">{t("Edits apply to the latest revision only.")}</p>
@@ -31,7 +32,7 @@ export function EditPanel({ el, revisionId, modelId }: { el: Element; revisionId
       <ul className="space-y-2">
         {mine.map((a) => (
           <li key={a.id} data-testid={`edit-${a.id}`} className="rounded border border-line p-2 text-xs">
-            <ActionCard action={a} head={head.id} revisions={revisions.data ?? []} m={m} />
+            <ActionCard action={a} head={head.id} revisions={revisions.data ?? []} m={m} can={can} />
           </li>
         ))}
       </ul>
@@ -85,7 +86,8 @@ function ProposeForm({ el, pending, onPropose }: {
   );
 }
 
-function ActionCard({ action: a, head, revisions, m }: {
+function ActionCard({ action: a, head, revisions, m, can }: {
+  can: { write: boolean; approve: boolean };
   action: EditAction; head: number; revisions: Revision[]; m: ReturnType<typeof useEditMutations>;
 }) {
   const { t } = useT();
@@ -111,10 +113,10 @@ function ActionCard({ action: a, head, revisions, m }: {
         </Link>
       )}
       <div className="mt-1 flex flex-wrap gap-1">
-        {canApprove(a, head) && <button className={btnPrimary} disabled={busy} onClick={() => m.approve.mutate(a)}>{t("Approve")}</button>}
-        {canApply(a, head) && <button className={btnPrimary} disabled={busy} onClick={() => m.apply.mutate(a)}>{t("Apply")}</button>}
-        {canReject(a) && <button className={btn} disabled={busy} onClick={() => m.reject.mutate(a)}>{t("Reject")}</button>}
-        {canUndo(a, head) && <button className={btn} disabled={busy} onClick={() => m.undo.mutate(a)}>{t("Undo")}</button>}
+        {can.approve && canApprove(a, head) && <button className={btnPrimary} disabled={busy} onClick={() => m.approve.mutate(a)}>{t("Approve")}</button>}
+        {can.approve && canApply(a, head) && <button className={btnPrimary} disabled={busy} onClick={() => m.apply.mutate(a)}>{t("Apply")}</button>}
+        {can.write && canReject(a) && <button className={btn} disabled={busy} onClick={() => m.reject.mutate(a)}>{t("Reject")}</button>}
+        {can.approve && canUndo(a, head) && <button className={btn} disabled={busy} onClick={() => m.undo.mutate(a)}>{t("Undo")}</button>}
       </div>
     </>
   );

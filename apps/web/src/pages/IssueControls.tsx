@@ -1,9 +1,9 @@
 import { CalendarClock, UserRound } from "lucide-react";
 import { useState } from "react";
 import { auth, type Finding, type Issue, type IssueUpdate } from "../api/client";
-import { saveAuthorIfEdited, useAuthorName, useImportBcf, useIssueHistory, useUpdateIssues } from "../api/queries";
+import { saveAuthorIfEdited, useAuthorName, useCanModel, useImportBcf, useIssueHistory, useUpdateIssues } from "../api/queries";
 import { tokenLabel, useT } from "../i18n";
-import { btn, btnPrimary, date, fmtDate, input } from "../ui";
+import { btn, btnPrimary, date, fmtDate, input, RoleNote } from "../ui";
 import { ISSUE_STATES, isOverdue, stateOf, todayIso } from "./issues";
 
 const STATE_CLS: Record<string, string> = {
@@ -44,11 +44,13 @@ export function BulkIssueBar({ modelId, rows }: { modelId: number; rows: Finding
     ...(assignee.trim() && { assignee: assignee.trim() }),
     ...(due && { due_date: due }),
   };
+  const { write } = useCanModel(modelId);
   const ready = rows.length > 0 && Object.keys(changes).length > 0;
   const submit = () => {
     if (!ready) return;
     save.mutate({ identity_keys: rows.map((r) => r.identity_key), ...changes }, { onSuccess: () => (setState(""), setAssignee(""), setDue("")) });
   };
+  if (!write) return null;
   return (
     <form onSubmit={(e) => (e.preventDefault(), submit())} className="flex flex-wrap items-end gap-1.5 rounded border border-dashed border-line px-1.5 pb-1 pt-0.5" aria-label={t("Bulk issue update")}>
       <label className="text-xs text-muted">
@@ -81,6 +83,8 @@ export function BcfImport({ modelId }: { modelId: number }) {
   const { t } = useT();
   const imp = useImportBcf(modelId);
   const r = imp.data;
+  const { write } = useCanModel(modelId);
+  if (!write) return null;
   return (
     <label className="text-xs text-muted">
       <span className="block">{t("Import BCF")}</span>
@@ -114,9 +118,12 @@ export function IssueEditor({ modelId, identityKey, issue }: { modelId: number; 
   const save = useUpdateIssues(modelId);
   const author = useAuthorName(); // the input remounts when the name or the signed-in identity changes
   const [note, setNote] = useState(issue?.note ?? "");
+  const { write } = useCanModel(modelId);
   const put = (fields: Partial<IssueUpdate>) => save.mutate({ identity_keys: [identityKey], ...fields });
   return (
     <div className="space-y-2 rounded border border-line p-2" aria-label={t("Issue")}>
+      {!write && <RoleNote />}
+      <fieldset disabled={!write} className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-muted">
           <span className="block">{t("State")}</span>
@@ -156,6 +163,7 @@ export function IssueEditor({ modelId, identityKey, issue }: { modelId: number; 
           <input key={`${auth.scope()}|${author}`} className={`${input} w-32 text-fg`} maxLength={120} defaultValue={author} onBlur={(e) => saveAuthorIfEdited(e.target.value, author)} />
         </label>
       </div>
+      </fieldset>
       <IssueHistory modelId={modelId} identityKey={identityKey} />
     </div>
   );
