@@ -170,6 +170,15 @@ def test_lists_vocabulary_and_queries_a_revision_without_model_egress(client, if
     assert client.post(f"{V1}/projects/{other}/query", json=body).status_code == 404
 
 
+def _assert_localized_findings(en, ru):
+    assert [f["identity_key"] for f in ru] == [f["identity_key"] for f in en]
+    assert any(
+        a["fix_guidance"] and a["fix_guidance"]["summary"] != b["fix_guidance"]["summary"]
+        for a, b in zip(en, ru, strict=True)
+    )
+    assert any(a["message"] != b["message"] for a, b in zip(en, ru, strict=True))  # rule texts translated
+
+
 def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_path):
     c = client
     model_id = _model(c)
@@ -226,8 +235,7 @@ def test_upload_two_revisions_then_browse_findings_and_comparison(client, ifc_pa
     en = c.get(f"{V1}/audits/{j1['result']['audit_run_id']}/findings").json()
     _assert_element_labels(en, changes, events)
     ru = c.get(f"{V1}/audits/{j1['result']['audit_run_id']}/findings", params={"lang": "ru"}).json()
-    assert [f["identity_key"] for f in ru] == [f["identity_key"] for f in en]
-    assert any(a["message"] != b["message"] for a, b in zip(en, ru, strict=True))  # rule texts translated
+    _assert_localized_findings(en, ru)
     csv_ = c.post(f"{V1}/audits/{audit_id}/reports", params={"format": "csv"})
     assert csv_.headers["content-disposition"].startswith("attachment") and csv_.text.startswith(
         "\ufeffglobal_id"

@@ -28,6 +28,14 @@ class Guidance:
     notes: tuple[str, ...]  # what is not verified
 
 
+def for_finding(finding: dict, lang: str) -> Guidance | None:
+    if finding.get("status") not in ("fail", "warning", "insufficient_data"):
+        return None
+    missing = (finding.get("evidence") or {}).get("missing_inputs", [])
+    props = " ".join(str(value) for value in missing) if isinstance(missing, list) else str(missing)
+    return lookup(finding["rule_id"], lang=lang, prop=f"{finding.get('expected') or ''} {props}")
+
+
 @cache
 def _data() -> dict:
     return yaml.safe_load(files(__package__).joinpath("guidance.yaml").read_text(encoding="utf-8"))

@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+from html import unescape
 from zipfile import ZipFile
 
 import pytest
@@ -185,3 +186,27 @@ def test_markdown_conclusion_carries_the_advisory_line():
     assert "Замечаний по нормам РК" not in render_markdown(c)
     c._advisory_kz = 3
     assert "Замечаний по нормам РК: 3. Они не блокируют приёмку" in render_markdown(c)
+
+
+@pytest.mark.parametrize("lang", ["en", "ru", "kk"])
+def test_localized_fix_guidance_in_reports(lang):
+    from axiom.fix_guidance import lookup  # noqa: PLC0415
+
+    row = _finding(
+        rule_id="KZ-FIRE-007",
+        status="insufficient_data",
+        expected="Pset_DoorCommon.FireRating",
+        evidence={"missing_inputs": ["Axiom_KzNorm.Test"]},
+    )
+    report = _report([row, _finding(status="fail")])
+    guide = lookup(row["rule_id"], lang=lang, prop="Pset_DoorCommon.FireRating Axiom_KzNorm.Test")
+    csv_rows = list(csv.DictReader(io.StringIO(render(report, "csv", lang).lstrip("\ufeff"))))
+    text = csv_rows[0]["fix_guidance"]
+    sheet = load_workbook(io.BytesIO(render(report, "xlsx", lang)))["Findings"]
+    assert sheet["U2"].value == text
+    assert csv_rows[1]["fix_guidance"] == "" and sheet["U3"].value is None
+    html = render(report, "html", lang)
+    for part in (guide.summary, *guide.revit, *guide.archicad, *guide.notes):
+        assert part in text
+        assert part in unescape(html)
+    assert "fix_guidance" not in row

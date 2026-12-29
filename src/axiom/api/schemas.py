@@ -20,6 +20,7 @@ from pydantic import (
 from axiom.auth import Role
 from axiom.concept import ConceptBriefV1
 from axiom.findings import basis_of
+from axiom.fix_guidance import Guidance
 from axiom.quantities import QuantityDelta, QuantityRow
 from axiom.repo.audits import LocatedFinding
 from axiom.revision import FindingEvent
@@ -360,6 +361,7 @@ class FindingSource(BaseModel):
 
 
 class FindingOut(LocatedFinding):
+    fix_guidance: Guidance | None = None
     source: FindingSource | None = None  # None: the audit did not record where the rule comes from
 
     @computed_field

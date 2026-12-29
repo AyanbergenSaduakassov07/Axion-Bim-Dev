@@ -17,6 +17,7 @@ from openpyxl.worksheet._write_only import WriteOnlyWorksheet
 
 from axiom.csv_safe import csv_safe
 from axiom.findings import basis_of
+from axiom.fix_guidance import for_finding
 from axiom.i18n import localize_finding, token, tr
 from axiom.report.headers import FIELD_NAMES, SUMMARY_HEADERS, XLSX_HEADERS
 from axiom.report.sources import advisory_kz, norm_coverage
@@ -38,7 +39,7 @@ SUFFIX = {"bcf21": ".bcf", "bcf21-grouped": ".bcf"}  # file extension when it di
 CSV_FIELDS = (
     "global_id", "element_name", "ifc_class", "rule_id", "rule_version", "status", "severity",
     "category", "dimension", "expected", "actual", "message", "identity_key",
-    "state", "assignee", "due_date", "note", "concept", "basis", "disclaimer",
+    "state", "assignee", "due_date", "note", "concept", "basis", "disclaimer", "fix_guidance",
 )  # fmt: skip
 
 # Pre-check wording only.
@@ -105,6 +106,7 @@ def render(report: dict, fmt: str, lang: str = "en") -> str | bytes:
             r=report,
             norm_cov=(norm_cov := norm_coverage(report["counts"], report["rules"])),
             advisory_kz=advisory_kz(norm_cov),
+            guidance=lambda f: for_finding(f, lang),
             basis_of=lambda f: basis_of(f.get("evidence")),
             lang=lang,
             disclaimer=disclaimer(lang),
@@ -131,9 +133,16 @@ def _csv(findings: list[dict], *, concept: bool = False, lang: str = "en") -> st
 
 def _finding_rows(findings: list[dict], concept: bool, lang: str = "en") -> Iterator[dict]:
     for finding in findings:
+        guide = for_finding(finding, lang)
+        guidance = None
+        if guide:
+            guidance = " | ".join(
+                (guide.summary, "Revit", *guide.revit, "Archicad", *guide.archicad, *guide.notes)
+            )
         yield {
             "state": "open", **finding, **(finding.get("issue") or {}), "concept": concept,
             "basis": basis_of(finding.get("evidence")), "disclaimer": disclaimer(lang),
+            "fix_guidance": guidance,
         }  # fmt: skip
 
 
@@ -152,14 +161,13 @@ def _xlsx(report: dict, lang: str = "en") -> bytes:
     note.column_dimensions["A"].width = 100
     note.append((disclaimer(lang),))
     findings = workbook.create_sheet("Findings")
-    _widths(findings, (24, 28, 18, 26, 10, 20, 12, 16, 16, 24, 24, 60, 24, 12, 16, 12, 30, 10, 20, 12))
+    _widths(findings, (24, 28, 18, 26, 10, 20, 12, 16, 16, 24, 24, 60, 24, 12, 16, 12, 30, 10, 20, 12, 80))
     sh = SUMMARY_HEADERS.get(lang, SUMMARY_HEADERS["en"])
     findings.append(XLSX_HEADERS.get(lang, FIELD_NAMES))
     counts: Counter[tuple[str, str]] = Counter()
-    for row in _finding_rows(report["findings"], report["audit"].get("concept", False)):
-        label = token(lang, row.get("status"))
-        cells = (*(row.get(field) for field in FIELD_NAMES[:18]), label, row["basis"])  # S stays status_label
-        findings.append(_xlsx_cells(findings, cells))
+    for row in _finding_rows(report["findings"], report["audit"].get("concept", False), lang):
+        row["status_label"] = token(lang, row.get("status"))
+        findings.append(_xlsx_cells(findings, (row.get(field) for field in FIELD_NAMES)))
         counts[row["severity"], row["status"]] += 1
 
     summary = workbook.create_sheet("Summary")

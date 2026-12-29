@@ -21,6 +21,7 @@ from axiom.api.schemas import (
     FindingRuleGroupOut,
     GateOut,
 )
+from axiom.fix_guidance import for_finding
 from axiom.i18n import Lang
 from axiom.report import FORMATS, SUFFIX
 from axiom.services import (
@@ -70,9 +71,10 @@ def list_findings(
     filters["identity_key"] = identity_key
     response.headers["X-Total-Count"] = str(browse.count_findings(db, audit_id, filters, global_id))
     sources = browse.finding_sources(db, audit_id)
+    findings = browse.findings(db, audit_id, filters, lang, global_id=global_id, limit=limit, offset=offset)
     return [
-        FindingOut(**f.model_dump(), source=sources.get(f.rule_id))
-        for f in browse.findings(db, audit_id, filters, lang, global_id=global_id, limit=limit, offset=offset)
+        FindingOut(**row, source=sources.get(row["rule_id"]), fix_guidance=for_finding(row, lang))
+        for row in (f.model_dump() for f in findings)
     ]
 
 
