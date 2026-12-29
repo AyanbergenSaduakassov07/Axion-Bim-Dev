@@ -147,7 +147,7 @@ RULES = tuple(
     for standard, kinds, clause, title, inputs, check in (
         (
             PUBLIC_STANDARD,
-            PUBLIC_TYPES,
+            tuple(kind for kind in PUBLIC_TYPES if kind != "preschool"),
             AUX,
             "Высота вспомогательных помещений и коридоров",
             ("Назначение", "FinishCeilingHeight"),

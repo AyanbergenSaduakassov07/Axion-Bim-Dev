@@ -137,8 +137,11 @@ def _storey_exits(storey: entity_instance) -> CheckResult:
     area = _number(storey, "ApartmentAreaOnStorey")
     if area[0] is None:
         return measurement_missing(area)
-    exits = dimension(_count(storey, "EvacuationExitCount"), "", minimum=2)
+    count = _count(storey, "EvacuationExitCount")
+    exits = dimension(count, "", minimum=2)
     if not _greater(area[0], AREA_LIMIT):  # one exit is allowed, but flats above 15 m need an emergency exit
+        if count[0] == 0:
+            return dimension(count, "", minimum=1)
         if exits.status is CheckStatus.PASS:
             return PASS
         return _condition(storey, "EmergencyExitsForApartmentsAbove15m")

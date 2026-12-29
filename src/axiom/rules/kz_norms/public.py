@@ -54,6 +54,8 @@ BATH = ("bathhouse main room", "основное помещение бани", "
 def _height(room: entity_instance) -> CheckResult:
     use = labels(room)
     ordinary, under_capacity, small_bath, _, tall = HEIGHT_LIMITS
+    if matches(use, CORRIDOR):
+        return UNMATCHED
     if matches(use, LAUNDRY):
         limit = tall
     elif matches(use, BATH):
@@ -62,8 +64,6 @@ def _height(room: entity_instance) -> CheckResult:
         if not isinstance(capacity, int | float) or isinstance(capacity, bool):
             return missing("occupancy:unknown", f"{INPUTS}.BathComplexCapacity (мест в банном комплексе)")
         limit = small_bath if capacity < under_capacity else tall
-    elif matches(use, CORRIDOR):
-        return UNMATCHED
     elif matches(use, ORDINARY):
         limit = ordinary
     else:

@@ -96,3 +96,24 @@ def test_staff_room_area_alone_is_not_a_pass() -> None:
         space = _part(building, "IfcSpace", "staff room")
         _quantity(space, "Qto_SpaceBaseQuantities", "NetFloorArea", area)
         assert counts(model, "health", "4.3.6.17.2") == {expected: 1}, area
+
+
+def test_preschool_corridor_not_passed_by_4_1_7() -> None:
+    model, building = _fixture("preschool")
+    space = _part(building, "IfcSpace", "corridor")
+    _quantity(space, "Qto_SpaceBaseQuantities", "FinishCeilingHeight", 2700.0)
+    assert "pass" not in counts(model, "public", "4.1.7")
+
+
+def test_zero_exits_fails_even_with_emergency_exit_flag() -> None:
+    result = one(
+        "residential",
+        "home",
+        "4.2.25",
+        "IfcBuildingStorey",
+        ResidentialStoreyExits=True,
+        ApartmentAreaOnStorey=400,
+        EvacuationExitCount=0,
+        EmergencyExitsForApartmentsAbove15m=True,
+    )
+    assert result == {"fail": 1}
