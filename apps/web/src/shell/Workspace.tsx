@@ -189,6 +189,8 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
   return (
     <>
       <nav aria-label={t("Open pages")} className="flex h-[36px] shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line/60 bg-panel px-1 [scrollbar-width:none]">
+        {/* close buttons may not sit inside a tablist, so it owns the tabs by id instead of wrapping them */}
+        <div role="tablist" aria-label={t("Open pages")} aria-owns={tabs.map((tab) => tabId(tabKey(tab.href))).join(" ")} />
         {tabs.map((tab, index) => {
           const key = tabKey(tab.href);
           const [kind, Icon] = pageKind(key);
@@ -198,10 +200,12 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
             <div key={key} onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
               onAuxClick={(e) => { if (e.button === 1) close(key); }}
               className={`group flex h-[30px] min-w-16 max-w-44 shrink-0 items-center rounded-md text-[13px] transition-colors hover:bg-raised ${selected ? "bg-raised text-fg" : "text-muted"}`}>
-              <button type="button" id={tabId(key)} aria-current={selected ? "page" : undefined} title={label}
+              <button type="button" role="tab" id={tabId(key)} aria-selected={selected} aria-controls="workspace-page"
+                tabIndex={selected || (!tabs.some((x) => tabKey(x.href) === current) && index === 0) ? 0 : -1} title={label}
                 className={`flex h-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 focus-visible:outline-offset-[-2px] ${selected ? "font-semibold" : ""}`}
                 onClick={() => { if (!selected) void navigate(tab.href); }}
                 onKeyDown={(e) => {
+                  if (e.key === "Delete") return close(key);
                   const offset = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
                   if (!offset) return;
                   e.preventDefault();
@@ -217,7 +221,7 @@ function OpenPages({ route, revisionName, children }: { route: RouteContext; rev
           );
         })}
       </nav>
-      <div id="workspace-page" className="relative min-h-0 flex-1 overflow-auto p-4">
+      <div id="workspace-page" role="tabpanel" aria-labelledby={tabId(current)} className="relative min-h-0 flex-1 overflow-auto p-4">
         {children}
       </div>
     </>

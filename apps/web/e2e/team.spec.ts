@@ -95,6 +95,18 @@ test("P21: a viewer reads members but sees no member controls", async ({ page })
   await expect(page.getByText("Only project owners can change members or create invites.")).toBeVisible();
 });
 
+test("a viewer gets no write controls on the overview and calculations", async ({ page }) => {
+  const { team_project_id, team_password } = seed();
+  await signIn(page, "reader", team_password);
+  await expect(page.getByRole("link", { name: "Team Tower" })).toBeVisible();
+  await page.goto(`/projects/${team_project_id}`);
+  await expect(page.getByRole("spinbutton", { name: "Minimum MHI" })).toBeDisabled();
+  await expect(page.getByTestId("role-note").first()).toBeVisible();
+  await page.goto(`/projects/${team_project_id}/calculations`);
+  await expect(page.getByRole("heading", { name: "Calculations", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New calculation" })).toHaveCount(0);
+});
+
 test("P21: demoting the last owner shows the last-owner message", async ({ page }) => {
   const { team_project_id, team_password } = seed();
   await signIn(page, "lead", team_password);

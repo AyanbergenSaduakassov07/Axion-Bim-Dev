@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Gate, GatePolicy } from "../api/client";
-import { useAuthorName, useCertificates, useGate, useGatePolicy, useIssueCertificate, useSetGatePolicy, useSetStage } from "../api/queries";
+import { useAuthorName, useCan, useCertificates, useGate, useGatePolicy, useIssueCertificate, useRevision, useSetGatePolicy, useSetStage } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
-import { btn, fmt, input, Panel } from "../ui";
+import { btn, fmt, input, Panel, RoleNote } from "../ui";
 import { advisoryKz, coverageTotals, decidableAfter, reasonText } from "./gate-reasons";
 
 const BLOCK_SEVERITIES = ["critical", "high", "medium", "low"] as const;
@@ -44,6 +44,7 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
   const { t } = useT();
   const g = useGate(auditId).data;
   const setStage = useSetStage(revisionId);
+  const { approve } = useCan(useRevision(revisionId).data?.project_id);
   if (!g) return null;
   return (
     <div className="rounded border border-line bg-panel px-4 py-3" data-testid="gate">
@@ -55,7 +56,7 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
         </span>
         <label className="ml-auto flex items-center gap-1 text-xs text-muted">
           {t("Stage")}
-          <select className={`${input} text-fg`} value={g.stage ?? ""} disabled={setStage.isPending} onChange={(e) => setStage.mutate(e.target.value || null)}>
+          <select className={`${input} text-fg`} value={g.stage ?? ""} disabled={!approve || setStage.isPending} onChange={(e) => setStage.mutate(e.target.value || null)}>
             <option value="">{t("Not set (project default)")}</option>
             {STAGES.map((s) => (
               <option key={s} value={s}>
@@ -86,21 +87,21 @@ export function GateDecision({ auditId, revisionId }: { auditId: number; revisio
       )}
       {!g.stage && g.schema_blocks && <p className="mt-2 text-xs text-muted">{t("Exporter schema where-rule findings block until the stage is set; at concept or design they are reported only.")}</p>}
       {advisoryKz(g.coverage) > 0 && <p className="mt-2 text-xs text-muted" data-testid="kz-advisory">{t("{n} KZ-norm findings are advisory: they do not block acceptance but still appear as findings, and the norm register is not verified by a KZ specialist.", { n: advisoryKz(g.coverage) })}</p>}
-      <Coverage coverage={g.coverage} />
-      <Certificate auditId={auditId} />
+      <Coverage coverage={g.coverage} title={t("Norm coverage")} testId="norm-coverage" />
+      <Certificate auditId={auditId} approve={approve} />
     </div>
   );
 }
 
 /** How much of each norm went unchecked, from the register and this audit's counts. */
-function Coverage({ coverage }: { coverage: Gate["coverage"] }) {
+function Coverage({ coverage, title, testId }: { coverage: Gate["coverage"]; title: string; testId: string }) {
   const { t } = useT();
   const c = coverageTotals(coverage);
-  if (!c.norms) return <div className="mt-2 text-xs text-muted" data-testid="norm-coverage">{t("KZ norms not checked")}</div>;
+  if (!c.norms) return <div className="mt-2 text-xs text-muted" data-testid={testId}>{t("KZ norms not checked")}</div>;
   return (
-    <details className="mt-2 text-xs text-muted" data-testid="norm-coverage">
+    <details className="mt-2 text-xs text-muted" data-testid={testId}>
       <summary>
-        {t("Norm coverage")}: {t("{n} checks run", { n: c.checks })} · {t("References (not evaluated)")} {c.references} · {t("Needs input")} {c.needsInput} · {t("Not covered")} {c.notCovered} · {t("Not run")} {c.notRun}
+        {title}: {t("{n} checks run", { n: c.checks })} · {t("References (not evaluated)")} {c.references} · {t("Needs input")} {c.needsInput} · {t("Not covered")} {c.notCovered} · {t("Not run")} {c.notRun}
         {c.draft && ` · ${t("draft, not verified by a KZ specialist")}`}
       </summary>
       <table className="mt-1 w-full">
@@ -141,14 +142,14 @@ function Coverage({ coverage }: { coverage: Gate["coverage"] }) {
 }
 
 /** Freezes the decision with file, ruleset and IDS hashes (D-42); later policy or waiver edits do not change it. */
-function Certificate({ auditId }: { auditId: number }) {
+function Certificate({ auditId, approve }: { auditId: number; approve: boolean }) {
   const { t } = useT();
   const last = useCertificates(auditId).data?.at(-1);
   const issue = useIssueCertificate(auditId);
   const name = useAuthorName();
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="certificate">
-      <button className={btn} disabled={!name || issue.isPending} title={name ? undefined : t("Enter your name in an issue first")} onClick={() => issue.mutate(name)}>
+      <button className={btn} disabled={!approve || !name || issue.isPending} title={!approve ? t("Your role in this project does not allow this.") : name ? undefined : t("Enter your name in an issue first")} onClick={() => issue.mutate(name)}>
         {t("Freeze check result")}
       </button>
       {last && (
@@ -160,6 +161,12 @@ function Certificate({ auditId }: { auditId: number }) {
       )}
       <span>{t("Result record")}. {t("Not an electronic digital signature (ЭЦП): this is only a SHA-256 checksum of the check result.")}</span>
       {issue.isError && <span role="alert" className="text-sev-critical">{t("Could not save")}</span>}
+      {/* frozen with the record: later register changes do not alter it; records older than the field have none */}
+      {Array.isArray(last?.payload.coverage) && (
+        <div className="basis-full">
+          <Coverage coverage={last.payload.coverage as Gate["coverage"]} title={t("Norm coverage in the recorded result")} testId="certificate-coverage" />
+        </div>
+      )}
     </div>
   );
 }
@@ -171,6 +178,7 @@ export function GatePolicyPanel({ projectId }: { projectId: number }) {
   const [stage, setStage] = useState("");
   const stored = useGatePolicy(projectId, stage).data;
   const save = useSetGatePolicy(projectId, stage);
+  const { approve } = useCan(projectId);
   const [draft, setDraft] = useState<GatePolicy | null>(null);
   const p = draft ?? stored;
   if (!p) return null;
@@ -198,6 +206,7 @@ export function GatePolicyPanel({ projectId }: { projectId: number }) {
             ))}
           </select>
         </label>
+        <fieldset disabled={!approve} className="contents">
         <label className="flex flex-col gap-1 text-xs text-muted">
           {t("Minimum MHI")}
           <input
@@ -228,6 +237,8 @@ export function GatePolicyPanel({ projectId }: { projectId: number }) {
         <button className={btn} disabled={draft == null || save.isPending}>
           {t("Save")}
         </button>
+        </fieldset>
+        {!approve && <RoleNote />}
         {save.isError && <span className="text-xs text-sev-critical">{t("Could not save the gate policy.")}</span>}
       </form>
     </Panel>

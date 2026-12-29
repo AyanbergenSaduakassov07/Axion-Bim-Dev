@@ -3,8 +3,8 @@ import { useQueries } from "@tanstack/react-query";
 import { GitCompareArrows, LoaderCircle } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
 import { api, type Audit, type Revision } from "../api/client";
-import { useComparisons, useModel, useProjects, useRequestComparison, useRevision, useRevisions } from "../api/queries";
-import { btnPrimary, Empty, fmt, fmtDate, input, PageHeader, Panel, Q, RevisionNav } from "../ui";
+import { useCan, useComparisons, useModel, useRequestComparison, useRevision, useRevisions } from "../api/queries";
+import { btnPrimary, Empty, fmt, fmtDate, input, PageHeader, Panel, Q, RevisionNav, RoleNote } from "../ui";
 import { useT } from "../i18n";
 import { ComparisonView } from "./ComparisonView";
 
@@ -97,27 +97,28 @@ function Sparkline({ revs, marks }: { revs: Revision[]; marks: number[] }) {
 function Comparing({ base, head, seqs }: { base: number; head: number; seqs: [number, number] }) {
   const modelId = Number(useParams().modelId);
   const projectId = useModel(modelId).data?.project_id;
-  const canWrite = useProjects().data?.find((p) => p.id === projectId)?.role !== "viewer";
+  const { write: canWrite } = useCan(projectId);
   const comparisons = useComparisons(head);
   const headRev = useRevision(head);
   const found = comparisons.data?.filter((c) => c.base_revision_id === base && c.head_revision_id === head).at(-1);
   const { t } = useT();
   if (comparisons.isPending || headRev.isPending) return <Empty>{t("Loading comparison…")}</Empty>;
-  if (!found) return <RequestComparison key={`${base}:${head}`} base={base} head={head} seqs={seqs} />;
+  if (!found) return <RequestComparison key={`${base}:${head}`} base={base} head={head} seqs={seqs} canWrite={canWrite} />;
   return <ComparisonView c={found} head={headRev.data!} seqs={seqs} canWrite={canWrite} />;
 }
 
-function RequestComparison({ base, head, seqs }: { base: number; head: number; seqs: [number, number] }) {
+function RequestComparison({ base, head, seqs, canWrite }: { base: number; head: number; seqs: [number, number]; canWrite: boolean }) {
   const { start, busy, error, job } = useRequestComparison(base, head);
   const { t } = useT();
   return (
     <Panel>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span>{t("r{a} and r{b} have not been compared yet.", { a: seqs[0], b: seqs[1] })}</span>
-        <button className={btnPrimary} disabled={busy} onClick={start}>
+        <button className={btnPrimary} disabled={!canWrite || busy} onClick={start}>
           {busy ? <LoaderCircle size={14} className="animate-spin" aria-hidden /> : <GitCompareArrows size={14} aria-hidden />}
           {t("Compare")} r{seqs[0]} → r{seqs[1]}
         </button>
+        {!canWrite && <RoleNote />}
         <CancelJob job={job} />
         {error != null && (
           <span role="alert" className="text-sev-critical">

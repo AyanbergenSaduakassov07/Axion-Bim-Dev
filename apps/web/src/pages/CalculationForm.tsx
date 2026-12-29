@@ -1,10 +1,10 @@
 import { Paperclip, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { CalcStatus, Calculation, CalculationResult, Discipline } from "../api/client";
-import { useCalculationMutations, useMe } from "../api/queries";
+import { useCalculationMutations, useCan, useMe } from "../api/queries";
 import { useT } from "../i18n";
 import { useActiveViewer } from "../shell/activeViewer";
-import { btn, btnPrimary, bytes, input } from "../ui";
+import { btn, btnPrimary, bytes, input, RoleNote } from "../ui";
 import { NEXT_STATUS, parseGlobalIds, resultValue } from "./calcForm";
 
 export const DISCIPLINES: Discipline[] = ["structural", "geotechnical", "mep", "civil", "other"];
@@ -23,6 +23,7 @@ export function CalculationForm({ projectId, calc, initialIds, onDone }: {
 }) {
   const { t } = useT();
   const m = useCalculationMutations(projectId);
+  const { write } = useCan(projectId);
   const { selected } = useActiveViewer();
   const [title, setTitle] = useState(calc?.title ?? "");
   const [discipline, setDiscipline] = useState<Discipline>(calc?.discipline ?? "structural");
@@ -62,6 +63,8 @@ export function CalculationForm({ projectId, calc, initialIds, onDone }: {
         void save();
       }}
     >
+      {!write && <RoleNote />}
+      <fieldset disabled={!write} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={`${label} sm:col-span-2`}>
           {t("Title")}
@@ -120,11 +123,12 @@ export function CalculationForm({ projectId, calc, initialIds, onDone }: {
           <input type="file" multiple className="text-xs" onChange={(e) => setFiles([...(e.target.files ?? [])])} />
         </label>
       </div>
+      </fieldset>
 
       {calc && calc.status !== "draft" && <p className="text-xs text-sev-medium">{t("Saving changes returns this calculation to draft.")}</p>}
       {error && <p role="alert" className="text-sm text-sev-critical">{error}</p>}
       <div className="flex gap-2">
-        <button className={btnPrimary} disabled={busy}>{calc ? t("Save changes") : t("Create calculation")}</button>
+        <button className={btnPrimary} disabled={!write || busy}>{calc ? t("Save changes") : t("Create calculation")}</button>
         <button type="button" className={btn} onClick={() => onDone(null)}>{t("Cancel")}</button>
       </div>
     </form>

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import type { CalcStatus, Calculation, Discipline, FrameFormIn, FrameIfcIn, FrameResult } from "../api/client";
 import {
-  useCalculationMutations, useCalculations, useFrameAnalysis, useModels, useProjects, useRevisions,
+  useCalculationMutations, useCalculations, useCan, useFrameAnalysis, useModels, useProjects, useRevisions,
   useStructuralAnalysis,
 } from "../api/queries";
 import { locale, useT } from "../i18n";
@@ -31,6 +31,7 @@ export function Calculations() {
     setEditing(null);
     if (linked || deepLinked) setParams({}, { replace: true });
   };
+  const { write } = useCan(projectId);
   const current = typeof editing === "number" ? q.data?.find((c) => c.id === editing) ?? null : null;
 
   return (
@@ -51,16 +52,16 @@ export function Calculations() {
             {STATUSES.map((s) => <option key={s} value={s}>{t(STATUS_LABEL[s])}</option>)}
           </select>
         </label>
-        <button className={btnPrimary} onClick={() => setEditing("new")}>
+        {write && <button className={btnPrimary} onClick={() => setEditing("new")}>
           <Plus size={14} aria-hidden /> {t("New calculation")}
-        </button>
+        </button>}
       </div>
       <p role="note" className="flex items-center gap-2 rounded border border-line bg-raised px-3 py-1.5 text-xs">
         <Info size={14} className="shrink-0 text-accent" aria-hidden />
         {t("Calculations are a register. They never change the gate, the score or the findings.")}
       </p>
 
-      {(editing === "new" || current) && (
+      {((editing === "new" && write) || current) && (
         <Panel title={current ? t("Edit calculation") : t("New calculation")}>
           <CalculationForm
             key={editing}
@@ -103,7 +104,7 @@ export function Calculations() {
                       <td className={`px-2 py-1 font-medium ${STATUS_TONE[c.status]}`}>{t(STATUS_LABEL[c.status])}</td>
                       <td className="px-2 py-1 font-mono">{c.element_global_ids?.length ?? 0}</td>
                       <td className="px-2 py-1 font-mono text-muted">{date(c.updated_at)}</td>
-                      <td className="px-2 py-1"><ReviewButton projectId={projectId} calc={c} /></td>
+                      <td className="px-2 py-1">{write && <ReviewButton projectId={projectId} calc={c} />}</td>
                     </tr>
                   ))}
                   {rows.length === 0 && (

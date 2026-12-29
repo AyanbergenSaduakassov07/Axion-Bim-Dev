@@ -13,6 +13,9 @@ test("perfect partial score keeps an undecided gate and exposes missing inputs a
   await expect(page.getByTestId("gate-decision")).toHaveText("Not enough data to assess");
   await expect(page.getByTestId("check-completeness")).toContainText("Unresolved rules: IFC-SCHEMA, SPA-001");
   await expect(page.getByText(`Evidence manifest SHA-256: ${cases.manifest}`)).toBeVisible();
+  const coverage = page.getByTestId("coverage-view");
+  await coverage.locator("summary").click();
+  await expect(coverage.getByTestId("coverage-unchecked")).toContainText("SPA-001");
   await page.getByRole("combobox", { name: "Status" }).selectOption("insufficient_data");
   const list = page.getByRole("list", { name: "Findings" });
   await list.getByRole("button", { expanded: false }).first().click();

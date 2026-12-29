@@ -1,7 +1,8 @@
 import { useParams } from "react-router";
 import { useModel, useProjects } from "../api/queries";
 import { useT } from "../i18n";
-import { PageHeader, Q } from "../ui";
+import { PageHeader, Q, RoleNote } from "../ui";
+import { canDo } from "../access";
 import { UploadCard } from "./UploadCard";
 
 export { JobStatus } from "./UploadCard";
@@ -18,7 +19,7 @@ export function Upload() {
           { label: project?.name ?? t("Project {id}", { id: model.data.project_id }), to: `/projects/${model.data.project_id}` },
           { label: model.data.name, to: `/projects/${model.data.project_id}?model=${model.data.id}` },
         ] : [{ label: t("Projects"), to: "/" }]} />
-      <Q q={model}>{(data) => <UploadCard key={data.id} model={data} />}</Q>
+      <Q q={model}>{(data) => project && !canDo(project.role).write ? <RoleNote /> : <UploadCard key={data.id} model={data} />}</Q>
     </div>
   );
 }

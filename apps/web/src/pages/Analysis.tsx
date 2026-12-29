@@ -3,10 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { download, type AnalysisRun, type AnalysisRunIn } from "../api/client";
-import { useAnalysisRuns, useJob, useRunAnalysis } from "../api/queries";
+import { useAnalysisRuns, useCan, useJob, useRevision, useRunAnalysis } from "../api/queries";
 import { ratioText, selfWeightBlock } from "../beam";
 import { useT } from "../i18n";
-import { btn, btnPrimary, date, ErrorState, fmt, input, Panel } from "../ui";
+import { btn, btnPrimary, date, ErrorState, fmt, input, Panel, RoleNote } from "../ui";
 
 /** An empty field leaves the value for the worker to resolve. */
 const num = (s: string, scale: number) => (s.trim() === "" ? undefined : Number(s) * scale);
@@ -107,6 +107,7 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
   const qc = useQueryClient();
   const runs = useAnalysisRuns(revisionId);
   const start = useRunAnalysis(revisionId);
+  const { write } = useCan(useRevision(revisionId).data?.project_id);
   const [eGpa, setEGpa] = useState("");
   const [iCm4, setICm4] = useState("");
   const [udl, setUdl] = useState("");
@@ -218,9 +219,10 @@ export function AnalysisPanel({ revisionId, globalId }: { revisionId: number; gl
               {swBlock === "factor" ? t("Enter the self-weight factor before running the check.") : t("Enter the self-weight SLS factor before running the check.")}
             </p>
           )}
-          <button className={btnPrimary} type="submit" disabled={busy || !!swBlock}>
+          <button className={btnPrimary} type="submit" disabled={!write || busy || !!swBlock}>
             {busy ? t("Checking…") : t("Run beam check")}
           </button>
+          {!write && <RoleNote />}
         </form>
         {start.isError && <ErrorState error={start.error} />}
         <CancelJob job={job} />

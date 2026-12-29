@@ -3,10 +3,12 @@ import { Highlighter, TriangleAlert, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router";
 import type { AuditSummary, Dimension, Finding, Mhi, RuleMeta } from "../api/client";
-import { useAuditSummary, useFindings, useGate, useIdsLibrary, useIssues, useReaudit, useRevision, useRevisionAudits } from "../api/queries";
+import { useAuditSummary, useCan, useFindings, useGate, useIdsLibrary, useIssues, useReaudit, useRevision, useRevisionAudits } from "../api/queries";
 import { tokenLabel, useT, type T } from "../i18n";
 import { btn, Empty, ErrorState, fmt, Panel, Q, RevisionNav, SEVERITIES, Severity, Status, tokenColor } from "../ui";
 import { ReportExport } from "./ComparisonView";
+import { CoverageView } from "./CoverageView";
+import { FixGuide } from "./FixGuide";
 import { useFocus, Viewport, type FocusResult, type Viewer } from "../viewer/Viewport";
 import { FindingsTable } from "./FindingsTable";
 import { GateDecision } from "./Gate";
@@ -66,6 +68,7 @@ export function Quality() {
                   : t("Unresolved rules: {rules}", { rules: s.completeness.unresolved_rule_ids.join(", ") })}
               {s.evidence_manifest_sha256 && <div className="mt-1 break-all font-mono text-xs text-muted">{t("Evidence manifest SHA-256")}: {s.evidence_manifest_sha256}</div>}
             </div>
+            {auditId != null && <CoverageView auditId={auditId} summary={s} />}
             {auditId != null && <HealthHeader mhi={s.mhi} auditId={auditId} />}
             <IdsUsed projectId={rev.data?.project_id} revisionId={revisionId} hash={s.reproducibility.ids_hash as string | null} packs={s.packs ?? []} />
           </>
@@ -97,6 +100,7 @@ export function Quality() {
           )}
           {finding && (
             <FindingDetail f={finding} rule={summary.data?.rules.find((r) => r.id === finding.rule_id)} onClose={() => setSelected(null)}>
+              <FixGuide finding={finding} modelId={modelId} />
               {modelId != null && <IssueEditor key={finding.identity_key} modelId={modelId} identityKey={finding.identity_key} issue={issues.get(finding.identity_key)} />}
             </FindingDetail>
           )}
@@ -346,6 +350,7 @@ function FindingDetail({ f, rule, onClose, children }: { f: Finding; rule?: Rule
 function IdsUsed({ projectId, revisionId, hash, packs }: { projectId: number | undefined; revisionId: number; hash: string | null; packs: NonNullable<AuditSummary["packs"]> }) {
   const name = useIdsLibrary(projectId).data?.find((e) => e.ids_hash === hash)?.name;
   const reaudit = useReaudit(revisionId);
+  const { write } = useCan(projectId);
   const { t } = useT();
   const lines = packs.map((p) => ({ id: p.id, ...packLine(t, p) }));
   return (
@@ -356,7 +361,7 @@ function IdsUsed({ projectId, revisionId, hash, packs }: { projectId: number | u
       {lines.map((l) => <p key={l.id}>{t("Standards pack: {name}", { name: l.text })}</p>)}
       {lines.some((l) => l.outdated) && (
         <div>
-          <button className={btn} onClick={reaudit.start} disabled={reaudit.busy}>{reaudit.busy ? t("Re-auditing…") : t("Re-audit")}</button>
+          <button className={btn} onClick={reaudit.start} disabled={!write || reaudit.busy}>{reaudit.busy ? t("Re-auditing…") : t("Re-audit")}</button>
           <CancelJob job={reaudit.job} />
           {reaudit.error && <span role="alert" className="ml-2 text-sev-high">{reaudit.error}</span>}
         </div>

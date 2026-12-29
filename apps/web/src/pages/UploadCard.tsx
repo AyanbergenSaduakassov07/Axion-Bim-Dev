@@ -4,11 +4,12 @@ import { CircleCheck, FileUp, LoaderCircle } from "lucide-react";
 import { Link } from "react-router";
 import { unzip } from "three/addons/libs/fflate.module.js";
 import { postForm, type IdsEntry, type Model } from "../api/client";
-import { addIds, useGate, useIdsLibrary, useJob, useRevisions } from "../api/queries";
+import { addIds, useEvents, useGate, useIdsLibrary, useJob, useRevisions } from "../api/queries";
 import { useT, type T } from "../i18n";
 import { btn, btnPrimary, bytes, ErrorState, input, Panel } from "../ui";
 import { CancelJob } from "./CancelJob";
 import { disciplineMismatch } from "./discipline";
+import { revisionOutcome } from "./fix-loop";
 import { decisionLabel, stageLabel, STAGES, TONE } from "./Gate";
 
 const NONE = "";
@@ -266,6 +267,7 @@ function CompletedJob({ revisionId, modelId, result, showAudit }: {
       {showAudit && (result.audit_run_id != null
         ? <AuditVerdict auditId={result.audit_run_id} />
         : <p>{t("Audit verdict unavailable.")}</p>)}
+      {result.comparison_id != null && <Outcome comparisonId={result.comparison_id} />}
       <div className="flex flex-wrap gap-2">
         <Link className={btnPrimary} to={`/revisions/${revisionId}/quality`}>
           {showAudit ? t("Open findings") : t("Open Quality Center")}
@@ -278,6 +280,22 @@ function CompletedJob({ revisionId, modelId, result, showAudit }: {
         )}
       </div>
     </div>
+  );
+}
+
+/** Where the previous revision's findings went. Only a new verdict counts as resolved. */
+function Outcome({ comparisonId }: { comparisonId: number }) {
+  const { t } = useT();
+  const events = useEvents(comparisonId);
+  if (events.isError) return <ErrorState error={events.error} retry={() => events.refetch()} />;
+  if (!events.data) return null;
+  const o = revisionOutcome(events.data);
+  return (
+    <p data-testid="revision-outcome">
+      {t("Since the previous revision: resolved {resolved}, still open {open}, new {added}.", { resolved: o.resolved, open: o.stillOpen, added: o.added })}
+      {o.uncertain > 0 && ` ${t("Cannot tell whether fixed: {n}.", { n: o.uncertain })}`}
+      {o.withdrawn > 0 && ` ${t("Element removed, not fixed: {n}.", { n: o.withdrawn })}`}
+    </p>
   );
 }
 

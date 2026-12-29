@@ -50,6 +50,12 @@ export function Severity({ value }: { value: string }) {
   );
 }
 
+/** Why a control is missing or disabled for this role. */
+export function RoleNote() {
+  const { t } = useT();
+  return <p className="text-xs text-muted" data-testid="role-note">{t("Your role in this project does not allow this.")}</p>;
+}
+
 /** Generated concept model: never a deliverable (P19/R7, L16). */
 export function ConceptBadge() {
   const { t } = useT();
