@@ -25,9 +25,11 @@ from axiom.extract import file_sha256
 from axiom.jobs import isolated
 from axiom.repo import comparisons as cmp_repo
 from axiom.repo import edits as repo
-from axiom.repo.db import get_engine
+from axiom.repo import projects as projects_repo
+from axiom.repo.db import get_engine, write_transaction
 from axiom.repo.revisions import HeadMoved
-from axiom.services import audits, comparisons, revisions
+from axiom.repo.scope import _project_of
+from axiom.services import audits, comparisons, revisions, uploads
 
 log = logging.getLogger(__name__)
 
@@ -109,9 +111,12 @@ def _apply_task(payload: dict, settings: Settings) -> dict:
     engine = get_engine(settings.db_url)
     try:
         try:
-            return {"status": "ok", "action": apply(engine, settings.files_dir, payload["action_id"])}
+            action = apply(engine, settings.files_dir, payload["action_id"], settings=settings)
+            return {"status": "ok", "action": action}
         except EditConflict as exc:
             return {"status": "conflict", "code": exc.code, "detail": exc.detail}
+        except (writer.PreconditionError, writer.UnsupportedEdit, uploads.QuotaExceededError) as exc:
+            return {"status": "error", "error": exc}
     finally:
         engine.dispose()
 
@@ -124,11 +129,21 @@ def apply_isolated(engine: Engine, settings: Settings, action_id: int) -> Action
     result, error, code = isolated.run(f"{__name__}:_apply_task", {"action_id": action_id}, settings)
     if error is not None:
         log.error("edit %s failed in child [%s]: %s", action_id, code, error)
-        return _set(
-            engine, action_id, (APPROVED,), state=FAILED, error_code="apply_failed", error_detail=error
-        )
+        try:
+            return _set(
+                engine, action_id, (APPROVED,), state=FAILED, error_code="apply_failed", error_detail=error
+            )
+        except EditConflict:
+            current = _load(engine, action_id)
+            if current.state in (APPLIED, FAILED):
+                return current
+            if current.state == STALE:
+                raise EditConflict("stale", "the model has a newer revision than this proposal") from None
+            raise
     if result["status"] == "conflict":
         raise EditConflict(result["code"], result["detail"])
+    if result["status"] == "error":
+        raise result["error"]
     return result["action"]
 
 
@@ -165,7 +180,9 @@ def reject(engine: Engine, action_id: int) -> Action:
     return _set(engine, action_id, (PROPOSED, APPROVED), state=REJECTED)
 
 
-def apply(engine: Engine, files_dir: Path, action_id: int) -> Action:
+def apply(
+    engine: Engine, files_dir: Path, action_id: int, *, settings: Settings | None = None
+) -> Action:
     """Write a new file, ingest, audit with the base revision's options, compare with the base."""
     action = _load(engine, action_id)
     _require_state(action, APPROVED)
@@ -173,7 +190,9 @@ def apply(engine: Engine, files_dir: Path, action_id: int) -> Action:
     data = _output_bytes(engine, files_dir, action)
     applied_at = _now()
     try:
-        stored = _store(files_dir, _stamp(data, action.id, applied_at))
+        stored = _store_checked(
+            engine, settings, action.model_id, files_dir, _stamp(data, action.id, applied_at)
+        )
         base_seq = revisions.revision_seq(engine, action.base_revision_id)
         try:
             ingested = revisions.ingest(
@@ -190,7 +209,7 @@ def apply(engine: Engine, files_dir: Path, action_id: int) -> Action:
             engine, ingested.revision_id, files_dir=files_dir, **_audit_options(engine, files_dir, action)
         )
         comparison = comparisons.compare(engine, action.base_revision_id, ingested.revision_id)
-    except EditConflict:
+    except (EditConflict, uploads.QuotaExceededError):
         raise
     except Exception as e:  # files already written stay; the action records the failure
         log.exception("edit %s failed during apply", action_id)
@@ -242,14 +261,31 @@ def _stamp(data: bytes, action_id: int, at: datetime) -> bytes:
     return f.to_string().encode()
 
 
+def _store_checked(
+    engine: Engine, settings: Settings | None, model_id: int, files_dir: Path, data: bytes
+) -> Path:
+    """Check project quota under the writer lock before publishing the stamped IFC blob."""
+    if settings is None:
+        return _store(files_dir, data)
+    sha = hashlib.sha256(data).hexdigest()
+    with write_transaction(engine) as conn:
+        project_id = _project_of(conn, "model", model_id)
+        added = 0 if sha in projects_repo.project_file_shas(conn, project_id) else len(data)
+        uploads._check_quota(conn, settings, project_id, added)
+        return _store(files_dir, data)
+
+
 def _store(files_dir: Path, data: bytes) -> Path:
     """Content-addressed write via temp file + atomic rename; an existing file is never overwritten."""
     sha = hashlib.sha256(data).hexdigest()
     dest = files_dir / f"{sha}.ifc"
     if not dest.exists():
         tmp = files_dir / f".edit-{sha}.part"
-        tmp.write_bytes(data)
-        tmp.replace(dest)
+        try:
+            tmp.write_bytes(data)
+            tmp.replace(dest)
+        finally:
+            tmp.unlink(missing_ok=True)
     return dest
 
 

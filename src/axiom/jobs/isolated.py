@@ -76,8 +76,20 @@ def configure(settings: Settings) -> None:
 
 
 def run(target: str, payload: dict, settings: Settings) -> tuple[Any, str | None, str | None]:
-    """Run a job target in a child process and return `(result, error, code)`."""
-    return runner._run(target, payload, settings)
+    """Run a job target in a child process with caller/slot caps and interactive timeout cap."""
+    user = requester.get()
+    if not _acquire_caller(user):
+        raise _busy()
+    try:
+        if not _acquire_slot(user, monotonic() + WAIT_S):
+            raise _busy()
+        try:
+            capped = replace(settings, job_timeout_s=min(settings.job_timeout_s, INTERACTIVE_TIMEOUT_S))
+            return runner._run(target, payload, capped)
+        finally:
+            _release_slot(user)
+    finally:
+        _release_caller(user)
 
 
 def _acquire_caller(user: int | None) -> bool:
@@ -122,16 +134,20 @@ def _acquire_slot(user: int | None, deadline: float) -> bool:
             _cond.wait(remaining)
 
 
-def _release_slot(user: int | None) -> None:
+def _release_slot_locked(user: int | None) -> None:
     global _active_children  # noqa: PLW0603
+    _active_children -= 1
+    if user is not None:
+        left = _user_children[user] - 1
+        if left:
+            _user_children[user] = left
+        else:
+            del _user_children[user]
+
+
+def _release_slot(user: int | None) -> None:
     with _cond:
-        _active_children -= 1
-        if user is not None:
-            left = _user_children[user] - 1
-            if left:
-                _user_children[user] = left
-            else:
-                del _user_children[user]
+        _release_slot_locked(user)
         _cond.notify_all()
 
 
@@ -154,46 +170,61 @@ def _busy() -> IsolatedError:
     return IsolatedError("the server is busy reading other files; retry shortly", "busy")
 
 
+def _lookup_locked(key: str) -> bytes | None:
+    failed = _failures.get(key)
+    if failed is not None and failed[0] > monotonic():
+        raise IsolatedError(failed[1], failed[2])
+    hit = _cache.get(key)
+    if hit is not None:
+        _cache.move_to_end(key)
+    return hit
+
+
 def _lookup(key: str) -> bytes | None:
     """The cached result; a recent crash or timeout of the same call is raised again."""
     with _lock:
-        failed = _failures.get(key)
-        if failed is not None and failed[0] > monotonic():
-            raise IsolatedError(failed[1], failed[2])
-        hit = _cache.get(key)
-        if hit is not None:
-            _cache.move_to_end(key)
-        return hit
+        return _lookup_locked(key)
 
 
 def _call_once(key: str, target: str, args: tuple, user: int | None) -> Any:  # noqa: ANN401
-    """Identical calls in flight share one child; nobody waits longer than WAIT_S to start."""
+    """Identical calls in flight share one child; a throttled caller never blocks another user's slot."""
+    global _active_children  # noqa: PLW0603
     deadline = monotonic() + WAIT_S
     while True:
-        with _lock:
-            other = _inflight.get(key)
-            if other is None:
-                done = _inflight[key] = Event()
-                break
-        if not other.wait(max(0.0, deadline - monotonic())):
+        event: Event | None = None
+        acquired = False
+        with _cond:
+            while True:
+                hit = _lookup_locked(key)
+                if hit is not None:
+                    return pickle.loads(hit)  # noqa: S301
+                if key in _inflight:
+                    event = _inflight[key]
+                    break
+                global_ok = _active_children < MAX_CHILDREN
+                user_ok = user is None or _user_children.get(user, 0) < USER_CHILDREN
+                if global_ok and user_ok:
+                    _active_children += 1
+                    if user is not None:
+                        _user_children[user] = _user_children.get(user, 0) + 1
+                    event = _inflight[key] = Event()
+                    acquired = True
+                    break
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise _busy()
+                _cond.wait(remaining)
+        if acquired:
+            try:
+                return _run(key, target, args)
+            finally:
+                with _cond:
+                    del _inflight[key]
+                    _release_slot_locked(user)
+                    _cond.notify_all()
+                event.set()
+        if not event.wait(max(0.0, deadline - monotonic())):
             raise _busy()
-        hit = _lookup(key)
-        if hit is not None:
-            return pickle.loads(hit)  # noqa: S301
-    try:
-        hit = _lookup(key)  # the previous leader may have finished just before us
-        if hit is not None:
-            return pickle.loads(hit)  # noqa: S301
-        if not _acquire_slot(user, deadline):
-            raise _busy()
-        try:
-            return _run(key, target, args)
-        finally:
-            _release_slot(user)
-    finally:
-        with _lock:
-            del _inflight[key]
-        done.set()
 
 
 def _run(key: str, target: str, args: tuple) -> Any:  # noqa: ANN401

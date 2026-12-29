@@ -200,12 +200,13 @@ def attach(
             _require_approve(row, may_approve)
             added = 0 if any(f.sha256 == sha for f in repo.list_files(conn, project_id)) else size
             uploads._check_quota(conn, settings, project_id, added)
-            uploads._commit(tmp, directory / sha)
             changes = _reset_review(conn, row, actor, attachment=True)
             changes |= {"contributor_ids": _contributors(row, actor), "updated_at": datetime.now(UTC)}
             repo.save(conn, row, changes)
-            return repo.add_file(
+            saved = repo.add_file(
                 conn, {"calculation_id": calculation_id, "filename": name, "sha256": sha, "size_bytes": size}
             )._asdict()
+            uploads._commit(tmp, directory / sha)
+            return saved
     finally:
         tmp.unlink(missing_ok=True)

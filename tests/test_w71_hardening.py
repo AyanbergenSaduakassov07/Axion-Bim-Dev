@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -80,6 +81,7 @@ def test_delete_project_takes_the_writer_lock_first_and_removes_attachments(tmp_
         writer.append(threading.Thread(target=enqueue))
         writer[0].start()
         writer[0].join(0.5)  # it must wait for the delete, not commit in the middle of it
+        assert not done
         return set()
 
     monkeypatch.setattr(projects.repo, "ids_hashes", racing_read)
@@ -302,3 +304,163 @@ def test_precheck_says_why_the_clash_line_is_not_checked(tmp_path):
         assert line["evidence"].endswith("Checks did not complete for hard clashes.")
         ru = c.get(f"{V1}/audits/{audit}/precheck?lang=ru").json()["lines"][3]["evidence"]
         assert "Some elements" not in ru  # no untranslated sentence in a ru or kk card
+
+
+def test_isolated_run_enforces_caps_and_interactive_timeout(tmp_path, monkeypatch):
+    from axiom.jobs import runner  # noqa: PLC0415
+
+    seen_timeouts: list[float] = []
+    gate = threading.Event()
+    entered = threading.Event()
+
+    def fake_run(target, payload, settings):
+        seen_timeouts.append(settings.job_timeout_s)
+        entered.set()
+        gate.wait(5)
+        return ({"ok": True}, None, None)
+
+    monkeypatch.setattr(runner, "_run", fake_run)
+    settings = replace(
+        Settings(tmp_path, f"sqlite:///{tmp_path / 'a.db'}"),
+        job_timeout_s=isolated.INTERACTIVE_TIMEOUT_S + 300,
+    )
+    def run_as_user() -> None:
+        isolated.requester.set(77)
+        with suppress(isolated.IsolatedError):
+            isolated.run("fake:task", {}, settings)
+
+    isolated.requester.set(77)
+    threads = [threading.Thread(target=run_as_user) for _ in range(isolated.USER_CALLERS)]
+    for t in threads:
+        t.start()
+    try:
+        assert entered.wait(5)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and len(seen_timeouts) < isolated.USER_CHILDREN:
+            time.sleep(0.02)
+        assert len(seen_timeouts) == isolated.USER_CHILDREN
+        assert all(t == isolated.INTERACTIVE_TIMEOUT_S for t in seen_timeouts)
+        with pytest.raises(isolated.IsolatedError) as err:
+            isolated.run("fake:task", {}, settings)
+        assert err.value.code == "busy"
+    finally:
+        gate.set()
+        for t in threads:
+            t.join(5)
+        isolated.requester.set(None)
+
+
+def test_apply_isolated_returns_committed_action_if_child_crashes_after_commit(model, monkeypatch):  # noqa: F811
+    engine, files, model_id, base = model
+    settings = Settings(files.parent, engine.url.render_as_string(hide_password=False))
+    action = edits.propose(engine, files, model_id, _op(engine, base), proposed_by="user")
+    edits.approve(engine, action.id, preview_digest=action.preview_digest)
+
+    def commit_then_crash(*_args):
+        edits.apply(engine, files, action.id)
+        return (None, "the worker crashed", "worker_crashed")
+
+    monkeypatch.setattr(isolated, "run", commit_then_crash)
+    done = edits.apply_isolated(engine, settings, action.id)
+    assert done.state == "applied"
+    assert done.result_revision_id is not None
+
+
+def test_apply_isolated_preserves_precondition_and_unsupported_errors(model, monkeypatch):  # noqa: F811
+    from axiom.edit.writer import PreconditionError, UnsupportedEdit  # noqa: PLC0415
+
+    engine, files, model_id, base = model
+    settings = Settings(files.parent, engine.url.render_as_string(hide_password=False))
+    action = edits.propose(engine, files, model_id, _op(engine, base), proposed_by="user")
+    edits.approve(engine, action.id, preview_digest=action.preview_digest)
+
+    for exc in (PreconditionError("bad value"), UnsupportedEdit("bad schema")):
+
+        def raise_writer(_engine, _files, _action_id, *, settings=None, error=exc):
+            raise error
+
+        monkeypatch.setattr(edits, "apply", raise_writer)
+        monkeypatch.setattr(
+            isolated, "run", lambda _target, payload, cfg: (edits._apply_task(payload, cfg), None, None)
+        )
+        with pytest.raises(type(exc)):
+            edits.apply_isolated(engine, settings, action.id)
+        assert edits.get(engine, action.id).state == "approved"
+
+
+def test_apply_respects_project_quota(model):  # noqa: F811
+    engine, files, model_id, base = model
+    small_settings = Settings(
+        files.parent, engine.url.render_as_string(hide_password=False), project_quota_mb=1
+    )
+    with engine.connect() as conn:
+        owner_id = edits._project_of(conn, "model", model_id)
+        used = revisions.repo.project_bytes(conn, owner_id)
+    filler = 1024 * 1024 - used - 10  # leave only 10 bytes free under the 1 MB project quota
+    calc = _calculation(engine, owner_id)
+    calculations.attach(
+        engine, small_settings, owner_id, calc, None, src=io.BytesIO(b"x" * filler), filename="fill.pdf"
+    )
+    action = edits.propose(engine, files, model_id, _op(engine, base), proposed_by="user")
+    edits.approve(engine, action.id, preview_digest=action.preview_digest)
+    before = set(files.glob("*.ifc"))
+    with pytest.raises(uploads.QuotaExceededError):
+        edits.apply_isolated(engine, small_settings, action.id)
+    assert edits.get(engine, action.id).state == "approved"
+    assert set(files.glob("*.ifc")) == before
+
+
+def test_attach_leaves_no_orphan_file_when_db_insert_fails(tmp_path, monkeypatch):
+    engine, settings, project = _store(tmp_path)
+    calc = _calculation(engine, project)
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("db insert failed")
+
+    monkeypatch.setattr(calculations.repo, "add_file", boom)
+    with pytest.raises(RuntimeError, match="db insert failed"):
+        calculations.attach(
+            engine, settings, project, calc, None, src=io.BytesIO(b"secret"), filename="a.pdf"
+        )
+    assert not list((settings.files_dir / "calculations").iterdir())
+    assert not list(settings.files_dir.glob(".upload-*"))
+
+
+def test_throttled_user_does_not_block_same_key_for_another_user(tmp_path):
+    gate, started = tmp_path / "go", tmp_path / "started"
+    shared_gate, shared_started = tmp_path / "shared_go", tmp_path / "shared_started"
+    hold: list = []
+    u1_shared: list = []
+    u2_shared: list = []
+
+    def call(user: int, g: Path, s: Path, n: int, out: list) -> None:
+        isolated.requester.set(user)
+        try:
+            out.append(isolated.call(f"{__name__}:wait_for", g, s, n))
+        except isolated.IsolatedError as error:
+            out.append(error.code)
+
+    holders = [
+        threading.Thread(target=call, args=(11, gate, started, n, hold))
+        for n in range(isolated.USER_CHILDREN)
+    ]
+    for t in holders:
+        t.start()
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline and _starts(started) < isolated.USER_CHILDREN:
+        time.sleep(0.05)
+
+    t_u1 = threading.Thread(target=call, args=(11, shared_gate, shared_started, 7, u1_shared))
+    t_u1.start()
+    time.sleep(0.15)  # user 1 is throttled waiting for a slot; must not hold _inflight for the shared key
+    t_u2 = threading.Thread(target=call, args=(12, shared_gate, shared_started, 7, u2_shared))
+    t_u2.start()
+    while time.monotonic() < deadline and _starts(shared_started) < 1:
+        time.sleep(0.05)
+    assert _starts(shared_started) == 1
+    shared_gate.touch()
+    gate.touch()
+    for t in (*holders, t_u1, t_u2):
+        t.join(30)
+    assert u2_shared == [7]
+    assert u1_shared == [7]
