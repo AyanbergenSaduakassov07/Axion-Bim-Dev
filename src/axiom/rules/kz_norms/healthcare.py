@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ifcopenshell import entity_instance
 
+from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
 
 from .common import (
@@ -14,6 +15,7 @@ from .common import (
     matches,
     rule,
     space_width,
+    undecided,
 )
 
 ROOM_WIDTH, ROOM_WIDTH_LIMITS = "Таблица 1", (2.4, 2.9, 3.2, 4.0, 5.0)
@@ -167,7 +169,13 @@ def _staff_area(room: entity_instance) -> CheckResult:
     if not matches(use, STAFF):
         return UNMATCHED
     general, infectious = STAFF_AREA_LIMITS
-    return dimension(floor_area(room), "м²", minimum=infectious if matches(use, INFECTIOUS) else general)
+    area = dimension(floor_area(room), "м²", minimum=infectious if matches(use, INFECTIOUS) else general)
+    if area.status is CheckStatus.PASS:
+        return undecided(
+            "оснащение комнаты персонала (цитата в реестре обрывается на «оборудованная»)",
+            "полный текст п. 4.3.6.17.2",
+        )
+    return area
 
 
 RULES = tuple(

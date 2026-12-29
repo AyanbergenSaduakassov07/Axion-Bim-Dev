@@ -202,7 +202,14 @@ def test_space_dimensions(  # noqa: PLR0917
         )
     else:
         _quantity(space, "Qto_SpaceBaseQuantities", quantity, passing if passes else failing)
-    _run_result(model, f"KZ-NORM-{slug}", space, passes)
+    rule_id = f"KZ-NORM-{slug}"
+    if passes and slug == "3.02-113-2014-4.3.6.17.2":
+        # Register quote is truncated at "оборудованная": area alone cannot pass.
+        out = run_norms(model, 42)
+        assert out.counts[rule_id] == {"insufficient_data": 1}
+        assert not delivery_findings(out.findings)
+        return
+    _run_result(model, rule_id, space, passes)
 
 
 @pytest.mark.parametrize("passes", [True, False])

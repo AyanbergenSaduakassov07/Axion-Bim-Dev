@@ -9,6 +9,7 @@ from axiom.rules.kz_mgn import _width
 
 from .common import (
     CLASSROOM,
+    CORRIDOR,
     PUBLIC_STANDARD,
     PUBLIC_TYPES,
     UNMATCHED,
@@ -61,6 +62,8 @@ def _height(room: entity_instance) -> CheckResult:
         if not isinstance(capacity, int | float) or isinstance(capacity, bool):
             return missing("occupancy:unknown", f"{INPUTS}.BathComplexCapacity (мест в банном комплексе)")
         limit = small_bath if capacity < under_capacity else tall
+    elif matches(use, CORRIDOR):
+        return UNMATCHED
     elif matches(use, ORDINARY):
         limit = ordinary
     else:

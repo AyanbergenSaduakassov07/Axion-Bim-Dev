@@ -8,12 +8,15 @@ from axiom.rules.engine import CheckResult
 from axiom.rules.kz_fire.common import PASS, _greater
 
 from .common import (
+    CORRIDOR,
     PRESCHOOL_STANDARD,
     PUBLIC_STANDARD,
     PUBLIC_TYPES,
     UNMATCHED,
     dimension,
     floor_area,
+    labels,
+    matches,
     missing,
     room_height,
     rule,
@@ -81,7 +84,7 @@ SECURITY_USES = {
 
 
 def _auxiliary(space: entity_instance) -> CheckResult:
-    if not tagged_use(space, AUXILIARY_USES):
+    if not tagged_use(space, AUXILIARY_USES) and not matches(labels(space), CORRIDOR):
         return UNMATCHED
     return dimension(room_height(space), "м", minimum=AUX_LIMITS[0])
 

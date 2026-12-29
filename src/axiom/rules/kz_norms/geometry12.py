@@ -137,9 +137,12 @@ def _storey_exits(storey: entity_instance) -> CheckResult:
     area = _number(storey, "ApartmentAreaOnStorey")
     if area[0] is None:
         return measurement_missing(area)
+    exits = dimension(_count(storey, "EvacuationExitCount"), "", minimum=2)
     if not _greater(area[0], AREA_LIMIT):  # one exit is allowed, but flats above 15 m need an emergency exit
+        if exits.status is CheckStatus.PASS:
+            return PASS
         return _condition(storey, "EmergencyExitsForApartmentsAbove15m")
-    return dimension(_count(storey, "EvacuationExitCount"), "", minimum=2)
+    return exits
 
 
 def _gallery_stairs(storey: entity_instance) -> CheckResult:
@@ -151,8 +154,9 @@ def _gallery_stairs(storey: entity_instance) -> CheckResult:
         return NOT_APPLICABLE  # the clause covers buildings up to 9 storeys
     if area[0] is None:
         return measurement_missing(area)
-    if not _greater(AREA_LIMIT, area[0]):  # 500 м² and more: two type-1 stairs
-        return dimension(_count(storey, "Type1StairExitCount"), "", minimum=2)
+    two_stairs = dimension(_count(storey, "Type1StairExitCount"), "", minimum=2)
+    if not _greater(AREA_LIMIT, area[0]) or two_stairs.status is CheckStatus.PASS:
+        return two_stairs
     stairs = dimension(_count(storey, "Type1StairExitCount"), "", minimum=1)
     if stairs.status is not CheckStatus.PASS or declared_bool(storey, "EndExitsToType3Stairs") is True:
         return stairs
