@@ -212,6 +212,16 @@
           <td>{{ f.element_name or "—" }}{% if basis_of(f) == "declared" %} <span class="muted" data-testid="declared-chip">[{{ _("Declared by the designer") }}]</span>{% endif %} <span class="muted">{{ f.ifc_class or _("model") }}</span><br><span class="mono">{{ f.global_id or "" }}</span></td>
           <td>{{ f.expected or "—" }}</td><td>{{ f.actual or "—" }}
           {% if f.status == "insufficient_data" %}<div>{{ _("Missing inputs") }}: {{ f.evidence.get("missing_inputs", []) | join(", ") }}</div>{% endif %}</td></tr>
+      {% set guide = guidance(f) %}
+      {% if guide %}
+      <tr><td colspan="6"><details>
+        <summary>{{ guide.summary }}</summary>
+        {% for tool, steps in [("Revit", guide.revit), ("Archicad", guide.archicad)] %}
+        <b>{{ tool }}</b><ol>{% for step in steps %}<li>{{ step }}</li>{% endfor %}</ol>
+        {% endfor %}
+        {% for note in guide.notes %}<p class="muted">{{ note }}</p>{% endfor %}
+      </details></td></tr>
+      {% endif %}
     {% endfor %}
     </tbody>
   </table>
