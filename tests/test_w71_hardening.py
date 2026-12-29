@@ -104,8 +104,8 @@ def test_xlsx_schedule_is_parsed_outside_the_api_process(client, ifc_path, monke
     _upload(client, model_id, ifc_path("clean"))
     revision = client.get(f"{V1}/models/{model_id}/revisions").json()[0]["id"]
     book = Workbook()
-    book.active.append(["name", "area_m2"])
-    book.active.append(["Room", 1])
+    book.active.append(["number", "name", "area_m2"])
+    book.active.append(["1", "Room", 1])
     data = io.BytesIO()
     book.save(data)
     monkeypatch.setattr(schedules, "load_workbook", _boom)
