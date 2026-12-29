@@ -9,6 +9,7 @@ from axiom.rules.kz_mgn import _width
 
 from .common import (
     CLASSROOM,
+    CORRIDOR,
     PUBLIC_STANDARD,
     PUBLIC_TYPES,
     UNMATCHED,
@@ -53,6 +54,8 @@ BATH = ("bathhouse main room", "основное помещение бани", "
 def _height(room: entity_instance) -> CheckResult:
     use = labels(room)
     ordinary, under_capacity, small_bath, _, tall = HEIGHT_LIMITS
+    if matches(use, CORRIDOR):
+        return UNMATCHED
     if matches(use, LAUNDRY):
         limit = tall
     elif matches(use, BATH):

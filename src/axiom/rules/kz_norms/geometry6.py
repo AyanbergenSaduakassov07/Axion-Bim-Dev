@@ -137,9 +137,15 @@ def _level_guard(space: entity_instance) -> CheckResult:
     if children is None or alternative is None:
         key = "ChildrenUseLevelEdge" if children is None else "EquivalentFallProtection"
         return missing("property:unknown", f"{INPUTS}.{key}")
-    if children:
-        return missing("guard_limit:unknown", "уточнение требования «до 1,1 м» для помещений с детьми")
-    return dimension(_declared(space, "GuardHeight"), "м", minimum=0.9)
+    height = _declared(space, "GuardHeight")
+    base = dimension(height, "м", minimum=0.9)
+    if children and base.status is CheckStatus.PASS:
+        return (
+            PASS
+            if dimension(height, "м", minimum=1.1).status is CheckStatus.PASS
+            else missing("guard_limit:unknown", "уточнение требования «до 1,1 м» для помещений с детьми")
+        )
+    return base
 
 
 def _ramp_kerbs(flight: entity_instance) -> CheckResult:

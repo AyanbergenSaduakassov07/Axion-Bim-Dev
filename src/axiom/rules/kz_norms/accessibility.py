@@ -3,8 +3,9 @@ from __future__ import annotations
 from ifcopenshell import entity_instance
 from ifcopenshell.util.element import get_pset
 
+from axiom.findings import CheckStatus
 from axiom.rules.engine import CheckResult
-from axiom.rules.kz_fire.common import NOT_APPLICABLE
+from axiom.rules.kz_fire.common import NOT_APPLICABLE, _greater
 from axiom.rules.kz_mgn import DOOR_PSET, DOOR_QTO, _measure
 
 from .common import (
@@ -19,6 +20,7 @@ from .common import (
     missing,
     rule,
     space_width,
+    undecided,
 )
 
 THRESHOLD, THRESHOLD_LIMITS = "4.3.2.5", (0.014,)
@@ -33,16 +35,22 @@ TWO_WHEELCHAIRS = ("two wheelchairs", "две коляски", "двух кол�
 def _threshold(door: entity_instance) -> CheckResult:
     external = get_pset(door, DOOR_PSET, "IsExternal")
     accessible = get_pset(door, DOOR_PSET, "HandicapAccessible")
-    if external is False or accessible is False:
+    if accessible is False:
         return NOT_APPLICABLE
     if external is None and accessible is None:
         return UNMATCHED  # an undeclared role is "not evaluated", not "not applicable"
-    if external is not True or accessible is not True:
+    if accessible is not True or type(external) is not bool:
         return missing("entrance_role:unknown", f"{DOOR_PSET}.IsExternal и HandicapAccessible")
     for set_name in (DOOR_PSET, DOOR_QTO):
         height = _measure(door, set_name, "ThresholdHeight", "LENGTHUNIT")
         if height is not None and height >= 0:
-            return dimension((height, f"{set_name}.ThresholdHeight"), "м", maximum=THRESHOLD_LIMITS[0])
+            result = dimension((height, f"{set_name}.ThresholdHeight"), "м", maximum=THRESHOLD_LIMITS[0])
+            if external is False and result.status is CheckStatus.PASS and _greater(height, 0.0):
+                return undecided(
+                    "отсутствие порога внутри (до 0,014 м — только по производственной необходимости)",
+                    "производственная необходимость порога",
+                )
+            return result
     return missing("measurement:unknown", "максимальную высоту ступени порога (ThresholdHeight)")
 
 
