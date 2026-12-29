@@ -6,6 +6,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 
 from axiom.repo import browse as browse_repo
+from axiom.repo import calculations as calculations_repo
 from axiom.repo import jobs as jobs_repo
 from axiom.repo import projects as repo
 from axiom.repo.db import write_transaction
@@ -75,17 +76,17 @@ def _project_jobs(conn, project_id: int) -> tuple[list[int], set[str]]:
 
 
 def delete_project(engine: Engine, files_dir: Path, project_id: int) -> None:
-    """Delete the project, then the stored files (IFC and sidecars) no other project's revision uses."""
-    with engine.begin() as conn:
+    """Delete the project, then the stored files (IFC, IDS, attachments, sidecars) no other project uses."""
+    # Take the writer lock first so uploads, attaches and job enqueues cannot race with the delete.
+    with write_transaction(engine) as conn:
         shas = repo.project_file_shas(conn, project_id)
         ids = repo.ids_hashes(conn, project_id)
+        attachments = {f.sha256 for f in calculations_repo.list_files(conn, project_id)}
         stale_jobs, queued_shas = _project_jobs(conn, project_id)
         shas |= queued_shas
         if not repo.delete_project(conn, project_id):
             raise LookupError(f"project {project_id} not found")
         jobs_repo.delete_where(conn, stale_jobs)
-    # A new upload may claim a blob at any time: recheck and unlink under the lock uploads publish under.
-    with write_transaction(engine) as conn:
         waiting = jobs_repo.active_pipeline_payloads(
             conn
         )  # other projects' queued uploads still need their files
@@ -97,3 +98,9 @@ def delete_project(engine: Engine, files_dir: Path, project_id: int) -> None:
                     path.unlink()
                 except OSError as e:  # the rows are gone; a leftover file only costs disk
                     log.warning("could not remove %s: %s", path, e)
+        for sha in attachments - calculations_repo.file_hashes_in_use(conn, attachments):
+            path = files_dir / "calculations" / sha
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as e:
+                log.warning("could not remove %s: %s", path, e)

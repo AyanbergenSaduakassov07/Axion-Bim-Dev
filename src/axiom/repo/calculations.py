@@ -115,3 +115,10 @@ def list_files(conn: Connection, project_id: int, calculation_id: int | None = N
 
 def add_file(conn: Connection, values: dict) -> Row:
     return conn.execute(insert(calculation_files).returning(calculation_files), values).one()
+
+
+def file_hashes_in_use(conn: Connection, hashes: set[str]) -> set[str]:
+    if not hashes:
+        return set()
+    f = calculation_files.c
+    return set(conn.execute(select(f.sha256).where(f.sha256.in_(hashes))).scalars())

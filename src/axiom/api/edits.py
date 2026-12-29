@@ -95,7 +95,7 @@ def approve_edit(db: Db, action_id: int, body: ApproveIn, user: CurrentUser) -> 
     dependencies=[require("approve", ("edit", "action_id"))],
 )
 def apply_edit(request: Request, db: Db, action_id: int) -> edits.Action:
-    return edits.apply(db, request.app.state.settings.files_dir, action_id)
+    return edits.apply_isolated(db, request.app.state.settings, action_id)
 
 
 @router.post(

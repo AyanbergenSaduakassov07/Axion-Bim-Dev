@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 from axiom.config import load_settings
 from axiom.csv_safe import csv_safe
-from axiom.jobs.runner import _kill_group, _limit_memory
+from axiom.jobs.runner import _child_env, _kill_group, _limit_memory
 from axiom.score.gate import DECISIONS
 
 Worker = Callable[[Path, Path], str]
@@ -47,6 +47,14 @@ def _child(worker: Worker, path: Path, report: Path, status: Path) -> None:
     status.write_text(decision, encoding="utf-8")
 
 
+def _batch_env() -> dict[str, str]:
+    db_url = os.environ.get("AXIOM_DB_URL", "")
+    env = _child_env(db_url)
+    if db_url:
+        env["AXIOM_DB_URL"] = db_url
+    return env
+
+
 def _one(worker: Worker, path: Path, report: Path, timeout: float) -> str:
     # Publish only after a clean exit, even if the native library crashes during teardown.
     with TemporaryDirectory(dir=report.parent) as tmp:
@@ -62,7 +70,7 @@ def _one(worker: Worker, path: Path, report: Path, timeout: float) -> str:
                 with subprocess.Popen(  # noqa: S603
                     [sys.executable, "-X", "faulthandler", "-m", "axiom.batch"],
                     stdin=subprocess.PIPE,
-                    env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+                    env=_batch_env(),
                     close_fds=False,  # allow posix_spawn after PROJ initialization
                 ) as proc:
                     try:

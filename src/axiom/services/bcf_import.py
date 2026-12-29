@@ -9,9 +9,10 @@ from dataclasses import dataclass
 
 from sqlalchemy import Connection, Engine
 
+from axiom.jobs import isolated
 from axiom.repo import issues as repo
 from axiom.report.bcf import AUTHOR, NAMESPACE, topic_guid
-from axiom.report.bcf_import import BcfTopic, parse_bcf
+from axiom.report.bcf_import import BcfTopic
 from axiom.services import issues
 from axiom.services.clash import issue_key as clash_issue_key
 
@@ -66,7 +67,7 @@ def import_bcf(
     may_waive: bool = True,
     mark_imported: bool = False,
 ) -> dict:
-    version, topics = parse_bcf(data)  # before any DB work: a bad file changes nothing
+    version, topics = isolated.call("axiom.report.bcf_import:parse_bcf", data)  # before any DB work
     report = {
         "version": version, "topics": len(topics), "created": 0, "updated": 0, "comments_added": 0,
         "unmatched_elements": [], "unknown_status": [],

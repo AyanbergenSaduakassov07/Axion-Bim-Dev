@@ -11,7 +11,13 @@ from axiom import structural
 from axiom.extract.extractor import has_grid_axes
 from axiom.passport import Passport, read_passport
 from axiom.rooms import RoomResult, check_programme
-from axiom.schedules import ScheduleKind, ScheduleResult, check_schedule, parse_pdf_schedule
+from axiom.schedules import (
+    ScheduleKind,
+    ScheduleResult,
+    check_schedule,
+    parse_pdf_schedule,
+    parse_xlsx_schedule,
+)
 from axiom.services import frame
 from axiom.tep import TepItem, measure_tep
 
@@ -30,6 +36,11 @@ def rooms(path: Path, rows: list) -> list[RoomResult]:
 
 def schedule(path: Path, kind: ScheduleKind, rows: list[dict]) -> list[ScheduleResult]:
     return check_schedule(ifcopenshell.open(path), kind, rows)
+
+
+def xlsx_schedule(path: Path, kind: ScheduleKind, data: bytes) -> list[ScheduleResult]:
+    rows = parse_xlsx_schedule(kind, data)
+    return schedule(path, kind, rows)
 
 
 def pdf_schedule(path: Path, kind: ScheduleKind, data: bytes) -> list[ScheduleResult]:

@@ -140,7 +140,7 @@ def _run_child(
     with tempfile.TemporaryDirectory(prefix="axiom-job-") as scratch:
         out = Path(scratch) / "result.pickle"  # a file: native prints cannot corrupt it
         with subprocess.Popen(  # noqa: S603
-            [sys.executable, "-X", "faulthandler", "-m", "axiom.jobs.child", str(out)],
+            [sys.executable, "-X", "faulthandler", "-m", "axiom.jobs.child", str(out), str(os.getpid())],
             stdin=subprocess.PIPE,
             env=_child_env(settings.db_url),
             close_fds=False,

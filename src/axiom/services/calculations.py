@@ -11,6 +11,7 @@ from axiom.config import Settings
 from axiom.repo import auth as auth_repo
 from axiom.repo import browse as browse_repo
 from axiom.repo import calculations as repo
+from axiom.repo.db import write_transaction
 from axiom.repo.scope import project_of
 from axiom.services import browse, uploads
 
@@ -194,15 +195,18 @@ def attach(
         size = tmp.stat().st_size
         directory = settings.files_dir / "calculations"
         directory.mkdir(parents=True, exist_ok=True)
-        with engine.begin() as conn:
+        with write_transaction(engine) as conn:
             row = _found(repo.lock(conn, project_id, calculation_id))
             _require_approve(row, may_approve)
-            uploads._commit(tmp, directory / sha)
+            added = 0 if any(f.sha256 == sha for f in repo.list_files(conn, project_id)) else size
+            uploads._check_quota(conn, settings, project_id, added)
             changes = _reset_review(conn, row, actor, attachment=True)
             changes |= {"contributor_ids": _contributors(row, actor), "updated_at": datetime.now(UTC)}
             repo.save(conn, row, changes)
-            return repo.add_file(
+            saved = repo.add_file(
                 conn, {"calculation_id": calculation_id, "filename": name, "sha256": sha, "size_bytes": size}
             )._asdict()
+            uploads._commit(tmp, directory / sha)
+            return saved
     finally:
         tmp.unlink(missing_ok=True)

@@ -14,7 +14,6 @@ from axiom.schedules import (
     ScheduleKind,
     ScheduleResult,
     parse_schedule,
-    parse_xlsx_schedule,
 )
 from axiom.services import browse
 from axiom.services.uploads import TooLargeError
@@ -94,13 +93,14 @@ def check_schedule_xlsx(
     data = file.file.read(MAX_SCHEDULE_XLSX_BYTES + 1)
     if len(data) > MAX_SCHEDULE_XLSX_BYTES:
         raise TooLargeError("XLSX schedule exceeds 2 MiB")
+    state = request.app.state
+    path = browse.revision_file(state.engine, state.settings.files_dir, revision_id)
     try:
-        rows = parse_xlsx_schedule(kind, data)
+        return isolated.call("axiom.jobs.tasks:xlsx_schedule", path, kind, data)
     except InvalidScheduleWorkbook as exc:
         raise HTTPException(400, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return _check_revision_schedule(request, revision_id, kind, rows)
 
 
 @router.post(

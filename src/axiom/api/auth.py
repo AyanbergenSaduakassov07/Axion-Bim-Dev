@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.formparsers import MultiPartException, MultiPartParser, parse_options_header
 
 from axiom.auth import Action, Role, User, allows
+from axiom.jobs import isolated
 from axiom.repo import auth as auth_repo
 from axiom.repo import projects as project_repo
 from axiom.repo.scope import ScopeKind, project_of
@@ -75,21 +76,25 @@ class BearerRoute(APIRoute):
 
         async def handle(request: Request) -> Response:
             # FastAPI parses request bodies before solving dependencies.
-            await current_user(request)
-            media_type, _ = parse_options_header(request.headers.get("content-type"))
-            if media_type != b"multipart/form-data":
-                return await handler(request)
+            user = await current_user(request)
+            token = isolated.requester.set(user.id if user is not None else None)
             try:
-                async with aclosing(request.stream()) as stream:
-                    parser = _SpoolParser(request.headers, stream)
-                    parser.directory = request.app.state.settings.spool_dir
-                    request._form = await parser.parse()
-            except MultiPartException as exc:
-                raise HTTPException(400, exc.message) from exc
-            try:
-                return await handler(request)
+                media_type, _ = parse_options_header(request.headers.get("content-type"))
+                if media_type != b"multipart/form-data":
+                    return await handler(request)
+                try:
+                    async with aclosing(request.stream()) as stream:
+                        parser = _SpoolParser(request.headers, stream)
+                        parser.directory = request.app.state.settings.spool_dir
+                        request._form = await parser.parse()
+                except MultiPartException as exc:
+                    raise HTTPException(400, exc.message) from exc
+                try:
+                    return await handler(request)
+                finally:
+                    await request.close()
             finally:
-                await request.close()
+                isolated.requester.reset(token)
 
         return handle
 
